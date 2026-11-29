@@ -1,0 +1,129 @@
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import type { BuyerMe } from "../../api/types";
+import { BuyerAvatar } from "../../shared/BuyerAvatar/BuyerAvatar";
+import { useBuyerSession } from "../../shared/buyerSession";
+import { ConfirmDialog } from "../../shared/ConfirmDialog";
+import { errorMessage } from "../../shared/errors";
+import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
+import { buyerProfileTexts as t } from "../../shared/messages.uk";
+import { favoriteList, useProductList } from "../../shared/productLists";
+import { useBuyerLogout, type AccountLocationState } from "../buyer-auth/api";
+import styles from "./AccountPage.module.css";
+
+/**
+ * /account: the logged-in buyer's profile (US-03). Reached only through RequireBuyer. The big
+ * hedgehog, «Привіт, <імʼя>!», the email or phone, «Вподобане» with «N з 100», and «Вийти»
+ * behind a confirmation. After logout the home page opens and the local «Вподобане» is empty.
+ */
+export function AccountPage() {
+  const { buyer } = useBuyerSession();
+  const favorites = useProductList(favoriteList);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const logout = useBuyerLogout();
+  const [confirming, setConfirming] = useState(false);
+  const skipped =
+    (location.state as AccountLocationState | null)?.skippedFavorites ?? 0;
+
+  useEffect(() => {
+    document.title = t.pageTitle;
+  }, []);
+
+  if (buyer === null) return null;
+
+  return (
+    <>
+      <AccountView
+        buyer={buyer}
+        favoritesCount={favorites.length}
+        skipped={skipped}
+        busy={logout.isPending}
+        error={logout.isError ? errorMessage(logout.error) : null}
+        onLogout={() => setConfirming(true)}
+      />
+      <ConfirmDialog
+        open={confirming}
+        title={t.logoutConfirmTitle}
+        confirmLabel={t.logoutConfirm}
+        cancelLabel={t.logoutCancel}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          logout.mutate(undefined, {
+            onSuccess: () => void navigate("/", { replace: true }),
+          });
+        }}
+      />
+    </>
+  );
+}
+
+interface AccountViewProps {
+  buyer: BuyerMe;
+  favoritesCount: number;
+  /** Products of the guest «Вподобане» that did not fit after login (0 = no message). */
+  skipped: number;
+  busy: boolean;
+  error: string | null;
+  onLogout: () => void;
+}
+
+/** Hook-free markup of /account (rendered by the tests without a DOM). */
+export function AccountView({
+  buyer,
+  favoritesCount,
+  skipped,
+  busy,
+  error,
+  onLogout,
+}: AccountViewProps) {
+  return (
+    <section className={styles.page} aria-labelledby="account-title">
+      <div className={styles.card}>
+        <div className={styles.hero}>
+          <BuyerAvatar size={140} />
+          <h1 id="account-title" className={styles.title}>
+            {t.hello(buyer.name)}
+          </h1>
+          <p className={styles.login}>{buyer.email ?? buyer.phone}</p>
+        </div>
+
+        {skipped > 0 && (
+          <p className={styles.notice} role="status">
+            {t.favoritesSkipped(skipped, FAVORITES_LIMIT_ACCOUNT)}
+          </p>
+        )}
+
+        <section
+          className={styles.favorites}
+          aria-labelledby="account-favorites"
+        >
+          <h2 id="account-favorites" className={styles.favoritesTitle}>
+            {t.favoritesTitle}
+          </h2>
+          <p className={styles.count}>
+            {t.favoritesCount(favoritesCount, FAVORITES_LIMIT_ACCOUNT)}
+          </p>
+          <Link to="/favorites" className={styles.primary}>
+            {t.toFavorites}
+          </Link>
+        </section>
+
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={onLogout}
+          disabled={busy}
+        >
+          {busy ? t.loggingOut : t.logout}
+        </button>
+        {error !== null && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

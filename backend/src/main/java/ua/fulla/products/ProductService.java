@@ -52,8 +52,11 @@ public class ProductService {
             throw new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND,
                 "photoImageId is unknown or belongs to another brand", Map.of("photoImageId", ErrorCode.NOT_FOUND));
         }
+        // ADR-0019: the brand's choice, or (no category in the request) the one the name gives.
+        boolean manual = draft.category() != null;
+        ProductCategory category = manual ? draft.category() : CategoryClassifier.classifyName(draft.name());
         // T-2: the insert itself checks that the brand name is saved.
-        UUID id = repository.insertDraft(brandId, draft)
+        UUID id = repository.insertDraft(brandId, draft, category, manual)
             .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, ErrorCode.PROFILE_INCOMPLETE,
                 "Save the brand name before creating cards"));
         return repository.findOwn(id, brandId)

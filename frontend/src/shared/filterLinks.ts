@@ -9,7 +9,13 @@ export const MAX_PRICE_PARAM = "maxPrice";
 export const BRAND_PARAM = "brand";
 /** Repeated: ?size=M&size=XS%2FS (catalog.ts sizeKey). */
 export const SIZE_PARAM = "size";
+/** Repeated: ?category=dresses&category=skirts (shared/categories.ts keys, ADR-0019). */
+export const CATEGORY_PARAM = "category";
+/** ?nearby=1: only brands with a shop in the buyer's city / region (shared/cities.ts). */
+export const NEARBY_PARAM = "nearby";
 export const FILTER_PARAMS: readonly string[] = [
+  CATEGORY_PARAM,
+  NEARBY_PARAM,
   MIN_PRICE_PARAM,
   MAX_PRICE_PARAM,
   BRAND_PARAM,

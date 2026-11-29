@@ -127,6 +127,13 @@
   line-height: var(--line-height-tight);
 }
 
+/* The category under the name (ADR-0019): small and muted. */
+.category {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;

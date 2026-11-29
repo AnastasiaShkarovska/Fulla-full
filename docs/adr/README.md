@@ -24,6 +24,7 @@ Short records of decisions that are expensive to reverse. Options and ratings ar
 | [0016](0016-buyer-login-email-or-phone.md) | Buyer account by email or phone (no SMS check), with a name | Proposed |
 | [0017](0017-brand-site-import.md) | Import of products from the brand's own website, at the brand's request | Proposed |
 | [0018](0018-specific-login-errors.md) | Login errors say which field is wrong (account enumeration accepted, attempt limit stays) | Proposed |
+| [0019](0019-fixed-clothing-categories.md) | A fixed list of clothing categories: guessed on import, chosen by the brand, filter on the client | Proposed |
 
 Status flow: **Proposed** → **Accepted** (the team lead marks it after team review) → **Superseded by ADR-NNNN** (never edit an accepted decision; write a new ADR). While an ADR is Proposed, it is revised in place, with a note in its Status line.
 

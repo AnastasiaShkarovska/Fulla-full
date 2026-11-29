@@ -31,8 +31,18 @@ import {
   saveLanguage,
   type Language,
 } from "./language";
+import logoPng from "../assets/brand/fulla-logo.png";
+import hedgehogPng from "../assets/brand/fulla-hedgehog-icon.png";
+import { BuyerAvatar } from "./BuyerAvatar/BuyerAvatar";
+import {
+  saveCitySelection,
+  useCitySelection,
+  type CitySelection,
+} from "./cities";
+import { CityPicker } from "./CityPicker";
+import { useBuyerSession } from "./buyerSession";
 import { withFilterParams } from "./filterLinks";
-import { headerTexts as t } from "./messages.uk";
+import { buyerProfileTexts, headerTexts as t } from "./messages.uk";
 import { favoritesSeen, useNewItemsCount } from "./newItems";
 import { favoriteList } from "./productLists";
 import { revealDelay, useReveal } from "./reveal";
@@ -44,10 +54,6 @@ import {
   type HeaderMode,
   type HeaderState,
 } from "./headerState";
-
-const cityOptions: readonly DropdownOption<"kyiv">[] = [
-  { value: "kyiv", label: t.cityKyiv },
-];
 
 const languageOptions: readonly DropdownOption<Language>[] = LANGUAGES.map(
   (code) => ({ value: code, label: code }),
@@ -103,11 +109,14 @@ type HeaderContentProps = {
    * is shown on page load, never when it comes back from the thin bar. */
   reveal: boolean;
   pathname: string;
-  city: "kyiv";
-  onCity: (value: "kyiv") => void;
+  /** The buyer's place (shared/cities.ts), remembered in this browser, never in the URL. */
+  city: CitySelection;
+  onCity: (value: CitySelection) => void;
   language: Language;
   onLanguage: (value: Language) => void;
   newFavorites: number;
+  /** The logged-in buyer's name: the avatar links to /account; null = «Увійти» → /login. */
+  buyerName?: string | null;
   /** The first icon, focused when the header opens from the thin bar. */
   firstLinkRef?: Ref<HTMLAnchorElement>;
 };
@@ -122,6 +131,7 @@ function HeaderContent({
   language,
   onLanguage,
   newFavorites,
+  buyerName = null,
   firstLinkRef,
 }: HeaderContentProps) {
   // The menu is open only on the page where it was opened, so navigating closes it.
@@ -176,7 +186,10 @@ function HeaderContent({
     };
   }, [menuOpen]);
 
-  const isProfile = pathname === "/login" || pathname === "/register";
+  const isProfile =
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/account";
 
   return (
     <div className={`${styles.container} ${styles.inner}`}>
@@ -187,9 +200,18 @@ function HeaderContent({
         aria-label={t.logoLabel}
         title={t.logoLabel}
       >
-        <span className={styles.logoName}>FULLA</span>
-        <span className={styles.logoLine} aria-hidden="true" />
-        <span className={styles.logoTagline}>{t.tagline}</span>
+        {/* The hedgehog + FULLA + SWIPING image (PNG, 1200 px wide, light letters for the dark
+            bar); its name is the link's aria-label, so the image itself is decorative. */}
+        <img
+          className={styles.logoImage}
+          src={logoPng}
+          width={1200}
+          height={529}
+          alt=""
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+        />
       </Link>
 
       <button
@@ -220,15 +242,12 @@ function HeaderContent({
           menuOpen ? `${styles.prefs} ${styles.prefsOpen}` : styles.prefs
         }
       >
-        <Dropdown
-          label={t.city}
-          options={cityOptions}
+        <CityPicker
           value={city}
           onChange={onCity}
           icon={<PinIcon className={styles.fieldIcon} />}
           className={styles.field}
           buttonClassName={styles.select}
-          listClassName={styles.list}
         />
         <Dropdown
           label={t.language}
@@ -266,9 +285,23 @@ function HeaderContent({
           <IconLink to="/cart" label={t.cart} active={pathname === "/cart"}>
             <CartIcon className={styles.icon} />
           </IconLink>
-          <IconLink to="/login" label={t.profile} active={isProfile}>
-            <UserIcon className={styles.icon} />
-          </IconLink>
+          {buyerName === null ? (
+            <IconLink
+              to="/login"
+              label={buyerProfileTexts.signIn}
+              active={isProfile}
+            >
+              <UserIcon className={styles.icon} />
+            </IconLink>
+          ) : (
+            <IconLink
+              to="/account"
+              label={buyerProfileTexts.myProfile(buyerName)}
+              active={isProfile}
+            >
+              <BuyerAvatar size={32} decorative />
+            </IconLink>
+          )}
         </ul>
       </nav>
     </div>
@@ -293,7 +326,7 @@ export function isBarToggleClick(target: EventTarget | null): boolean {
   return element.closest("a, button") === null;
 }
 
-/** The thin bar: the small FULLA in the middle. Its arrow is the shell's HeaderToggle. */
+/** The thin bar: the hedgehog icon in the middle. Its arrow is the shell's HeaderToggle. */
 export function CompactBarView({
   onToggle,
   onLogo,
@@ -314,7 +347,15 @@ export function CompactBarView({
           title={t.logoLabel}
           onClick={onLogo}
         >
-          FULLA
+          {/* Only the hedgehog (256×256) in the thin bar. */}
+          <img
+            className={styles.barLogoImage}
+            src={hedgehogPng}
+            width={256}
+            height={256}
+            alt=""
+            decoding="async"
+          />
         </Link>
       </div>
     </div>
@@ -419,7 +460,7 @@ export type BuyerHeaderViewProps = {
 /**
  * The single <header>. Its shell is ALWAYS fixed at the top of the window and is the header in
  * every state:
- * - full: the full header (big FULLA / SWIPING, city, language, icons);
+ * - full: the full header (the FULLA logo image, city, language, icons);
  * - compact: the thin bar (small FULLA + the arrow «Розгорнути меню»);
  * - expanded: the SAME full header; the same arrow, turned up, «Згорнути меню».
  * Under it, in the page flow, a spacer of the full header's height — the same in every state —
@@ -646,7 +687,7 @@ function useScrollState(
 }
 
 /**
- * Header of the buyer pages: dark bar, centred FULLA / SWIPING logo, icon navigation,
+ * Header of the buyer pages: dark bar, centred FULLA logo image, icon navigation,
  * city and language. On a phone and tablet the city and language sit in a burger menu.
  * After scrolling past it, the header turns into a thin fixed bar (small FULLA + arrow); the
  * arrow turns the bar back into the full header, fixed over the content
@@ -658,7 +699,7 @@ export function BuyerHeader() {
   const [state, dispatch] = useReducer(headerReducer, INITIAL_HEADER_STATE);
   const reduceMotion = useReducedMotion() ?? false;
   const [language, setLanguage] = useState<Language>(() => readLanguage());
-  const [city, setCity] = useState<"kyiv">("kyiv");
+  const city = useCitySelection();
   const panelId = useId();
   const headerRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -677,6 +718,7 @@ export function BuyerHeader() {
     return () => clearTimeout(timer);
   }, [animating]);
   // Items added since /favorites was last opened; opening the page resets it.
+  const { buyer } = useBuyerSession();
   const newFavorites = useNewItemsCount(
     favoriteList,
     favoritesSeen,
@@ -772,10 +814,11 @@ export function BuyerHeader() {
         pathname,
         search,
         city,
-        onCity: setCity,
+        onCity: saveCitySelection,
         language,
         onLanguage: changeLanguage,
         newFavorites,
+        buyerName: buyer?.name ?? null,
       }}
       reveal={!revealed}
       panelId={panelId}

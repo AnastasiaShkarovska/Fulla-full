@@ -101,7 +101,8 @@ final class JsonLdProducts {
             sizes,
             colors,
             ImportText.limit(material, ImportText.MATERIAL_MAX),
-            ImportText.plainText(text(product.get("description")), ImportText.DESCRIPTION_MAX)));
+            ImportText.plainText(text(product.get("description")), ImportText.DESCRIPTION_MAX),
+            ImportedItem.categories(ImportText.clean(text(product.get("category"))))));
     }
 
     // ---------- shared helpers ----------

@@ -641,6 +641,21 @@
   outline-offset: var(--focus-ring-width);
 }
 
+/* «Категорія одягу» (ADR-0019): the same toggles as the sizes (black ring, green on hover,
+   green fill when chosen), as text pills; a long name may wrap inside its pill on 320 px. */
+.category,
+.category:hover:not(:disabled) {
+  height: auto;
+  padding: var(--space-1) var(--space-2);
+  white-space: normal;
+  text-align: left;
+}
+
+/* The count follows the pill's colour (black, green on hover, white when chosen). */
+.categoryCount {
+  font-weight: var(--font-weight-regular);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .size {
     transition: none;
@@ -1132,6 +1147,78 @@
   }
 
   .thumb::before {
+    transition: none;
+  }
+}
+
+/* «Лише бренди з магазином у моєму місті»: a switch row over the groups (only with a city or
+   region chosen in the header). Off: grey track; on: green track, the thumb on the right. */
+.nearbyRow {
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.nearbySwitch,
+.nearbySwitch:hover:not(:disabled) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--icon-button-size);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.nearbySwitch:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+.nearbyTrack {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-gray-border);
+  transition: background-color var(--transition-fast);
+}
+
+.nearbyThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: var(--color-white);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.2));
+  transition: transform var(--transition-fast);
+}
+
+.nearbySwitch[aria-checked="true"] .nearbyTrack {
+  background-color: var(--color-green);
+}
+
+.nearbySwitch[aria-checked="true"] .nearbyThumb {
+  transform: translateX(20px);
+}
+
+.nearbyLabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nearbyTrack,
+  .nearbyThumb {
     transition: none;
   }
 }

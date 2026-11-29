@@ -1,3 +1,4 @@
+import { StoreBadge } from "../../shared/StoreBadge";
 import { useState, type Ref } from "react";
 import { Link } from "react-router";
 import type { FeedCard } from "../../api/types";
@@ -8,8 +9,8 @@ import {
 } from "../../shared/messages.uk";
 import { formatPrice } from "../../shared/price";
 import {
+  FAVORITES_LIMIT_GUEST,
   showFavoritesLimit,
-  useFavoritesLimit,
 } from "../../shared/favoritesLimit";
 import { toggleFavorite } from "../../shared/productLists";
 import { cardRevealDelay, useReveal } from "../../shared/reveal";
@@ -24,6 +25,10 @@ interface CatalogTileProps {
   index: number;
   /** Opens the full card (CatalogPage puts ?product=<id> in the URL). */
   onOpen?: (card: FeedCard) => void;
+  /** «Вподобане» limit of the person (CatalogPage: useFavoritesLimit); a guest's by default. */
+  favoritesLimit?: number;
+  /** «Магазин у Львові» (catalog.ts storeBadge); null = none. */
+  storeBadge?: string | null;
 }
 
 /**
@@ -52,19 +57,21 @@ export function CatalogTile({
   card,
   isFavorite,
   index,
+  favoritesLimit = FAVORITES_LIMIT_GUEST,
+  storeBadge,
   onOpen,
 }: CatalogTileProps) {
   // Rises into place when it scrolls into view; cards visible on load go in reading order.
   const revealRef = useReveal<HTMLElement>(cardRevealDelay(index), true);
-  const { limit } = useFavoritesLimit();
   return (
     <CatalogTileView
       card={card}
       isFavorite={isFavorite}
       onOpen={onOpen}
       // Over the limit the heart stays empty and the dialog explains why.
-      onLike={() => likeFromCatalog(card, limit)}
+      onLike={() => likeFromCatalog(card, favoritesLimit)}
       revealRef={revealRef}
+      storeBadge={storeBadge}
     />
   );
 }
@@ -76,12 +83,14 @@ export function CatalogTileView({
   onOpen,
   onLike,
   revealRef,
+  storeBadge,
 }: {
   card: FeedCard;
   isFavorite: boolean;
   onOpen?: (card: FeedCard) => void;
   onLike: () => void;
   revealRef?: Ref<HTMLElement>;
+  storeBadge?: string | null;
 }) {
   return (
     <article ref={revealRef} className={styles.tile}>
@@ -124,6 +133,11 @@ export function CatalogTileView({
         <p className={styles.price}>{formatPrice(card.priceUah)}</p>
         <SizeRow sizes={card.sizes} variant="tile" />
       </div>
+      {storeBadge && (
+        <div className={styles.store}>
+          <StoreBadge label={storeBadge} />
+        </div>
+      )}
     </article>
   );
 }

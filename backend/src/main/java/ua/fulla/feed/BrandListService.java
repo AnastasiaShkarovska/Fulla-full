@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import ua.fulla.common.CityDirectory;
 import ua.fulla.feed.BrandListRepository.BrandRow;
 
 /**
@@ -56,7 +57,9 @@ class BrandListService {
         String logo = rows.stream().filter(row -> !row.imported()).map(this::logoUrl)
             .filter(url -> url != null).findFirst()
             .orElseGet(() -> rows.stream().map(this::logoUrl).filter(url -> url != null).findFirst().orElse(null));
-        return new BrandSummary(key, main.name().strip(), logo, count);
+        List<String> cities = CityDirectory.sorted(rows.stream()
+            .flatMap(row -> FeedRepository.storeCities(row.storeCities()).stream()).toList());
+        return new BrandSummary(key, main.name().strip(), logo, count, cities);
     }
 
     /** The logo this owner may show, as {@code logoDisplayUrl} of the profile does it; or null. */

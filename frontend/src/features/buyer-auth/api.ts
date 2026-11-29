@@ -5,13 +5,15 @@ import type {
   BuyerRegisterRequest,
   BuyerSessionResponse,
   ErrorCode,
+  FavoritesMergeResponse,
 } from "../../api/types";
-import { toFormErrors } from "../../shared/errors";
+import { errorCodeOf, toFormErrors } from "../../shared/errors";
+import { favoriteList, type ProductList } from "../../shared/productLists";
 import { buyerAuthTexts as t, messages } from "../../shared/messages.uk";
 import { resetForNewSession } from "../../shared/session";
 
-/** Where a buyer lands after registration: the home page. */
-export const PATH_AFTER_REGISTER = "/";
+/** Where a buyer lands after registration: the profile page (/account). */
+export const PATH_AFTER_REGISTER = "/account";
 
 /**
  * POST /api/buyer/register (US-02, api.md §2.3, ADR-0016): creates the account by email or
@@ -27,13 +29,15 @@ export function registerBuyer(
   });
 }
 
+/** Registration = account + session (US-02); then the guest «Вподобане» is merged (ADR-0012). */
 export function useRegisterBuyer() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: registerBuyer,
-    onSuccess: () => resetForNewSession(queryClient),
-    // TODO(ADR-0012, US-02): after success send the browser's «Вподобане» with
-    // POST /api/me/favorites and replace the local set with the answer.
+    mutationFn: async (body: BuyerRegisterRequest) => {
+      await registerBuyer(body);
+      await resetForNewSession(queryClient);
+      return mergeGuestFavorites();
+    },
   });
 }
 
@@ -104,7 +108,13 @@ export function registerErrors(error: unknown): RegisterErrors {
 
 /** The outcome of «Створити акаунт»: where to go next, or what to show on the form. */
 export type RegisterOutcome =
-  { ok: true; next: string } | { ok: false; errors: RegisterErrors };
+  | { ok: true; next: string; skipped: number }
+  | { ok: false; errors: RegisterErrors };
+
+/** Router state of /account after login or registration: products that did not fit. */
+export interface AccountLocationState {
+  skippedFavorites?: number;
+}
 
 /** Sends the form (`send` = the mutation) and turns the answer into what the page does next. */
 export async function submitRegistration(
@@ -112,48 +122,113 @@ export async function submitRegistration(
   send: (body: BuyerRegisterRequest) => Promise<unknown>,
 ): Promise<RegisterOutcome> {
   try {
-    await send(body);
-    return { ok: true, next: PATH_AFTER_REGISTER };
+    const result = await send(body);
+    const skipped =
+      typeof result === "object" && result !== null && "skipped" in result
+        ? Number((result as MergeResult).skipped)
+        : 0;
+    return { ok: true, next: PATH_AFTER_REGISTER, skipped };
   } catch (error) {
     return { ok: false, errors: registerErrors(error) };
   }
 }
 
-/** The outcome of one press of «Увійти». */
-export type BuyerLoginResult = { status: "soon" };
-
 /**
- * The body of the future POST /api/buyer/login (api.md §2.3, 2026-12-02): «Ваше імʼя» trimmed,
- * the email and the password, nothing else.
+ * The body of POST /api/buyer/login (api.md §2.3, US-03): «Ваше імʼя» trimmed, «Email або
+ * номер телефону» as typed (the server parses it like at registration), the password.
  */
 export function buyerLoginBody(
   credentials: BuyerCredentialsRequest,
 ): BuyerCredentialsRequest {
   return {
     name: credentials.name.trim(),
-    email: credentials.email,
+    login: credentials.login.trim(),
     password: credentials.password,
   };
 }
 
-/**
- * Buyer login (US-03). The backend has no POST /api/buyer/login yet, so nothing is sent:
- * the form shows «Вхід для покупців скоро запрацює…». The name is only checked by the form.
- *
- * TODO: підключити POST /api/buyer/login (US-03, api.md §2.3) —
- * apiPost<BuyerSessionResponse>("/api/buyer/login", buyerLoginBody(credentials)) with the name
- * (the server compares it with the account's display_name like the brand name), then
- * resetForNewSession and the merge of «Вподобане» (ADR-0012). Errors (ADR-0018) are already
- * handled by the form: 401 EMAIL_NOT_FOUND / WRONG_PASSWORD / NAME_MISMATCH under their field,
- * 429 once for the form. Only this function and useBuyerLogin need to change.
- */
+/** POST /api/buyer/login: 401 EMAIL_NOT_FOUND / WRONG_PASSWORD / NAME_MISMATCH (ADR-0018). */
 export function loginBuyer(
   credentials: BuyerCredentialsRequest,
-): Promise<BuyerLoginResult> {
-  void buyerLoginBody(credentials);
-  return Promise.resolve({ status: "soon" });
+): Promise<BuyerSessionResponse> {
+  return apiPost<BuyerSessionResponse>(
+    "/api/buyer/login",
+    buyerLoginBody(credentials),
+  );
 }
 
+/** Where a buyer lands after login or registration: the profile page. */
+export const PATH_AFTER_LOGIN = "/account";
+
+/** What the merge of the guest «Вподобане» did; `skipped` = products that did not fit. */
+export interface MergeResult {
+  skipped: number;
+}
+
+/**
+ * After login or registration (ADR-0012, US-02 S1, US-03 S1): the browser's «Вподобане» goes to
+ * the account with POST /api/me/favorites (the only write; idempotent, union). The local list
+ * then keeps only the products the account holds; the ones that did not fit under the limit of
+ * 100 are counted for the message. Nothing local → no request. A failed merge changes nothing
+ * locally (the next like or login retries it).
+ */
+export async function mergeGuestFavorites(
+  list: ProductList = favoriteList,
+  send: (ids: string[]) => Promise<FavoritesMergeResponse> = (ids) =>
+    apiPost<FavoritesMergeResponse>("/api/me/favorites", { productIds: ids }),
+): Promise<MergeResult> {
+  const local = list.read();
+  if (local.length === 0) return { skipped: 0 };
+  const ids = local.map((item) => item.id);
+  try {
+    const answer = await send(ids);
+    const kept = new Set(answer.productIds);
+    for (const item of local) {
+      if (!kept.has(item.id)) list.remove(item.id);
+    }
+    return { skipped: answer.skippedIds.length };
+  } catch (error) {
+    // Already full with other products: none of the local ones fitted.
+    if (errorCodeOf(error) === "FAVORITES_LIMIT_REACHED") {
+      return { skipped: ids.length };
+    }
+    return { skipped: 0 };
+  }
+}
+
+/** Login: start the session, forget the guest's queries, merge «Вподобане». */
 export function useBuyerLogin() {
-  return useMutation({ mutationFn: loginBuyer });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (credentials: BuyerCredentialsRequest) => {
+      await loginBuyer(credentials);
+      await resetForNewSession(queryClient);
+      return mergeGuestFavorites();
+    },
+  });
+}
+
+/** POST /api/buyer/logout. */
+export function logoutBuyer(): Promise<void> {
+  return apiPost<void>("/api/buyer/logout");
+}
+
+/**
+ * «Вийти» on /account: ends the session; the local «Вподобане» is emptied (it stays on the
+ * server, ADR-0012), the queries of the account are forgotten.
+ */
+export function useBuyerLogout(list: ProductList = favoriteList) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: logoutBuyer,
+    onSuccess: async () => {
+      clearList(list);
+      await resetForNewSession(queryClient);
+    },
+  });
+}
+
+/** Removes every product of the list (used after logout). */
+export function clearList(list: ProductList): void {
+  for (const item of list.read()) list.remove(item.id);
 }

@@ -7,7 +7,7 @@ import {
   FAVORITES_LIMIT_GUEST,
   hideFavoritesLimit,
   isNearLimit,
-  useFavoritesLimit,
+  favoritesLimitFor,
 } from "./favoritesLimit";
 import {
   addToFavorites,
@@ -40,10 +40,21 @@ function fullList(count: number) {
 afterEach(() => hideFavoritesLimit());
 
 describe("favourites limit", () => {
-  it("is 25 for a guest and 100 for an account; everyone is a guest until US-03", () => {
+  it("is 25 for a guest and 100 for a buyer with an account (US-03)", () => {
     expect(FAVORITES_LIMIT_GUEST).toBe(25);
     expect(FAVORITES_LIMIT_ACCOUNT).toBe(100);
-    expect(useFavoritesLimit()).toEqual({ limit: 25, isAccount: false });
+    expect(favoritesLimitFor(false)).toEqual({ limit: 25, isAccount: false });
+    expect(favoritesLimitFor(true)).toEqual({ limit: 100, isAccount: true });
+  });
+
+  it("a buyer with an account can add 100; the 101st is not added", () => {
+    const list = fullList(99);
+    expect(addToFavorites(product("p100"), list, FAVORITES_LIMIT_ACCOUNT)).toBe(
+      "added",
+    );
+    expect(addToFavorites(product("p101"), list, FAVORITES_LIMIT_ACCOUNT)).toBe(
+      "limit",
+    );
   });
 
   it("a guest can add 25; the 26th is not added", () => {

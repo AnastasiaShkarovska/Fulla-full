@@ -1,0 +1,151 @@
+/* City picker of the buyer header: the same button look as Dropdown (from the consumer's
+   buttonClassName), a popup with a search field over a grouped, scrolling list. Phone: the popup
+   takes the screen width minus the gutters; from --bp-tablet it is a 320 px panel under the
+   button, right-aligned to it. The list scrolls inside, never past the screen. */
+
+.root {
+  position: relative;
+  display: inline-flex;
+}
+
+.button {
+  justify-content: flex-start;
+  gap: var(--space-1);
+  text-align: left;
+  cursor: pointer;
+}
+
+.value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex-shrink: 0;
+  transition: transform var(--transition-fast);
+}
+
+.button[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+/* Phone: fixed to the gutters, vertically where it would be (top: auto = its static place). */
+.popup {
+  position: fixed;
+  right: var(--layout-gutter);
+  left: var(--layout-gutter);
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  margin-top: calc(var(--icon-button-size) + var(--space-half));
+  padding: var(--space-half);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 768px) {
+  .popup {
+    position: absolute;
+    top: calc(100% + var(--space-half));
+    right: 0;
+    left: auto;
+    width: min(320px, calc(100vw - 2 * var(--layout-gutter)));
+    margin-top: 0;
+  }
+}
+
+.search {
+  width: 100%;
+  min-height: var(--icon-button-size);
+  font-size: var(--font-size-md);
+}
+
+.list {
+  max-height: min(60vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.groupHeader {
+  padding: var(--space-1) var(--space-1) var(--space-half);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--icon-button-size);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+
+.nested {
+  padding-left: var(--space-3);
+}
+
+/* Hover and the keyboard highlight look the same (as in Dropdown). */
+.active {
+  background-color: var(--color-background);
+  box-shadow: inset var(--indicator-width) 0 0 var(--color-accent);
+}
+
+.option[aria-selected="true"] {
+  font-weight: var(--font-weight-semibold);
+}
+
+.optionLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.check {
+  flex-shrink: 0;
+  font-size: var(--icon-size-sm);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (min-width: 1024px) {
+  .option,
+  .search {
+    font-size: var(--font-size-sm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

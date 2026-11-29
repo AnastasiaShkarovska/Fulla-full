@@ -1,3 +1,4 @@
+import { StoreBadge } from "../StoreBadge";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import type { FeedCard, ProductColor } from "../../api/types";
@@ -38,6 +39,8 @@ interface ProductCardProps {
    * question here). Omitted in the feed, which keeps the plain photo box.
    */
   photoOverlay?: ReactNode;
+  /** «Магазин у Львові» under the brand (the buyer's city, catalog.ts storeBadge); null = none. */
+  storeBadge?: string | null;
 }
 
 /**
@@ -56,6 +59,7 @@ export function ProductCard({
   photoBlurred,
   titleId,
   photoOverlay,
+  storeBadge,
 }: ProductCardProps) {
   const [ownFlipped, setOwnFlipped] = useState(false);
   const reduceMotion = useReducedMotion() ?? false;
@@ -124,6 +128,7 @@ export function ProductCard({
             <p className={styles.brand} title={card.brandName}>
               {card.brandName}
             </p>
+            <StoreBadge label={storeBadge} />
             <p className={styles.price}>{formatPrice(card.priceUah)}</p>
 
             {/* Only the sizes in one line; colours, material and description are on the back. */}

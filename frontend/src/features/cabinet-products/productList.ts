@@ -1,4 +1,5 @@
 import type { BrandCard } from "../../api/types";
+import { guessCategory } from "../../shared/categories";
 import type { CardFormValues } from "../../shared/validation";
 
 /** «Немає на сайті» (ADR-0017): a complete sync no longer finds it on the brand's site. */
@@ -141,6 +142,8 @@ export function rowClickToggles(
 export function toCardFormValues(card: BrandCard): CardFormValues {
   return {
     name: card.name,
+    // A card from an older backend has no category: the one its name gives.
+    category: card.category ?? guessCategory(card.name),
     priceUah: String(card.priceUah),
     photo: {
       file: null,

@@ -113,6 +113,19 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- The city directory has ONE source, shared with the frontend (data-model.md §2.7):
+                 frontend/src/shared/cities.json lands on the classpath as cities.json. -->
+            <resource>
+                <directory>../frontend/src/shared</directory>
+                <includes>
+                    <include>cities.json</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

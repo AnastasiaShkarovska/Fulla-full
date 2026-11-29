@@ -12,6 +12,8 @@ import {
 } from "../../shared/storage";
 import {
   BRAND_PARAM,
+  CATEGORY_PARAM,
+  NEARBY_PARAM,
   SIZE_PARAM,
   countActiveFilters,
   filterChips,
@@ -27,9 +29,11 @@ import {
 /** One versioned key; the value is the filters' query string («maxPrice=2500&brand=mint»). */
 export const SAVED_FILTERS_KEY = "fulla.filters.v1";
 
-/** The query string of the filters, in a fixed order: prices, then brands, then sizes. */
+/** The query string of the filters, in a fixed order: categories, prices, brands, sizes. */
 export function filterParams(filters: CatalogFilters): URLSearchParams {
   const params = new URLSearchParams();
+  for (const key of filters.categories) params.append(CATEGORY_PARAM, key);
+  if (filters.nearby === true) params.set(NEARBY_PARAM, "1");
   if (filters.minPrice !== null) {
     params.set(MIN_PRICE_PARAM, String(filters.minPrice));
   }
@@ -54,6 +58,8 @@ export function withFiltersApplied(
 ): URLSearchParams {
   const next = new URLSearchParams(params);
   for (const name of [
+    CATEGORY_PARAM,
+    NEARBY_PARAM,
     MIN_PRICE_PARAM,
     MAX_PRICE_PARAM,
     BRAND_PARAM,

@@ -20,4 +20,6 @@ public record ImportedCard(
         List<ProductSize> sizes,
         List<ProductColor> colors,
         String material,
-        String description) {}
+        String description,
+        /** ADR-0019: guessed by CategoryClassifier from the source's data and the name. */
+        ProductCategory category) {}

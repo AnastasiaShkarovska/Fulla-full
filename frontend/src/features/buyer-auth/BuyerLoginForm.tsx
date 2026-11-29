@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   FieldError,
   LiveMessage,
@@ -14,17 +13,22 @@ import {
   buyerLoginSchema,
   type BuyerLoginForm as BuyerLoginValues,
 } from "../../shared/validation";
-import { useBuyerLogin } from "./api";
+import {
+  PATH_AFTER_LOGIN,
+  useBuyerLogin,
+  type AccountLocationState,
+} from "./api";
 import { forgotPasswordPath, registerPath, showLoginError } from "./loginTabs";
 import styles from "../../shared/auth/AuthForm.module.css";
 
 /**
- * Buyer login form (US-03), the «Вхід» tab of /login. Field errors come from zod; the press
- * of «Увійти» goes through useBuyerLogin, which for now only answers «скоро запрацює».
+ * Buyer login form (US-03), the «Вхід» tab of /login: name, «Email або номер телефону»,
+ * password. Field errors come from zod; the server's (ADR-0018) go under their field. After
+ * login the guest «Вподобане» is merged and the profile page /account opens.
  */
 export function BuyerLoginForm() {
   const login = useBuyerLogin();
-  const [notice, setNotice] = useState<string | null>(null);
+  const navigate = useNavigate();
   const {
     register,
     handleSubmit,
@@ -32,24 +36,23 @@ export function BuyerLoginForm() {
     formState: { errors, isSubmitting },
   } = useForm<BuyerLoginValues>({
     resolver: zodResolver(buyerLoginSchema),
-    defaultValues: { name: "", email: "", password: "" },
+    defaultValues: { name: "", login: "", password: "" },
   });
 
   async function onSubmit(credentials: BuyerLoginValues) {
-    setNotice(null);
     try {
-      const result = await login.mutateAsync(credentials);
-      if (result.status === "soon") setNotice(t.loginSoon);
+      const { skipped } = await login.mutateAsync(credentials);
+      const state: AccountLocationState = { skippedFavorites: skipped };
+      await navigate(PATH_AFTER_LOGIN, { state });
     } catch (error) {
-      // The entered data stays in the form (US-03 S2); a wrong combination never says which
-      // field is wrong (US-03 CL).
-      // Under its field with the focus there (ADR-0018), once the endpoint exists.
+      // The entered data stays in the form (US-03 S2); the error goes under its field with
+      // the focus there (ADR-0018).
       showLoginError<keyof BuyerLoginValues>(error, "buyer", setError);
     }
   }
 
   const nameError = errors.name?.message;
-  const emailError = errors.email?.message;
+  const loginError = errors.login?.message;
   const passwordError = errors.password?.message;
 
   return (
@@ -67,21 +70,21 @@ export function BuyerLoginForm() {
         <FieldError id="buyer-name-error" message={nameError} />
       </div>
       <div className={styles.field}>
-        <label htmlFor="buyer-email">{t.email}</label>
+        <label htmlFor="buyer-login">{t.loginLabel}</label>
         <input
-          id="buyer-email"
-          type="email"
+          id="buyer-login"
+          type="text"
           inputMode="email"
-          autoComplete="email"
-          aria-invalid={emailError ? true : undefined}
-          aria-describedby={describedBy(emailError && "buyer-email-error")}
-          {...register("email")}
+          autoComplete="username"
+          aria-invalid={loginError ? true : undefined}
+          aria-describedby={describedBy(loginError && "buyer-login-error")}
+          {...register("login")}
         />
         <FieldError
-          id="buyer-email-error"
-          message={emailError}
+          id="buyer-login-error"
+          message={loginError}
           action={
-            errors.email?.type === "EMAIL_NOT_FOUND" && (
+            errors.login?.type === "EMAIL_NOT_FOUND" && (
               <Link to={registerPath("buyer")}>{loginTexts.registerLink}</Link>
             )
           }
@@ -113,9 +116,6 @@ export function BuyerLoginForm() {
         />
         <LiveMessage role="alert" className={styles.error}>
           {errors.root?.message ?? null}
-        </LiveMessage>
-        <LiveMessage role="status" className={styles.notice}>
-          {notice}
         </LiveMessage>
       </div>
     </form>

@@ -124,7 +124,8 @@ final class ShopifyProducts {
             sizeList,
             colors,
             null,
-            ImportText.plainText(JsonLdProducts.text(product.get("body_html")), ImportText.DESCRIPTION_MAX));
+            ImportText.plainText(JsonLdProducts.text(product.get("body_html")), ImportText.DESCRIPTION_MAX),
+            ImportedItem.categories(type));
     }
 
     private static boolean isAvailable(JsonNode variant) {

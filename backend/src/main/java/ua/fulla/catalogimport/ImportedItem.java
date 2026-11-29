@@ -1,6 +1,10 @@
 package ua.fulla.catalogimport;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import ua.fulla.products.CategoryClassifier;
+import ua.fulla.products.ProductCategory;
 import ua.fulla.products.ProductColor;
 import ua.fulla.products.ProductSize;
 
@@ -19,10 +23,35 @@ record ImportedItem(
         List<ProductSize> sizes,
         List<ProductColor> colors,
         String material,
-        String description) {
+        String description,
+        /**
+         * The source's own category texts, most trusted first (Shopify {@code product_type}, feed
+         * {@code g:product_type} and {@code g:google_product_category}, JSON-LD {@code category});
+         * CategoryClassifier tries them before the name (ADR-0019). Never null, may be empty.
+         */
+        List<String> sourceCategories) {
 
     ImportedItem {
         sizes = List.copyOf(sizes);
         colors = List.copyOf(colors);
+        sourceCategories = sourceCategories == null ? List.of() : List.copyOf(sourceCategories);
+    }
+
+    /** An item without category data from the source: the name alone decides. */
+    ImportedItem(String externalId, String brandName, String name, int priceUah, String photoUrl,
+            String productUrl, boolean available, List<ProductSize> sizes, List<ProductColor> colors,
+            String material, String description) {
+        this(externalId, brandName, name, priceUah, photoUrl, productUrl, available, sizes, colors, material,
+            description, List.of());
+    }
+
+    /** The given category texts without nulls and blanks, in order. */
+    static List<String> categories(String... texts) {
+        return Arrays.stream(texts).filter(Objects::nonNull).filter(t -> !t.isBlank()).toList();
+    }
+
+    /** ADR-0019: the category of the item, from the source's data first, then the name. */
+    ProductCategory category() {
+        return CategoryClassifier.classify(sourceCategories, name);
     }
 }

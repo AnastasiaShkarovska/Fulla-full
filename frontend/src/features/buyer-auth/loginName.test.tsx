@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ApiError } from "../../api/client";
 import { messages } from "../../shared/messages.uk";
 import { brandLoginSchema, buyerLoginSchema } from "../../shared/validation";
-import { buyerLoginBody, loginBuyer } from "./api";
+import { buyerLoginBody } from "./api";
 import { LoginPage } from "./LoginPage";
 import { Link } from "react-router";
 import { FieldError } from "../../shared/auth/FormMessage";
@@ -30,13 +30,13 @@ const input = (html: string, id: string) =>
   html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0] ?? "";
 
 describe("the name field on /login (2026-12-02)", () => {
-  it("«Вхід»: «Ваше імʼя» first, above «Email», autocomplete given-name", () => {
+  it("«Вхід»: «Ваше імʼя» first, above «Email або номер телефону», autocomplete given-name", () => {
     const html = render("/login");
     expect(html).toMatch(/<label[^>]*for="buyer-name"[^>]*>Ваше імʼя<\/label>/);
     expect(input(html, "buyer-name")).toMatch(/autoComplete="given-name"/i);
     expect(input(html, "buyer-name")).toContain('type="text"');
     expect(html.indexOf('for="buyer-name"')).toBeLessThan(
-      html.indexOf('for="buyer-email"'),
+      html.indexOf('for="buyer-login"'),
     );
     // first field of the form
     expect(html.slice(html.indexOf("<form"))).toMatch(
@@ -65,7 +65,7 @@ describe("the name field on /login (2026-12-02)", () => {
 
   it("both fields use the same field wrapper as email and password", () => {
     for (const [url, name, email] of [
-      ["/login", "buyer-name", "buyer-email"],
+      ["/login", "buyer-name", "buyer-login"],
       ["/login?tab=brand", "brand-login-name", "brand-email"],
     ] as const) {
       const html = render(url);
@@ -101,7 +101,7 @@ describe("an empty name: an error, and nothing is sent", () => {
 
   it.each(["", "   "])("buyer name %j → «Введіть імʼя»", async (name) => {
     const result = await zodResolver(buyerLoginSchema)(
-      { name, email: "buyer@mail.com", password: "password1" },
+      { name, login: "buyer@mail.com", password: "password1" },
       undefined,
       options,
     );
@@ -110,22 +110,19 @@ describe("an empty name: an error, and nothing is sent", () => {
   });
 });
 
-describe("the buyer's future login request", () => {
-  it("carries the trimmed name; today nothing is sent at all", async () => {
-    const credentials = {
-      name: "  Софія ",
-      email: "buyer@mail.com",
-      password: "password1",
-    };
-    expect(buyerLoginBody(credentials)).toEqual({
+describe("the buyer's login request", () => {
+  it("carries the trimmed name and login", () => {
+    expect(
+      buyerLoginBody({
+        name: "  Софія ",
+        login: " buyer@mail.com ",
+        password: "password1",
+      }),
+    ).toEqual({
       name: "Софія",
-      email: "buyer@mail.com",
+      login: "buyer@mail.com",
       password: "password1",
     });
-    const fetchSpy = vi.fn();
-    vi.stubGlobal("fetch", fetchSpy);
-    await expect(loginBuyer(credentials)).resolves.toEqual({ status: "soon" });
-    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
 
@@ -139,7 +136,12 @@ describe("server errors on /login go under their field (ADR-0018)", () => {
       "brandName",
       "Назва бренду не збігається з вказаною при реєстрації",
     ],
-    ["buyer", "EMAIL_NOT_FOUND", "email", "Акаунт з такою поштою не знайдено"],
+    [
+      "buyer",
+      "EMAIL_NOT_FOUND",
+      "login",
+      "Акаунт з такою поштою або номером телефону не знайдено",
+    ],
     ["buyer", "WRONG_PASSWORD", "password", "Неправильний пароль"],
     [
       "buyer",

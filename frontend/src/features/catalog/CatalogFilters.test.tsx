@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import type { FeedCard } from "../../api/types";
+import type { FeedCard, ProductCategory } from "../../api/types";
 import { BrandFilterView } from "./BrandFilter";
 import { CatalogResults } from "./CatalogPage";
 import { FilterGroupView } from "./FilterGroup";
@@ -15,7 +15,9 @@ import {
   initialPriceDraft,
   NO_FILTERS,
   NO_PRICE_RANGE,
+  categoryOptions,
   type BrandOption,
+  type CategoryOption,
   type CatalogFilters,
   type SizeOption,
   type PriceDraft,
@@ -66,6 +68,12 @@ const BRANDS: BrandOption[] = brandOptions([
   { brandName: "Barricade" },
 ]);
 
+const CATEGORIES: CategoryOption[] = categoryOptions([
+  { category: "dresses" },
+  { category: "skirts" },
+  { category: "dresses" },
+]);
+
 /** Collapsed brand list without a search query. */
 const LIST_STATE = {
   expanded: false,
@@ -81,6 +89,8 @@ function panel(
     selected?: string[];
     sizes?: readonly SizeOption[] | null;
     selectedSizes?: string[];
+    categories?: readonly CategoryOption[] | null;
+    selectedCategories?: ProductCategory[];
     activeCount?: number;
     isDrawer?: boolean;
   } = {},
@@ -96,6 +106,11 @@ function panel(
       brandOptions={extra.brands === undefined ? BRANDS : extra.brands}
       selectedBrands={extra.selected ?? []}
       onToggleBrand={() => {}}
+      categoryOptions={
+        extra.categories === undefined ? CATEGORIES : extra.categories
+      }
+      selectedCategories={extra.selectedCategories ?? []}
+      onToggleCategory={() => {}}
       sizeOptions={extra.sizes === undefined ? [] : extra.sizes}
       selectedSizes={extra.selectedSizes ?? []}
       onToggleSize={() => {}}

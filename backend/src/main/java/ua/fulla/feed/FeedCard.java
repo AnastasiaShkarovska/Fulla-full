@@ -16,6 +16,13 @@ record FeedCard(
         int priceUah,
         String photoUrl,
         String productUrl,
+        /** ADR-0019: the category key («dresses», …, «other»); every card has one. */
+        String category,
+        /**
+         * Store cities of the card's brand (data-model.md §2.7), city-directory keys in directory
+         * order; always present, [] for an online-only brand and for imported demo cards.
+         */
+        List<String> brandStoreCities,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Size> sizes,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Color> colors,
         @JsonInclude(JsonInclude.Include.NON_NULL) String material,

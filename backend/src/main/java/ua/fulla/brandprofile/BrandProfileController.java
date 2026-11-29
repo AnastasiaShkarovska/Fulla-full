@@ -3,6 +3,7 @@ package ua.fulla.brandprofile;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,7 +35,9 @@ class BrandProfileController {
             @HttpsUrl(message = "PROFILE_INVALID: feedUrl must be an https:// URL") String feedUrl,
             UUID logoImageId,
             @HttpsUrl(message = "PROFILE_INVALID: logoUrl must be an https:// URL") String logoUrl,
-            Boolean consentGiven) {}
+            Boolean consentGiven,
+            /** Store cities (data-model.md §2.7): keys of the city directory; null keeps the stored ones. */
+            List<String> storeCities) {}
 
     record ProfileResponse(
             String contactName,
@@ -50,9 +53,11 @@ class BrandProfileController {
             String feedUrl,
             String siteDomain,
             Instant siteVerifiedAt,
-            String verificationToken) {
+            String verificationToken,
+            /** Store cities in directory order; [] = online only. */
+            List<String> storeCities) {
 
-        static ProfileResponse of(BrandProfile profile) {
+        static ProfileResponse of(BrandProfile profile, List<String> storeCities) {
             String logoDisplayUrl = profile.logoImageId() != null
                 ? "/api/images/" + profile.logoImageId()
                 : profile.logoUrl();
@@ -71,7 +76,8 @@ class BrandProfileController {
                 // ADR-0017: verified only while the website is on the verified domain.
                 profile.siteVerified() ? profile.siteDomain() : null,
                 profile.siteVerified() ? profile.siteVerifiedAt() : null,
-                profile.verificationToken());
+                profile.verificationToken(),
+                storeCities);
         }
     }
 
@@ -83,16 +89,14 @@ class BrandProfileController {
 
     @GetMapping("/api/brand/profile")
     ProfileResponse get(@AuthenticationPrincipal SessionAccount brand) {
-        return ProfileResponse.of(service.get(brand.accountId()));
+        return ProfileResponse.of(service.get(brand.accountId()), service.storeCities(brand.accountId()));
     }
 
     @PutMapping("/api/brand/profile")
     ProfileResponse save(@AuthenticationPrincipal SessionAccount brand, @Valid @RequestBody ProfileRequest request) {
-        return ProfileResponse.of(
-            service.save(brand.accountId(), request.contactName(), request.name(), request.websiteUrl(),
-                request.feedUrl(),
-                request.logoImageId(),
-                request.logoUrl(),
-                request.consentGiven()));
+        BrandProfile saved = service.save(brand.accountId(), request.contactName(), request.name(),
+            request.websiteUrl(), request.feedUrl(), request.logoImageId(), request.logoUrl(), request.consentGiven(),
+            request.storeCities());
+        return ProfileResponse.of(saved, service.storeCities(brand.accountId()));
     }
 }

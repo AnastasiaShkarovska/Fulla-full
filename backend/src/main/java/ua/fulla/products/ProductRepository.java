@@ -23,7 +23,7 @@ class ProductRepository {
     private static final String SELECT_CARD = """
         SELECT p.id, p.brand_id, p.name, bp.name AS brand_name, p.price_uah, p.photo_image_id, p.photo_url,
                p.product_url, p.status, p.published_at, p.created_at, p.updated_at, p.source_url,
-               array_to_string(p.edited_fields, ',') AS edited_fields, p.missing_since
+               array_to_string(p.edited_fields, ',') AS edited_fields, p.missing_since, p.category
         FROM products p
         JOIN brand_profiles bp ON bp.brand_id = p.brand_id
         """;
@@ -40,12 +40,13 @@ class ProductRepository {
      * T-2: inserts a draft only if the brand name is saved, in the same statement.
      * Empty when the profile has no name (state Incomplete).
      */
-    Optional<UUID> insertDraft(UUID brandId, ProductDraft draft) {
+    Optional<UUID> insertDraft(UUID brandId, ProductDraft draft, ProductCategory category, boolean manual) {
         // The casts give the nullable parameters a type when they are NULL.
         return jdbc.sql("""
-                INSERT INTO products (brand_id, name, price_uah, photo_image_id, photo_url, product_url, status)
+                INSERT INTO products (brand_id, name, price_uah, photo_image_id, photo_url, product_url, status,
+                                      category, category_set_manually)
                 SELECT brand_id, :name, :priceUah, CAST(:photoImageId AS uuid), CAST(:photoUrl AS varchar),
-                       :productUrl, 'draft'
+                       :productUrl, 'draft', :category, :manual
                 FROM brand_profiles
                 WHERE brand_id = :brandId AND name IS NOT NULL
                 RETURNING id
@@ -56,6 +57,8 @@ class ProductRepository {
             .param("photoImageId", draft.photoImageId())
             .param("photoUrl", draft.photoUrl())
             .param("productUrl", draft.productUrl())
+            .param("category", category.key())
+            .param("manual", manual)
             .query(UUID.class)
             .optional();
     }
@@ -101,7 +104,9 @@ class ProductRepository {
      * T-3: edits the brand's own Draft in one statement; a Published card is not changed
      * (INV-10). For a card imported from the brand's site (ADR-0017) every field whose value
      * changes is added to {@code edited_fields}, so a re-import never overwrites it. {@code old}
-     * is the row as it was before this statement. Returns 1 or 0.
+     * is the row as it was before this statement. A category in the request that differs from
+     * the stored one marks it as chosen by hand (ADR-0019); no category keeps the stored one.
+     * Returns 1 or 0.
      */
     int updateDraft(UUID id, UUID brandId, ProductDraft draft) {
         return jdbc.sql("""
@@ -111,6 +116,9 @@ class ProductRepository {
                     photo_image_id = CAST(:photoImageId AS uuid),
                     photo_url = CAST(:photoUrl AS varchar),
                     product_url = :productUrl,
+                    category = COALESCE(CAST(:category AS varchar), old.category),
+                    category_set_manually = old.category_set_manually
+                        OR COALESCE(CAST(:category AS varchar) <> old.category, false),
                     updated_at = now(),
                     edited_fields = CASE WHEN old.external_id IS NULL THEN old.edited_fields ELSE ARRAY(
                         SELECT DISTINCT f FROM unnest(old.edited_fields || array_remove(ARRAY[
@@ -131,6 +139,7 @@ class ProductRepository {
             .param("photoImageId", draft.photoImageId())
             .param("photoUrl", draft.photoUrl())
             .param("productUrl", draft.productUrl())
+            .param("category", draft.category() == null ? null : draft.category().key())
             .update();
     }
 
@@ -174,6 +183,7 @@ class ProductRepository {
     /**
      * Updates the brand's imported card of {@code externalId}. Fields in {@code edited_fields}
      * keep the brand's values; sizes, colours, material and description always follow the site.
+     * The guessed category is applied unless the brand chose one by hand (ADR-0019).
      * Works on Published cards too (the ADR-0017 exception to INV-10). A card that was «Немає на
      * сайті» is listed again: it becomes an ordinary Draft (not published) and counts as changed.
      * Empty when the brand has no such card; otherwise whether any stored value changed.
@@ -191,6 +201,7 @@ class ProductRepository {
                     colors = CAST(:colors AS jsonb),
                     material = CAST(:material AS varchar),
                     description = CAST(:description AS text),
+                    category = CASE WHEN old.category_set_manually THEN old.category ELSE :category END,
                     source_url = :sourceUrl,
                     last_synced_at = now(),
                     -- listed again: an ordinary Draft (never published automatically), back in the list
@@ -200,10 +211,10 @@ class ProductRepository {
                 FROM products old
                 WHERE p.id = old.id AND p.brand_id = :brandId AND p.external_id = :externalId
                 RETURNING (p.name, p.price_uah, p.photo_url, p.product_url, p.sizes, p.colors, p.material,
-                           p.description)
+                           p.description, p.category)
                           IS DISTINCT FROM
                           (old.name, old.price_uah, old.photo_url, old.product_url, old.sizes, old.colors,
-                           old.material, old.description)
+                           old.material, old.description, old.category)
                           OR old.missing_since IS NOT NULL AS changed
                 """)
             .param("brandId", card.brandId())
@@ -217,6 +228,7 @@ class ProductRepository {
             .param("material", card.material())
             .param("description", card.description())
             .param("sourceUrl", card.sourceUrl())
+            .param("category", card.category().key())
             .query(Boolean.class)
             .optional();
     }
@@ -228,10 +240,10 @@ class ProductRepository {
     Optional<UUID> insertBrandImported(BrandImportedCard card) {
         return jdbc.sql("""
                 INSERT INTO products (brand_id, external_id, source_url, last_synced_at, name, price_uah, photo_url,
-                                      product_url, sizes, colors, material, description, status)
+                                      product_url, sizes, colors, material, description, status, category)
                 SELECT brand_id, :externalId, :sourceUrl, now(), :name, :priceUah, :photoUrl,
                        :productUrl, CAST(:sizes AS jsonb), CAST(:colors AS jsonb), CAST(:material AS varchar),
-                       CAST(:description AS text), 'draft'
+                       CAST(:description AS text), 'draft', :category
                 FROM brand_profiles
                 WHERE brand_id = :brandId AND name IS NOT NULL
                 ON CONFLICT (brand_id, external_id) DO NOTHING
@@ -248,6 +260,7 @@ class ProductRepository {
             .param("colors", toJson(card.colors()))
             .param("material", card.material())
             .param("description", card.description())
+            .param("category", card.category().key())
             .query(UUID.class)
             .optional();
     }
@@ -331,11 +344,11 @@ class ProductRepository {
     UUID upsertImported(ImportedCard card) {
         return jdbc.sql("""
                 INSERT INTO products (source_id, source_brand_id, external_id, last_synced_at, name, price_uah,
-                                      photo_url, product_url, sizes, colors, material, description,
+                                      photo_url, product_url, sizes, colors, material, description, category,
                                       status, published_at)
                 VALUES (:sourceId, :sourceBrandId, :externalId, now(), :name, :priceUah,
                         :photoUrl, :productUrl, CAST(:sizes AS jsonb), CAST(:colors AS jsonb),
-                        CAST(:material AS varchar), CAST(:description AS text),
+                        CAST(:material AS varchar), CAST(:description AS text), :category,
                         CAST(:status AS varchar), CASE WHEN CAST(:status AS varchar) = 'published' THEN now() END)
                 ON CONFLICT (source_id, external_id) DO UPDATE SET
                     source_brand_id = EXCLUDED.source_brand_id,
@@ -347,6 +360,7 @@ class ProductRepository {
                     colors = EXCLUDED.colors,
                     material = EXCLUDED.material,
                     description = EXCLUDED.description,
+                    category = EXCLUDED.category,
                     last_synced_at = now(),
                     updated_at = now(),
                     status = EXCLUDED.status,
@@ -365,6 +379,7 @@ class ProductRepository {
             .param("colors", toJson(card.colors()))
             .param("material", card.material())
             .param("description", card.description())
+            .param("category", card.category().key())
             .param("status", card.available() ? "published" : "draft")
             .query(UUID.class)
             .single();
@@ -413,7 +428,8 @@ class ProductRepository {
             Timestamps.instant(rs, "updated_at"),
             rs.getString("source_url"),
             editedFields(rs.getString("edited_fields")),
-            Timestamps.instant(rs, "missing_since"));
+            Timestamps.instant(rs, "missing_since"),
+            ProductCategory.fromColumn(rs.getString("category")));
     }
 
     private static List<String> editedFields(String joined) {

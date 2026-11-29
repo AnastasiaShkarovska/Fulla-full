@@ -76,9 +76,27 @@ describe("feed queue with the catalogue filters", () => {
     { id: "m2", brandName: "Mint ", priceUah: 3400 },
     { id: "b1", brandName: "Barricade", priceUah: 2000 },
   ];
-  const mint = { minPrice: null, maxPrice: null, brands: ["mint"], sizes: [] };
-  const upTo2000 = { minPrice: null, maxPrice: 2000, brands: [], sizes: [] };
-  const none = { minPrice: null, maxPrice: null, brands: [], sizes: [] };
+  const mint = {
+    categories: [],
+    minPrice: null,
+    maxPrice: null,
+    brands: ["mint"],
+    sizes: [],
+  };
+  const upTo2000 = {
+    categories: [],
+    minPrice: null,
+    maxPrice: 2000,
+    brands: [],
+    sizes: [],
+  };
+  const none = {
+    categories: [],
+    minPrice: null,
+    maxPrice: null,
+    brands: [],
+    sizes: [],
+  };
 
   it("shows only the cards that pass the filters, in feed order", () => {
     expect(filteredQueue(cards, mint, emptyProgress).map((c) => c.id)).toEqual([

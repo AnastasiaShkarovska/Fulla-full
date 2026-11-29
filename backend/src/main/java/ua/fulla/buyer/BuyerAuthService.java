@@ -1,6 +1,7 @@
 package ua.fulla.buyer;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -10,6 +11,8 @@ import ua.fulla.common.ApiException;
 import ua.fulla.common.ErrorCode;
 import ua.fulla.common.DisplayName;
 import ua.fulla.common.LoginId;
+import ua.fulla.common.NameMatch;
+import ua.fulla.common.PasswordLengthValidator;
 
 @Service
 class BuyerAuthService {
@@ -57,5 +60,43 @@ class BuyerAuthService {
             throw new ApiException(HttpStatus.CONFLICT, ErrorCode.EMAIL_TAKEN_OR_INVALID,
                 "login is already registered", Map.of("login", ErrorCode.EMAIL_TAKEN_OR_INVALID));
         }
+    }
+
+    /**
+     * US-03, ADR-0018: login by email OR phone (the same parsing as at registration) + password
+     * + name. Checked in this order, the first failure answers {@code 401} with its own code and
+     * field: {@code EMAIL_NOT_FOUND} (fields.login; also for an unknown phone) →
+     * {@code WRONG_PASSWORD} (fields.password) → {@code NAME_MISMATCH} (fields.name). The name
+     * is compared only after login and password are right. The AttemptLimiter counts every try.
+     */
+    BuyerAccount login(String rawName, String rawLogin, String password) {
+        LoginId login = rawLogin == null ? null : LoginId.parse(rawLogin);
+        Optional<BuyerAccount> account = login == null ? Optional.empty()
+            : login.kind() == LoginId.Kind.EMAIL ? repository.findByEmail(login.value())
+            : repository.findByPhone(login.value());
+        if (account.isEmpty()) {
+            throw loginFailed(ErrorCode.EMAIL_NOT_FOUND, "login", "No buyer account with this email or phone");
+        }
+        BuyerAccount buyer = account.get();
+        boolean passwordMatches = password != null && PasswordLengthValidator.fitsBcrypt(password)
+            && passwordEncoder.matches(password, buyer.passwordHash());
+        if (!passwordMatches) {
+            throw loginFailed(ErrorCode.WRONG_PASSWORD, "password", "Wrong password");
+        }
+        if (!NameMatch.same(buyer.displayName(), rawName)) {
+            throw loginFailed(ErrorCode.NAME_MISMATCH, "name", "The name differs from the one saved at registration");
+        }
+        return buyer;
+    }
+
+    /** GET /api/buyer/me: the account of the session; gone (should not happen) → 401. */
+    BuyerAccount me(UUID buyerId) {
+        return repository.findById(buyerId)
+            .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHENTICATED,
+                "The session's buyer account does not exist"));
+    }
+
+    private static ApiException loginFailed(ErrorCode code, String field, String message) {
+        return new ApiException(HttpStatus.UNAUTHORIZED, code, message, Map.of(field, code));
     }
 }

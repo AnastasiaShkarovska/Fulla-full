@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { useBuyerSession } from "./buyerSession";
 
 /**
  * How many products «Вподобане» holds (ADR-0012). The one place of these numbers on the
@@ -16,15 +17,17 @@ export interface FavoritesLimit {
   isAccount: boolean;
 }
 
-/**
- * The limit for the person using the page: a guest keeps 25 in this browser, a registered
- * buyer 100 on the server.
- *
- * TODO(US-03): buyer login is not built yet, so everyone is a guest. Once there is a buyer
- * session (useSession().data?.accountType === "BUYER"), return FAVORITES_LIMIT_ACCOUNT here.
- */
+/** The limit for a guest (25 in this browser) or a logged-in buyer (100 on the server). */
+export function favoritesLimitFor(isAccount: boolean): FavoritesLimit {
+  return {
+    limit: isAccount ? FAVORITES_LIMIT_ACCOUNT : FAVORITES_LIMIT_GUEST,
+    isAccount,
+  };
+}
+
+/** The limit for the person using the page (useBuyerSession: GET /api/buyer/me). */
 export function useFavoritesLimit(): FavoritesLimit {
-  return { limit: FAVORITES_LIMIT_GUEST, isAccount: false };
+  return favoritesLimitFor(useBuyerSession().isLoggedIn);
 }
 
 /** True when the counter shows the warning colour: ≤ FAVORITES_WARNING_LEFT places left. */

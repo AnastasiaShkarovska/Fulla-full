@@ -1,3 +1,5 @@
+import { cityNames } from "../../shared/cities";
+import { storeCitiesTexts } from "../../shared/messages.uk";
 import { useId, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import type { BrandProfileResponse } from "../../api/types";
@@ -42,7 +44,15 @@ function BrandAvatar({ profile }: { profile: BrandProfileResponse }) {
   );
 }
 
-/** Top of /brand: logo, the brand name, the website, the consent status, «Редагувати профіль». */
+/** «Магазини: Київ, Львів» or «Лише онлайн» (data-model.md §2.7). */
+export function storeCitiesText(keys: readonly string[]): string {
+  const names = cityNames(keys);
+  return names === null
+    ? storeCitiesTexts.onlineOnly
+    : storeCitiesTexts.stores(names);
+}
+
+/** Top of /brand: logo, the brand name, the website, the store cities, the consent status. */
 function ProfileHeader({ profile }: { profile: BrandProfileResponse }) {
   const nameId = useId();
   const site = websiteLink(profile.websiteUrl);
@@ -68,6 +78,9 @@ function ProfileHeader({ profile }: { profile: BrandProfileResponse }) {
             {site.text}
           </a>
         )}
+        <p className={styles.stores}>
+          {storeCitiesText(profile.storeCities ?? [])}
+        </p>
         <p className={styles.consentLine} data-consent={consented}>
           <span className={styles.dot} aria-hidden="true" />
           {consented && profile.consentGivenAt !== null

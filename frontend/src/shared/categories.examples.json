@@ -1,0 +1,87 @@
+{
+  "names": [
+    { "name": "Футболка сіра з принтом", "category": "tops" },
+    { "name": "Кроп-топ на бретелях", "category": "tops" },
+    { "name": "Майка рубчик", "category": "tops" },
+    { "name": "Лонгслів базовий", "category": "tops" },
+    { "name": "Чоловіче темно-сіре поло", "category": "tops" },
+    { "name": "Oversize T-shirt", "category": "tops" },
+    { "name": "Сорочка лляна", "category": "shirts" },
+    { "name": "Блуза шовкова", "category": "shirts" },
+    { "name": "Linen shirt", "category": "shirts" },
+    { "name": "Светр в'язаний", "category": "knitwear" },
+    { "name": "Худі oversize", "category": "knitwear" },
+    { "name": "Світшот з вишивкою", "category": "knitwear" },
+    { "name": "Кардиган із вовни", "category": "knitwear" },
+    { "name": "ДЖЕМПЕР ТЕПЛИЙ", "category": "knitwear" },
+    { "name": "Hoodie black", "category": "knitwear" },
+    { "name": "Grey sweatshirt", "category": "knitwear" },
+    { "name": "Сукня міді", "category": "dresses" },
+    { "name": "Лляна сукня", "category": "dresses" },
+    { "name": "Плаття вечірнє", "category": "dresses" },
+    { "name": "Сукня-сорочка", "category": "dresses" },
+    { "name": "Набір суконь", "category": "dresses" },
+    { "name": "Midi dress", "category": "dresses" },
+    { "name": "Спідниця плісе", "category": "skirts" },
+    { "name": "Silk skirt", "category": "skirts" },
+    { "name": "Штани палаццо", "category": "trousers" },
+    { "name": "Джинси прямі", "category": "trousers" },
+    { "name": "Брюки зі стрілками", "category": "trousers" },
+    { "name": "Легінси спортивні", "category": "trousers" },
+    { "name": "Wide jeans", "category": "trousers" },
+    { "name": "Шорти лляні", "category": "shorts" },
+    { "name": "Піджак oversize", "category": "jackets" },
+    { "name": "Жакет твідовий", "category": "jackets" },
+    { "name": "Блейзер подовжений", "category": "jackets" },
+    { "name": "Піджак з костюмної тканини", "category": "jackets" },
+    { "name": "Пальто вовняне", "category": "outerwear" },
+    { "name": "Куртка демісезонна", "category": "outerwear" },
+    { "name": "Джинсова куртка", "category": "outerwear" },
+    { "name": "Пуховик довгий", "category": "outerwear" },
+    { "name": "Тренч бежевий", "category": "outerwear" },
+    { "name": "Парка утеплена", "category": "outerwear" },
+    { "name": "Wool coat", "category": "outerwear" },
+    { "name": "Костюм брючний", "category": "suits" },
+    { "name": "Брючний костюм", "category": "suits" },
+    { "name": "Комплект: топ і спідниця", "category": "suits" },
+    { "name": "Комбінезон джинсовий", "category": "jumpsuits" },
+    { "name": "Піжама шовкова", "category": "home" },
+    { "name": "Піжамний комплект", "category": "home" },
+    { "name": "Комплект білизни", "category": "home" },
+    { "name": "Халат махровий", "category": "home" },
+    { "name": "Шарф кашеміровий", "category": "other" },
+    { "name": "Подарунковий сертифікат", "category": "other" },
+    { "name": "", "category": "other" }
+  ],
+  "sources": [
+    { "sources": ["Сукні"], "name": "Модель Ніна", "category": "dresses" },
+    {
+      "sources": ["Жіночі сорочки"],
+      "name": "Сукня-сорочка",
+      "category": "shirts"
+    },
+    {
+      "sources": [
+        "Apparel & Accessories > Clothing > Outerwear > Coats & Jackets"
+      ],
+      "name": "Модель 12",
+      "category": "outerwear"
+    },
+    {
+      "sources": ["Apparel & Accessories > Clothing > Dresses"],
+      "name": "Футболка-сукня",
+      "category": "dresses"
+    },
+    {
+      "sources": ["Clothing", "Apparel & Accessories > Clothing > Skirts"],
+      "name": "Модель 7",
+      "category": "skirts"
+    },
+    {
+      "sources": ["Жіночий одяг"],
+      "name": "Худі oversize",
+      "category": "knitwear"
+    },
+    { "sources": [], "name": "Модель без назви", "category": "other" }
+  ]
+}

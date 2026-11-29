@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
+import ua.fulla.common.CityDirectory;
 
 /** Public reads of {@code products}: only Published cards (INV-01). */
 @Repository
@@ -34,7 +35,8 @@ class FeedRepository {
     List<FeedCard> listPublished() {
         return jdbc.sql("""
                 SELECT p.id, p.name, COALESCE(bp.name, sb.name) AS brand_name, p.price_uah,
-                       p.photo_image_id, p.photo_url, p.product_url,
+                       p.photo_image_id, p.photo_url, p.product_url, p.category,
+                       COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
                        p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description
                 FROM products p
                 LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
@@ -47,6 +49,12 @@ class FeedRepository {
                 """)
             .query(FeedRepository::mapRow)
             .list();
+    }
+
+    /** {@code "lviv,kyiv"} → directory order; an empty text → []. */
+    static List<String> storeCities(String joined) {
+        return joined == null || joined.isEmpty() ? List.of()
+            : CityDirectory.sorted(List.of(joined.split(",")));
     }
 
     private static FeedCard mapRow(ResultSet rs, int rowNum) throws SQLException {
@@ -62,6 +70,8 @@ class FeedRepository {
             rs.getInt("price_uah"),
             photoUrl,
             rs.getString("product_url"),
+            rs.getString("category"),
+            storeCities(rs.getString("store_cities")),
             sizes == null ? null : JSON.readValue(sizes, SIZES),
             colors == null ? null : JSON.readValue(colors, COLORS),
             rs.getString("material"),

@@ -190,7 +190,9 @@ final class MerchantFeed {
                 sizeList,
                 colors,
                 material(first.get("material"), descriptionHtml),
-                ImportText.plainText(descriptionHtml, ImportText.DESCRIPTION_MAX));
+                ImportText.plainText(descriptionHtml, ImportText.DESCRIPTION_MAX),
+                ImportedItem.categories(ImportText.clean(first.get("product_type")),
+                    ImportText.clean(first.get("google_product_category"))));
         }
     }
 

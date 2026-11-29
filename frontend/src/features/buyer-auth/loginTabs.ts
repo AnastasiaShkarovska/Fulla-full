@@ -1,6 +1,6 @@
 import type { ErrorCode } from "../../api/types";
 import { errorCodeOf, errorMessage } from "../../shared/errors";
-import { loginTexts, messages } from "../../shared/messages.uk";
+import { buyerAuthTexts, loginTexts, messages } from "../../shared/messages.uk";
 
 /**
  * The two tabs of /login. The active one lives in the URL: /login = buyer (default),
@@ -28,7 +28,8 @@ export function forgotPasswordPath(tab: LoginTab): string {
 }
 
 /** The inputs of the two login forms that a server error can point at (ADR-0018). */
-export type LoginErrorField = "brandName" | "name" | "email" | "password";
+export type LoginErrorField =
+  "brandName" | "name" | "email" | "login" | "password";
 
 /** Where a failed login is shown: under one field (and focused), or once for the form. */
 export type LoginError =
@@ -45,7 +46,10 @@ export function loginError(error: unknown, tab: LoginTab): LoginError {
   const code = errorCodeOf(error);
   switch (code) {
     case "EMAIL_NOT_FOUND":
-      return { field: "email", code, message: messages[code] };
+      // The buyer logs in by email or phone («Email або номер телефону»).
+      return tab === "buyer"
+        ? { field: "login", code, message: buyerAuthTexts.loginNotFound }
+        : { field: "email", code, message: messages[code] };
     case "WRONG_PASSWORD":
       return { field: "password", code, message: messages[code] };
     case "BRAND_NAME_MISMATCH":

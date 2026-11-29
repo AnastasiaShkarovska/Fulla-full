@@ -25,7 +25,9 @@ class BrandListRepository {
             boolean singleBrandSource,
             String sourceLogoUrl,
             /** A registered brand: the logo of its own site, found by its site import (ADR-0017). */
-            String siteLogoUrl) {}
+            String siteLogoUrl,
+            /** The registered brand's store cities, joined with commas; empty for source brands. */
+            String storeCities) {}
 
     private final JdbcClient jdbc;
 
@@ -44,7 +46,8 @@ class BrandListRepository {
                        bp.consent_given_at IS NOT NULL AS consented,
                        bp.logo_image_id, bp.logo_url,
                        false AS single_brand_source, NULL AS source_logo_url,
-                       bi.site_logo_url
+                       bi.site_logo_url,
+                       COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = bp.brand_id), '') AS store_cities
                 FROM products p
                 JOIN brand_profiles bp ON bp.brand_id = p.brand_id
                 LEFT JOIN brand_imports bi ON bi.brand_id = bp.brand_id
@@ -54,7 +57,7 @@ class BrandListRepository {
                 UNION ALL
                 SELECT sb.name, count(*), true, false, NULL, NULL,
                        (SELECT count(*) FROM source_brands other WHERE other.source_id = sb.source_id) = 1,
-                       cs.logo_url, NULL
+                       cs.logo_url, NULL, ''
                 FROM products p
                 JOIN source_brands sb ON sb.id = p.source_brand_id
                 JOIN catalog_sources cs ON cs.id = sb.source_id
@@ -75,6 +78,7 @@ class BrandListRepository {
             rs.getString("logo_url"),
             rs.getBoolean("single_brand_source"),
             rs.getString("source_logo_url"),
-            rs.getString("site_logo_url"));
+            rs.getString("site_logo_url"),
+            rs.getString("store_cities"));
     }
 }

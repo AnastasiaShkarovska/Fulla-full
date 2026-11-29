@@ -255,6 +255,9 @@ describe("the «Розмір» group", () => {
         brandOptions={[]}
         selectedBrands={[]}
         onToggleBrand={() => {}}
+        categoryOptions={[]}
+        selectedCategories={[]}
+        onToggleCategory={() => {}}
         sizeOptions={options}
         selectedSizes={["M", "One size"]}
         onToggleSize={() => {}}

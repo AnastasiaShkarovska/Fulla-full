@@ -2,6 +2,7 @@ package ua.fulla.brandprofile;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.fulla.common.ApiException;
+import ua.fulla.common.CityDirectory;
 import ua.fulla.common.BrandNameValidator;
 import ua.fulla.common.DisplayName;
 import ua.fulla.common.ErrorCode;
@@ -101,7 +103,9 @@ public class BrandProfileService {
      */
     @Transactional
     public BrandProfile save(UUID brandId, String rawContactName, String rawName, String websiteUrl, String feedUrl,
-            UUID logoImageId, String logoUrl, Boolean consentGiven) {
+            UUID logoImageId, String logoUrl, Boolean consentGiven, List<String> storeCities) {
+        // Checked first, so a wrong city saves nothing (data-model.md §2.7).
+        List<String> cities = storeCities == null ? null : checkStoreCities(storeCities);
         String contactName = DisplayName.Validator.normalize(rawContactName);
         if (rawContactName != null && contactName == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED,
@@ -135,9 +139,35 @@ public class BrandProfileService {
         }
         // The website and the feed are replaced like the name; null clears them (optional in the
         // profile). A website on another domain clears the site verification (ADR-0017).
-        return writing(() -> repository.updateNameAndConsent(brandId, contactName, name, website, feed,
+        BrandProfile saved = writing(() -> repository.updateNameAndConsent(brandId, contactName, name, website, feed,
                 giveConsent, CONSENT_TEXT))
             .orElseThrow(() -> missingProfile(brandId));
+        // null keeps the stored cities (the consent and feed saves don't send them); [] = online only.
+        if (cities != null) {
+            repository.replaceStoreCities(brandId, cities);
+        }
+        return saved;
+    }
+
+    /** At most this many store cities per brand. */
+    static final int STORE_CITIES_MAX = 30;
+
+    /**
+     * The brand's store cities in directory order (data-model.md §2.7); empty = online only.
+     */
+    public List<String> storeCities(UUID brandId) {
+        return CityDirectory.sorted(repository.storeCities(brandId));
+    }
+
+    /** Keys of the city directory, repeats dropped, ≤ 30; anything else → 400 VALIDATION_FAILED. */
+    static List<String> checkStoreCities(List<String> keys) {
+        List<String> unique = keys.stream().distinct().toList();
+        if (unique.size() > STORE_CITIES_MAX || !unique.stream().allMatch(CityDirectory::isCity)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED,
+                "storeCities must be at most " + STORE_CITIES_MAX + " keys of the city directory",
+                Map.of("storeCities", ErrorCode.VALIDATION_FAILED));
+        }
+        return CityDirectory.sorted(unique);
     }
 
     /**

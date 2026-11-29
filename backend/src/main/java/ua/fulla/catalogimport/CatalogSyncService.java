@@ -77,7 +77,8 @@ class CatalogSyncService {
                     item.sizes(),
                     item.colors(),
                     item.material(),
-                    item.description()));
+                    item.description(),
+                    item.category()));
                 stored++;
             } catch (DataIntegrityViolationException e) {
                 // Still counted as seen, so an existing card of this item is not hidden by mistake.

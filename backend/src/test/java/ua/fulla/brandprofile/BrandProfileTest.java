@@ -64,7 +64,9 @@ class BrandProfileTest {
             .andExpect(jsonPath("$.consentGivenAt").value((Object) null))
             .andExpect(jsonPath("$.consentText").value((Object) null))
             .andExpect(jsonPath("$.state").value("ACTIVE"))
-            .andExpect(jsonPath("$.length()").value(14));
+            // + storeCities (data-model.md §2.7)
+            .andExpect(jsonPath("$.length()").value(15))
+            .andExpect(jsonPath("$.storeCities").isArray());
     }
 
     @Test
@@ -208,7 +210,7 @@ class BrandProfileTest {
             .param("id", brandId).param("email", uniqueEmail()).update();
         profiles.create(brandId, "Olena", "Goldi", null);
 
-        assertThatThrownBy(() -> profiles.save(brandId, null, "Goldi", "http://goldi.ua", null, null, null, false))
+        assertThatThrownBy(() -> profiles.save(brandId, null, "Goldi", "http://goldi.ua", null, null, null, false, null))
             .isInstanceOfSatisfying(ApiException.class, e -> {
                 assertThat(e.status()).isEqualTo(HttpStatus.BAD_REQUEST);
                 assertThat(e.code()).isEqualTo(ErrorCode.PROFILE_INVALID);
@@ -226,7 +228,7 @@ class BrandProfileTest {
             .andExpect(jsonPath("$.name").value("Lileya"))
             .andExpect(jsonPath("$.state").value("ACTIVE"))
             .andExpect(jsonPath("$.consentGiven").value(false))
-            .andExpect(jsonPath("$.length()").value(14));
+            .andExpect(jsonPath("$.length()").value(15));
 
         mvc.perform(get("/api/brand/profile").session(session))
             .andExpect(status().isOk())

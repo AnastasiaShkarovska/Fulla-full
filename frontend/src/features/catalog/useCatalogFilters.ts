@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
+import type { ProductCategory } from "../../api/types";
 import { browserStorage } from "../../shared/storage";
 import {
   applyPriceFilter,
@@ -9,6 +10,8 @@ import {
   NO_PRICE_RANGE,
   parseFilters,
   withBrandToggled,
+  withCategoryToggled,
+  withNearbyToggled,
   withSizeToggled,
   withoutFilter,
   withoutFilters,
@@ -29,6 +32,11 @@ interface Options {
   knownBrands: ReadonlySet<string> | null;
   /** Size keys of the loaded catalogue (unknown ?size= values are ignored); null while loading. */
   knownSizes?: ReadonlySet<string> | null;
+  /**
+   * A city or region is chosen in the header (not «Уся Україна»): only then ?nearby=1 counts.
+   * Default false.
+   */
+  nearbyAvailable?: boolean;
   /** Remember applied filters for «Повернути фільтри» (not on a catalogue brand page). */
   remember: boolean;
   /** After every change made here; `scroll` = the list should start at its top. */
@@ -44,6 +52,7 @@ interface Options {
 export function useCatalogFilters({
   knownBrands,
   knownSizes = null,
+  nearbyAvailable = false,
   remember,
   onChange,
 }: Options) {
@@ -51,9 +60,12 @@ export function useCatalogFilters({
   // «Сторінка бренду» (exactly one brand, nothing else) keeps even an unknown brand, so it
   // shows its own empty page; otherwise unknown brands are dropped once the catalogue is known.
   const rawFilters = parseFilters(searchParams);
-  const filters: CatalogFilters = isSingleBrandView(rawFilters)
+  const parsed: CatalogFilters = isSingleBrandView(rawFilters)
     ? rawFilters
     : parseFilters(searchParams, knownBrands, knownSizes);
+  // «Уся Україна»: the switch is hidden, so ?nearby=1 left in the URL changes nothing.
+  const filters: CatalogFilters =
+    nearbyAvailable || parsed.nearby !== true ? parsed : withoutNearby(parsed);
   const activeCount = countActiveFilters(filters);
   const filterKey = filtersKey(filters);
 
@@ -87,6 +99,19 @@ export function useCatalogFilters({
   /** A brand click applies at once; the panel stays open for more. */
   const toggleBrand = useCallback(
     (key: string) => change(withBrandToggled(searchParams, key), true),
+    [searchParams, change],
+  );
+
+  /** A category pill applies at once, like a brand; the panel stays open for more. */
+  const toggleCategory = useCallback(
+    (key: ProductCategory) =>
+      change(withCategoryToggled(searchParams, key), true),
+    [searchParams, change],
+  );
+
+  /** «Лише бренди з магазином у моєму місті»: applies at once, the panel stays open. */
+  const toggleNearby = useCallback(
+    () => change(withNearbyToggled(searchParams), true),
     [searchParams, change],
   );
 
@@ -136,6 +161,8 @@ export function useCatalogFilters({
     filterKey,
     toRestore,
     toggleBrand,
+    toggleCategory,
+    toggleNearby,
     toggleSize,
     applyPrice,
     resetPrice,
@@ -143,4 +170,11 @@ export function useCatalogFilters({
     resetAll,
     restore,
   };
+}
+
+/** The filters without ?nearby=1 (it does nothing while «Уся Україна» is chosen). */
+function withoutNearby(filters: CatalogFilters): CatalogFilters {
+  const rest = { ...filters };
+  delete rest.nearby;
+  return rest;
 }

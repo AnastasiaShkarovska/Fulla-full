@@ -13,6 +13,7 @@ import {
 } from "./filterState";
 
 const filters: CatalogFilters = {
+  categories: [],
   minPrice: null,
   maxPrice: 2500,
   brands: ["mint", "cher'17"],

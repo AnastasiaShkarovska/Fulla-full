@@ -29,7 +29,9 @@ record ProductCard(
          * Since when a complete import no longer lists the card («Немає на сайті», ADR-0017); null
          * while the site lists it. Such a card is always a Draft and can't be published.
          */
-        Instant missingSince) {
+        Instant missingSince,
+        /** ADR-0019: the clothing category (a key of the fixed list). */
+        ProductCategory category) {
 
     boolean notOnSite() {
         return missingSince != null;

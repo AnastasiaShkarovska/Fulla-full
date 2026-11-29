@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   animate,
   motion,
@@ -10,6 +10,7 @@ import {
 import type { FeedCard } from "../../api/types";
 import { feedTexts as t } from "../../shared/messages.uk";
 import { ProductCard } from "../../shared/ProductCard/ProductCard";
+import { createCardTap } from "./cardTap";
 import styles from "./FeedPage.module.css";
 
 export type SwipeDirection = "left" | "right";
@@ -30,6 +31,8 @@ interface SwipeCardProps {
   /** Passed to ProductCard: the demo stub text and the control on the back side. */
   photoStub?: string;
   backAction?: ReactNode;
+  /** «Магазин у Львові» on the front (ProductCard). */
+  storeBadge?: string | null;
 }
 
 /**
@@ -45,6 +48,7 @@ export function SwipeCard({
   onFlippedChange,
   photoStub,
   backAction,
+  storeBadge,
 }: SwipeCardProps) {
   const reduceMotion = useReducedMotion() ?? false;
   const x = useMotionValue(0);
@@ -60,6 +64,16 @@ export function SwipeCard({
   useEffect(() => {
     onExitedRef.current = onExited;
   });
+
+  // A tap anywhere on the card flips it, like «Перевернути»; a drag swipes instead.
+  const [tap] = useState(() =>
+    createCardTap({
+      hasSelection: () => {
+        const selection = window.getSelection();
+        return selection !== null && !selection.isCollapsed;
+      },
+    }),
+  );
 
   useEffect(() => {
     if (exit === null) return;
@@ -106,7 +120,25 @@ export function SwipeCard({
       style={{ x, rotate }}
       drag={exit === null ? "x" : false}
       dragMomentum={false}
+      onDragStart={() => tap.dragStart()}
       onDragEnd={handleDragEnd}
+      onPointerDown={(event) => tap.pointerDown(event)}
+      onPointerCancel={() => tap.pointerCancel()}
+      onScrollCapture={() => tap.scroll()}
+      onClick={(event) => {
+        tap.click(
+          {
+            clientX: event.clientX,
+            clientY: event.clientY,
+            timeStamp: event.timeStamp,
+            target: event.target instanceof Element ? event.target : null,
+          },
+          {
+            active: exit === null,
+            onFlip: () => onFlippedChange(!flipped),
+          },
+        );
+      }}
     >
       <ProductCard
         card={card}
@@ -114,6 +146,7 @@ export function SwipeCard({
         onFlippedChange={onFlippedChange}
         photoStub={photoStub}
         backAction={backAction}
+        storeBadge={storeBadge}
       />
       <motion.span
         className={`${styles.stamp} ${styles.stampLike}`}

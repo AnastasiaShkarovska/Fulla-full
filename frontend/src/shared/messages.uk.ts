@@ -1,4 +1,24 @@
-import type { ErrorCode } from "../api/types";
+import type { ErrorCode, ProductCategory } from "../api/types";
+
+/**
+ * Names of the fixed clothing categories (ADR-0019), keyed like the backend's ProductCategory.
+ * The catalogue filter, its chips, the cabinet form and the cabinet list all use these.
+ */
+export const categoryLabels: Record<ProductCategory, string> = {
+  tops: "Футболки й топи",
+  shirts: "Сорочки й блузи",
+  knitwear: "Светри, худі й світшоти",
+  dresses: "Сукні",
+  skirts: "Спідниці",
+  trousers: "Штани й джинси",
+  shorts: "Шорти",
+  jackets: "Піджаки й жакети",
+  outerwear: "Верхній одяг (пальта, куртки)",
+  suits: "Костюми й комплекти",
+  jumpsuits: "Комбінезони",
+  home: "Білизна й домашній одяг",
+  other: "Інше",
+};
 
 /**
  * Shown under «Назва бренду» when only the name is wrong. The US-22.1 S2 hint for
@@ -160,7 +180,6 @@ export const favoritesLimitTexts = {
 /** Texts of the buyer header (BuyerHeader.tsx) and the cart placeholder page. */
 export const headerTexts = {
   logoLabel: "FULLA — на головну",
-  tagline: "SWIPING",
   navLabel: "Навігація покупця",
   swipe: "Свайпати",
   favorites: "Вподобане",
@@ -170,7 +189,12 @@ export const headerTexts = {
   cart: "Кошик",
   profile: "Профіль",
   city: "Місто",
-  cityKyiv: "Київ",
+  /** The city picker (shared/CityPicker.tsx). */
+  cityAll: "Уся Україна",
+  cityWholeRegion: (region: string) => `Уся ${region}`,
+  citySearch: "Пошук міста або області",
+  cityEmpty: "Нічого не знайдено",
+  cityListLabel: "Міста й області",
   language: "Мова",
   menuOpen: "Відкрити меню",
   menuClose: "Закрити меню",
@@ -247,8 +271,6 @@ export const feedTexts = {
   addedToCart: "Додано в кошик",
   stampLike: "Подобається",
   stampSkip: "Не сьогодні",
-  brandAll: (brand: string) => `${brand} — усі товари бренду на FULLA`,
-  soon: "Скоро",
   allViewed: "Ви переглянули всі доступні речі",
   /** Filters on /feed (the same as in the catalogue, shared through the URL). */
   filtersEmpty: "За цими фільтрами нових карток немає",
@@ -269,10 +291,14 @@ export const feedTexts = {
     "Свайп вправо — подобається",
     "Вліво — не сьогодні",
     "Кнопки збоку від картки (на телефоні — під нею) роблять те саме",
-    "↻ — деталі товару й кнопка «Одразу в кошик»",
+    "Натисніть на картку або кнопку «Перевернути» — деталі товару й кнопка «Одразу в кошик»",
   ],
   hintKeyboard:
-    "На клавіатурі: ← не сьогодні, → сподобалось, пробіл — перевернути.",
+    "На клавіатурі: ← не сьогодні, → сподобалось, пробіл — перевернути, O — відкрити сайт бренду.",
+  /** «На сайт бренду ↗» under the swipe card (BrandSiteButton): the product's page. */
+  toBrandSite: "На сайт бренду",
+  toBrandSiteLabel: (name: string, brand: string) =>
+    `Відкрити товар ${name} на сайті бренду ${brand} (нова вкладка)`,
   cardRegion: "Картка товару",
   demoPicture: (n: number) => `Картинка ${n}`,
 } as const;
@@ -286,8 +312,21 @@ export const catalogTexts = {
   count: (count: number) => productsCount(count),
   filters: "Фільтри",
   filtersClose: "Закрити фільтри",
-  /** Panel order; «Ціна» and «Бренд» work, the others still expand to «Скоро». */
+  /** Panel order of the filter groups. */
   filterGroups: ["Категорія одягу", "Розмір", "Ціна", "Бренд"],
+  categoryGroup: "Категорія одягу",
+  /** A category pill's accessible name: «Сукні, 5 товарів». */
+  categoryLabel: (label: string, count: number) =>
+    `${label}, ${productsCount(count)}`,
+  categoryCount: (count: number) => `(${count})`,
+  categoryListLabel: "Категорії одягу",
+  categoryEmpty: "Категорій поки немає",
+  categoryChipLabel: (label: string) => `Скинути фільтр: ${label}`,
+  /** The buyer's place (shared/cities.ts): badge, chip and the switch in the filter panel. */
+  storeIn: (place: string) => `Магазин ${place}`,
+  nearbyChipLabel: (label: string) => `Скинути фільтр: ${label}`,
+  nearbySwitch: "Лише бренди з магазином у моєму місті",
+  nearbySwitchPlace: (place: string) => `Лише бренди з магазином ${place}`,
   priceGroup: "Ціна",
   brandGroup: "Бренд",
   sizeGroup: "Розмір",
@@ -420,6 +459,42 @@ export const brandRegisterTexts = {
   login: "Увійти",
 } as const;
 
+/** «Міста, де є ваші магазини або шоуруми» in the brand profile (data-model.md §2.7). */
+export const storeCitiesTexts = {
+  label: "Міста, де є ваші магазини або шоуруми",
+  placeholder: "Почніть вводити місто, наприклад «Львів»",
+  chosen: "Вибрані міста",
+  remove: (city: string) => `Прибрати ${city}`,
+  onlineOnly: "Лише онлайн",
+  hint: "Можна не вибирати жодного, якщо ви продаєте лише онлайн",
+  full: (max: number) => `Вибрано максимум — ${max} міст`,
+  invalid: "Перевірте міста: можна вибрати до 30 зі списку",
+  /** The cabinet home's profile header: «Магазини: Київ, Львів» / «Лише онлайн». */
+  stores: (names: string) => `Магазини: ${names}`,
+} as const;
+
+/** The buyer's avatar and the profile page /account (US-03). */
+export const buyerProfileTexts = {
+  avatarAlt: "Аватар: їжачок",
+  /** The header link: «Мій профіль, Софія» when logged in, «Увійти» otherwise. */
+  myProfile: (name: string) => `Мій профіль, ${name}`,
+  signIn: "Увійти",
+  pageTitle: "Мій профіль — FULLA",
+  hello: (name: string) => `Привіт, ${name}!`,
+  favoritesTitle: "Вподобане",
+  favoritesCount: (count: number, limit: number) => `${count} з ${limit}`,
+  toFavorites: "Перейти у вподобане",
+  logout: "Вийти",
+  loggingOut: "Виходимо…",
+  logoutConfirmTitle: "Ви точно хочете вийти з профілю?",
+  logoutConfirm: "Вийти",
+  logoutCancel: "Залишитися",
+  loading: "Завантаження…",
+  /** After the merge of the guest «Вподобане» (POST /api/me/favorites) some did not fit. */
+  favoritesSkipped: (count: number, limit: number) =>
+    `${count} ${count === 1 ? "товар не вмістився" : count < 5 ? "товари не вмістилися" : "товарів не вмістилися"} у Вподобане: можна зберегти до ${limit}`,
+} as const;
+
 /** Buyer login (the «Вхід» tab of /login, US-03) and registration (/register, US-02). */
 export const buyerAuthTexts = {
   email: "Email",
@@ -431,9 +506,6 @@ export const buyerAuthTexts = {
   showPassword: "Показати пароль",
   login: "Увійти",
   loggingIn: "Входимо…",
-  /** Shown instead of a request while POST /api/buyer/login does not exist (US-03). */
-  loginSoon:
-    "Вхід для покупців скоро запрацює. Поки що ти можеш свайпати й зберігати вподобане без акаунта.",
   registerTitle: "Реєстрація",
   /** The US-02 S1 button is «Зареєструватися»; the current design says «Створити акаунт». */
   createAccount: "Створити акаунт",
@@ -456,6 +528,8 @@ export const buyerAuthTexts = {
   nameRequired: "Введіть імʼя",
   nameInvalid: "Імʼя — до 50 символів",
   loginRequired: "Введіть email або номер телефону",
+  /** 401 EMAIL_NOT_FOUND at buyer login: the login may be an email or a phone. */
+  loginNotFound: "Акаунт з такою поштою або номером телефону не знайдено",
   passwordsMismatch: "Паролі не збігаються",
   tooManyAttempts: "Забагато спроб, спробуйте пізніше",
   network: "Не вдалося з'єднатися, спробуйте ще раз",
@@ -665,6 +739,11 @@ export const editProductTexts = {
   importedNote:
     "Цей товар імпортовано з вашого сайту. Поля, які ви зміните тут, більше не оновлюватимуться з сайту; розміри й наявність оновлюються як і раніше.",
   keepPhoto: "Поточне фото залишиться, якщо не вибрати нове",
+  /** «Категорія» in the card form (ADR-0019). */
+  category: "Категорія",
+  categoryHintNew: "Визначається за назвою; виберіть іншу, якщо не підходить",
+  categoryHint:
+    "Вибрана вами категорія не змінюватиметься під час оновлення з сайту",
   save: "Зберегти зміни",
   saving: "Зберігаємо…",
 } as const;

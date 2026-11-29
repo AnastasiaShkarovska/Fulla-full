@@ -98,6 +98,17 @@ export function CloseIcon(props: IconProps) {
   );
 }
 
+/** ↗ in a box — a link that opens another site (new tab). */
+export function ExternalLinkIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M14 5h5v5" />
+      <path d="M19 5l-8 8" />
+      <path d="M17 13.5V18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4.5" />
+    </Icon>
+  );
+}
+
 /** ↻ — flip the product card. */
 export function RotateIcon(props: IconProps) {
   return (

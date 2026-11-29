@@ -8,10 +8,12 @@
  * Not persisted yet: saving progress and «Вподобане» to localStorage is a separate task
  * (features/feed/session.ts in CLAUDE.md §3).
  */
+import type { CitySelection } from "../../shared/cities";
 import { favoriteAddResult } from "../../shared/productLists";
 import {
   brandOptions,
   filterCatalog,
+  sortByStoreIn,
   type BrandOption,
   type CatalogFilters,
 } from "../catalog/catalog";
@@ -60,7 +62,12 @@ export function currentCard<T extends { id: string }>(
 
 /* ---------- Filters on /feed (the catalogue's, shared through the URL) ---------- */
 
-type FilterableCard = { id: string; priceUah: number; brandName: string };
+type FilterableCard = {
+  id: string;
+  priceUah: number;
+  brandName: string;
+  brandStoreCities?: readonly string[];
+};
 
 /**
  * The swipe queue under the filters: unviewed cards that pass them, in feed order. Progress is
@@ -70,8 +77,12 @@ export function filteredQueue<T extends FilterableCard>(
   items: readonly T[],
   filters: CatalogFilters,
   progress: FeedProgress,
+  selection: CitySelection = { kind: "all" },
 ): T[] {
-  return pendingCards(filterCatalog(items, filters), progress);
+  return pendingCards(
+    sortByStoreIn(filterCatalog(items, filters, selection), selection),
+    progress,
+  );
 }
 
 /**

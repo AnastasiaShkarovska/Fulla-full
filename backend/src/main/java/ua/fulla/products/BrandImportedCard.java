@@ -20,7 +20,9 @@ public record BrandImportedCard(
         List<ProductSize> sizes,
         List<ProductColor> colors,
         String material,
-        String description) {
+        String description,
+        /** ADR-0019: guessed by CategoryClassifier; not applied over a category the brand chose. */
+        ProductCategory category) {
 
     public BrandImportedCard {
         sizes = List.copyOf(sizes);
