@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
-import { Link } from "react-router";
+import { renderToString } from "react-dom/server";
+import { Link, MemoryRouter } from "react-router";
 import { CompactBarView, HeaderToggle, isBarToggleClick } from "./BuyerHeader";
 import { headerTexts as t } from "./messages.uk";
 import { headerReducer, INITIAL_HEADER_STATE } from "./headerState";
@@ -51,9 +52,12 @@ describe("buyer header: thin bar", () => {
       fullHeight: 128,
     });
     expect(scrolled.mode).toBe("compact");
-    // The bar's own markup: small FULLA without «SWIPING» and the arrow.
+    // The bar's own markup: the hedgehog icon (no text) and the arrow.
     const { logo } = bar();
-    expect(logo.props.children).toBe("FULLA");
+    expect(logo.props["aria-label"]).toBe("FULLA — на головну");
+    expect(renderToString(<MemoryRouter>{logo}</MemoryRouter>)).toMatch(
+      /<img[^>]*src="[^"]*fulla-hedgehog-icon\.png"/,
+    );
   });
 
   it("arrow: «Розгорнути меню», aria-expanded=false, controls the panel", () => {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ErrorCode } from "../api/types";
+import { CATEGORY_KEYS } from "./categories";
 import { parseLoginId } from "./loginId";
 import {
   brandNameInvalidMessage,
@@ -127,8 +128,15 @@ export type BrandLoginForm = z.infer<typeof brandLoginSchema>;
 export const buyerLoginSchema = z.object({
   // «Ваше імʼя» (2026-12-02): the rule of the name at registration (1–50, not only spaces).
   name: personName,
-  // An empty field gets only «Введіть email», not the format message as well.
-  email: loginEmail,
+  // «Email або номер телефону» (US-03): the rule of /register (shared/loginId.ts); an empty
+  // field gets only «Введіть email або номер телефону».
+  login: z
+    .string()
+    .min(1, buyerAuthTexts.loginRequired)
+    .refine(
+      (login) => login === "" || parseLoginId(login) !== null,
+      buyerAuthTexts.loginInvalid,
+    ),
   password: z.string().min(1, loginTexts.passwordRequired),
 });
 
@@ -229,6 +237,7 @@ const CARD_NAME_MAX = 100;
 const NAME: ErrorCode = "CARD_INVALID_NAME";
 const PRICE_OR_PHOTO: ErrorCode = "CARD_INVALID_PRICE_OR_PHOTO";
 const URL_CODE: ErrorCode = "CARD_INVALID_URL";
+const CATEGORY_CODE: ErrorCode = "VALIDATION_FAILED";
 
 // ---- URLs: the backend is the reference (final-review №6) ----
 //
@@ -439,6 +448,8 @@ export const cardFormSchema = z.object({
       },
       { message: NAME },
     ),
+  /** ADR-0019: one key of the fixed list (backend: @Pattern on CardRequest.category). */
+  category: z.enum(CATEGORY_KEYS, { message: CATEGORY_CODE }),
   priceUah: z.string().trim().refine(isValidPrice, { message: PRICE_OR_PHOTO }),
   photo: photoSchema,
   productUrl: z.string().trim().refine(isHttpUrl, { message: URL_CODE }),

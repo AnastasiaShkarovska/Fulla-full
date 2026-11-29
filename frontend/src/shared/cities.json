@@ -1,0 +1,792 @@
+{
+  "regions": [
+    {
+      "key": "kyiv-city",
+      "name": "м. Київ",
+      "shortName": "Київ",
+      "in": "у Києві"
+    },
+    {
+      "key": "vinnytska",
+      "name": "Вінницька область",
+      "shortName": "Вінницька обл.",
+      "in": "у Вінницькій обл."
+    },
+    {
+      "key": "volynska",
+      "name": "Волинська область",
+      "shortName": "Волинська обл.",
+      "in": "у Волинській обл."
+    },
+    {
+      "key": "dnipropetrovska",
+      "name": "Дніпропетровська область",
+      "shortName": "Дніпропетровська обл.",
+      "in": "у Дніпропетровській обл."
+    },
+    {
+      "key": "donetska",
+      "name": "Донецька область",
+      "shortName": "Донецька обл.",
+      "in": "у Донецькій обл."
+    },
+    {
+      "key": "zhytomyrska",
+      "name": "Житомирська область",
+      "shortName": "Житомирська обл.",
+      "in": "у Житомирській обл."
+    },
+    {
+      "key": "zakarpatska",
+      "name": "Закарпатська область",
+      "shortName": "Закарпатська обл.",
+      "in": "у Закарпатській обл."
+    },
+    {
+      "key": "zaporizka",
+      "name": "Запорізька область",
+      "shortName": "Запорізька обл.",
+      "in": "у Запорізькій обл."
+    },
+    {
+      "key": "ivano-frankivska",
+      "name": "Івано-Франківська область",
+      "shortName": "Івано-Франківська обл.",
+      "in": "в Івано-Франківській обл."
+    },
+    {
+      "key": "kyivska",
+      "name": "Київська область",
+      "shortName": "Київська обл.",
+      "in": "у Київській обл."
+    },
+    {
+      "key": "kirovohradska",
+      "name": "Кіровоградська область",
+      "shortName": "Кіровоградська обл.",
+      "in": "у Кіровоградській обл."
+    },
+    {
+      "key": "luhanska",
+      "name": "Луганська область",
+      "shortName": "Луганська обл.",
+      "in": "у Луганській обл."
+    },
+    {
+      "key": "lvivska",
+      "name": "Львівська область",
+      "shortName": "Львівська обл.",
+      "in": "у Львівській обл."
+    },
+    {
+      "key": "mykolaivska",
+      "name": "Миколаївська область",
+      "shortName": "Миколаївська обл.",
+      "in": "у Миколаївській обл."
+    },
+    {
+      "key": "odeska",
+      "name": "Одеська область",
+      "shortName": "Одеська обл.",
+      "in": "в Одеській обл."
+    },
+    {
+      "key": "poltavska",
+      "name": "Полтавська область",
+      "shortName": "Полтавська обл.",
+      "in": "у Полтавській обл."
+    },
+    {
+      "key": "rivnenska",
+      "name": "Рівненська область",
+      "shortName": "Рівненська обл.",
+      "in": "у Рівненській обл."
+    },
+    {
+      "key": "sumska",
+      "name": "Сумська область",
+      "shortName": "Сумська обл.",
+      "in": "у Сумській обл."
+    },
+    {
+      "key": "ternopilska",
+      "name": "Тернопільська область",
+      "shortName": "Тернопільська обл.",
+      "in": "у Тернопільській обл."
+    },
+    {
+      "key": "kharkivska",
+      "name": "Харківська область",
+      "shortName": "Харківська обл.",
+      "in": "у Харківській обл."
+    },
+    {
+      "key": "khersonska",
+      "name": "Херсонська область",
+      "shortName": "Херсонська обл.",
+      "in": "у Херсонській обл."
+    },
+    {
+      "key": "khmelnytska",
+      "name": "Хмельницька область",
+      "shortName": "Хмельницька обл.",
+      "in": "у Хмельницькій обл."
+    },
+    {
+      "key": "cherkaska",
+      "name": "Черкаська область",
+      "shortName": "Черкаська обл.",
+      "in": "у Черкаській обл."
+    },
+    {
+      "key": "chernivetska",
+      "name": "Чернівецька область",
+      "shortName": "Чернівецька обл.",
+      "in": "у Чернівецькій обл."
+    },
+    {
+      "key": "chernihivska",
+      "name": "Чернігівська область",
+      "shortName": "Чернігівська обл.",
+      "in": "у Чернігівській обл."
+    }
+  ],
+  "cities": [
+    {
+      "key": "kyiv",
+      "name": "Київ",
+      "regionKey": "kyiv-city",
+      "in": "у Києві"
+    },
+    {
+      "key": "vinnytsia",
+      "name": "Вінниця",
+      "regionKey": "vinnytska",
+      "in": "у Вінниці"
+    },
+    {
+      "key": "zhmerynka",
+      "name": "Жмеринка",
+      "regionKey": "vinnytska",
+      "in": "у Жмеринці"
+    },
+    {
+      "key": "mohyliv-podilskyi",
+      "name": "Могилів-Подільський",
+      "regionKey": "vinnytska",
+      "in": "у Могилеві-Подільському"
+    },
+    {
+      "key": "koziatyn",
+      "name": "Козятин",
+      "regionKey": "vinnytska",
+      "in": "у Козятині"
+    },
+    {
+      "key": "khmilnyk",
+      "name": "Хмільник",
+      "regionKey": "vinnytska",
+      "in": "у Хмільнику"
+    },
+    {
+      "key": "lutsk",
+      "name": "Луцьк",
+      "regionKey": "volynska",
+      "in": "у Луцьку"
+    },
+    {
+      "key": "kovel",
+      "name": "Ковель",
+      "regionKey": "volynska",
+      "in": "у Ковелі"
+    },
+    {
+      "key": "novovolynsk",
+      "name": "Нововолинськ",
+      "regionKey": "volynska",
+      "in": "у Нововолинську"
+    },
+    {
+      "key": "volodymyr",
+      "name": "Володимир",
+      "regionKey": "volynska",
+      "in": "у Володимирі"
+    },
+    {
+      "key": "dnipro",
+      "name": "Дніпро",
+      "regionKey": "dnipropetrovska",
+      "in": "у Дніпрі"
+    },
+    {
+      "key": "kryvyi-rih",
+      "name": "Кривий Ріг",
+      "regionKey": "dnipropetrovska",
+      "in": "у Кривому Розі"
+    },
+    {
+      "key": "kamianske",
+      "name": "Кам'янське",
+      "regionKey": "dnipropetrovska",
+      "in": "у Кам'янському"
+    },
+    {
+      "key": "nikopol",
+      "name": "Нікополь",
+      "regionKey": "dnipropetrovska",
+      "in": "у Нікополі"
+    },
+    {
+      "key": "pavlohrad",
+      "name": "Павлоград",
+      "regionKey": "dnipropetrovska",
+      "in": "у Павлограді"
+    },
+    {
+      "key": "kramatorsk",
+      "name": "Краматорськ",
+      "regionKey": "donetska",
+      "in": "у Краматорську"
+    },
+    {
+      "key": "sloviansk",
+      "name": "Слов'янськ",
+      "regionKey": "donetska",
+      "in": "у Слов'янську"
+    },
+    {
+      "key": "pokrovsk",
+      "name": "Покровськ",
+      "regionKey": "donetska",
+      "in": "у Покровську"
+    },
+    {
+      "key": "druzhkivka",
+      "name": "Дружківка",
+      "regionKey": "donetska",
+      "in": "у Дружківці"
+    },
+    {
+      "key": "kostiantynivka",
+      "name": "Костянтинівка",
+      "regionKey": "donetska",
+      "in": "у Костянтинівці"
+    },
+    {
+      "key": "zhytomyr",
+      "name": "Житомир",
+      "regionKey": "zhytomyrska",
+      "in": "у Житомирі"
+    },
+    {
+      "key": "berdychiv",
+      "name": "Бердичів",
+      "regionKey": "zhytomyrska",
+      "in": "у Бердичеві"
+    },
+    {
+      "key": "korosten",
+      "name": "Коростень",
+      "regionKey": "zhytomyrska",
+      "in": "у Коростені"
+    },
+    {
+      "key": "zviahel",
+      "name": "Звягель",
+      "regionKey": "zhytomyrska",
+      "in": "у Звягелі"
+    },
+    {
+      "key": "uzhhorod",
+      "name": "Ужгород",
+      "regionKey": "zakarpatska",
+      "in": "в Ужгороді"
+    },
+    {
+      "key": "mukachevo",
+      "name": "Мукачево",
+      "regionKey": "zakarpatska",
+      "in": "у Мукачеві"
+    },
+    {
+      "key": "khust",
+      "name": "Хуст",
+      "regionKey": "zakarpatska",
+      "in": "у Хусті"
+    },
+    {
+      "key": "berehove",
+      "name": "Берегове",
+      "regionKey": "zakarpatska",
+      "in": "у Береговому"
+    },
+    {
+      "key": "zaporizhzhia",
+      "name": "Запоріжжя",
+      "regionKey": "zaporizka",
+      "in": "у Запоріжжі"
+    },
+    {
+      "key": "melitopol",
+      "name": "Мелітополь",
+      "regionKey": "zaporizka",
+      "in": "у Мелітополі"
+    },
+    {
+      "key": "berdiansk",
+      "name": "Бердянськ",
+      "regionKey": "zaporizka",
+      "in": "у Бердянську"
+    },
+    {
+      "key": "enerhodar",
+      "name": "Енергодар",
+      "regionKey": "zaporizka",
+      "in": "в Енергодарі"
+    },
+    {
+      "key": "ivano-frankivsk",
+      "name": "Івано-Франківськ",
+      "regionKey": "ivano-frankivska",
+      "in": "в Івано-Франківську"
+    },
+    {
+      "key": "kalush",
+      "name": "Калуш",
+      "regionKey": "ivano-frankivska",
+      "in": "у Калуші"
+    },
+    {
+      "key": "kolomyia",
+      "name": "Коломия",
+      "regionKey": "ivano-frankivska",
+      "in": "у Коломиї"
+    },
+    {
+      "key": "nadvirna",
+      "name": "Надвірна",
+      "regionKey": "ivano-frankivska",
+      "in": "у Надвірній"
+    },
+    {
+      "key": "yaremche",
+      "name": "Яремче",
+      "regionKey": "ivano-frankivska",
+      "in": "у Яремчі"
+    },
+    {
+      "key": "bila-tserkva",
+      "name": "Біла Церква",
+      "regionKey": "kyivska",
+      "in": "у Білій Церкві"
+    },
+    {
+      "key": "brovary",
+      "name": "Бровари",
+      "regionKey": "kyivska",
+      "in": "у Броварах"
+    },
+    {
+      "key": "irpin",
+      "name": "Ірпінь",
+      "regionKey": "kyivska",
+      "in": "в Ірпені"
+    },
+    {
+      "key": "bucha",
+      "name": "Буча",
+      "regionKey": "kyivska",
+      "in": "у Бучі"
+    },
+    {
+      "key": "boryspil",
+      "name": "Бориспіль",
+      "regionKey": "kyivska",
+      "in": "у Борисполі"
+    },
+    {
+      "key": "kropyvnytskyi",
+      "name": "Кропивницький",
+      "regionKey": "kirovohradska",
+      "in": "у Кропивницькому"
+    },
+    {
+      "key": "oleksandriia",
+      "name": "Олександрія",
+      "regionKey": "kirovohradska",
+      "in": "в Олександрії"
+    },
+    {
+      "key": "svitlovodsk",
+      "name": "Світловодськ",
+      "regionKey": "kirovohradska",
+      "in": "у Світловодську"
+    },
+    {
+      "key": "znamianka",
+      "name": "Знам'янка",
+      "regionKey": "kirovohradska",
+      "in": "у Знам'янці"
+    },
+    {
+      "key": "sievierodonetsk",
+      "name": "Сєвєродонецьк",
+      "regionKey": "luhanska",
+      "in": "у Сєвєродонецьку"
+    },
+    {
+      "key": "lysychansk",
+      "name": "Лисичанськ",
+      "regionKey": "luhanska",
+      "in": "у Лисичанську"
+    },
+    {
+      "key": "luhansk",
+      "name": "Луганськ",
+      "regionKey": "luhanska",
+      "in": "у Луганську"
+    },
+    {
+      "key": "lviv",
+      "name": "Львів",
+      "regionKey": "lvivska",
+      "in": "у Львові"
+    },
+    {
+      "key": "drohobych",
+      "name": "Дрогобич",
+      "regionKey": "lvivska",
+      "in": "у Дрогобичі"
+    },
+    {
+      "key": "stryi",
+      "name": "Стрий",
+      "regionKey": "lvivska",
+      "in": "у Стрию"
+    },
+    {
+      "key": "sheptytskyi",
+      "name": "Шептицький (Червоноград)",
+      "regionKey": "lvivska",
+      "in": "у Шептицькому"
+    },
+    {
+      "key": "truskavets",
+      "name": "Трускавець",
+      "regionKey": "lvivska",
+      "in": "у Трускавці"
+    },
+    {
+      "key": "mykolaiv",
+      "name": "Миколаїв",
+      "regionKey": "mykolaivska",
+      "in": "у Миколаєві"
+    },
+    {
+      "key": "pervomaisk",
+      "name": "Первомайськ",
+      "regionKey": "mykolaivska",
+      "in": "у Первомайську"
+    },
+    {
+      "key": "voznesensk",
+      "name": "Вознесенськ",
+      "regionKey": "mykolaivska",
+      "in": "у Вознесенську"
+    },
+    {
+      "key": "yuzhnoukrainsk",
+      "name": "Южноукраїнськ",
+      "regionKey": "mykolaivska",
+      "in": "у Южноукраїнську"
+    },
+    {
+      "key": "odesa",
+      "name": "Одеса",
+      "regionKey": "odeska",
+      "in": "в Одесі"
+    },
+    {
+      "key": "izmail",
+      "name": "Ізмаїл",
+      "regionKey": "odeska",
+      "in": "в Ізмаїлі"
+    },
+    {
+      "key": "chornomorsk",
+      "name": "Чорноморськ",
+      "regionKey": "odeska",
+      "in": "у Чорноморську"
+    },
+    {
+      "key": "bilhorod-dnistrovskyi",
+      "name": "Білгород-Дністровський",
+      "regionKey": "odeska",
+      "in": "у Білгороді-Дністровському"
+    },
+    {
+      "key": "podilsk",
+      "name": "Подільськ",
+      "regionKey": "odeska",
+      "in": "у Подільську"
+    },
+    {
+      "key": "poltava",
+      "name": "Полтава",
+      "regionKey": "poltavska",
+      "in": "у Полтаві"
+    },
+    {
+      "key": "kremenchuk",
+      "name": "Кременчук",
+      "regionKey": "poltavska",
+      "in": "у Кременчуці"
+    },
+    {
+      "key": "horishni-plavni",
+      "name": "Горішні Плавні",
+      "regionKey": "poltavska",
+      "in": "у Горішніх Плавнях"
+    },
+    {
+      "key": "lubny",
+      "name": "Лубни",
+      "regionKey": "poltavska",
+      "in": "у Лубнах"
+    },
+    {
+      "key": "myrhorod",
+      "name": "Миргород",
+      "regionKey": "poltavska",
+      "in": "у Миргороді"
+    },
+    {
+      "key": "rivne",
+      "name": "Рівне",
+      "regionKey": "rivnenska",
+      "in": "у Рівному"
+    },
+    {
+      "key": "varash",
+      "name": "Вараш",
+      "regionKey": "rivnenska",
+      "in": "у Вараші"
+    },
+    {
+      "key": "dubno",
+      "name": "Дубно",
+      "regionKey": "rivnenska",
+      "in": "у Дубні"
+    },
+    {
+      "key": "kostopil",
+      "name": "Костопіль",
+      "regionKey": "rivnenska",
+      "in": "у Костополі"
+    },
+    {
+      "key": "sumy",
+      "name": "Суми",
+      "regionKey": "sumska",
+      "in": "у Сумах"
+    },
+    {
+      "key": "konotop",
+      "name": "Конотоп",
+      "regionKey": "sumska",
+      "in": "у Конотопі"
+    },
+    {
+      "key": "shostka",
+      "name": "Шостка",
+      "regionKey": "sumska",
+      "in": "у Шостці"
+    },
+    {
+      "key": "okhtyrka",
+      "name": "Охтирка",
+      "regionKey": "sumska",
+      "in": "в Охтирці"
+    },
+    {
+      "key": "romny",
+      "name": "Ромни",
+      "regionKey": "sumska",
+      "in": "у Ромнах"
+    },
+    {
+      "key": "ternopil",
+      "name": "Тернопіль",
+      "regionKey": "ternopilska",
+      "in": "у Тернополі"
+    },
+    {
+      "key": "chortkiv",
+      "name": "Чортків",
+      "regionKey": "ternopilska",
+      "in": "у Чорткові"
+    },
+    {
+      "key": "kremenets",
+      "name": "Кременець",
+      "regionKey": "ternopilska",
+      "in": "у Кременці"
+    },
+    {
+      "key": "berezhany",
+      "name": "Бережани",
+      "regionKey": "ternopilska",
+      "in": "у Бережанах"
+    },
+    {
+      "key": "kharkiv",
+      "name": "Харків",
+      "regionKey": "kharkivska",
+      "in": "у Харкові"
+    },
+    {
+      "key": "lozova",
+      "name": "Лозова",
+      "regionKey": "kharkivska",
+      "in": "у Лозовій"
+    },
+    {
+      "key": "izium",
+      "name": "Ізюм",
+      "regionKey": "kharkivska",
+      "in": "в Ізюмі"
+    },
+    {
+      "key": "chuhuiv",
+      "name": "Чугуїв",
+      "regionKey": "kharkivska",
+      "in": "у Чугуєві"
+    },
+    {
+      "key": "kupiansk",
+      "name": "Куп'янськ",
+      "regionKey": "kharkivska",
+      "in": "у Куп'янську"
+    },
+    {
+      "key": "kherson",
+      "name": "Херсон",
+      "regionKey": "khersonska",
+      "in": "у Херсоні"
+    },
+    {
+      "key": "nova-kakhovka",
+      "name": "Нова Каховка",
+      "regionKey": "khersonska",
+      "in": "у Новій Каховці"
+    },
+    {
+      "key": "henichesk",
+      "name": "Генічеськ",
+      "regionKey": "khersonska",
+      "in": "у Генічеську"
+    },
+    {
+      "key": "skadovsk",
+      "name": "Скадовськ",
+      "regionKey": "khersonska",
+      "in": "у Скадовську"
+    },
+    {
+      "key": "khmelnytskyi",
+      "name": "Хмельницький",
+      "regionKey": "khmelnytska",
+      "in": "у Хмельницькому"
+    },
+    {
+      "key": "kamianets-podilskyi",
+      "name": "Кам'янець-Подільський",
+      "regionKey": "khmelnytska",
+      "in": "у Кам'янці-Подільському"
+    },
+    {
+      "key": "shepetivka",
+      "name": "Шепетівка",
+      "regionKey": "khmelnytska",
+      "in": "у Шепетівці"
+    },
+    {
+      "key": "netishyn",
+      "name": "Нетішин",
+      "regionKey": "khmelnytska",
+      "in": "у Нетішині"
+    },
+    {
+      "key": "starokostiantyniv",
+      "name": "Старокостянтинів",
+      "regionKey": "khmelnytska",
+      "in": "у Старокостянтинові"
+    },
+    {
+      "key": "cherkasy",
+      "name": "Черкаси",
+      "regionKey": "cherkaska",
+      "in": "у Черкасах"
+    },
+    {
+      "key": "uman",
+      "name": "Умань",
+      "regionKey": "cherkaska",
+      "in": "в Умані"
+    },
+    {
+      "key": "smila",
+      "name": "Сміла",
+      "regionKey": "cherkaska",
+      "in": "у Смілі"
+    },
+    {
+      "key": "zolotonosha",
+      "name": "Золотоноша",
+      "regionKey": "cherkaska",
+      "in": "у Золотоноші"
+    },
+    {
+      "key": "chernivtsi",
+      "name": "Чернівці",
+      "regionKey": "chernivetska",
+      "in": "у Чернівцях"
+    },
+    {
+      "key": "novodnistrovsk",
+      "name": "Новодністровськ",
+      "regionKey": "chernivetska",
+      "in": "у Новодністровську"
+    },
+    {
+      "key": "khotyn",
+      "name": "Хотин",
+      "regionKey": "chernivetska",
+      "in": "у Хотині"
+    },
+    {
+      "key": "chernihiv",
+      "name": "Чернігів",
+      "regionKey": "chernihivska",
+      "in": "у Чернігові"
+    },
+    {
+      "key": "nizhyn",
+      "name": "Ніжин",
+      "regionKey": "chernihivska",
+      "in": "у Ніжині"
+    },
+    {
+      "key": "pryluky",
+      "name": "Прилуки",
+      "regionKey": "chernihivska",
+      "in": "у Прилуках"
+    },
+    {
+      "key": "bakhmach",
+      "name": "Бахмач",
+      "regionKey": "chernihivska",
+      "in": "у Бахмачі"
+    }
+  ]
+}

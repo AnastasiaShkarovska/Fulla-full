@@ -228,7 +228,8 @@ class JsonLdSitemapImporter implements CatalogImporter {
             sizes,
             colors,
             ImportText.limit(material, ImportText.MATERIAL_MAX),
-            ImportText.plainText(text(product.get("description")), ImportText.DESCRIPTION_MAX)));
+            ImportText.plainText(text(product.get("description")), ImportText.DESCRIPTION_MAX),
+            ImportedItem.categories(ImportText.clean(text(product.get("category"))))));
     }
 
     // ---------- HTML ----------

@@ -1,21 +1,43 @@
 /* Swipe feed (US-08.1, US-09, US-10). Colours: the olive palette tokens from tokens.css.
-   Phone and tablet: the card, «Не сьогодні» / «Сподобалось» under it, then the brand line.
+   Phone and tablet: the card, «Не сьогодні» / «Сподобалось» under it, then «На сайт бренду».
    Laptop (--bp-desktop): «Не сьогодні» left of the card, «Сподобалось» right of it, both
-   centred on the card's height; the card is as tall as the window allows, so no page scroll.
-   --feed-chrome = everything above and below the card (header, «?», gaps, buttons, link). */
+   centred on the card's height; «Фільтри» and «?» above «Сподобалось».
+   The card is as large as the window allows, so the page fits one screen without scrolling:
+   its height = 100dvh − --feed-chrome (everything above and below it), clamped by the
+   --swipe-card-* tokens. --feed-chrome is the sum of the named parts below; a breakpoint
+   changes only the parts that differ. */
 .page {
-  --feed-chrome: 330px;
-  --feed-action-size: 56px;
-  /* The card sits this much lower, so the «?» row above it is never covered. */
-  --feed-card-offset: 20px;
-  /* Column for a side button with its caption. */
-  --feed-side-width: 104px;
+  /* The full buyer header (BuyerHeader .spacer) and its margin-bottom. */
+  --feed-header: 136px;
+  --feed-header-gap: var(--space-3);
+  /* «Фільтри» / «?» row above the card and the gap under it (0 on a laptop: beside the card). */
+  --feed-top: calc(40px + var(--space-1));
+  /* «Не сьогодні» / «Сподобалось» under the card: circle + caption + paddings (0 on a laptop). */
+  --feed-action-size: var(--swipe-action-size-compact);
+  --feed-actions: calc(
+    var(--feed-action-size) + 1.2 * var(--font-size-sm) + 3 *
+      var(--space-half) + var(--space-1)
+  );
+  /* «На сайт бренду» under the card with the gap above it, and the room left under the page. */
+  --feed-brand: calc(var(--control-height) + var(--space-1));
+  --feed-bottom: var(--space-1);
+  /* Chips of the active filters (data-has-filter-row). */
+  --feed-filter-row: 0px;
+  --feed-chrome: calc(
+    var(--feed-header) + var(--feed-header-gap) + var(--feed-top) +
+      var(--feed-filter-row) + var(--feed-actions) + var(--feed-brand) +
+      var(--feed-bottom)
+  );
+  /* Column for a side button with its caption (laptop). */
+  --feed-side-width: var(--swipe-side-width);
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+  /* Only --feed-bottom stays under the page: the layout's bottom padding is taken back. */
+  margin-bottom: calc(var(--feed-bottom) - var(--space-4));
   color: var(--color-black);
 }
 
@@ -57,7 +79,7 @@
 
 /* The row takes room above the card: the card gets that much less height. */
 .page[data-has-filter-row="true"] {
-  --feed-chrome: calc(330px + var(--icon-button-size) + var(--space-1));
+  --feed-filter-row: calc(var(--icon-button-size) + var(--space-1));
 }
 
 /* «?»: a small tooltip on hover and keyboard focus, the instruction on click. */
@@ -125,14 +147,17 @@
   align-items: center;
   gap: var(--space-1) var(--space-2);
   width: 100%;
-  margin-top: var(--feed-card-offset);
 }
 
 .deck {
   grid-area: deck;
   display: grid;
   width: 100%;
-  height: max(380px, calc(100svh - var(--feed-chrome)));
+  height: clamp(
+    var(--swipe-card-min-height),
+    calc(100dvh - var(--feed-chrome)),
+    var(--swipe-card-max-height)
+  );
 }
 
 /* Both cards share one grid cell: the next one waits under the top one. */
@@ -166,7 +191,8 @@
   z-index: 1;
   /* Vertical scrolling of the page keeps working on touch screens. */
   touch-action: pan-y;
-  cursor: grab;
+  /* A click flips the card (cardTap.ts), a drag swipes it. */
+  cursor: pointer;
   user-select: none;
 }
 
@@ -203,35 +229,24 @@
   transform: rotate(12deg);
 }
 
-/* ---------- Brand link (placeholder) ---------- */
-.brandLink {
+/* ---------- Under the card: «На сайт бренду ↗» exactly as wide as the card ---------- */
+/* The «brand» grid cell has the card's width (phone: both columns = the deck; from
+   --bp-desktop: the middle column, up to --swipe-card-max-width). The row keeps its height without a
+   product URL, so nothing under or beside the card moves. */
+.brandLine {
   grid-area: brand;
+  justify-self: stretch;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+}
+
+.brandLine > .brandSiteButton {
+  flex: 1 1 auto;
   justify-content: center;
-  gap: var(--space-1);
-  max-width: 100%;
-  margin: 0;
-  color: var(--color-olive-dark);
-  font-size: var(--font-size-sm);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.brandLink > span:first-child {
-  text-decoration: underline dotted;
-  text-underline-offset: var(--underline-offset);
-  cursor: not-allowed;
-}
-
-.soonBadge {
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-gray-border);
-  color: var(--color-black);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
+  min-width: 0;
+  min-height: var(--control-height);
 }
 
 /* ---------- «Сподобалось» / «Не сьогодні» ---------- */
@@ -478,24 +493,48 @@
   font-size: var(--font-size-sm);
 }
 
-/* --bp-tablet: a wider card (+18 % against the old 80 %); buttons stay under it,
-   because a card this wide leaves no room beside it on a tablet. */
-@media (min-width: 768px) {
+/* Short phone screens (e.g. 375×667): the captions of «Не сьогодні» / «Сподобалось» are hidden
+   (each button keeps its aria-label), so the card keeps that height too. */
+@media (max-width: 767px) and (max-height: 700px) {
   .page {
-    --feed-chrome: 346px;
+    --feed-actions: calc(
+      var(--feed-action-size) + 2 * var(--space-half) + var(--space-1)
+    );
   }
 
-  .stage {
-    width: min(100%, 680px);
+  .actionText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 
-/* --bp-desktop: «Не сьогодні» | card | «Сподобалось». The card is ~18 % wider than the old
-   half of the window; card + both side columns stay inside the page container. */
+/* --bp-tablet: a wider card; the buttons stay under it (no room beside it on a tablet). */
+@media (min-width: 768px) {
+  .page {
+    --feed-header: 112px;
+    --feed-header-gap: var(--space-4);
+    --feed-action-size: var(--swipe-action-size);
+  }
+
+  .stage {
+    width: min(100%, 720px);
+  }
+}
+
+/* --bp-desktop: «Не сьогодні» | card | «Сподобалось». The card takes the page width minus the
+   two side columns (up to --swipe-card-max-width); its info column is --swipe-card-info-width.
+   The page moves up into the header's margin (only --space-2 stays), so the card gets it. */
 @media (min-width: 1024px) {
   .page {
-    --feed-chrome: 286px;
-    --feed-card-width: min(59vw, 880px);
+    --feed-header: 142px;
+    --feed-header-gap: var(--space-2);
+    --feed-top: 0px;
+    --feed-actions: 0px;
+    margin-top: calc(var(--space-2) - var(--space-4));
   }
 
   .topBar {
@@ -508,20 +547,19 @@
 
   .stage {
     grid-template-columns:
-      var(--feed-side-width) minmax(0, var(--feed-card-width))
+      var(--feed-side-width) minmax(0, var(--swipe-card-max-width))
       var(--feed-side-width);
     grid-template-areas:
       "skip deck like"
       ". brand .";
+    justify-content: center;
     column-gap: var(--space-3);
-    width: auto;
-    max-width: 100%;
+    width: 100%;
   }
 
   .deck {
-    width: var(--feed-card-width);
-    max-width: 100%;
-    height: max(440px, calc(100dvh - var(--feed-chrome)));
+    --card-info-width: var(--swipe-card-info-width);
+    width: 100%;
   }
 }
 
@@ -532,6 +570,55 @@
 
   .underCard {
     transform: none;
+    transition: none;
+  }
+}
+
+/* «На сайт бренду ↗» under the swipe card: a secondary, outlined link (≥ 44 px);
+   hover and keyboard focus — green frame and text. It never starts a drag (touch-action). */
+.brandSiteButton,
+.brandSiteButton:visited {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-half);
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-black);
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition:
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.brandSiteButton:hover {
+  border-color: var(--color-green);
+  color: var(--color-green);
+}
+
+.brandSiteButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-green);
+  outline-offset: var(--focus-ring-width);
+  border-color: var(--color-green);
+  color: var(--color-green);
+}
+
+.brandSiteIcon {
+  flex: 0 0 auto;
+  font-size: var(--icon-size-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brandSiteButton {
     transition: none;
   }
 }

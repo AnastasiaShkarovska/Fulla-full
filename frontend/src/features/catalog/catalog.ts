@@ -3,13 +3,22 @@
  * panel state.
  */
 
+import type { ProductCategory } from "../../api/types";
 import {
   BRAND_PARAM,
+  CATEGORY_PARAM,
   MAX_PRICE_PARAM,
   MIN_PRICE_PARAM,
+  NEARBY_PARAM,
   SIZE_PARAM,
 } from "../../shared/filterLinks";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import {
+  selectionCityKeys,
+  selectionIn,
+  type CitySelection,
+} from "../../shared/cities";
+import { CATEGORY_KEYS, categoryOf, isCategory } from "../../shared/categories";
+import { catalogTexts as t, categoryLabels } from "../../shared/messages.uk";
 import { compareSizes, sizeKey } from "../../shared/sizes";
 import { formatPrice } from "../../shared/price";
 
@@ -36,7 +45,66 @@ export const PRICE_STEP = 100;
 export const PRICE_PAGE_STEP = 1_000;
 
 /** Search parameters of / and /feed that hold the applied filters (shared/filterLinks). */
-export { BRAND_PARAM, MAX_PRICE_PARAM, MIN_PRICE_PARAM, SIZE_PARAM };
+export {
+  BRAND_PARAM,
+  CATEGORY_PARAM,
+  MAX_PRICE_PARAM,
+  MIN_PRICE_PARAM,
+  NEARBY_PARAM,
+  SIZE_PARAM,
+};
+
+/* ---------- The buyer's city: shops nearby first, «Лише бренди з магазином…» ---------- */
+
+/**
+ * The brand of the card has a shop in the chosen place: the chosen city is among its store
+ * cities, or (a region chosen) any city of that region is. Always false for «Уся Україна».
+ */
+export function hasStoreIn(
+  card: { brandStoreCities?: readonly string[] },
+  selection: CitySelection,
+): boolean {
+  const wanted = selectionCityKeys(selection);
+  if (wanted.length === 0) return false;
+  const cities = card.brandStoreCities ?? [];
+  return wanted.some((key) => cities.includes(key));
+}
+
+/**
+ * Cards of brands with a shop in the chosen place first; inside both groups the order stays as
+ * it was (stable). «Уся Україна» → the same array, nothing moves.
+ */
+export function sortByStoreIn<
+  T extends { brandStoreCities?: readonly string[] },
+>(items: readonly T[], selection: CitySelection): readonly T[] {
+  if (selection.kind === "all") return items;
+  const near: T[] = [];
+  const rest: T[] = [];
+  for (const item of items) {
+    if (hasStoreIn(item, selection)) near.push(item);
+    else rest.push(item);
+  }
+  return near.length === 0 || rest.length === 0 ? items : [...near, ...rest];
+}
+
+/** «Магазин у Львові» on a tile / card of such a brand; null otherwise. */
+export function storeBadge(
+  card: { brandStoreCities?: readonly string[] },
+  selection: CitySelection,
+): string | null {
+  const place = selectionIn(selection);
+  return place !== null && hasStoreIn(card, selection)
+    ? t.storeIn(place)
+    : null;
+}
+
+/** A click on «Лише бренди з магазином у моєму місті». */
+export function withNearbyToggled(params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(params);
+  if (next.get(NEARBY_PARAM) === "1") next.delete(NEARBY_PARAM);
+  else next.set(NEARBY_PARAM, "1");
+  return next;
+}
 
 /** Applied range: null on a side means no limit there (PRICE_MIN / PRICE_MAX). */
 export interface PriceRange {
@@ -436,7 +504,40 @@ export function withSelectedSizes(
   return [...options, ...missing].sort((a, b) => compareSizes(a.key, b.key));
 }
 
-/* ---------- All filters together ---------- */
+/* ---------- Category filter (client side: the category of every card, ADR-0019) ---------- */
+
+export interface CategoryOption {
+  /** The key of the fixed list: the value in ?category=. */
+  key: ProductCategory;
+  /** «Сукні» (messages.uk.ts categoryLabels). */
+  label: string;
+  /** Cards of this category. */
+  count: number;
+}
+
+/**
+ * The categories the «Категорія одягу» group shows: only those with at least one card, in the
+ * order of the fixed list (not by count), with how many cards each has. `selected` keys that
+ * have no card are kept with count 0, so a chosen category can always be unpressed.
+ */
+export function categoryOptions(
+  items: readonly { category?: ProductCategory }[],
+  selected: readonly ProductCategory[] = [],
+): CategoryOption[] {
+  const counts = new Map<ProductCategory, number>();
+  for (const item of items) {
+    const key = categoryOf(item);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const chosen = new Set(selected);
+  return CATEGORY_KEYS.filter(
+    (key) => (counts.get(key) ?? 0) > 0 || chosen.has(key),
+  ).map((key) => ({
+    key,
+    label: categoryLabels[key],
+    count: counts.get(key) ?? 0,
+  }));
+}
 
 /* ---------- Size filter (client side: sizes of the imported cards, api.md §2.2) ---------- */
 
@@ -484,6 +585,13 @@ export function sizeOptions(
 
 /** Every filter of the catalogue; null price sides mean no limit, no brands/sizes means all. */
 export interface CatalogFilters {
+  /** Category keys, in URL order, without repeats; unknown keys are dropped (ADR-0019). */
+  categories: readonly ProductCategory[];
+  /**
+   * ?nearby=1: only brands with a shop in the buyer's place. Optional in the type (false when
+   * missing); useCatalogFilters turns it off while «Уся Україна» is chosen.
+   */
+  nearby?: boolean;
   minPrice: number | null;
   maxPrice: number | null;
   /** Brand keys (brandKey), in URL order, without repeats. */
@@ -493,6 +601,7 @@ export interface CatalogFilters {
 }
 
 export const NO_FILTERS: CatalogFilters = {
+  categories: [],
   minPrice: null,
   maxPrice: null,
   brands: [],
@@ -507,6 +616,15 @@ export function priceRangeOf(filters: CatalogFilters): PriceRange {
 function brandsInUrl(params: URLSearchParams): string[] {
   const keys = params.getAll(BRAND_PARAM).map(brandKey);
   return [...new Set(keys)].filter((key) => key !== "");
+}
+
+/** Category keys of the URL: only keys of the fixed list, without repeats. */
+function categoriesInUrl(params: URLSearchParams): ProductCategory[] {
+  const keys = params
+    .getAll(CATEGORY_PARAM)
+    .map((value) => value.trim().toLowerCase())
+    .filter(isCategory);
+  return [...new Set(keys)];
 }
 
 /** Size keys of the URL: normalized, without repeats and empty values. */
@@ -533,11 +651,20 @@ export function parseFilters(
   const sizes = sizesInUrl(params).filter(
     (key) => knownSizes === null || knownSizes.has(key),
   );
-  return { minPrice: price.min, maxPrice: price.max, brands, sizes };
+  return {
+    categories: categoriesInUrl(params),
+    // Only when on, so filters without it compare equal to the older shape.
+    ...(params.get(NEARBY_PARAM) === "1" ? { nearby: true } : {}),
+    minPrice: price.min,
+    maxPrice: price.max,
+    brands,
+    sizes,
+  };
 }
 
 /**
- * Cards that pass every filter: the brand is one of the chosen ones (OR between brands) AND
+ * Cards that pass every filter: the category is one of the chosen ones (OR between
+ * categories) AND the brand is one of the chosen ones (OR between brands) AND
  * one of the chosen sizes is in stock (OR between sizes; a card without sizes — every brand
  * card — has none) AND the price is in the range (both ends included).
  */
@@ -545,10 +672,24 @@ export function filterCatalog<
   T extends {
     priceUah: number;
     brandName: string;
+    category?: ProductCategory;
     sizes?: readonly { label: string; available: boolean }[];
+    brandStoreCities?: readonly string[];
   },
->(items: readonly T[], filters: CatalogFilters): readonly T[] {
+>(
+  items: readonly T[],
+  filters: CatalogFilters,
+  selection: CitySelection = { kind: "all" },
+): readonly T[] {
   let result = filterByPriceRange(items, priceRangeOf(filters));
+  // AND with the rest; without a chosen place the switch is hidden and does nothing.
+  if (filters.nearby === true && selection.kind !== "all") {
+    result = result.filter((item) => hasStoreIn(item, selection));
+  }
+  if (filters.categories.length > 0) {
+    const categories = new Set(filters.categories);
+    result = result.filter((item) => categories.has(categoryOf(item)));
+  }
   if (filters.brands.length > 0) {
     const brands = new Set(filters.brands);
     result = result.filter((item) => brands.has(brandKey(item.brandName)));
@@ -569,15 +710,19 @@ export function filterCatalog<
 export function isSingleBrandView(filters: CatalogFilters): boolean {
   return (
     filters.brands.length === 1 &&
+    filters.categories.length === 0 &&
+    filters.nearby !== true &&
     filters.sizes.length === 0 &&
     filters.minPrice === null &&
     filters.maxPrice === null
   );
 }
 
-/** Badge on «Фільтри»: each brand and each size count, the price range counts once. */
+/** Badge on «Фільтри»: each category, brand and size count, the price range counts once. */
 export function countActiveFilters(filters: CatalogFilters): number {
   return (
+    filters.categories.length +
+    (filters.nearby === true ? 1 : 0) +
     filters.brands.length +
     filters.sizes.length +
     (hasPriceRange(priceRangeOf(filters)) ? 1 : 0)
@@ -586,7 +731,7 @@ export function countActiveFilters(filters: CatalogFilters): number {
 
 /** Changes whenever any filter does (first page again, scroll, announcement). */
 export function filtersKey(filters: CatalogFilters): string {
-  return `${filters.minPrice}-${filters.maxPrice}-${filters.brands.join("|")}-${filters.sizes.join("|")}`;
+  return `${filters.categories.join("|")}-${filters.nearby === true ? "n" : ""}-${filters.minPrice}-${filters.maxPrice}-${filters.brands.join("|")}-${filters.sizes.join("|")}`;
 }
 
 function withBrands(params: URLSearchParams, brands: readonly string[]) {
@@ -633,12 +778,41 @@ export function withSizeToggled(
   );
 }
 
-/** «Скинути все»: no price range, no brands, no sizes; other parameters stay. */
-export function withoutFilters(params: URLSearchParams): URLSearchParams {
-  return withSizes(withBrands(withPriceRange(params, NO_PRICE_RANGE), []), []);
+function withCategories(
+  params: URLSearchParams,
+  categories: readonly ProductCategory[],
+) {
+  const next = new URLSearchParams(params);
+  next.delete(CATEGORY_PARAM);
+  for (const key of categories) next.append(CATEGORY_PARAM, key);
+  return next;
 }
 
-/** One chip above the grid; `id` is "price", "brand:<key>" or "size:<key>". */
+/** A click on a category pill: adds it to ?category=, or removes it when it is already there. */
+export function withCategoryToggled(
+  params: URLSearchParams,
+  key: ProductCategory,
+): URLSearchParams {
+  const categories = categoriesInUrl(params);
+  return withCategories(
+    params,
+    categories.includes(key)
+      ? categories.filter((item) => item !== key)
+      : [...categories, key],
+  );
+}
+
+/** «Скинути все»: no categories, price range, brands or sizes; other parameters stay. */
+export function withoutFilters(params: URLSearchParams): URLSearchParams {
+  const next = withCategories(
+    withSizes(withBrands(withPriceRange(params, NO_PRICE_RANGE), []), []),
+    [],
+  );
+  next.delete(NEARBY_PARAM);
+  return next;
+}
+
+/** One chip above the grid; `id` is "price", "nearby", "category:<key>", "brand:<key>" or "size:<key>". */
 export interface FilterChip {
   id: string;
   label: string;
@@ -646,16 +820,37 @@ export interface FilterChip {
   removeLabel: string;
 }
 
-/** Chips of the active filters: one per chosen brand, then per size (order of choice), then price. */
+/**
+ * Chips of the active filters: one per chosen category, then per brand, then per size (order
+ * of choice), then price.
+ */
 export function filterChips(
   filters: CatalogFilters,
   options: readonly BrandOption[],
+  selection: CitySelection = { kind: "all" },
 ): FilterChip[] {
   const labels = new Map(options.map((option) => [option.key, option.label]));
-  const chips: FilterChip[] = filters.brands.map((key) => {
+  const chips: FilterChip[] = filters.categories.map((key) => ({
+    id: `category:${key}`,
+    label: categoryLabels[key],
+    removeLabel: t.categoryChipLabel(categoryLabels[key]),
+  }));
+  const place = selectionIn(selection);
+  if (filters.nearby === true && place !== null) {
+    chips.push({
+      id: "nearby",
+      label: t.storeIn(place),
+      removeLabel: t.nearbyChipLabel(t.storeIn(place)),
+    });
+  }
+  for (const key of filters.brands) {
     const label = labels.get(key) ?? key;
-    return { id: `brand:${key}`, label, removeLabel: t.brandChipLabel(label) };
-  });
+    chips.push({
+      id: `brand:${key}`,
+      label,
+      removeLabel: t.brandChipLabel(label),
+    });
+  }
   for (const key of filters.sizes) {
     chips.push({
       id: `size:${key}`,
@@ -681,6 +876,18 @@ export function withoutFilter(
   chipId: string,
 ): URLSearchParams {
   if (chipId === "price") return withPriceRange(params, NO_PRICE_RANGE);
+  if (chipId === "nearby") {
+    const next = new URLSearchParams(params);
+    next.delete(NEARBY_PARAM);
+    return next;
+  }
+  if (chipId.startsWith("category:")) {
+    const category = chipId.slice("category:".length);
+    return withCategories(
+      params,
+      categoriesInUrl(params).filter((item) => item !== category),
+    );
+  }
   if (chipId.startsWith("size:")) {
     const size = chipId.slice("size:".length);
     return withSizes(

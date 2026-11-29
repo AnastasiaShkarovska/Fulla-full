@@ -2,6 +2,7 @@ package ua.fulla.brandprofile;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -100,6 +101,38 @@ class BrandProfileRepository {
             .param("websiteUrl", websiteUrl)
             .query(BrandProfileRepository::mapRow)
             .optional();
+    }
+
+    /** The brand's store cities (data-model.md §2.7), in no particular order. */
+    List<String> storeCities(UUID brandId) {
+        return jdbc.sql("SELECT city_key FROM brand_store_cities WHERE brand_id = :brandId")
+            .param("brandId", brandId)
+            .query(String.class)
+            .list();
+    }
+
+    /**
+     * Makes the brand's store cities exactly {@code keys} (already checked against the
+     * directory): rows not in the set go, new ones are added; the others stay untouched.
+     * The table is a set (no history), so removing a city removes its row.
+     */
+    void replaceStoreCities(UUID brandId, List<String> keys) {
+        jdbc.sql("""
+                DELETE FROM brand_store_cities
+                WHERE brand_id = :brandId AND NOT (city_key = ANY(CAST(:keys AS varchar[])))
+                """)
+            .param("brandId", brandId)
+            .param("keys", keys.toArray(String[]::new))
+            .update();
+        for (String key : keys) {
+            jdbc.sql("""
+                    INSERT INTO brand_store_cities (brand_id, city_key) VALUES (:brandId, :key)
+                    ON CONFLICT DO NOTHING
+                    """)
+                .param("brandId", brandId)
+                .param("key", key)
+                .update();
+        }
     }
 
     private static BrandProfile mapRow(ResultSet rs, int rowNum) throws SQLException {

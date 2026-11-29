@@ -5,6 +5,7 @@ import type { CardFormValues } from "../../shared/validation";
 /** The inputs of the card form that can show an error, in form order. */
 export const cardFormFields = [
   "name",
+  "category",
   "priceUah",
   "photo",
   "productUrl",
@@ -15,6 +16,7 @@ export type CardFormField = (typeof cardFormFields)[number];
 /** Request field of POST /api/brand/products → the input that shows its error. */
 const fieldByRequestName: Partial<Record<string, CardFormField>> = {
   name: "name",
+  category: "category",
   priceUah: "priceUah",
   photoImageId: "photo",
   photoUrl: "photo",
@@ -42,6 +44,7 @@ export function toCreateProductRequest(
 ): CreateProductRequest {
   return {
     name: values.name,
+    category: values.category,
     priceUah: Number(values.priceUah),
     photoImageId,
     photoUrl: photoImageId === null ? values.photo.url : null,

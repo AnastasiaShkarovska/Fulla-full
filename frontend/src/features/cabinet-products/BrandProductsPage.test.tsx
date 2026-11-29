@@ -153,10 +153,11 @@ describe("/brand/products: imported cards", () => {
     expect(html).not.toContain("Чернетки з сайту");
   });
 
-  it("shows the name, then the price and the status under it, with a large photo", () => {
+  it("shows the name, the category in small type, then the price and the status, with a large photo", () => {
     const html = view();
+    // The fixture has no category (as from an older backend): «Інше» (ADR-0019).
     expect(html).toMatch(
-      /<p class="[^"]*_name[^"]*">Сукня a<\/p><p class="[^"]*_meta[^"]*"><span[^>]*>2400 грн<\/span><span[^>]*>Чернетка<\/span><\/p>/,
+      /<p class="[^"]*_name[^"]*">Сукня a<\/p><p class="[^"]*_category[^"]*">Інше<\/p><p class="[^"]*_meta[^"]*"><span[^>]*>2400 грн<\/span><span[^>]*>Чернетка<\/span><\/p>/,
     );
     expect(html).toMatch(/<img class="[^"]*_thumbnail[^"]*"/);
     expect(html).toContain(">Опубліковано</span>");

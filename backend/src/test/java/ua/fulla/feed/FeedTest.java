@@ -54,8 +54,12 @@ class FeedTest {
             .andExpect(jsonPath("$.items").isArray())
             .andReturn().getResponse().getContentAsString();
 
-        // PublicCard only: no status, dates, photoImageId, brand ID or logo (US-08.2 CL)
-        assertThat(card(json, id)).containsOnlyKeys("id", "name", "brandName", "priceUah", "photoUrl", "productUrl")
+        // PublicCard only: no status, dates, photoImageId, brand ID or logo (US-08.2 CL); the
+        // category (ADR-0019) is guessed from the name when the brand sent none
+        assertThat(card(json, id)).containsOnlyKeys("id", "name", "brandName", "priceUah", "photoUrl", "productUrl",
+                "category", "brandStoreCities")
+            .containsEntry("brandStoreCities", java.util.List.of())
+            .containsEntry("category", "dresses")
             .containsEntry("name", "Лляна сукня")
             .containsEntry("brandName", "Lileya")
             .containsEntry("priceUah", 2400)

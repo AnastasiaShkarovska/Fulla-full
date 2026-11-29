@@ -18,6 +18,7 @@ const URL_TEXT =
 /** US-25.1 S1: «Лляна сукня міді», 2400, a photo and the link to the dress. */
 const s1Form: CardFormValues = {
   name: "Лляна сукня міді",
+  category: "dresses",
   priceUah: "2400",
   photo: { file: null, url: "https://cdn.brand-site.ua/linen-dress.webp" },
   productUrl: "https://brand-site.ua/linen-dress",

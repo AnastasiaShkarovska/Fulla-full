@@ -1,4 +1,9 @@
 import {
+  selectionIn,
+  selectionToString,
+  useCitySelection,
+} from "../../shared/cities";
+import {
   useCallback,
   useEffect,
   useMemo,
@@ -19,7 +24,10 @@ import { feedQueryKey } from "../feed/FeedPage";
 import {
   brandOptions,
   CATALOG_PAGE_SIZE,
+  categoryOptions,
   sizeOptions,
+  sortByStoreIn,
+  storeBadge,
   withSelectedSizes,
   filterCatalog,
   filterChips,
@@ -62,14 +70,18 @@ const NO_ITEMS: readonly FeedCard[] = [];
 /**
  * Home page (/): banner to the swipe feed and the catalogue of all published products
  * (GET /api/feed — brand-made and imported cards). Works anonymously, no forms (BR-03).
- * The filters live in the URL (?minPrice=A&maxPrice=B&brand=<key>…) and are applied on the
- * client: brands OR among themselves, AND with the price range.
+ * The filters live in the URL (?category=…&minPrice=A&maxPrice=B&brand=<key>…) and are
+ * applied on the client: categories, brands and sizes OR among themselves, AND with each other
+ * and with the price range.
  */
 export function CatalogPage() {
   // Same query as the swipe feed: one request, one cache.
   const feed = useQuery({ queryKey: feedQueryKey, queryFn: getFeed });
   const allItems = feed.data?.items ?? NO_ITEMS;
 
+  // The buyer's place (header): shops nearby first, the badge, the «Лише бренди…» switch.
+  const city = useCitySelection();
+  const cityKey = selectionToString(city);
   const options = useMemo(() => brandOptions(allItems), [allItems]);
   const sizes = useMemo(() => sizeOptions(allItems), [allItems]);
   // Unknown brands in the URL are ignored once the catalogue is known.
@@ -101,6 +113,8 @@ export function CatalogPage() {
     activeCount,
     toRestore,
     toggleBrand,
+    toggleCategory,
+    toggleNearby,
     toggleSize,
     applyPrice: applyPriceRange,
     resetPrice,
@@ -110,15 +124,17 @@ export function CatalogPage() {
   } = useCatalogFilters({
     knownBrands,
     knownSizes,
+    nearbyAvailable: city.kind !== "all",
     remember: brandView === null,
     onChange: onFiltersChange,
   });
   const items = useMemo(
-    () => filterCatalog(allItems, filters),
-    // filterKey stands for the filters object, which is new on every render.
+    () => sortByStoreIn(filterCatalog(allItems, filters, city), city),
+    // filterKey / cityKey stand for objects that are new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allItems, filterKey],
+    [allItems, filterKey, cityKey],
   );
+  const place = selectionIn(city);
   const brandLabel =
     brandView === null
       ? undefined
@@ -310,6 +326,23 @@ export function CatalogPage() {
             brandOptions={feed.isPending ? null : options}
             selectedBrands={filters.brands}
             onToggleBrand={toggleBrand}
+            // Only categories with published products, in the order of the fixed list.
+            categoryOptions={
+              feed.isPending
+                ? null
+                : categoryOptions(allItems, filters.categories)
+            }
+            selectedCategories={filters.categories}
+            onToggleCategory={toggleCategory}
+            nearby={
+              place === null
+                ? null
+                : {
+                    label: t.nearbySwitchPlace(place),
+                    on: filters.nearby === true,
+                    onToggle: toggleNearby,
+                  }
+            }
             sizeOptions={
               feed.isPending ? null : withSelectedSizes(sizes, filters.sizes)
             }
@@ -323,13 +356,15 @@ export function CatalogPage() {
         )}
 
         <CatalogResults
+          favoritesLimit={limit}
+          badgeFor={(card) => storeBadge(card, city)}
           status={feed.status}
           items={items}
           visible={visible}
           // The brand page's heading already names its brand: no chip for it.
           chips={
             feed.isSuccess && brandView === null
-              ? filterChips(filters, options)
+              ? filterChips(filters, options, city)
               : []
           }
           emptyText={brandView === null ? undefined : t.brandPageEmpty}
@@ -416,6 +451,10 @@ interface CatalogResultsProps {
   emptyText?: string;
   /** A click on a tile (not on its heart or brand): the full card. */
   onOpenProduct?: (card: FeedCard) => void;
+  /** «Вподобане» limit for the hearts on the tiles (guest 25, account 100). */
+  favoritesLimit?: number;
+  /** «Магазин у Львові» of a tile (the buyer's city); none by default. */
+  badgeFor?: (card: FeedCard) => string | null;
 }
 
 /** Hook-free list part of the page: filter chips, grid, empty states, «Показати ще». */
@@ -431,6 +470,8 @@ export function CatalogResults({
   onResetAll,
   emptyText = t.empty,
   onOpenProduct,
+  favoritesLimit,
+  badgeFor,
 }: CatalogResultsProps) {
   const shown = items.slice(0, visible);
   const filtered = chips.length > 0;
@@ -499,6 +540,8 @@ export function CatalogResults({
                 isFavorite={favoriteIds.has(card.id)}
                 index={index}
                 onOpen={onOpenProduct}
+                favoritesLimit={favoritesLimit}
+                storeBadge={badgeFor?.(card) ?? null}
               />
             </li>
           ))}

@@ -225,38 +225,44 @@ describe("buyerLoginSchema", () => {
   it("asks for both fields when they are empty", () => {
     const result = buyerLoginSchema.safeParse({
       name: " ",
-      email: "  ",
+      login: "",
       password: "",
     });
     expect(fieldErrors(result)).toEqual({
       name: ["Введіть імʼя"],
-      email: [buyerAuthTexts.emailRequired],
+      login: [buyerAuthTexts.loginRequired],
       password: [buyerAuthTexts.passwordRequired],
     });
   });
 
-  it.each(["buyer", "buyer@mail", "buyer@@mail.com", "bu yer@mail.com"])(
-    "rejects the email %j",
-    (email) => {
+  it.each(["buyer", "buyer@mail", "buyer@@mail.com", "12345"])(
+    "rejects the login %j",
+    (login) => {
       const result = buyerLoginSchema.safeParse({
         name: "Софія",
-        email,
+        login,
         password: PASSWORD,
       });
       expect(fieldErrors(result)).toEqual({
-        email: ["Перевірте формат email"],
+        login: [buyerAuthTexts.loginInvalid],
       });
     },
   );
 
-  it("accepts any non-empty password (the server decides)", () => {
-    const result = buyerLoginSchema.safeParse({
-      name: " Софія ",
-      email: " buyer@mail.com ",
-      password: "1",
-    });
-    expect(result.success).toBe(true);
-    expect(result.data?.name).toBe("Софія");
+  it("accepts an email or a phone and any non-empty password (the server decides)", () => {
+    for (const login of [
+      " buyer@mail.com ",
+      "0671234567",
+      "+380 67 123-45-67",
+    ]) {
+      const result = buyerLoginSchema.safeParse({
+        name: " Софія ",
+        login,
+        password: "1",
+      });
+      expect(result.success).toBe(true);
+      expect(result.data?.name).toBe("Софія");
+    }
   });
 });
 
@@ -391,6 +397,7 @@ describe("brandNameSchema", () => {
 
 const validForm: CardFormValues = {
   name: "Лляна сукня міді",
+  category: "dresses",
   priceUah: "2400",
   photo: { file: null, url: "https://cdn.brand-site.ua/dress.webp" },
   productUrl: "https://brand-site.ua/linen-dress",
@@ -598,6 +605,7 @@ describe("normalizeWebsiteUrl: the same examples as WebsiteUrlValidator.normaliz
 describe("editCardFormSchema", () => {
   const values = {
     name: "Сукня",
+    category: "dresses",
     priceUah: "2400",
     photo: { file: null, url: "" },
     productUrl: "https://goldi.ua/a",

@@ -31,6 +31,8 @@ class SchemaMigrationTest {
             // demo catalogue import, ADR-0014 (data-model.md §5)
             "catalog_sources", "source_brands",
             // brand site import state, ADR-0017
-            "brand_imports");
+            "brand_imports",
+            // store cities of a brand (data-model.md §2.7)
+            "brand_store_cities");
     }
 }

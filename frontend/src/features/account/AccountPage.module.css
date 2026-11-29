@@ -1,0 +1,122 @@
+/* /account: the same column and card as the auth pages (AuthForm.module.css), mobile-first
+   (ADR-0002); nothing is wider than the page from 320 px. */
+.page {
+  width: min(100%, var(--auth-card-width));
+  margin: var(--auth-page-offset) auto 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--auth-card-padding);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+@media (max-width: 359px) {
+  .card {
+    padding: var(--space-3) var(--space-2);
+  }
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.title {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-heading);
+}
+
+/* The email or phone: small and muted. */
+.login {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.notice {
+  margin: 0;
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+}
+
+/* «Вподобане»: a light inner card with the count and the button to /favorites. */
+.favorites {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.favoritesTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.count {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+}
+
+/* The main action: the green button of the auth pages, as a link. */
+.primary,
+.primary:hover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--auth-control-height);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-auth-accent);
+  border-radius: var(--radius-md);
+  background-color: var(--color-auth-accent);
+  color: var(--color-on-auth-accent);
+  font-size: var(--font-size-sm);
+  text-align: center;
+  text-decoration: none;
+}
+
+.primary:hover {
+  border-color: var(--color-auth-accent-hover);
+  background-color: var(--color-auth-accent-hover);
+}
+
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* «Вийти»: secondary, outlined. */
+.secondary,
+.secondary:hover:not(:disabled) {
+  width: 100%;
+  min-height: var(--auth-control-height);
+  border: var(--border-width) solid var(--color-black);
+  background-color: transparent;
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+}
+
+.secondary:hover:not(:disabled) {
+  border-color: var(--color-green);
+  color: var(--color-green);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--font-size-sm);
+}

@@ -129,6 +129,33 @@ Brand site import (ADR-0017, migration `V20261201_1200`), in addition to its col
 | `missing_since` | `timestamptz` | yes | `CHECK (missing_since IS NULL OR (brand_id IS NOT NULL AND external_id IS NOT NULL))` (`products_missing_only_brand_imported`); `CHECK (missing_since IS NULL OR status = 'draft')` (`products_missing_is_draft`) | «Немає на сайті»: set when a complete sync no longer lists the brand's imported card, cleared when it is listed again. The publish `UPDATE`s also require `missing_since IS NULL` |
 | `removed_from_list_at` | `timestamptz` | yes | `CHECK (removed_from_list_at IS NULL OR missing_since IS NOT NULL)` (`products_removed_needs_missing`) | «Прибрати зі списку»: hidden from the cabinet list; cleared when the card is listed again. The list also leaves out cards with `missing_since` older than 30 days. The row is never deleted |
 
+Clothing categories (ADR-0019, migrations `V20261203_1200` + Java data migration `V20261203_1210`):
+
+| Column | Type | Null | Constraint / default | Source |
+|---|---|---|---|---|
+| `category` | `varchar(20)` | no | default `'other'`; `CHECK (category IN (…the 13 keys below…))` (`products_category_known`) | Every card, also demo-imported ones. Guessed by `CategoryClassifier` on import (the source's own category data first, then the name); chosen by the brand in the cabinet form. Existing cards were filled once from their names (`V20261203_1210`) |
+| `category_set_manually` | `boolean` | no | default `false`; `CHECK (NOT category_set_manually OR brand_id IS NOT NULL)` (`products_category_manual_brand_only`) | `true` when the brand chose the category itself: `POST /api/brand/products` with `category`, or `PUT` with a `category` that differs from the stored one. Imports (ADR-0014, ADR-0017) never change such a category |
+
+**Category list** (fixed; key → name shown to buyers and brands, in this display order):
+
+| Key | Name |
+|---|---|
+| `tops` | Футболки й топи |
+| `shirts` | Сорочки й блузи |
+| `knitwear` | Светри, худі й світшоти |
+| `dresses` | Сукні |
+| `skirts` | Спідниці |
+| `trousers` | Штани й джинси |
+| `shorts` | Шорти |
+| `jackets` | Піджаки й жакети |
+| `outerwear` | Верхній одяг (пальта, куртки) |
+| `suits` | Костюми й комплекти |
+| `jumpsuits` | Комбінезони |
+| `home` | Білизна й домашній одяг |
+| `other` | Інше |
+
+The same list lives in the Java enum `ProductCategory` and in `frontend/src/shared/categories.ts` (names in `messages.uk.ts`). Adding a category: see ADR-0019.
+
 ### 2.4. `images` (ADR-0007)
 
 | Column | Type | Null | Constraint / default | Source |
@@ -165,6 +192,27 @@ Nothing else about a buyer is stored (NFR-19): the login, the password hash, the
 | — | | | `PRIMARY KEY (buyer_id, product_id)` | INV-04 |
 
 ---
+
+### 2.7. `brand_store_cities` and the city directory (2026-11-30)
+
+Cities where a brand has shops or showrooms. No row = the brand sells online only.
+
+| Column | Type | Null | Constraint / default | Source |
+|---|---|---|---|---|
+| `brand_id` | `uuid` | no | FK → `brand_accounts(id)`; PK `(brand_id, city_key)` | the session's brand |
+| `city_key` | `varchar(40)` | no | `CHECK (city_key ~ '^[a-z][a-z0-9-]{1,39}$')`; a key of the city directory (checked by `BrandProfileService`, not by a FK) | `PUT /api/brand/profile` `storeCities` |
+| `created_at` | `timestamptz` | no | `now()` | |
+
+The table is a set: a profile save with `storeCities` makes it exactly that set (rows not in it are removed, new ones inserted, the rest untouched); `null` keeps it. At most 30 per brand. Imported demo brands (`source_brands`) have no store cities.
+
+**City directory — one source:** `frontend/src/shared/cities.json`. The frontend imports it directly (no extra request, the header shows the remembered place at once); Maven copies the same file to the backend classpath (`pom.xml` `<resources>`), where `ua.fulla.common.CityDirectory` checks the keys and sorts them. Structure:
+
+- `regions[]`: `{ key, name, shortName, in }` — 24 oblasts and **м. Київ** as its own region (`kyiv-city`), e.g. `{ "key": "lvivska", "name": "Львівська область", "shortName": "Львівська обл.", "in": "у Львівській обл." }`;
+- `cities[]`: `{ key, name, regionKey, in }` — the regional centre and up to ~5 of the largest cities per region, e.g. `{ "key": "lviv", "name": "Львів", "regionKey": "lvivska", "in": "у Львові" }`. `in` is the locative for «Магазин у Львові».
+
+Directory order (regions as listed, cities inside each) is the order of `storeCities` in every response. **A city is added only by editing `cities.json`** (new unique key, never reused for another place); removing a key needs a data migration of `brand_store_cities` first. Keys are lowercase Latin; names follow the current official names (Червоноград → «Шептицький (Червоноград)», so both are found by search).
+
+The buyer's chosen place (all of Ukraine, a region or a city) is **not** stored on the server: it lives in the browser (`fulla.city.v1`, `shared/cities.ts`), never in the URL (NFR-19).
 
 ## 3. Unique constraints and indexes
 

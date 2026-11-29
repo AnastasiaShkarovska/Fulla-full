@@ -19,6 +19,7 @@ const activeProfile: BrandProfileResponse = {
   logoImageId: null,
   logoUrl: null,
   consentGiven: false,
+  storeCities: [],
   logoDisplayUrl: null,
   consentGivenAt: null,
   consentText: null,
@@ -32,6 +33,7 @@ const activeProfile: BrandProfileResponse = {
 const consentedProfile: BrandProfileResponse = {
   ...activeProfile,
   consentGiven: true,
+  storeCities: [],
   consentGivenAt: "2026-11-23T10:00:00Z",
   consentText: CONSENT_TEXT,
   state: "CONSENTED",
@@ -56,6 +58,7 @@ describe("toBrandProfileFormValues", () => {
       name: "",
       websiteUrl: "https://lileya.com.ua",
       consentGiven: false,
+      storeCities: [],
     });
     // no website saved → an empty field
     expect(
@@ -70,6 +73,7 @@ describe("toBrandProfileFormValues", () => {
       name: "Лляна",
       websiteUrl: "https://lileya.com.ua",
       consentGiven: true,
+      storeCities: [],
     });
   });
 });
@@ -79,6 +83,7 @@ describe("brandProfileFormSchema", () => {
     const base = {
       name: "Лляна",
       consentGiven: false,
+      storeCities: [],
     };
     expect(
       brandProfileFormSchema.safeParse({ ...base, websiteUrl: "" }).success,
@@ -103,6 +108,7 @@ describe("brandProfileFormSchema", () => {
         name: "Лляна",
         websiteUrl: "https://lileya.com.ua",
         consentGiven: true,
+        storeCities: [],
       }).success,
     ).toBe(true);
     expect(
@@ -110,6 +116,7 @@ describe("brandProfileFormSchema", () => {
         name: "Лляна",
         websiteUrl: "https://lileya.com.ua",
         consentGiven: false,
+        storeCities: [],
       }).success,
     ).toBe(true);
   });
@@ -136,6 +143,7 @@ describe("toBrandProfileRequest", () => {
           name: "Лляна",
           websiteUrl: "",
           consentGiven: false,
+          storeCities: [],
         },
         activeProfile,
       ).websiteUrl,
@@ -149,6 +157,7 @@ describe("toBrandProfileRequest", () => {
           name: "Лляна",
           websiteUrl: "https://lileya.com.ua",
           consentGiven: true,
+          storeCities: [],
         },
         activeProfile,
       ),
@@ -159,6 +168,7 @@ describe("toBrandProfileRequest", () => {
       logoImageId: null,
       logoUrl: null,
       consentGiven: true,
+      storeCities: [],
     });
   });
 
@@ -169,6 +179,7 @@ describe("toBrandProfileRequest", () => {
           name: "Лляна",
           websiteUrl: "https://lileya.com.ua",
           consentGiven: false,
+          storeCities: [],
         },
         { ...activeProfile, feedUrl: "https://lileya.com.ua/feed.xml" },
       ).feedUrl,
@@ -182,6 +193,7 @@ describe("toBrandProfileRequest", () => {
           name: "Лляна",
           websiteUrl: "https://lileya.com.ua",
           consentGiven: false,
+          storeCities: [],
         },
         activeProfile,
       ).consentGiven,
@@ -198,6 +210,7 @@ describe("toBrandProfileRequest", () => {
         name: "Лляна",
         websiteUrl: "https://lileya.com.ua",
         consentGiven: false,
+        storeCities: [],
       },
       withLogo,
     );
@@ -212,6 +225,7 @@ describe("toBrandProfileRequest", () => {
           name: "Лляна",
           websiteUrl: "https://lileya.com.ua",
           consentGiven: false,
+          storeCities: [],
         },
         consentedProfile,
       ).consentGiven,
@@ -277,6 +291,7 @@ describe("«Сайт бренду» in the profile form", () => {
       name: "Goldi",
       websiteUrl,
       consentGiven: false,
+      storeCities: [],
     });
 
   it("accepts a link with srsltid and keeps only the clean address", () => {
@@ -307,6 +322,7 @@ describe("«Контактна особа» is not in the profile form any more 
         name: "Лляна",
         websiteUrl: "",
         consentGiven: false,
+        storeCities: [],
       }),
       activeProfile,
     );

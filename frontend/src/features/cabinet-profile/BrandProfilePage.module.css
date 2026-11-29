@@ -77,3 +77,103 @@
 .submit {
   width: 100%;
 }
+
+/* ---------- «Міста, де є ваші магазини або шоуруми» (data-model.md §2.7) ---------- */
+.storeCities {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.cityPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A chosen city: green pill, ✕ removes it (≥ 44 px touch target). */
+.cityPill,
+.cityPill:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-height: var(--icon-button-size);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-green);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-green);
+  color: var(--color-white);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.cityPill:hover:not(:disabled) {
+  border-color: var(--color-green-hover);
+  background-color: var(--color-green-hover);
+}
+
+.cityPill:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+.onlineOnly {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.citySearch {
+  position: relative;
+  min-width: 0;
+}
+
+.citySearch input {
+  width: 100%;
+}
+
+.citySuggestions {
+  position: absolute;
+  top: calc(100% + var(--space-half));
+  right: 0;
+  left: 0;
+  z-index: var(--z-dropdown);
+  max-height: 280px;
+  margin: 0;
+  padding: var(--space-half);
+  overflow-y: auto;
+  list-style: none;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.citySuggestion,
+.citySuggestionActive {
+  display: flex;
+  align-items: center;
+  min-height: var(--icon-button-size);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.citySuggestion:hover,
+.citySuggestionActive {
+  background-color: var(--color-background);
+  box-shadow: inset var(--indicator-width) 0 0 var(--color-accent);
+}
+
+.cityHint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}

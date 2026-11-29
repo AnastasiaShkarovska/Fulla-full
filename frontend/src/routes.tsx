@@ -1,3 +1,5 @@
+import { AccountPage } from "./features/account/AccountPage";
+import { RequireBuyer } from "./shared/RequireBuyer";
 import type { RouteObject } from "react-router";
 import { legacyRoutes } from "./legacyRoutes";
 import { Layout } from "./shared/Layout";
@@ -38,6 +40,10 @@ export const routes: RouteObject[] = [
           { path: "/favorites", element: <FavoritesPage /> },
           { path: "/register", element: <BuyerRegisterPage /> },
           { path: "/login", element: <LoginPage /> },
+          {
+            element: <RequireBuyer />,
+            children: [{ path: "/account", element: <AccountPage /> }],
+          },
           { path: "/forgot-password", element: <ForgotPasswordPage /> },
           { path: "/cart", element: <CartPage /> },
           { path: "/brand/register", element: <BrandRegisterPage /> },

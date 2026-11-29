@@ -35,12 +35,14 @@ describe("/login", () => {
     const html = render("/login");
     expect(html).not.toContain("Тут скоро буде вхід для покупця");
     expect(html).toContain("<form");
-    expect(html).toMatch(/<label[^>]*for="buyer-email"[^>]*>Email<\/label>/);
+    expect(html).toMatch(
+      /<label[^>]*for="buyer-login"[^>]*>Email або номер телефону<\/label>/,
+    );
     expect(html).toMatch(
       /<label[^>]*for="buyer-password"[^>]*>Пароль<\/label>/,
     );
     expect(html).toMatch(
-      /<input[^>]*id="buyer-email"[^>]*autoComplete="email"/i,
+      /<input[^>]*id="buyer-login"[^>]*autoComplete="username"/i,
     );
     expect(html).toMatch(/<input[^>]*autoComplete="current-password"[^>]*>/i);
     expect(html).toContain('type="password"');
@@ -60,9 +62,8 @@ describe("/login", () => {
     expect(html).toMatch(/<a[^>]*href="\/register"[^>]*>Зареєструватися<\/a>/);
   });
 
-  it("keeps empty live regions for the common messages", () => {
+  it("keeps an empty live region for the form's errors", () => {
     const html = render("/login");
-    expect(html).toContain('role="status"');
     expect(html).toContain('role="alert"');
     expect(html).not.toContain("скоро запрацює");
   });

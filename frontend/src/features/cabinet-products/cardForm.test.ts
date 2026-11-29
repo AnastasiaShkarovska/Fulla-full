@@ -6,6 +6,7 @@ import { toCardFormErrors, toCreateProductRequest } from "./cardForm";
 describe("toCreateProductRequest", () => {
   const values: CardFormValues = {
     name: "Лляна сукня міді",
+    category: "dresses",
     priceUah: "2400",
     photo: { file: null, url: "https://cdn.brand-site.ua/dress.webp" },
     productUrl: "https://brand-site.ua/linen-dress",
@@ -14,6 +15,7 @@ describe("toCreateProductRequest", () => {
   it("sends the image URL when no file was uploaded", () => {
     expect(toCreateProductRequest(values, null)).toEqual({
       name: "Лляна сукня міді",
+      category: "dresses",
       priceUah: 2400,
       photoImageId: null,
       photoUrl: "https://cdn.brand-site.ua/dress.webp",
@@ -26,6 +28,7 @@ describe("toCreateProductRequest", () => {
     const withFile = { ...values, photo: { file, url: "" } };
     expect(toCreateProductRequest(withFile, "6f1c2b0e")).toEqual({
       name: "Лляна сукня міді",
+      category: "dresses",
       priceUah: 2400,
       photoImageId: "6f1c2b0e",
       photoUrl: null,

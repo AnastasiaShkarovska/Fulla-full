@@ -22,7 +22,7 @@ function viewProps(
     enter: null,
     content: {
       pathname: "/",
-      city: "kyiv",
+      city: { kind: "all" },
       onCity: noop,
       language: "UA",
       onLanguage: noop,
@@ -67,11 +67,12 @@ function inner(html: string): string {
 const TOGGLE = /<button[^>]*data-header-toggle[^>]*>.*?<\/button>/s;
 
 describe("buyer header: expanded from the thin bar", () => {
-  it("is one <header> with exactly one FULLA logo, the full one with SWIPING", () => {
+  it("is one <header> with exactly one FULLA logo, the full image", () => {
     const html = render("expanded");
     expect(count(html, "<header")).toBe(1);
-    expect(count(html, ">FULLA<")).toBe(1);
-    expect(html).toContain("SWIPING");
+    expect(html.match(/<img[^>]*src="[^"]*fulla-logo\.png"/g)).toHaveLength(1);
+    expect(html).not.toContain("fulla-hedgehog-icon");
+    expect(html).not.toContain("SWIPING");
     expect(count(html, 'aria-label="FULLA — на головну"')).toBe(1);
     // The thin bar is gone, not hidden under the header.
     expect(html).not.toContain("Розгорнути меню");
@@ -129,8 +130,22 @@ describe("buyer header: other states", () => {
   it("full: one header, one big logo, in the page flow, no arrow", () => {
     const html = render("full");
     expect(count(html, "<header")).toBe(1);
-    expect(count(html, ">FULLA<")).toBe(1);
-    expect(html).toContain("SWIPING");
+    // A link to / named by aria-label, with the logo image (PNG only, fixed size).
+    const link =
+      html.match(
+        /<a[^>]*aria-label="FULLA — на головну"[^>]*>[\s\S]*?<\/a>/,
+      )?.[0] ?? "";
+    expect(link).toMatch(/href="\/"/);
+    expect(link).not.toContain(".webp");
+    expect(link).toMatch(/<img[^>]*src="[^"]*fulla-logo\.png"/);
+    expect(link).toContain('width="1200"');
+    expect(link).toContain('height="529"');
+    expect(link).toContain('loading="eager"');
+    expect(link).toMatch(/fetchPriority="high"/i);
+    expect(link).toContain('alt=""');
+    // No text logo any more.
+    expect(html).not.toContain("SWIPING");
+    expect(html).not.toContain(">FULLA<");
     expect(html).not.toMatch(/<header[^>]*style=/);
     expect(html).not.toContain("Розгорнути меню");
   });
@@ -138,7 +153,11 @@ describe("buyer header: other states", () => {
   it("compact: only the thin bar with the small logo and «Розгорнути меню»", () => {
     const html = render("compact");
     expect(count(html, "<header")).toBe(1);
-    expect(count(html, ">FULLA<")).toBe(1);
+    expect(
+      html.match(/<img[^>]*src="[^"]*fulla-hedgehog-icon\.png"/g),
+    ).toHaveLength(1);
+    expect(html).not.toMatch(/<img[^>]*src="[^"]*fulla-logo\.png"/);
+    expect(html).not.toContain(">FULLA<");
     expect(html).not.toContain("SWIPING");
     expect(html).toContain('aria-label="Розгорнути меню"');
   });

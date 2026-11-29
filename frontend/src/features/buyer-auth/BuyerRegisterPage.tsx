@@ -15,7 +15,11 @@ import {
   buyerRegisterSchema,
   type BuyerRegisterForm,
 } from "../../shared/validation";
-import { submitRegistration, useRegisterBuyer } from "./api";
+import {
+  submitRegistration,
+  useRegisterBuyer,
+  type AccountLocationState,
+} from "./api";
 import styles from "../../shared/auth/AuthForm.module.css";
 
 /** How long «Акаунт створено» stays before the home page opens. */
@@ -29,6 +33,7 @@ export function BuyerRegisterPage() {
   const navigate = useNavigate();
   const registerBuyer = useRegisterBuyer();
   const [nextPath, setNextPath] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState(0);
   const {
     register,
     handleSubmit,
@@ -39,12 +44,16 @@ export function BuyerRegisterPage() {
     defaultValues: { name: "", login: "", password: "", confirmPassword: "" },
   });
 
-  // «Акаунт створено» stays on screen for a moment, then the home page opens.
+  // «Акаунт створено» stays on screen for a moment, then the profile page opens.
   useEffect(() => {
     if (nextPath === null) return;
-    const timer = setTimeout(() => navigate(nextPath), SUCCESS_DELAY_MS);
+    const state: AccountLocationState = { skippedFavorites: skipped };
+    const timer = setTimeout(
+      () => navigate(nextPath, { state }),
+      SUCCESS_DELAY_MS,
+    );
     return () => clearTimeout(timer);
-  }, [nextPath, navigate]);
+  }, [nextPath, skipped, navigate]);
 
   async function onSubmit({ name, login, password }: BuyerRegisterForm) {
     const outcome = await submitRegistration(
@@ -52,6 +61,7 @@ export function BuyerRegisterPage() {
       registerBuyer.mutateAsync,
     );
     if (outcome.ok) {
+      setSkipped(outcome.skipped);
       setNextPath(outcome.next);
       return;
     }

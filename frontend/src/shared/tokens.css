@@ -206,6 +206,20 @@
   --size-dot-card: 2rem;
   --size-count-badge: 1.125rem;
   --card-description-max-height: 12rem;
+  /* Swipe card on /feed (FeedPage.module.css). Its height = the window minus the header and the
+     controls above / below it (--feed-chrome), kept between these two; its width = the page
+     minus the side columns, up to the max. */
+  --swipe-card-min-height: 300px;
+  --swipe-card-max-height: 960px;
+  --swipe-card-max-width: 1080px;
+  /* Laptop: the info column right of the photo (≥ 320px, but never over 40% of a small card,
+     e.g. at 1024px); the photo takes the rest of the width. */
+  --swipe-card-info-width: clamp(min(320px, 40%), 32%, 360px);
+  /* Laptop: the column beside the card for «Не сьогодні» / «Сподобалось». With the 24px gap
+     it is wider than «Фільтри» + «?» (~170px) above «Сподобалось», so they never cover the card. */
+  --swipe-side-width: 160px;
+  --swipe-action-size: 56px;
+  --swipe-action-size-compact: 48px;
   --cabinet-avatar-size: clamp(88px, 9vw, 120px);
   --cabinet-products-width: clamp(320px, 60vw, 960px);
   --cabinet-stat-size: clamp(2rem, 4vw, 3rem);
@@ -221,13 +235,8 @@
   --color-header-highlight: var(--color-white);
   /* Hover and keyboard focus on the header's icons, logo and selects. */
   --color-header-hover: var(--color-olive-light);
-  --color-header-tagline: var(--color-gray-border);
   --color-header-divider: rgb(244 244 242 / 0.16);
-  --font-size-2xs: 0.625rem; /* 10px — the «SWIPING» line under the logo */
-  --font-size-logo: 1.5rem; /* 24px on a phone (Unbounded is wide) */
-  --font-size-logo-desktop: 2.5rem; /* 40px from --bp-desktop */
-  --letter-spacing-logo-wide: 0.25em;
-  --letter-spacing-tagline: 0.6em;
+  --font-size-2xs: 0.625rem; /* 10px — the count badge on the header icons */
   --icon-size: 22px;
   --icon-size-sm: 16px;
   /* Touch target of an icon link (WCAG 2.5.5 recommends 44 px). */

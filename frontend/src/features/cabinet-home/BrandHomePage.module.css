@@ -298,3 +298,11 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* «Магазини: Київ, Львів» / «Лише онлайн» under the website: small and muted. */
+.stores {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}

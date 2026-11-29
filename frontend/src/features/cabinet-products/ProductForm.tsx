@@ -1,9 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "react-router";
 import type { EditedField, ErrorCode } from "../../api/types";
-import { editProductTexts, errorText } from "../../shared/messages.uk";
+import { CATEGORY_KEYS, guessCategory } from "../../shared/categories";
+import {
+  categoryLabels,
+  editProductTexts,
+  errorText,
+} from "../../shared/messages.uk";
 import {
   cardFormSchema,
   editCardFormSchema,
@@ -54,6 +59,11 @@ type Props = {
   note?: ReactNode;
   /** Hint under the photo inputs (e.g. «the current photo stays»). */
   photoHint?: string;
+  /**
+   * New card (ADR-0019): «Категорія» follows the name (guessCategory) until the brand picks a
+   * category in the list. Editing keeps the stored category.
+   */
+  guessCategoryFromName?: boolean;
 };
 
 /**
@@ -69,6 +79,7 @@ export function ProductForm({
   editedFields = [],
   note,
   photoHint,
+  guessCategoryFromName = false,
 }: Props) {
   const [formError, setFormError] = useState<ErrorCode | null>(null);
   const edited = new Set(editedFields);
@@ -87,6 +98,18 @@ export function ProductForm({
 
   const productUrl = useWatch({ control, name: "productUrl" }).trim();
   const canCheckLink = isHttpUrl(productUrl);
+
+  // The preselected category follows the typed name until the brand chooses one themselves.
+  const name = useWatch({ control, name: "name" });
+  const [categoryPicked, setCategoryPicked] = useState(false);
+  useEffect(() => {
+    if (guessCategoryFromName && !categoryPicked) {
+      setValue("category", guessCategory(name));
+    }
+  }, [guessCategoryFromName, categoryPicked, name, setValue]);
+  const categoryField = register("category", {
+    onChange: () => setCategoryPicked(true),
+  });
 
   function showError(error: unknown) {
     const { fields, form } = toCardFormErrors(error);
@@ -128,6 +151,36 @@ export function ProductForm({
             {...register("name")}
           />
           <FieldError id="card-name-error" code={errors.name?.message} />
+        </div>
+
+        <div className={styles.categoryField}>
+          <label htmlFor="card-category">{editProductTexts.category}</label>
+          <select
+            id="card-category"
+            required
+            aria-invalid={errors.category ? true : undefined}
+            aria-describedby={
+              errors.category ? "card-category-error" : "card-category-hint"
+            }
+            {...categoryField}
+          >
+            {CATEGORY_KEYS.map((key) => (
+              <option key={key} value={key}>
+                {categoryLabels[key]}
+              </option>
+            ))}
+          </select>
+          {!errors.category && (
+            <p id="card-category-hint" className={styles.photoHint}>
+              {guessCategoryFromName
+                ? editProductTexts.categoryHintNew
+                : editProductTexts.categoryHint}
+            </p>
+          )}
+          <FieldError
+            id="card-category-error"
+            code={errors.category?.message}
+          />
         </div>
 
         <div className={styles.priceField}>

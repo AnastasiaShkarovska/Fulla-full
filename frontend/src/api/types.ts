@@ -87,12 +87,22 @@ export interface BrandSessionResponse {
   profileState: ProfileState;
 }
 
-/** POST /api/buyer/register and POST /api/buyer/login (api.md §2.3). */
+/** POST /api/buyer/login (api.md §2.3, US-03). */
 export interface BuyerCredentialsRequest {
   /** «Ваше імʼя» (2026-12-02): compared with the account's name like the brand name. */
   name: string;
-  email: string;
+  /** «Email або номер телефону», as typed: the server parses it like at registration. */
+  login: string;
   password: string;
+}
+
+/** GET /api/buyer/me (api.md §2.3): the buyer of the session; one of email / phone is set. */
+export interface BuyerMe {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  createdAt: string;
 }
 
 /** POST /api/me/favorites (api.md §2.3): the only write of a registered buyer's favourites. */
@@ -141,6 +151,11 @@ export interface BrandProfileRequest {
   logoImageId: string | null;
   logoUrl: string | null;
   consentGiven: boolean;
+  /**
+   * Store cities (data-model.md §2.7): city-directory keys, ≤ 30; [] = online only. Left out,
+   * the server keeps the stored ones (the consent and feed saves don't send them).
+   */
+  storeCities?: string[];
 }
 
 /** GET and PUT /api/brand/profile; `name` is null while the state is INCOMPLETE. */
@@ -163,7 +178,28 @@ export interface BrandProfileResponse {
   siteVerifiedAt: string | null;
   /** For the meta tag or the fulla-verification.txt file; null from an older backend. */
   verificationToken: string | null;
+  /** Store cities in directory order; [] = online only (missing from an older backend). */
+  storeCities?: string[];
 }
+
+/**
+ * Clothing category key (ADR-0019, api.md §2.2), the fixed list in its display order
+ * (shared/categories.ts holds the same list; the Ukrainian names are in messages.uk.ts).
+ */
+export type ProductCategory =
+  | "tops"
+  | "shirts"
+  | "knitwear"
+  | "dresses"
+  | "skirts"
+  | "trousers"
+  | "shorts"
+  | "jackets"
+  | "outerwear"
+  | "suits"
+  | "jumpsuits"
+  | "home"
+  | "other";
 
 /** Card as buyers see it (api.md §2.2). */
 export interface PublicCard {
@@ -174,6 +210,12 @@ export interface PublicCard {
   /** `/api/images/{id}` or the brand's `https://` URL. */
   photoUrl: string;
   productUrl: string;
+  /**
+   * ADR-0019: the server always sends it. Optional here only because cards saved in
+   * localStorage before 2026-11-29 (and the demo data) have none: read it with
+   * `categoryOf()` (shared/categories.ts), which treats a missing key as "other".
+   */
+  category?: ProductCategory;
 }
 
 /** One size of a product and whether it is in stock (api.md §2.2, imported cards only). */
@@ -202,6 +244,11 @@ export interface ProductColor {
  * block only when it is present. The demo data (`features/feed/demoFeed.ts`) fills them too.
  */
 export type FeedCard = PublicCard & {
+  /**
+   * Store cities of the card's brand (api.md §2.2, data-model.md §2.7): city-directory keys.
+   * The server always sends it ([] = online only); optional for cards saved before 2026-11-30.
+   */
+  brandStoreCities?: string[];
   sizes?: ProductSize[];
   colors?: ProductColor[];
   material?: string;
@@ -223,6 +270,8 @@ export interface BrandSummary {
   name: string;
   logoUrl: string | null;
   productCount: number;
+  /** Store cities of the brand (data-model.md §2.7); [] = online only. */
+  storeCities?: string[];
 }
 
 /** Card as its brand sees it in the cabinet (api.md §2.1, §4.1). */
@@ -293,6 +342,8 @@ export interface ImportStatus {
 /** POST /api/brand/products — exactly one of photoImageId / photoUrl is set (api.md §4.1). */
 export interface CreateProductRequest {
   name: string;
+  /** ADR-0019: optional in the contract; the cabinet form always sends it. */
+  category?: ProductCategory;
   priceUah: number;
   photoImageId: string | null;
   photoUrl: string | null;

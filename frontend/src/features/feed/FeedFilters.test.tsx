@@ -131,7 +131,7 @@ describe("links between / and /feed carry the filters", () => {
           content={{
             pathname: "/feed",
             search: "?maxPrice=2500&brand=mint",
-            city: "kyiv",
+            city: { kind: "all" },
             onCity: noop,
             language: "UA",
             onLanguage: noop,

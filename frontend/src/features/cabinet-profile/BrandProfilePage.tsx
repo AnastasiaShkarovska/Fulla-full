@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import type { BrandProfileResponse } from "../../api/types";
 import { useBrandProfile } from "../../shared/brandProfile";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
@@ -10,6 +10,7 @@ import { errorCodeOf, errorMessage } from "../../shared/errors";
 import { confirmTexts, messages } from "../../shared/messages.uk";
 import { cleanWebsiteUrl } from "../../shared/validation";
 import { useSaveBrandProfile } from "./api";
+import { StoreCitiesField } from "./StoreCitiesField";
 import styles from "./BrandProfilePage.module.css";
 import {
   consentCheckbox,
@@ -55,11 +56,14 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
     setError,
     setValue,
     reset,
+    control,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<BrandProfileForm>({
     resolver: zodResolver(brandProfileFormSchema),
     defaultValues: toBrandProfileFormValues(profile),
   });
+
+  const storeCities = useWatch({ control, name: "storeCities" });
 
   async function onSubmit(values: BrandProfileForm) {
     try {
@@ -78,6 +82,9 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
     const texts = profileSaveErrors(error);
     if (texts.name) setError("name", { message: texts.name });
     if (texts.websiteUrl) setError("websiteUrl", { message: texts.websiteUrl });
+    if (texts.storeCities) {
+      setError("storeCities", { message: texts.storeCities });
+    }
     if (texts.consentGiven) {
       setError("consentGiven", { message: texts.consentGiven });
     }
@@ -129,6 +136,13 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
           </p>
         )}
       </div>
+      <StoreCitiesField
+        value={storeCities}
+        onChange={(keys) =>
+          setValue("storeCities", keys, { shouldDirty: true })
+        }
+        error={errors.storeCities?.message}
+      />
       <ConsentField profile={profile} />
       {errors.consentGiven && (
         <p id="consentGiven-error" role="alert">

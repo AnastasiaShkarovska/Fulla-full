@@ -5,8 +5,11 @@
    Selectors are prefixed with .header so they win over the global element styles in index.css. */
 
 .header {
-  /* Spacer and background height before the first measure (see .spacer). */
-  --header-full-height: 126px;
+  /* Spacer and background height before the first measure (see .spacer): logo + paddings +
+     the icon row. Logo height: ~56 px at 320 px, ~80 px on a tablet, ~96–110 px on a laptop. */
+  --header-full-height: 136px;
+  --header-logo-height: clamp(56px, 4.4vw + 42px, 64px);
+  --header-bar-logo-size: 38px;
   /* One horizontal frame for the full header and the thin bar (.container): the same width,
      side padding and iPhone side safe area, so the bar's arrow, the language switch and the
      profile icon end at the same x on every screen. Desktop values are set below. */
@@ -43,54 +46,30 @@
   padding-block: var(--space-2) var(--space-1);
 }
 
-/* Logo: FULLA, a thin line, SWIPING. */
+/* Logo: the FULLA image (hedgehog + FULLA + SWIPING, 1200×533), centred. Its height decides
+   the header's height (measured by BuyerHeader, so the spacer always matches); the width
+   follows the image's proportions, never stretched. */
 .header .logo {
   grid-area: logo;
   justify-self: center;
   display: inline-flex;
-  flex-direction: column;
-  align-items: center;
   min-width: 0;
-  color: var(--color-on-header);
-  text-decoration: none;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  line-height: 0;
 }
 
-/* Hover and keyboard focus: the name turns accent, «SWIPING» keeps its own colour. */
-.header .logo:hover,
-.header .logo:focus-visible {
-  color: var(--color-header-hover);
+.logoImage {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: var(--header-logo-height);
+  object-fit: contain;
 }
 
-.logoName,
-.logoTagline {
-  /* Letter spacing also adds space after the last letter; the same padding before it
-     keeps the word optically centred. */
-  white-space: nowrap;
-  line-height: var(--line-height-tight);
-}
-
-.logoName {
-  padding-left: var(--letter-spacing-logo-wide);
-  font-family: var(--font-heading);
-  font-size: var(--font-size-logo);
-  font-weight: var(--font-weight-heading);
-  letter-spacing: var(--letter-spacing-logo-wide);
-}
-
-.logoLine {
-  align-self: stretch;
-  height: var(--border-width);
-  margin-block: var(--space-half);
-  background-color: var(--color-on-header);
-}
-
-.logoTagline {
-  padding-left: var(--letter-spacing-tagline);
-  color: var(--color-header-tagline);
-  font-family: var(--font-body);
-  font-size: var(--font-size-2xs);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: var(--letter-spacing-tagline);
+/* Hover: a slight fade; the image keeps its own colours. */
+.header .logo:hover .logoImage {
+  opacity: 0.85;
 }
 
 .icon {
@@ -379,24 +358,24 @@
   height: var(--header-compact-height);
 }
 
-/* Small FULLA without «SWIPING», in the middle. */
+/* The hedgehog icon in the middle of the bar. */
 .header .barLogo {
   grid-column: 2;
   justify-self: center;
-  padding-left: var(--letter-spacing-logo-wide);
-  color: var(--color-on-header);
-  font-family: var(--font-heading);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-heading);
-  line-height: 1;
-  letter-spacing: var(--letter-spacing-logo-wide);
-  text-decoration: none;
-  white-space: nowrap;
+  display: inline-flex;
+  border-radius: 50%;
+  line-height: 0;
 }
 
-.header .barLogo:hover,
-.header .barLogo:focus-visible {
-  color: var(--color-header-hover);
+.barLogoImage {
+  display: block;
+  width: var(--header-bar-logo-size);
+  height: var(--header-bar-logo-size);
+  object-fit: contain;
+}
+
+.header .barLogo:hover .barLogoImage {
+  opacity: 0.85;
 }
 
 /* The arrow: one button for the bar and the expanded header (HeaderToggle), positioned
@@ -491,7 +470,8 @@
 /* --bp-tablet: empty | logo | icons + burger, in one row. The left cell stays empty. */
 @media (min-width: 768px) {
   .header {
-    --header-full-height: 92px;
+    --header-full-height: 112px;
+    --header-logo-height: 80px;
     margin-bottom: var(--space-4);
   }
 
@@ -500,10 +480,6 @@
     grid-template-areas: ". logo shop";
     column-gap: var(--space-2);
     padding-block: var(--space-2);
-  }
-
-  .logoName {
-    font-size: var(--font-size-2xl);
   }
 
   .nav {
@@ -528,7 +504,8 @@
    columns are equal, so the logo stays exactly in the middle of the window. */
 @media (min-width: 1024px) {
   .header {
-    --header-full-height: 128px;
+    --header-full-height: 136px;
+    --header-logo-height: clamp(96px, 2.2vw + 74px, 110px);
     --header-container-max: none;
     --header-gutter: var(--header-padding-wide);
   }
@@ -539,14 +516,6 @@
       ". logo shop";
     row-gap: var(--space-1);
     padding-block: var(--space-2);
-  }
-
-  .logoName {
-    font-size: var(--font-size-logo-desktop);
-  }
-
-  .logoTagline {
-    font-size: var(--font-size-xs);
   }
 
   .header .burger {

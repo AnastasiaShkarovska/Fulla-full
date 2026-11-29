@@ -252,3 +252,8 @@
   position: relative;
   z-index: 2;
 }
+
+/* «Магазин у Львові» under the price row, inside the tile's side padding. */
+.store {
+  padding: 0 var(--space-2);
+}

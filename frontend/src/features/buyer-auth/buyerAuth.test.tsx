@@ -20,21 +20,37 @@ afterEach(() => {
 
 const credentials = {
   name: "Софія",
-  email: "buyer@mail.com",
+  login: "+380 67 123 45 67",
   password: "password1",
 };
 
-describe("buyer login while the backend has no /api/buyer/login", () => {
-  it("answers «скоро запрацює» without any request", async () => {
-    const fetchSpy = vi.fn();
+describe("buyer login (US-03)", () => {
+  it("sends POST /api/buyer/login with the name, the email or phone and the password", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          email: null,
+          phone: "+380671234567",
+          name: "Софія",
+        }),
+        { status: 200 },
+      ),
+    );
     vi.stubGlobal("fetch", fetchSpy);
-    await expect(loginBuyer(credentials)).resolves.toEqual({ status: "soon" });
-    expect(fetchSpy).not.toHaveBeenCalled();
+    await expect(loginBuyer(credentials)).resolves.toEqual({
+      email: null,
+      phone: "+380671234567",
+      name: "Софія",
+    });
+    const [path, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe("/api/buyer/login");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual(credentials);
   });
 
-  it("has the agreed text for that answer", () => {
-    expect(buyerAuthTexts.loginSoon).toBe(
-      "Вхід для покупців скоро запрацює. Поки що ти можеш свайпати й зберігати вподобане без акаунта.",
+  it("says «not found» for an email or a phone", () => {
+    expect(buyerAuthTexts.loginNotFound).toBe(
+      "Акаунт з такою поштою або номером телефону не знайдено",
     );
   });
 });
@@ -84,11 +100,12 @@ describe("POST /api/buyer/register", () => {
 });
 
 describe("submitRegistration", () => {
-  it("goes to the home page / after success", async () => {
-    const send = vi.fn(() => Promise.resolve({ email: registration.login }));
+  it("goes to the profile page /account after success, with the products that did not fit", async () => {
+    const send = vi.fn(() => Promise.resolve({ skipped: 3 }));
     await expect(submitRegistration(registration, send)).resolves.toEqual({
       ok: true,
-      next: "/",
+      next: "/account",
+      skipped: 3,
     });
     expect(send).toHaveBeenCalledWith(registration);
   });

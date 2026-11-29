@@ -444,6 +444,7 @@ describe("all filters together", () => {
     expect(
       ids(
         filterCatalog(items, {
+          categories: [],
           minPrice: null,
           maxPrice: 2000,
           brands: ["barricade", "cher'17"],
@@ -458,6 +459,7 @@ describe("all filters together", () => {
       "brand=gunia&brand=Barricade&brand=gunia&minPrice=500",
     );
     expect(parseFilters(params)).toEqual({
+      categories: [],
       minPrice: 500,
       maxPrice: null,
       brands: ["gunia", "barricade"],
@@ -471,6 +473,7 @@ describe("all filters together", () => {
       "brand=nobody&brand=gunia&maxPrice=abc&minPrice=-5",
     );
     expect(parseFilters(params, known)).toEqual({
+      categories: [],
       minPrice: null,
       maxPrice: null,
       brands: ["gunia"],
@@ -512,6 +515,7 @@ describe("all filters together", () => {
 
   it("chips: one per brand (its label), then the price; badge counts them", () => {
     const filters = {
+      categories: [],
       minPrice: 500,
       maxPrice: 2500,
       brands: ["gunia", "barricade"],
@@ -639,6 +643,7 @@ describe("brand link and brand page", () => {
     ).toBe(false);
     expect(
       isSingleBrandView({
+        categories: [],
         minPrice: null,
         maxPrice: 2000,
         brands: ["mint"],
@@ -647,6 +652,7 @@ describe("brand link and brand page", () => {
     ).toBe(false);
     expect(
       isSingleBrandView({
+        categories: [],
         minPrice: 500,
         maxPrice: null,
         brands: ["mint"],

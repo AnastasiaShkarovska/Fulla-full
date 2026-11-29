@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -40,6 +41,10 @@ class ProductController {
     @OnePhotoSource
     record CardRequest(
             @CardName String name,
+            /** ADR-0019: a key of the fixed list; optional (POST: guessed from the name, PUT: kept). */
+            @Pattern(regexp = ProductCategory.KEY_REGEX,
+                     message = "VALIDATION_FAILED: category must be a key of the category list")
+            String category,
             @NotNull(message = PRICE_OR_PHOTO + "priceUah is required")
             @Positive(message = PRICE_OR_PHOTO + "priceUah must be greater than 0")
             @Max(value = 1_000_000, message = PRICE_OR_PHOTO + "priceUah must be at most 1000000")
@@ -75,6 +80,7 @@ class ProductController {
             int priceUah,
             String photoUrl,
             String productUrl,
+            ProductCategory category,
             UUID photoImageId,
             ProductStatus status,
             Instant publishedAt,
@@ -98,6 +104,7 @@ class ProductController {
                 card.priceUah(),
                 photoUrl,
                 card.productUrl(),
+                card.category(),
                 card.photoImageId(),
                 card.status(),
                 card.publishedAt(),
@@ -134,7 +141,8 @@ class ProductController {
             request.priceUah().intValueExact(),
             request.photoImageId(),
             request.photoUrl(),
-            request.productUrl());
+            request.productUrl(),
+            request.category() == null ? null : ProductCategory.fromKey(request.category()).orElseThrow());
     }
 
     /** US-26 S1: edits a Draft; 409 CARD_NOT_EDITABLE for a Published card. */

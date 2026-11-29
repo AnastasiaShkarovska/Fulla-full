@@ -1,9 +1,5 @@
 package ua.fulla.brandauth;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.text.Normalizer;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,9 +13,9 @@ import ua.fulla.brandprofile.BrandProfileService;
 import ua.fulla.brandprofile.ProfileState;
 import ua.fulla.common.ApiException;
 import ua.fulla.common.ErrorCode;
+import ua.fulla.common.NameMatch;
 import ua.fulla.common.PasswordLengthValidator;
 import ua.fulla.common.StrictEmailValidator;
-import ua.fulla.common.UnicodeText;
 
 @Service
 class BrandAuthService {
@@ -106,19 +102,11 @@ class BrandAuthService {
      * typed name is NOT saved. Check it always once every profile has a name.
      */
     static boolean sameBrandName(String saved, String typed) {
-        if (saved == null) {
-            return true;
-        }
-        if (typed == null) {
-            return false;
-        }
-        return MessageDigest.isEqual(nameKey(saved).getBytes(StandardCharsets.UTF_8),
-            nameKey(typed).getBytes(StandardCharsets.UTF_8));
+        return NameMatch.same(saved, typed);
     }
 
     /** NFKC, trimmed (non-breaking spaces too), runs of spaces → one, lower case. */
     static String nameKey(String name) {
-        String normalized = Normalizer.normalize(name, Normalizer.Form.NFKC);
-        return UnicodeText.trim(normalized).replaceAll("[\\s\\p{Z}]+", " ").toLowerCase(Locale.ROOT);
+        return NameMatch.key(name);
     }
 }

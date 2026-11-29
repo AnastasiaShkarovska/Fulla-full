@@ -10,8 +10,10 @@ import type {
 import { useBrandProfile } from "../../shared/brandProfile";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { errorCodeOf } from "../../shared/errors";
+import { categoryOf } from "../../shared/categories";
 import {
   brandProductsTexts as t,
+  categoryLabels,
   confirmTexts,
   messages,
   publishTexts,
@@ -344,6 +346,9 @@ export function ProductsListView({
                   </td>
                   <td className={styles.info}>
                     <p className={styles.name}>{card.name}</p>
+                    <p className={styles.category}>
+                      {categoryLabels[categoryOf(card)]}
+                    </p>
                     <p className={styles.meta}>
                       <span
                         className={styles.price}

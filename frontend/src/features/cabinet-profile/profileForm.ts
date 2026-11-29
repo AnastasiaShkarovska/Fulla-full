@@ -7,6 +7,7 @@ import { toFormErrors } from "../../shared/errors";
 import {
   brandNameInvalidMessage,
   messages,
+  storeCitiesTexts,
   websiteUrlInvalidMessage,
 } from "../../shared/messages.uk";
 import { brandNameSchema, optionalWebsiteUrl } from "../../shared/validation";
@@ -23,6 +24,8 @@ export const brandProfileFormSchema = brandNameSchema.extend({
   /** «Сайт бренду»: entered at registration (US-21), editable here; empty = none. */
   websiteUrl: optionalWebsiteUrl,
   consentGiven: z.boolean(),
+  /** Store cities (data-model.md §2.7): keys of the city directory, ≤ 30; [] = online only. */
+  storeCities: z.array(z.string()).max(30),
 });
 
 export type BrandProfileForm = z.infer<typeof brandProfileFormSchema>;
@@ -32,6 +35,7 @@ export const profileFields = {
   name: "name",
   websiteUrl: "websiteUrl",
   consentGiven: "consentGiven",
+  storeCities: "storeCities",
 } as const;
 
 /** Form values as the server knows them: the checkbox is unchecked until consent is saved. */
@@ -42,6 +46,7 @@ export function toBrandProfileFormValues(
     name: profile.name ?? "",
     websiteUrl: profile.websiteUrl ?? "",
     consentGiven: profile.consentGiven,
+    storeCities: profile.storeCities ?? [],
   };
 }
 
@@ -63,6 +68,7 @@ export function toBrandProfileRequest(
     logoImageId: profile.logoImageId,
     logoUrl: profile.logoUrl,
     consentGiven: profile.consentGiven || values.consentGiven,
+    storeCities: [...values.storeCities],
   };
 }
 
@@ -75,6 +81,7 @@ export function profileSaveErrors(error: unknown): {
   name?: string;
   websiteUrl?: string;
   consentGiven?: string;
+  storeCities?: string;
   form?: string;
 } {
   const { fields, form } = toFormErrors(error, profileFields);
@@ -92,6 +99,7 @@ export function profileSaveErrors(error: unknown): {
         : messages[fields.websiteUrl];
   }
   if (fields.consentGiven) texts.consentGiven = messages[fields.consentGiven];
+  if (fields.storeCities) texts.storeCities = storeCitiesTexts.invalid;
   if (form) texts.form = messages[form];
   return texts;
 }

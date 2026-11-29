@@ -33,18 +33,27 @@ import {
   filterPanelReducer,
   filtersKey,
   priceRangeOf,
+  categoryOptions,
   sizeOptions,
+  sortByStoreIn,
+  storeBadge,
   withSelectedSizes,
   type PriceRange,
 } from "../catalog/catalog";
+import {
+  selectionIn,
+  selectionToString,
+  useCitySelection,
+} from "../../shared/cities";
 import { FilterChips, RestoreFiltersButton } from "../catalog/FilterChips";
 import { FilterPanel } from "../catalog/FilterPanel";
 import { restoreLabel, withFilters } from "../catalog/filterState";
 import { useCatalogFilters } from "../catalog/useCatalogFilters";
 import catalogStyles from "../catalog/CatalogPage.module.css";
 import { demoPictureNumber, withDemoFallback } from "./demoFeed";
+import { BrandLine } from "./BrandLine";
 import { HintDialog } from "./HintDialog";
-import { feedCommandForKey } from "./keyboard";
+import { feedCommandForKey, openBrandSite } from "./keyboard";
 import {
   currentCard,
   emptyProgress,
@@ -78,6 +87,11 @@ export function FeedPage() {
   const [progress, dispatch] = useReducer(feedReducer, emptyProgress);
   const { limit: favoritesLimit } = useFavoritesLimit();
 
+  // ---- The buyer's place (header): shops nearby first, the badge, «Лише бренди…» ----
+  const city = useCitySelection();
+  const cityKey = selectionToString(city);
+  const place = selectionIn(city);
+
   // ---- Filters: the catalogue's, shared through the URL ----
   const allOptions = useMemo(() => brandOptions(items), [items]);
   const knownBrands = useMemo(
@@ -100,6 +114,8 @@ export function FeedPage() {
     activeCount,
     toRestore,
     toggleBrand,
+    toggleCategory,
+    toggleNearby,
     toggleSize,
     applyPrice: applyPriceRange,
     resetPrice,
@@ -109,6 +125,7 @@ export function FeedPage() {
   } = useCatalogFilters({
     knownBrands,
     knownSizes,
+    nearbyAvailable: city.kind !== "all",
     remember: true,
     onChange: onFiltersChange,
   });
@@ -129,13 +146,15 @@ export function FeedPage() {
   }
   const pendingAll = pendingCards(items, progress);
   const queueItems = useMemo(
-    () => filterCatalog(items, queueFilters),
-    [items, queueFilters],
+    () => sortByStoreIn(filterCatalog(items, queueFilters, city), city),
+    // cityKey stands for the selection object, which is new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, queueFilters, cityKey],
   );
   const pending = pendingCards(queueItems, progress);
   const current = currentCard(queueItems, progress);
   /** Unviewed cards under the filters as they are now: the drawer's «Показати N товарів». */
-  const resultCount = filteredQueue(items, filters, progress).length;
+  const resultCount = filteredQueue(items, filters, progress, city).length;
   const [flipped, setFlipped] = useState(false);
   const [toastId, setToastId] = useState(0);
   // Opens only by the «?» button, never on its own.
@@ -194,9 +213,15 @@ export function FeedPage() {
   const keyHandlers = useRef({
     decide,
     flip: () => setFlipped((value) => !value),
+    open: () => openBrandSite(current),
   });
   useEffect(() => {
-    keyHandlers.current = { decide, flip: () => setFlipped((value) => !value) };
+    keyHandlers.current = {
+      decide,
+      flip: () => setFlipped((value) => !value),
+      // «O»: the current card's product page, like «На сайт бренду» (withUtm, new tab).
+      open: () => openBrandSite(current),
+    };
   });
   const canAct =
     current !== null && flying === null && !hintOpen && !filtersOpen;
@@ -212,10 +237,12 @@ export function FeedPage() {
         shiftKey: event.shiftKey,
         targetTag: target?.tagName,
         targetEditable: target?.isContentEditable,
+        targetNoSwipe: target?.closest("[data-no-swipe]") != null,
       });
       if (command === null) return;
       event.preventDefault();
-      if (command === "flip") keyHandlers.current.flip();
+      if (command === "open") keyHandlers.current.open();
+      else if (command === "flip") keyHandlers.current.flip();
       else keyHandlers.current.decide(command === "like" ? "right" : "left");
     }
     window.addEventListener("keydown", onKeyDown);
@@ -249,7 +276,7 @@ export function FeedPage() {
   }, [filtersOpen]);
 
   const loaded = !feed.isPending && !(feed.isError && !isDemo);
-  const chips = loaded ? filterChips(filters, allOptions) : [];
+  const chips = loaded ? filterChips(filters, allOptions, city) : [];
   // A new <p> per filter state, so the same number is announced again after another change.
   // While the drawer (a modal dialog) is open, the region lives inside it.
   const announcement = (
@@ -339,6 +366,7 @@ export function FeedPage() {
                 card={under}
                 flipped={false}
                 photoStub={photoStub(under)}
+                storeBadge={storeBadge(under, city)}
               />
             </div>
           )}
@@ -351,6 +379,7 @@ export function FeedPage() {
             flipped={flipped}
             onFlippedChange={setFlipped}
             photoStub={photoStub(top)}
+            storeBadge={storeBadge(top, city)}
             backAction={
               // On the back side with the details; the cart logic is unchanged.
               <button
@@ -394,13 +423,8 @@ export function FeedPage() {
           <span className={styles.actionText}>{t.like}</span>
         </button>
 
-        {/* Brand page is US-20 (Post-MVP): a placeholder without a link for now. */}
-        <p className={styles.brandLink}>
-          <span aria-disabled="true" title={t.soon}>
-            {t.brandAll(top.brandName)}
-          </span>
-          <span className={styles.soonBadge}>{t.soon}</span>
-        </p>
+        {/* Follows the card on top: after a swipe, the next card's brand. */}
+        <BrandLine card={top} />
       </div>
     );
   }
@@ -489,6 +513,23 @@ export function FeedPage() {
           }
           selectedBrands={filters.brands}
           onToggleBrand={toggleBrand}
+          // Like the brands: counted over the unviewed cards; a chosen one stays pressable.
+          categoryOptions={
+            feed.isPending
+              ? null
+              : categoryOptions(pendingAll, filters.categories)
+          }
+          selectedCategories={filters.categories}
+          onToggleCategory={toggleCategory}
+          nearby={
+            place === null
+              ? null
+              : {
+                  label: ct.nearbySwitchPlace(place),
+                  on: filters.nearby === true,
+                  onToggle: toggleNearby,
+                }
+          }
           // Like the brands: counted over the unviewed cards.
           sizeOptions={
             feed.isPending
