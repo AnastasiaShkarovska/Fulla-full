@@ -271,17 +271,38 @@ export const feedTexts = {
     ]),
   toFavorites: "Переглянути Вподобане",
   hintOpen: "Як користуватись свайпанням",
-  hintTitle: "Як користуватися стрічкою",
+  hintTitle: "Як це працює",
   hintClose: "Закрити підказку",
+  /** «Зрозуміло» at the bottom of the hint: closes it like the cross. */
+  hintGotIt: "Зрозуміло",
+  /** The four rows of the hint: a bold action + a short explanation (icons in HintDialog). */
   hintLines: [
-    "Свайп вправо — подобається",
-    "Вліво — не сьогодні",
-    "Кнопки збоку від картки (на телефоні — під нею) роблять те саме",
-    "Натисніть на картку або кнопку «Перевернути» — деталі товару",
-    "Свайпнули випадково? Маленька стрілка між кнопками повертає попередню картку (до 5 карток)",
+    { action: "Вправо", text: "подобається" },
+    { action: "Вліво", text: "не сьогодні" },
+    { action: "Натисніть на картку", text: "подробиці" },
+    { action: "Стрілка назад", text: "повернути попередню" },
   ],
-  hintKeyboard:
-    "На клавіатурі: ← не сьогодні, → сподобалось, пробіл — перевернути, O — відкрити сайт бренду, Backspace або Ctrl/Cmd+Z — повернути попередню.",
+  /** Shown only with a mouse/trackpad: (hover: hover) and (pointer: fine). */
+  hintKeyboardTitle: "Клавіатура",
+  /**
+   * Each key: what is printed on the <kbd> and how a screen reader says it, then the action.
+   * A key with several variants («⌫ або Ctrl/Cmd+Z») lists them all.
+   */
+  hintKeys: [
+    { keys: [{ shown: "←", spoken: "стрілка вліво" }], text: "не сьогодні" },
+    { keys: [{ shown: "→", spoken: "стрілка вправо" }], text: "подобається" },
+    { keys: [{ shown: "Пробіл", spoken: "пробіл" }], text: "подробиці" },
+    { keys: [{ shown: "O", spoken: "літера O" }], text: "сайт бренду" },
+    {
+      keys: [
+        { shown: "⌫", spoken: "Backspace" },
+        { shown: "Ctrl/Cmd+Z", spoken: "Ctrl або Cmd плюс Z" },
+      ],
+      text: "назад",
+    },
+  ],
+  /** Between two keys of one action: «⌫ або Ctrl/Cmd+Z». */
+  hintKeysOr: "або",
   /** «Повернути попередню» (ADR-0021): the small round button between the two big ones. */
   undo: "Повернути попередню",
   /** Announced (aria-live) after an undo. */
