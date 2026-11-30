@@ -266,9 +266,16 @@ describe("/account: clearly the buyer's cabinet", () => {
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(html).toMatch(/<h1 id="account-title"[^>]*>Мій кабінет<\/h1>/);
     expect(html).toContain('aria-labelledby="account-title"');
-    // Above the card: before the avatar and the greeting.
+    // Inside the card (card → hero → h1 first), above the avatar and the greeting.
+    expect(html).toMatch(
+      /aria-labelledby="account-title"><div[^>]*><div[^>]*><h1 id="account-title"/,
+    );
     expect(html.indexOf("<h1")).toBeLessThan(
       html.indexOf('alt="Аватар: їжачок"'),
+    );
+    // Not over the hanger badge: the badge is in the avatar's own box, after the title.
+    expect(html.indexOf("</h1>")).toBeLessThan(
+      html.indexOf('href="/account/hedgehog"'),
     );
     expect(html.indexOf("<h1")).toBeLessThan(html.indexOf("Привіт, Софія!"));
   });

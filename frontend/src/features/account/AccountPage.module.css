@@ -78,11 +78,12 @@
   text-align: center;
 }
 
-/* «Мій кабінет»: the page's h1, centred above the card, in the style of the home page's
-   section titles («Бренди», «Усі товари»: CatalogPage.module.css .title) but larger: 20px on a
-   phone (one line from 320px: never wraps), 24px (+20%) from the tablet breakpoint. */
+/* «Мій кабінет»: the page's h1, centred inside the card above the avatar, in the style of the
+   home page's section titles («Бренди», «Усі товари»: CatalogPage.module.css .title) but
+   larger: 20px on a phone (one line from 320px: never wraps), 24px (+20%) from the tablet
+   breakpoint. */
 .pageHeading {
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-1);
   color: var(--color-black);
   font-size: var(--font-size-lg);
   letter-spacing: var(--letter-spacing-wide);
@@ -155,6 +156,72 @@
 .personal dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* A block's title row: «Особисті дані» on the left, «Редагувати» on the right, also on a phone.
+   The title never breaks inside a word; where the row is too narrow for title + text (phones
+   below ~390px), the button keeps only its pencil (the text stays its accessible name). */
+.blockHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-half);
+  container-type: inline-size;
+}
+
+.blockHeader > h2 {
+  overflow-wrap: normal;
+  hyphens: manual;
+  white-space: nowrap;
+}
+
+/* «Редагувати»: a small gold button with a pencil; dark text on gold (6.9:1, hover 4.9:1). */
+.edit,
+.edit:hover {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-half);
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 6px;
+  border: var(--border-width) solid var(--color-gold);
+  border-radius: var(--radius-md);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+/* Too narrow for the title and the text side by side: only the pencil, the text is still read. */
+@container (max-width: 279px) {
+  .editText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.edit:hover {
+  border-color: var(--color-gold-hover);
+  background-color: var(--color-gold-hover);
+}
+
+.edit:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-on-gold);
+  outline-offset: var(--focus-ring-width);
+}
+
+.editIcon {
+  font-size: var(--icon-size-sm);
 }
 
 .count {

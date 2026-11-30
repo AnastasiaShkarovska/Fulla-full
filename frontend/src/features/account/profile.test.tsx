@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -73,8 +74,13 @@ describe("/account: «Особисті дані»", () => {
     expect(block).toContain("<dd>Софія</dd>");
     expect(block).toContain("<dd>sofia@mail.com</dd>");
     expect(block).not.toContain("Номер телефону");
+    // In the block's title row, right after «Особисті дані»: a pencil and the text.
     expect(block).toMatch(
-      /<a[^>]*href="\/account\/profile"[^>]*>Редагувати<\/a>/,
+      /<h2 id="account-personal"[^>]*>Особисті дані<\/h2><a[^>]*href="\/account\/profile"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span[^>]*>Редагувати<\/span><\/a><\/div>/,
+    );
+    // The tooltip names it also where only the pencil is shown (narrow phones).
+    expect(block).toMatch(
+      /<a[^>]*title="Редагувати"[^>]*href="\/account\/profile"/,
     );
     // Under the greeting, before «Вподобане».
     expect(html.indexOf("Привіт, Софія!")).toBeLessThan(
@@ -365,5 +371,59 @@ describe("/account/profile: server errors and success", () => {
       ok: false,
       errors: { fields: { currentPassword: t.wrongCurrentPassword } },
     });
+  });
+});
+
+describe("/account: «Редагувати» is a small gold button", () => {
+  const read = (path: string) =>
+    readFileSync(
+      decodeURIComponent(new URL(path, import.meta.url).pathname),
+      "utf8",
+    );
+  const css = read("./AccountPage.module.css");
+  const tokens = read("../../shared/tokens.css");
+  const rule = (selector: string) =>
+    new RegExp(
+      `\\n${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`,
+    ).exec(css)?.[1] ?? "";
+
+  /** WCAG relative luminance contrast of two #rrggbb colours. */
+  function contrast(a: string, b: string): number {
+    const lum = (hex: string) => {
+      const [r, g, bl] = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
+    };
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi! + 0.05) / (lo! + 0.05);
+  }
+  const token = (name: string) =>
+    new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`).exec(tokens)?.[1] ?? "";
+
+  it("gold tokens with dark text pass WCAG AA (≥ 4.5:1), also on hover", () => {
+    expect(token("color-gold")).toBe("#b8963e");
+    expect(tokens).toMatch(/--color-on-gold:\s*var\(--color-black\);/);
+    const black = token("color-black");
+    expect(contrast(black, token("color-gold"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(black, token("color-gold-hover"))).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
+  it("small, gold, in the title row, never shrinking, with a visible focus ring", () => {
+    const edit = rule(".edit,\n.edit:hover");
+    expect(edit).toMatch(/background-color:\s*var\(--color-gold\);/);
+    expect(edit).toMatch(/color:\s*var\(--color-on-gold\);/);
+    expect(edit).toMatch(/flex:\s*none;/);
+    expect(edit).not.toMatch(/width:\s*100%/);
+    // The hover rule of its own (not the shared «.edit,\n.edit:hover» one).
+    expect(css).toMatch(/\}\s*\n\.edit:hover \{[^}]*var\(--color-gold-hover\)/);
+    expect(rule(".edit:focus-visible")).toMatch(/outline:/);
+    const row = rule(".blockHeader");
+    expect(row).toMatch(/justify-content:\s*space-between;/);
+    // The title stays whole; the button goes under it only when both do not fit.
+    expect(rule(".blockHeader > h2")).toMatch(/white-space:\s*nowrap;/);
   });
 });

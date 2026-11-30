@@ -290,6 +290,13 @@ button:disabled {
   --container-width: var(--container-wide);
 }
 
+/* /account and its pages (Layout.tsx): at least one screen tall below the header's place, so
+   the page always scrolls past the full header and it folds into the thin bar (headerState.ts)
+   even when the cabinet's content is shorter than the window. */
+.layout--account .layout-main {
+  min-height: 100dvh;
+}
+
 /* Full-width bar; its content is aligned with the page container. */
 .layout-header {
   margin-bottom: var(--space-3);

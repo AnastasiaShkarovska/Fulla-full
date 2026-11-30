@@ -9,7 +9,7 @@ import { errorMessage } from "../../shared/errors";
 import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
-import { HangerIcon } from "../../shared/icons";
+import { HangerIcon, PencilIcon } from "../../shared/icons";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { useBuyerLogout, type AccountLocationState } from "../buyer-auth/api";
 import styles from "./AccountPage.module.css";
@@ -86,11 +86,13 @@ export function AccountView({
 }: AccountViewProps) {
   return (
     <section className={styles.page} aria-labelledby="account-title">
-      <h1 id="account-title" className={styles.pageHeading}>
-        {t.accountHeading}
-      </h1>
       <div className={`${styles.card} ${styles.accountCard}`}>
         <div className={styles.hero}>
+          {/* «Мій кабінет» inside the card, above the avatar: the hanger badge sits on the
+              avatar's own box below it, so the title never covers it. */}
+          <h1 id="account-title" className={styles.pageHeading}>
+            {t.accountHeading}
+          </h1>
           {/* The wardrobe link is a badge on the avatar's top-left edge (spikes only, the face
               looks right), so it never covers the face or reaches the title below. */}
           <div className={styles.avatarBox}>
@@ -112,9 +114,15 @@ export function AccountView({
           className={styles.favorites}
           aria-labelledby="account-personal"
         >
-          <h2 id="account-personal" className={styles.favoritesTitle}>
-            {t.personalTitle}
-          </h2>
+          <div className={styles.blockHeader}>
+            <h2 id="account-personal" className={styles.favoritesTitle}>
+              {t.personalTitle}
+            </h2>
+            <Link to="/account/profile" className={styles.edit} title={t.edit}>
+              <PencilIcon className={styles.editIcon} />
+              <span className={styles.editText}>{t.edit}</span>
+            </Link>
+          </div>
           <dl className={styles.personal}>
             <div>
               <dt>{t.nameLabel}</dt>
@@ -133,9 +141,6 @@ export function AccountView({
               </div>
             )}
           </dl>
-          <Link to="/account/profile" className={styles.primary}>
-            {t.edit}
-          </Link>
         </section>
 
         {skipped > 0 && (
