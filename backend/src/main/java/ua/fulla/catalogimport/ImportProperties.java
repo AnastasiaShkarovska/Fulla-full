@@ -43,6 +43,9 @@ record ImportProperties(
     /** {@code catalog_sources.code}: the same rule as the DB {@code CHECK} and column length. */
     static final Pattern CODE = Pattern.compile("^[a-z0-9-]+$");
     static final int CODE_MAX = 30;
+    /** {@code sitemap-path}: a plain path on the source's own origin (no query, no host). */
+    static final Pattern SITEMAP_PATH = Pattern.compile("^/[A-Za-z0-9._/-]+$");
+    static final int SITEMAP_PATH_MAX = 100;
 
     ImportProperties {
         sources = sources == null ? List.of() : List.copyOf(sources);
@@ -63,7 +66,12 @@ record ImportProperties(
         /** One By One markup ({@link JsonLdSitemapImporter.Site#ONE_BY_ONE}). */
         ONE_BY_ONE,
         /** Cher'17 markup ({@link JsonLdSitemapImporter.Site#CHER17}). */
-        CHER17
+        CHER17,
+        /**
+         * Andre Tan markup ({@link JsonLdSitemapImporter.Site#ANDRE_TAN}): the page's JSON-LD lists
+         * only similar products, so the product is read from the main block of the page.
+         */
+        ANDRE_TAN
     }
 
     /**
@@ -87,9 +95,13 @@ record ImportProperties(
      * @param code      {@code catalog_sources.code}: {@code ^[a-z0-9-]+$}, at most 30 characters
      * @param url       the site's {@code https://} origin (no user info, path or query)
      * @param brandName the card brand; required except for the marketplace feed, 2–50 characters
+     * @param sitemapPath optional, {@code generic} only: the path of the product sitemap on the
+     *                    source's own origin when it is not {@code /sitemap.xml} (e.g. the one named
+     *                    in robots.txt); {@code /}, then letters, digits, {@code . _ - /}, ≤ 100 characters
      * @param logoBackground optional: {@code light} (the default) or {@code dark} for a white logo
      */
-    record Source(String code, String url, String brandName, SourceType type, LogoBackground logoBackground) {
+    record Source(String code, String url, String brandName, SourceType type, String sitemapPath,
+            LogoBackground logoBackground) {
 
         Source {
             logoBackground = logoBackground == null ? LogoBackground.LIGHT : logoBackground;
@@ -106,6 +118,17 @@ record ImportProperties(
             if (brandName != null && (brandName.length() < 2 || brandName.length() > 50)) {
                 throw new IllegalArgumentException(
                     "fulla.import.sources: brand-name of '" + code + "' must have 2–50 characters");
+            }
+            sitemapPath = sitemapPath == null || sitemapPath.isBlank() ? null : sitemapPath.strip();
+            if (sitemapPath != null && type != SourceType.GENERIC) {
+                throw new IllegalArgumentException(
+                    "fulla.import.sources: sitemap-path of '" + code + "' is only for type generic");
+            }
+            if (sitemapPath != null && (sitemapPath.length() > SITEMAP_PATH_MAX
+                    || !SITEMAP_PATH.matcher(sitemapPath).matches() || sitemapPath.contains("//")
+                    || sitemapPath.contains(".."))) {
+                throw new IllegalArgumentException("fulla.import.sources: sitemap-path of '" + code
+                    + "' must be a path such as /xml/sitemap_uk.xml, got '" + sitemapPath + "'");
             }
         }
 

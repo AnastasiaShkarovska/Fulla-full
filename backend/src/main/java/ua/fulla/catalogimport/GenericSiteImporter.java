@@ -8,10 +8,13 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import javax.xml.stream.XMLInputFactory;
@@ -19,6 +22,7 @@ import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ua.fulla.common.SiteDomain;
@@ -51,6 +55,7 @@ class GenericSiteImporter implements CatalogImporter {
     static final int MAX_SITEMAPS = 5;
     /** One page of {@code products.json}; a full page means the listing may go on. */
     static final int SHOPIFY_PAGE = 250;
+    static final String DEFAULT_SITEMAP = "/sitemap.xml";
 
     private final String code;
     private final URI baseUrl;
@@ -58,23 +63,43 @@ class GenericSiteImporter implements CatalogImporter {
     private final String brandName;
     /** Upper bound on {@code maxProducts} of {@link #fetch}. */
     private final int productCap;
+    /** The sitemap read in step 3: {@code /sitemap.xml} unless the source config names another path. */
+    private final String sitemapPath;
+    /**
+     * A demo source (ADR-0014): in step 3 a sold-out product page is skipped and doesn't use up
+     * one of the few product slots, so the run keeps reading until it finds products in stock
+     * (still within the request cap).
+     */
+    private final boolean demo;
 
     /** A brand's own site (ADR-0017). @param feedUrl the brand's feed on its own domain, or null */
     GenericSiteImporter(URI baseUrl, String feedUrl, String brandName) {
-        this(CODE, baseUrl, feedUrl, brandName, Integer.MAX_VALUE);
+        this(CODE, baseUrl, feedUrl, brandName, Integer.MAX_VALUE, null, false);
     }
 
-    private GenericSiteImporter(String code, URI baseUrl, String feedUrl, String brandName, int productCap) {
+    private GenericSiteImporter(String code, URI baseUrl, String feedUrl, String brandName, int productCap,
+            String sitemapPath, boolean demo) {
         this.code = code;
         this.baseUrl = baseUrl;
         this.feedUrl = feedUrl;
         this.brandName = brandName;
         this.productCap = productCap;
+        this.sitemapPath = sitemapPath == null ? DEFAULT_SITEMAP : sitemapPath;
+        this.demo = demo;
     }
 
     /** A single-brand source of the demo import (ADR-0014), configured in {@code fulla.import.sources}. */
     static GenericSiteImporter demoSource(String code, URI baseUrl, String brandName) {
-        return new GenericSiteImporter(code, baseUrl, null, brandName, ImportProperties.MAX_PRODUCTS_PER_BRAND);
+        return demoSource(code, baseUrl, brandName, null);
+    }
+
+    /**
+     * @param sitemapPath the source's {@code sitemap-path} (a path on {@code baseUrl}, validated by
+     *                    {@link ImportProperties.Source}), or null for {@code /sitemap.xml}
+     */
+    static GenericSiteImporter demoSource(String code, URI baseUrl, String brandName, String sitemapPath) {
+        return new GenericSiteImporter(code, baseUrl, null, brandName, ImportProperties.MAX_PRODUCTS_PER_BRAND,
+            sitemapPath, true);
     }
 
     @Override
@@ -170,12 +195,13 @@ class GenericSiteImporter implements CatalogImporter {
     // ---------- 3. sitemap + JSON-LD ----------
 
     private ImportBatch fromSitemap(PoliteFetcher fetcher, int maxProducts) throws IOException {
-        String xml = fetcher.getText(baseUrl.resolve("/sitemap.xml").toString(), SITEMAP_MAX_BYTES);
+        String xml = fetcher.getText(baseUrl.resolve(sitemapPath).toString(), SITEMAP_MAX_BYTES);
         if (xml == null) {
             return null;
         }
         Sitemap root = Sitemap.parse(xml);
         List<String> urls = new ArrayList<>(root.urls());
+        Map<String, String> lastmods = new HashMap<>(root.lastmods());
         boolean listingComplete = true;
         if (!root.sitemaps().isEmpty()) {
             List<String> children = root.sitemaps().stream().filter(this::isOwnHttps).toList();
@@ -193,7 +219,9 @@ class GenericSiteImporter implements CatalogImporter {
                         listingComplete = false;
                         continue;
                     }
-                    urls.addAll(Sitemap.parse(childXml).urls());
+                    Sitemap childMap = Sitemap.parse(childXml);
+                    urls.addAll(childMap.urls());
+                    childMap.lastmods().forEach(lastmods::putIfAbsent);
                 } catch (UnsafeUrlException | SourceStoppedException e) {
                     throw e;
                 } catch (IOException e) {
@@ -202,12 +230,13 @@ class GenericSiteImporter implements CatalogImporter {
                 }
             }
         }
-        List<String> candidates = productPages(urls);
+        List<String> candidates = newestFirst(productPages(urls), lastmods);
         if (candidates.isEmpty()) {
             return null;
         }
 
         List<ImportedItem> items = new ArrayList<>();
+        DuplicateFilter duplicates = new DuplicateFilter();
         int skipped = 0;
         for (String url : candidates) {
             if (items.size() >= maxProducts || !fetcher.hasRequestBudget()) {
@@ -218,11 +247,19 @@ class GenericSiteImporter implements CatalogImporter {
                 if (html == null) {
                     continue;
                 }
-                var item = JsonLdProducts.parse(html, url, brandName, externalIdFor(url));
-                if (item.isPresent()) {
+                Document doc = Jsoup.parse(html, url);
+                var item = JsonLdProducts.parse(doc, url, brandName, externalIdFor(url));
+                if (item.isEmpty()) {
+                    if (JsonLdProducts.findProduct(doc) != null) {
+                        skipped++; // a product, but not clothing / not UAH / incomplete
+                    }
+                } else if (!duplicates.firstTime(item.get().externalId(), JsonLdProducts.canonicalUrl(doc, url),
+                        JsonLdProducts.sku(JsonLdProducts.findProduct(doc)))) {
+                    log.info("Page {} skipped: the same product as an earlier page", url);
+                } else if (demo && !item.get().available()) {
+                    skipped++; // sold out: the few demo slots go to products in stock
+                } else {
                     items.add(item.get());
-                } else if (JsonLdProducts.findProduct(Jsoup.parse(html, url)) != null) {
-                    skipped++; // a product, but not clothing / not UAH / incomplete
                 }
             } catch (SourceStoppedException e) {
                 log.info("Site stopped the import: {}", e.getMessage());
@@ -238,6 +275,17 @@ class GenericSiteImporter implements CatalogImporter {
             return null;
         }
         return new ImportBatch(items, listingComplete, listed, "sitemap", null, skipped);
+    }
+
+    /**
+     * The newest {@code <lastmod>} first, so a run reads the current collection rather than the
+     * oldest pages (One By One, Cher'17 and Andre Tan are read the same way). Pages without a
+     * date keep their sitemap order after the dated ones; with no dates at all nothing moves.
+     */
+    static List<String> newestFirst(List<String> urls, Map<String, String> lastmods) {
+        List<String> sorted = new ArrayList<>(urls);
+        sorted.sort(Comparator.comparing((String url) -> lastmods.getOrDefault(url, "")).reversed());
+        return sorted;
     }
 
     /**
@@ -301,8 +349,11 @@ class GenericSiteImporter implements CatalogImporter {
             || key.equals("srsltid");
     }
 
-    /** {@code <sitemapindex>} children and {@code <urlset>} page URLs of one sitemap file. */
-    record Sitemap(List<String> sitemaps, List<String> urls) {
+    /**
+     * {@code <sitemapindex>} children and {@code <urlset>} page URLs of one sitemap file, with each
+     * page's {@code <lastmod>} text where there is one (ISO 8601, so the text sorts by date).
+     */
+    record Sitemap(List<String> sitemaps, List<String> urls, Map<String, String> lastmods) {
 
         static Sitemap parse(String xml) throws IOException {
             XMLInputFactory factory = XMLInputFactory.newFactory();
@@ -311,23 +362,34 @@ class GenericSiteImporter implements CatalogImporter {
             factory.setProperty(XMLInputFactory.IS_COALESCING, true);
             List<String> sitemaps = new ArrayList<>();
             List<String> urls = new ArrayList<>();
+            Map<String, String> lastmods = new HashMap<>();
             try {
                 XMLStreamReader reader = factory.createXMLStreamReader(new StringReader(xml));
                 try {
                     String parent = null;
+                    String page = null; // the <loc> of the current <url>, for its <lastmod>
                     while (reader.hasNext()) {
                         int event = reader.next();
                         if (event == XMLStreamConstants.START_ELEMENT) {
                             String name = reader.getLocalName();
                             if (name.equals("sitemap") || name.equals("url")) {
                                 parent = name;
+                                page = null;
                             } else if (name.equals("loc") && parent != null) {
                                 String loc = ImportText.clean(reader.getElementText());
                                 if (loc != null) {
                                     (parent.equals("sitemap") ? sitemaps : urls).add(loc);
+                                    page = parent.equals("url") ? loc : null;
                                 }
                                 parent = null; // only the first <loc>; image:loc etc. are not pages
+                            } else if (name.equals("lastmod") && page != null) {
+                                String lastmod = ImportText.clean(reader.getElementText());
+                                if (lastmod != null) {
+                                    lastmods.putIfAbsent(page, lastmod);
+                                }
                             }
+                        } else if (event == XMLStreamConstants.END_ELEMENT && reader.getLocalName().equals("url")) {
+                            page = null;
                         }
                     }
                 } finally {
@@ -336,7 +398,7 @@ class GenericSiteImporter implements CatalogImporter {
             } catch (XMLStreamException e) {
                 throw new IOException("sitemap is not valid XML: " + e.getMessage(), e);
             }
-            return new Sitemap(sitemaps, urls);
+            return new Sitemap(sitemaps, urls, lastmods);
         }
     }
 }

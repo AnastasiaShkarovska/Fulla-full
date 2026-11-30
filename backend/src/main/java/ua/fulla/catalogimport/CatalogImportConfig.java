@@ -38,12 +38,15 @@ class CatalogImportConfig {
 
     private static CatalogImporter importer(ImportProperties.Source source) {
         return switch (source.type()) {
-            case GENERIC -> GenericSiteImporter.demoSource(source.code(), source.uri(), source.brandName());
+            case GENERIC -> GenericSiteImporter.demoSource(source.code(), source.uri(), source.brandName(),
+                source.sitemapPath());
             case VSISVOI_FEED -> new VsiSvoiFeedImporter(source.code(), source.uri());
             case ONE_BY_ONE -> new JsonLdSitemapImporter(source.code(), source.uri(), source.brandName(),
                 JsonLdSitemapImporter.Site.ONE_BY_ONE);
             case CHER17 -> new JsonLdSitemapImporter(source.code(), source.uri(), source.brandName(),
                 JsonLdSitemapImporter.Site.CHER17);
+            case ANDRE_TAN -> new JsonLdSitemapImporter(source.code(), source.uri(), source.brandName(),
+                JsonLdSitemapImporter.Site.ANDRE_TAN);
         };
     }
 }

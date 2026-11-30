@@ -75,6 +75,27 @@ class GuniaSourceTest {
         assertThat(batch.listedIds()).as("all products are still listed").hasSize(8);
     }
 
+    @Test
+    void productListedTwiceWithTheSameSkuIsImportedOnce() throws IOException {
+        web.page(SHOPIFY, "application/json", """
+            {"products": [
+              {"id": 1, "title": "Сорочка лляна", "handle": "shirt-linen", "product_type": "Сорочки",
+               "variants": [{"id": 11, "sku": "RD-SH01 S", "price": "4900.00", "available": true}],
+               "images": [{"src": "https://cdn.shopify.com/s/files/shirt.jpg"}]},
+              {"id": 2, "title": "Сорочка лляна (копія)", "handle": "shirt-linen-copy", "product_type": "Сорочки",
+               "variants": [{"id": 21, "sku": "rd-sh01 s", "price": "4900.00", "available": true}],
+               "images": [{"src": "https://cdn.shopify.com/s/files/shirt.jpg"}]},
+              {"id": 3, "title": "Сорочка біла", "handle": "shirt-white", "product_type": "Сорочки",
+               "variants": [{"id": 31, "sku": "RD-SH02 S", "price": "4500.00", "available": true}],
+               "images": [{"src": "https://cdn.shopify.com/s/files/white.jpg"}]}
+            ]}""");
+
+        ImportBatch batch = fetch(50);
+
+        assertThat(batch.items()).extracting(ImportedItem::externalId)
+            .containsExactly("/products/shirt-linen", "/products/shirt-white");
+    }
+
     private ImportBatch fetch(int max) throws IOException {
         PoliteFetcher fetcher = web.fetcher("guniaproject.com.ua", 100);
         fetcher.loadRobots();

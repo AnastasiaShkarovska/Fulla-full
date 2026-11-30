@@ -90,23 +90,61 @@ class ImportPropertiesTest {
     }
 
     @Test
-    void devProfileKeepsTheThreeSourcesAndAddsGunia() throws IOException {
+    void devProfileKeepsTheThreeSourcesAndAddsTheSingleBrandSites() throws IOException {
         List<PropertySource<?>> yaml = new YamlPropertySourceLoader()
             .load("dev", new ClassPathResource("application-dev.yml"));
         ImportProperties properties = new Binder(ConfigurationPropertySources.from(yaml))
             .bindOrCreate("fulla.import", ImportProperties.class);
 
-        assertThat(properties.sources()).extracting(s -> s.code(), s -> s.url(), s -> s.brandName(), s -> s.type())
+        assertThat(properties.sources())
+            .extracting(s -> s.code(), s -> s.url(), s -> s.brandName(), s -> s.type(), s -> s.sitemapPath())
             .containsExactly(
-                tuple("vsisvoi", "https://vsisvoi.ua", null, SourceType.VSISVOI_FEED),
-                tuple("onebyone", "https://onebyone.ua", "One By One", SourceType.ONE_BY_ONE),
-                tuple("cher17", "https://cher17.com", "CHER'17", SourceType.CHER17),
-                tuple("gunia", "https://guniaproject.com.ua", "Gunia Project", SourceType.GENERIC));
+                tuple("vsisvoi", "https://vsisvoi.ua", null, SourceType.VSISVOI_FEED, null),
+                tuple("onebyone", "https://onebyone.ua", "One By One", SourceType.ONE_BY_ONE, null),
+                tuple("cher17", "https://cher17.com", "CHER'17", SourceType.CHER17, null),
+                tuple("gunia", "https://guniaproject.com.ua", "Gunia Project", SourceType.GENERIC, null),
+                tuple("gepur", "https://gepur.com", "Gepur", SourceType.GENERIC, "/xml/sitemap_uk.xml"),
+                tuple("andretan", "https://andretan.ua", "Andre Tan", SourceType.ANDRE_TAN, null),
+                tuple("mamakazala", "https://mamakazala.com.ua", "Mamakazala", SourceType.GENERIC, null));
         List<CatalogImporter> importers = CatalogImportConfig.importers(properties);
         assertThat(importers).extracting(i -> i.getClass().getSimpleName()).containsExactly(
-            "VsiSvoiFeedImporter", "JsonLdSitemapImporter", "JsonLdSitemapImporter", "GenericSiteImporter");
+            "VsiSvoiFeedImporter", "JsonLdSitemapImporter", "JsonLdSitemapImporter", "GenericSiteImporter",
+            "GenericSiteImporter", "JsonLdSitemapImporter", "GenericSiteImporter");
         assertThat(importers.get(0).marketplaceName()).isEqualTo("Всі. Свої");
-        assertThat(importers.get(3).marketplaceName()).isNull();
+        assertThat(importers.subList(1, importers.size())).allSatisfy(i -> assertThat(i.marketplaceName()).isNull());
+    }
+
+    @Test
+    void sitemapPathIsOptionalAndOnlyAPlainPath() {
+        Map<String, String> settings = new HashMap<>(source("gepur", "https://gepur.com", "Gepur"));
+        settings.put("fulla.import.sources[0].sitemap-path", "/xml/sitemap_uk.xml");
+
+        assertThat(bind(settings).sources().getFirst().sitemapPath()).isEqualTo("/xml/sitemap_uk.xml");
+        assertThat(bind(source("gunia", "https://guniaproject.com.ua", "Gunia Project")).sources().getFirst()
+            .sitemapPath()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"xml/sitemap.xml", "https://evil.com/sitemap.xml", "//evil.com/sitemap.xml",
+        "/sitemap.xml?x=1", "/../sitemap.xml", "/sitemap xml", "/карта.xml"})
+    void sitemapPathThatIsNotAPlainPathIsRejected(String path) {
+        Map<String, String> settings = new HashMap<>(source("gepur", "https://gepur.com", "Gepur"));
+        settings.put("fulla.import.sources[0].sitemap-path", path);
+
+        assertThatThrownBy(() -> bind(settings))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("sitemap-path");
+    }
+
+    @Test
+    void sitemapPathIsOnlyForGenericSources() {
+        Map<String, String> settings = new HashMap<>(source("andretan", "https://andretan.ua", "Andre Tan"));
+        settings.put("fulla.import.sources[0].type", "andre-tan");
+        settings.put("fulla.import.sources[0].sitemap-path", "/sitemap.xml");
+
+        assertThatThrownBy(() -> bind(settings))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("only for type generic");
     }
 
     @ParameterizedTest
