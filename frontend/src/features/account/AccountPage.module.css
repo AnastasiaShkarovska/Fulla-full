@@ -1,7 +1,9 @@
-/* /account: the same column and card as the auth pages (AuthForm.module.css), mobile-first
-   (ADR-0002); nothing is wider than the page from 320 px. */
+/* /account: the card of the auth pages (AuthForm.module.css), mobile-first (ADR-0002): the
+   whole column with the gutters on a phone, --account-card-width (~20% wider than before,
+   capped) from --bp-tablet. min(100%, …): never wider than the page from 320 px; centred by the
+   auto margins. */
 .page {
-  width: min(100%, var(--auth-card-width));
+  width: min(100%, var(--account-card-width));
   margin: var(--auth-page-offset) auto 0;
 }
 

@@ -7,6 +7,20 @@
   box-sizing: border-box;
 }
 
+/* Guard against sideways movement of the page (every page, not only /account):
+   - overflow-x: clip — a child that is ever wider than the window is cut at its edge instead
+     of making the page scroll sideways. clip (not hidden) creates no scroll container, so the
+     sticky/fixed header keeps working; focus rings stay visible because nothing touches the
+     window edge (the layout gutter is ≥ 16px);
+   - overscroll-behavior-x: none — on a macOS trackpad (Chrome, Safari) a two-finger sideways
+     swipe otherwise rubber-bands the whole viewport, fixed header included, even when nothing
+     overflows: the card «walks» and the header icons are cut at the right edge. */
+html,
+body {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }

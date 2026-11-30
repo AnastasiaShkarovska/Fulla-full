@@ -451,6 +451,16 @@
   }
 }
 
+/* Tablet, expanded header: the menu opens from the left, so the city list (320px, wider than
+   the menu) hangs to the right of its button; aligned to the right it ran 72px off the
+   window's left edge at 768px. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .shell[data-mode="expanded"] .cityPopup {
+    right: auto;
+    left: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toggleIcon {
     transition: none;

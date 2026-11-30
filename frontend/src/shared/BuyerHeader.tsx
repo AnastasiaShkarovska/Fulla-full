@@ -247,6 +247,7 @@ function HeaderContent({
           icon={<PinIcon className={styles.fieldIcon} />}
           className={styles.field}
           buttonClassName={styles.select}
+          popupClassName={styles.cityPopup}
         />
         <Dropdown
           label={t.language}

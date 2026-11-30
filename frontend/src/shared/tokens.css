@@ -169,6 +169,11 @@
   --auth-card-width: 100%;
   --auth-card-padding: clamp(var(--space-3), 4vw, 56px);
   /* Fields and the main button: taller than --control-height, text one step larger. */
+  /* /account (buyer profile): the auth card's width on a phone; from --bp-tablet the auth card
+     × 1.2, capped at --account-card-max-width = ~20% wider than the narrow column it had before
+     (560 → 672px), so it never stretches on a big screen (set in the media queries at the end). */
+  --account-card-width: var(--auth-card-width);
+  --account-card-max-width: calc(var(--container-narrow) * 1.2);
   --auth-control-height: 52px;
   --auth-font-size: 1.125rem; /* 18px */
   /* Space between the header and the card: comfortable, never a big empty band. */
@@ -356,6 +361,10 @@
 @media (min-width: 768px) {
   :root {
     --auth-card-width: 80vw;
+    --account-card-width: min(
+      calc(var(--auth-card-width) * 1.2),
+      var(--account-card-max-width)
+    );
   }
 }
 

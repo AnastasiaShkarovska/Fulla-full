@@ -28,7 +28,9 @@ export function Layout() {
     pathname === "/favorites" ||
     // The auth card is up to 880px wide (--auth-card-width): more than the narrow column.
     pathname === "/login" ||
-    pathname === "/register";
+    pathname === "/register" ||
+    // /account: its card (--account-card-width, up to 672px) is wider than the narrow column.
+    pathname === "/account";
 
   return (
     <div className={isWide ? "layout layout--wide" : "layout"}>
