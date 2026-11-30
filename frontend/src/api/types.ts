@@ -119,6 +119,14 @@ export interface FavoritesMergeResponse {
   skippedIds: string[];
 }
 
+/**
+ * GET and PUT /api/me/avatar (api.md §2.3, ADR-0023): the IDs of the items the registered
+ * buyer's hedgehog wears. PUT replaces the whole set and answers with it.
+ */
+export interface AvatarItems {
+  itemIds: string[];
+}
+
 /** Answer of buyer register (201) and login (200). */
 export interface BuyerSessionResponse {
   /** One of email / phone is set (the login), the other is null (ADR-0016). */

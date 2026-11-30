@@ -39,6 +39,7 @@ import {
   type CitySelection,
 } from "./cities";
 import { CityPicker } from "./CityPicker";
+import { useAvatarItems } from "./avatar/useAvatarItems";
 import { useBuyerSession } from "./buyerSession";
 import { withFilterParams } from "./filterLinks";
 import { buyerProfileTexts, headerTexts as t } from "./messages.uk";
@@ -119,6 +120,8 @@ type HeaderContentProps = {
   newFavorites: number;
   /** The logged-in buyer's name: the avatar links to /account; null = «Увійти» → /login. */
   buyerName?: string | null;
+  /** What the logged-in buyer's hedgehog wears (ADR-0023): the header avatar shows it too. */
+  avatarItems?: readonly string[];
   /** The first icon, focused when the header opens from the thin bar. */
   firstLinkRef?: Ref<HTMLAnchorElement>;
 };
@@ -134,6 +137,7 @@ function HeaderContent({
   onLanguage,
   newFavorites,
   buyerName = null,
+  avatarItems = [],
   firstLinkRef,
 }: HeaderContentProps) {
   // The menu is open only on the page where it was opened, so navigating closes it.
@@ -301,7 +305,7 @@ function HeaderContent({
               label={buyerProfileTexts.myAccount}
               active={inAccount ? "section" : isProfile}
             >
-              <BuyerAvatar size={32} decorative />
+              <BuyerAvatar size={32} decorative items={avatarItems} />
             </IconLink>
           )}
         </ul>
@@ -721,6 +725,7 @@ export function BuyerHeader() {
   }, [animating]);
   // Items added since /favorites was last opened; opening the page resets it.
   const { buyer } = useBuyerSession();
+  const { items: avatarItems } = useAvatarItems();
   const newFavorites = useNewItemsCount(
     favoriteList,
     favoritesSeen,
@@ -821,6 +826,7 @@ export function BuyerHeader() {
         onLanguage: changeLanguage,
         newFavorites,
         buyerName: buyer?.name ?? null,
+        avatarItems,
       }}
       reveal={!revealed}
       panelId={panelId}

@@ -2,6 +2,7 @@ package ua.fulla.buyer;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -59,6 +60,24 @@ class BuyerAccountRepository {
     Optional<BuyerAccount> findById(UUID id) {
         return jdbc.sql(SELECT + "WHERE id = :id").param("id", id)
             .query(BuyerAccountRepository::mapRow).optional();
+    }
+
+    /** The IDs of the items the buyer's hedgehog wears (ADR-0023); empty for an unknown ID. */
+    List<String> avatarItems(UUID buyerId) {
+        return jdbc.sql("SELECT avatar_items FROM buyer_accounts WHERE id = :id").param("id", buyerId)
+            .query((rs, rowNum) -> List.of((String[]) rs.getArray("avatar_items").getArray()))
+            .optional().orElse(List.of());
+    }
+
+    /**
+     * Replaces the whole set; the IDs are already checked against AvatarCatalog (no commas). Sent
+     * as one comma-joined string: a Java array parameter would be expanded into a list of «?».
+     */
+    void updateAvatarItems(UUID buyerId, List<String> itemIds) {
+        jdbc.sql("UPDATE buyer_accounts SET avatar_items = string_to_array(:items, ',') WHERE id = :id")
+            .param("items", String.join(",", itemIds))
+            .param("id", buyerId)
+            .update();
     }
 
     private static BuyerAccount mapRow(ResultSet rs, int rowNum) throws SQLException {

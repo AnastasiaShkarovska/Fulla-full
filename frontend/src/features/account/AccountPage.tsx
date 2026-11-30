@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { BuyerMe } from "../../api/types";
 import { BuyerAvatar } from "../../shared/BuyerAvatar/BuyerAvatar";
+import { useAvatarItems } from "../../shared/avatar/useAvatarItems";
 import { useBuyerSession } from "../../shared/buyerSession";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { errorMessage } from "../../shared/errors";
@@ -21,6 +22,7 @@ import styles from "./AccountPage.module.css";
 export function AccountPage() {
   const { buyer } = useBuyerSession();
   const favorites = useProductList(favoriteList);
+  const avatar = useAvatarItems();
   const location = useLocation();
   const navigate = useNavigate();
   const logout = useBuyerLogout();
@@ -41,6 +43,7 @@ export function AccountPage() {
         busy={logout.isPending}
         error={logout.isError ? errorMessage(logout.error) : null}
         onLogout={() => setConfirming(true)}
+        avatarItems={avatar.items}
       />
       <ConfirmDialog
         open={confirming}
@@ -67,6 +70,8 @@ interface AccountViewProps {
   busy: boolean;
   error: string | null;
   onLogout: () => void;
+  /** What the hedgehog wears (ADR-0023); none = the plain hedgehog. */
+  avatarItems?: readonly string[];
 }
 
 /** Hook-free markup of /account (rendered by the tests without a DOM). */
@@ -77,6 +82,7 @@ export function AccountView({
   busy,
   error,
   onLogout,
+  avatarItems = [],
 }: AccountViewProps) {
   return (
     <section className={styles.page} aria-labelledby="account-title">
@@ -88,7 +94,7 @@ export function AccountView({
           {/* The wardrobe link is a badge on the avatar's top-left edge (spikes only, the face
               looks right), so it never covers the face or reaches the title below. */}
           <div className={styles.avatarBox}>
-            <BuyerAvatar size={140} />
+            <BuyerAvatar size={140} items={avatarItems} />
             <Link
               to="/account/hedgehog"
               className={styles.wardrobe}

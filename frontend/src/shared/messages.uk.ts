@@ -491,14 +491,45 @@ export const buyerProfileTexts = {
   loading: "Завантаження…",
   /** The hanger badge on the /account avatar (tooltip and aria-label). */
   wardrobe: "Гардероб їжачка",
-  /** /account/hedgehog: a placeholder until the wardrobe is ready. */
+  /** /account/hedgehog (ADR-0023); the rest of its texts are in wardrobeTexts. */
   wardrobePageTitle: "Гардероб їжачка — FULLA",
   wardrobeTitle: "Гардероб їжачка",
-  wardrobeSoon: "Скоро тут можна буде вдягати й перевдягати свого їжачка",
   backToAccount: "Назад до кабінету",
   /** After the merge of the guest «Вподобане» (POST /api/me/favorites) some did not fit. */
   favoritesSkipped: (count: number, limit: number) =>
     `${count} ${count === 1 ? "товар не вмістився" : count < 5 ? "товари не вмістилися" : "товарів не вмістилися"} у Вподобане: можна зберегти до ${limit}`,
+} as const;
+
+/** «Гардероб їжачка» (/account/hedgehog, ADR-0023): items, their states and messages. */
+export const wardrobeTexts = {
+  avatarAlt: "Аватар: їжачок",
+  /** «Аватар: їжачок у худі-жабці та шарфі». */
+  avatarAltWearing: (worn: readonly string[]) =>
+    `Аватар: їжачок у ${worn.length > 1 ? `${worn.slice(0, -1).join(", ")} та ${worn[worn.length - 1]}` : (worn[0] ?? "")}`,
+  /** The names on the item cards, by item ID (shared/avatar/wardrobe.ts). */
+  itemNames: {
+    "beanie-hat": "Шапка",
+    scarf: "Шарф",
+    "hoodie-bear": "Худі-ведмедик",
+    "hoodie-frog": "Худі-жабка",
+  },
+  /** «у …» in the avatar's alt, by item ID. */
+  itemWornIn: {
+    "beanie-hat": "шапці",
+    scarf: "шарфі",
+    "hoodie-bear": "худі-ведмедику",
+    "hoodie-frog": "худі-жабці",
+  },
+  /** aria-live after a click took an item off because its slot does not combine, by that slot. */
+  removedBecauseOf: {
+    head: "Шапку знято: під капюшон вона не влазить",
+    costume: "Худі знято: під капюшон шапка не влазить",
+  },
+  itemsTitle: "Речі",
+  worn: "Вдягнено",
+  takeOffAll: "Зняти все",
+  allTakenOff: "Усе знято",
+  saveFailed: "Не вдалося зберегти вбрання. Спробуйте ще раз.",
 } as const;
 
 /** Buyer login (the «Вхід» tab of /login, US-03) and registration (/register, US-02). */
