@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FeedCard } from "../../api/types";
 import { feedQueryKey } from "../feed/FeedPage";
 import { BrandTile, BrandTileView, BrandTilesView } from "./BrandTiles";
-import { logosByKey } from "./brandGrid";
+import { darkLogoKeys, logosByKey } from "./brandGrid";
 import { CatalogPage } from "./CatalogPage";
 import { brandOptions } from "./catalog";
 
@@ -372,5 +372,86 @@ describe("which brands get a tile (published cards only)", () => {
     );
     expect(tile("MINT")).not.toContain("<img");
     expect(tile("MINT")).toMatch(/class="[^"]*_monogram/);
+  });
+});
+
+describe("logo background (logoBackground of GET /api/brands)", () => {
+  const VSISVOI = "https://vsisvoi.ua/logo-white.svg";
+  const LOGO = "https://guniaproject.com.ua/logo.png";
+  const tile = (name: string, logoBackground?: "light" | "dark") =>
+    renderToString(
+      <MemoryRouter>
+        <BrandTileView
+          option={brandOptions([{ brandName: name }])[0]!}
+          logoUrl={VSISVOI}
+          onLogoError={() => {}}
+          {...(logoBackground ? { logoBackground } : {})}
+        />
+      </MemoryRouter>,
+    );
+  const logoBoxClass = (markup: string) =>
+    /<span class="([^"]*_logoBox[^"]*)"/.exec(markup)?.[1] ?? "";
+
+  it("a tile with dark has the dark logo area", () => {
+    expect(logoBoxClass(tile("Всі. Свої", "dark"))).toMatch(/_logoBoxDark/);
+  });
+
+  it("without the field (or light) the logo area is as before", () => {
+    expect(logoBoxClass(tile("BEVZA"))).not.toMatch(/_logoBoxDark/);
+    expect(logoBoxClass(tile("BEVZA"))).toMatch(/_logoBox/);
+    expect(logoBoxClass(tile("CHER'17", "light"))).not.toMatch(/_logoBoxDark/);
+  });
+
+  it("darkLogoKeys keeps only dark brands that have a logo, by brandKey", () => {
+    const dark = darkLogoKeys([
+      {
+        key: "всі. свої",
+        name: "Всі. Свої",
+        logoUrl: VSISVOI,
+        productCount: 9,
+        logoBackground: "dark",
+      },
+      {
+        key: "one by one",
+        name: "One By One",
+        logoUrl: "https://onebyone.ua/logo.png",
+        productCount: 5,
+        logoBackground: "light",
+      },
+      { key: "gunia", name: "Gunia Project", logoUrl: LOGO, productCount: 3 },
+      {
+        key: "nologo",
+        name: "NoLogo",
+        logoUrl: null,
+        productCount: 1,
+        logoBackground: "dark",
+      },
+    ]);
+    expect([...dark]).toEqual(["всі. свої"]);
+  });
+
+  it("passes dark only to the brand that needs it", () => {
+    const options = brandOptions([
+      { brandName: "Всі. Свої" },
+      { brandName: "One By One" },
+    ]);
+    const tree = BrandTilesView({
+      options,
+      logos: new Map([
+        ["всі. свої", VSISVOI],
+        ["one by one", LOGO],
+      ]),
+      darkLogos: new Set(["всі. свої"]),
+      columns: 3,
+      expanded: false,
+      onToggle: () => {},
+    });
+    const tiles = elements(tree).filter(
+      (element) => element.type === BrandTile,
+    );
+    expect(tiles.map((t) => [t.props.option, t.props.logoBackground])).toEqual([
+      [options.find((o) => o.label === "Всі. Свої"), "dark"],
+      [options.find((o) => o.label === "One By One"), "light"],
+    ]);
   });
 });

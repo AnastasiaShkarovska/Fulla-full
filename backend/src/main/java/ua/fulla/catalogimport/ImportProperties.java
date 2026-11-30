@@ -67,16 +67,32 @@ record ImportProperties(
     }
 
     /**
+     * {@code logo-background}: the tile background the source site's logo needs (ADR-0015). The
+     * logo is only a URL, so the browser can't measure it; {@code dark} is for a white logo.
+     */
+    enum LogoBackground {
+        LIGHT,
+        DARK;
+
+        /** {@code catalog_sources.logo_background} and the JSON value of {@code GET /api/brands}. */
+        String column() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /**
      * One entry of {@code fulla.import.sources}. A new single-brand site needs only
      * {@code code}, {@code url} and {@code brand-name}; {@code type} defaults to {@code generic}.
      *
      * @param code      {@code catalog_sources.code}: {@code ^[a-z0-9-]+$}, at most 30 characters
      * @param url       the site's {@code https://} origin (no user info, path or query)
      * @param brandName the card brand; required except for the marketplace feed, 2–50 characters
+     * @param logoBackground optional: {@code light} (the default) or {@code dark} for a white logo
      */
-    record Source(String code, String url, String brandName, SourceType type) {
+    record Source(String code, String url, String brandName, SourceType type, LogoBackground logoBackground) {
 
         Source {
+            logoBackground = logoBackground == null ? LogoBackground.LIGHT : logoBackground;
             if (code == null || code.length() > CODE_MAX || !CODE.matcher(code).matches()) {
                 throw new IllegalArgumentException(
                     "fulla.import.sources: code '" + code + "' must match ^[a-z0-9-]+$ (at most 30 characters)");

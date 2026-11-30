@@ -6,4 +6,10 @@ package ua.fulla.feed;
  */
 record BrandSummary(String key, String name, String logoUrl, int productCount,
         /** Store cities (data-model.md §2.7) in directory order; [] = online only. */
-        java.util.List<String> storeCities) {}
+        java.util.List<String> storeCities,
+        /**
+         * The tile background behind {@code logoUrl}: {@code "dark"} for a white source logo
+         * ({@code logo-background} of the demo import config), else {@code "light"} (registered
+         * brands always).
+         */
+        String logoBackground) {}

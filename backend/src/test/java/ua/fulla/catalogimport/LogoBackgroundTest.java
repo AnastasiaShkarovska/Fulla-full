@@ -1,0 +1,140 @@
+package ua.fulla.catalogimport;
+
+import static io.zonky.test.db.AutoConfigureEmbeddedDatabase.DatabaseProvider.ZONKY;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.bind.BindException;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import ua.fulla.catalogimport.ImportProperties.LogoBackground;
+
+/**
+ * {@code logo-background} of {@code fulla.import.sources} (ADR-0015): the white logo of
+ * Всі. Свої gets a dark tile. Config → {@code catalog_sources.logo_background} →
+ * {@code logoBackground} of {@code GET /api/brands}. With the dev flag {@code source-logos} on,
+ * as in application-dev.yml, so the source logo is shown at all.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@AutoConfigureEmbeddedDatabase(provider = ZONKY)
+@TestPropertySource(properties = "fulla.brands.source-logos=true")
+class LogoBackgroundTest {
+
+    @Autowired
+    CatalogSyncService sync;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    MockMvc mvc;
+
+    @Test
+    void devConfigGivesVsiSvoiADarkLogoBackgroundAndTheOthersLight() throws IOException {
+        assertThat(devSources()).extracting(ImportProperties.Source::code, ImportProperties.Source::logoBackground)
+            .contains(
+                tuple("vsisvoi", LogoBackground.DARK),
+                tuple("onebyone", LogoBackground.LIGHT),
+                tuple("cher17", LogoBackground.LIGHT),
+                tuple("gunia", LogoBackground.LIGHT));
+    }
+
+    @Test
+    void anUnknownLogoBackgroundStopsTheStart() {
+        assertThatThrownBy(() -> new Binder(new MapConfigurationPropertySource(Map.of(
+                "fulla.import.sources[0].code", "gunia",
+                "fulla.import.sources[0].url", "https://guniaproject.com.ua",
+                "fulla.import.sources[0].brand-name", "Gunia Project",
+                "fulla.import.sources[0].logo-background", "grey")))
+            .bindOrCreate("fulla.import", ImportProperties.class))
+            .isInstanceOf(BindException.class);
+    }
+
+    @Test
+    void apiBrandsReturnsDarkForTheVsiSvoiSource() throws Exception {
+        LogoBackground configured = devSources().stream().filter(s -> s.code().equals("vsisvoi"))
+            .findFirst().orElseThrow().logoBackground();
+        // A code of its own: the test database is shared with other tests.
+        String code = "vsisvoi-" + UUID.randomUUID().toString().substring(0, 8);
+        String market = "Всі. Свої " + code;
+        UUID sourceId = sync.registerSource(code, "https://vsisvoi.ua", market);
+        sync.saveLogo(code, "https://vsisvoi.ua/logo-white.svg");
+        sync.saveLogoBackground(code, configured);
+        importedCard(sourceId, "SIL'");
+
+        Map<String, Object> brand = brand(market);
+        assertThat(brand).containsEntry("logoUrl", "https://vsisvoi.ua/logo-white.svg")
+            .containsEntry("logoBackground", "dark");
+    }
+
+    @Test
+    void aSourceWithoutTheSettingIsLight() throws Exception {
+        String code = "t-" + UUID.randomUUID().toString().substring(0, 8);
+        String name = "Solo " + code;
+        UUID sourceId = sync.registerSource(code, "https://" + code + ".example.com");
+        sync.saveLogo(code, "https://" + code + ".example.com/logo.png");
+        importedCard(sourceId, name);
+
+        assertThat(brand(name)).containsEntry("logoBackground", "light");
+
+        // The setting follows the config on every start: dark, then back to light.
+        sync.saveLogoBackground(code, LogoBackground.DARK);
+        assertThat(brand(name)).containsEntry("logoBackground", "dark");
+        sync.saveLogoBackground(code, LogoBackground.LIGHT);
+        assertThat(brand(name)).containsEntry("logoBackground", "light");
+    }
+
+    // ---------- helpers ----------
+
+    private static List<ImportProperties.Source> devSources() throws IOException {
+        List<PropertySource<?>> yaml = new YamlPropertySourceLoader()
+            .load("dev", new ClassPathResource("application-dev.yml"));
+        return new Binder(ConfigurationPropertySources.from(yaml))
+            .bindOrCreate("fulla.import", ImportProperties.class).sources();
+    }
+
+    private Map<String, Object> brand(String name) throws Exception {
+        String json = mvc.perform(get("/api/brands")).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        List<Map<String, Object>> found = JsonPath.read(json, "$[?(@.name == '" + name + "')]");
+        assertThat(found).as("brand %s in /api/brands", name).hasSize(1);
+        return found.get(0);
+    }
+
+    private void importedCard(UUID sourceId, String brandName) {
+        UUID sourceBrand = jdbc.sql("""
+                INSERT INTO source_brands (source_id, name) VALUES (:s, :name)
+                ON CONFLICT (source_id, name) DO UPDATE SET name = EXCLUDED.name RETURNING id
+                """)
+            .param("s", sourceId).param("name", brandName).query(UUID.class).single();
+        jdbc.sql("""
+                INSERT INTO products (name, price_uah, photo_url, product_url, status, published_at,
+                                      source_id, source_brand_id, external_id, last_synced_at)
+                VALUES ('Сукня', 1000, 'https://cdn.example.com/a.jpg', 'https://shop.example.com/a',
+                        'published', now(), :s, :b, :e, now())
+                """)
+            .param("s", sourceId).param("b", sourceBrand).param("e", UUID.randomUUID().toString())
+            .update();
+    }
+}

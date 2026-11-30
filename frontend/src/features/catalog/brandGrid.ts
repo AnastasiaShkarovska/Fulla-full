@@ -143,6 +143,21 @@ export function logosByKey(
   return logos;
 }
 
+/**
+ * Brand keys whose logo needs a dark tile (logoBackground "dark" of GET /api/brands, a white
+ * logo). Only brands with a shown logo; missing or "light" → not in the set (the light tile).
+ */
+export function darkLogoKeys(
+  brands: readonly BrandSummary[] | undefined,
+): ReadonlySet<string> {
+  const dark = new Set<string>();
+  for (const brand of brands ?? []) {
+    if (brand.logoBackground !== "dark" || brand.logoUrl === null) continue;
+    dark.add(brandKey(brand.key || brand.name));
+  }
+  return dark;
+}
+
 function isSafeLogoUrl(url: string): boolean {
   return url.startsWith("https://") || url.startsWith("/api/images/");
 }

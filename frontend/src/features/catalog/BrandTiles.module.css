@@ -175,6 +175,11 @@
   background-color: var(--color-offwhite);
 }
 
+/* logoBackground "dark": a white logo (Всі. Свої) would vanish on the light background. */
+.logoBox.logoBoxDark {
+  background-color: var(--brand-logo-dark-bg);
+}
+
 .logo {
   display: block;
   width: 100%;

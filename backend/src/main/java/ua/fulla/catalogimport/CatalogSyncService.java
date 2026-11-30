@@ -55,6 +55,11 @@ class CatalogSyncService {
         sources.saveLogo(code, logoUrl);
     }
 
+    /** The tile background the source's logo needs, from {@code logo-background} of its config. */
+    void saveLogoBackground(String code, ImportProperties.LogoBackground background) {
+        sources.saveLogoBackground(code, background.column());
+    }
+
     /**
      * Upserts every item (new card, or new price, sizes and availability for a known
      * {@code external_id}; the same ID twice in one batch is stored once). After a complete

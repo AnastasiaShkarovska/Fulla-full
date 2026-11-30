@@ -30,6 +30,9 @@ import ua.fulla.feed.BrandListRepository.BrandRow;
 @Service
 class BrandListService {
 
+    static final String LIGHT = "light";
+    static final String DARK = "dark";
+
     private static final Comparator<Object> UKRAINIAN = Collator.getInstance(Locale.forLanguageTag("uk"));
 
     private final BrandListRepository repository;
@@ -55,12 +58,19 @@ class BrandListService {
     private BrandSummary merge(String key, List<BrandRow> rows) {
         BrandRow main = rows.stream().max(Comparator.comparingInt(BrandRow::productCount)).orElseThrow();
         int count = rows.stream().mapToInt(BrandRow::productCount).sum();
-        String logo = rows.stream().filter(row -> !row.imported()).map(this::logoUrl)
-            .filter(url -> url != null).findFirst()
-            .orElseGet(() -> rows.stream().map(this::logoUrl).filter(url -> url != null).findFirst().orElse(null));
+        // The owner whose logo is shown: a registered brand before a source.
+        BrandRow logoOwner = rows.stream().filter(row -> !row.imported() && logoUrl(row) != null).findFirst()
+            .orElseGet(() -> rows.stream().filter(row -> logoUrl(row) != null).findFirst().orElse(null));
+        String logo = logoOwner == null ? null : logoUrl(logoOwner);
         List<String> cities = CityDirectory.sorted(rows.stream()
             .flatMap(row -> FeedRepository.storeCities(row.storeCities()).stream()).toList());
-        return new BrandSummary(key, main.name().strip(), logo, count, cities);
+        return new BrandSummary(key, main.name().strip(), logo, count, cities, logoBackground(logoOwner));
+    }
+
+    /** {@code "dark"} only for a source logo configured so; without a logo always {@code "light"}. */
+    static String logoBackground(BrandRow logoOwner) {
+        return logoOwner != null && logoOwner.imported() && DARK.equals(logoOwner.sourceLogoBackground())
+            ? DARK : LIGHT;
     }
 
     /** The logo this owner may show, as {@code logoDisplayUrl} of the profile does it; or null. */

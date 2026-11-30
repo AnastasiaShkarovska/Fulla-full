@@ -277,7 +277,15 @@ export interface BrandSummary {
   productCount: number;
   /** Store cities of the brand (data-model.md §2.7); [] = online only. */
   storeCities?: string[];
+  /**
+   * The tile background behind `logoUrl`: `"dark"` for a white logo of a demo-import source
+   * (`logo-background` of its config, ADR-0015), else `"light"`. Missing = `"light"`.
+   */
+  logoBackground?: LogoBackground;
 }
+
+/** Background of a brand logo on its tile (GET /api/brands). */
+export type LogoBackground = "light" | "dark";
 
 /** Card as its brand sees it in the cabinet (api.md §2.1, §4.1). */
 export type BrandCard = PublicCard & {

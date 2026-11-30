@@ -47,6 +47,8 @@ class CatalogImportJob {
     RunStatus runSource(CatalogImporter importer) {
         String code = importer.code();
         UUID sourceId = sync.registerSource(code, importer.baseUrl().toString(), importer.marketplaceName());
+        // Like marketplace_name: follows the config on every start, also when the run is skipped.
+        sync.saveLogoBackground(code, logoBackground(code));
         Duration minInterval = properties.minRunInterval();
         if (!sync.claimRun(code, minInterval)) {
             log.info("Import of {} skipped: it already ran in the last {} min", code, minInterval.toMinutes());
@@ -75,6 +77,13 @@ class CatalogImportJob {
         sync.finishRun(code, status);
         log.info("Import of {} finished: {} after {} requests", code, status, fetcher.requestsMade());
         return status;
+    }
+
+    /** {@code logo-background} of the config entry with this code; light when there is none. */
+    private ImportProperties.LogoBackground logoBackground(String code) {
+        return properties.sources().stream().filter(source -> source.code().equals(code))
+            .map(ImportProperties.Source::logoBackground).findFirst()
+            .orElse(ImportProperties.LogoBackground.LIGHT);
     }
 
     /**

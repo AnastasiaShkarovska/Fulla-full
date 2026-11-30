@@ -26,10 +26,13 @@ fulla:
     # code (^[a-z0-9-]+$, ≤ 30 chars, never change it later: cards are keyed by it), an https://
     # origin and the brand name; type defaults to generic (Shopify /products.json, else
     # sitemap.xml + JSON-LD Product, prices in UAH only). An invalid entry stops the start.
+    # Optional logo-background: light (default) | dark — the tile background behind the site's
+    # logo on the home page; dark for a white logo (only the logo URL is stored, ADR-0015).
     sources:
       - code: vsisvoi
         url: https://vsisvoi.ua
         type: vsisvoi-feed       # marketplace: the brand of each item comes from the feed
+        logo-background: dark    # the site's logo is white
       - code: onebyone
         url: https://onebyone.ua
         brand-name: One By One

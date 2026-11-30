@@ -8,6 +8,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import { getBrands } from "../../api/client";
+import type { LogoBackground } from "../../api/types";
 import { Link } from "react-router";
 import { catalogTexts as t } from "../../shared/messages.uk";
 import { useContentHeight } from "../../shared/useContentHeight";
@@ -17,6 +18,7 @@ import {
   BRAND_TILE_MEDIA,
   BRAND_TILE_ROWS,
   brandTileColumns,
+  darkLogoKeys,
   hasHiddenBrandTiles,
   logosByKey,
   monogram,
@@ -28,6 +30,7 @@ import styles from "./BrandTiles.module.css";
 const TITLE_ID = "brand-tiles-title";
 const LIST_ID = "brand-tiles-list";
 const NO_LOGOS: ReadonlyMap<string, string> = new Map();
+const NO_DARK_LOGOS: ReadonlySet<string> = new Set();
 
 /** GET /api/brands: only for the logos; the tiles themselves come from the feed. */
 export const brandsQueryKey = ["brands"] as const;
@@ -53,11 +56,13 @@ export function BrandTiles({
   // Logos are an extra: while loading or on an error every tile keeps its monogram.
   const brands = useQuery({ queryKey: brandsQueryKey, queryFn: getBrands });
   const logos = brands.data ? logosByKey(brands.data) : NO_LOGOS;
+  const darkLogos = brands.data ? darkLogoKeys(brands.data) : NO_DARK_LOGOS;
 
   return (
     <BrandTilesView
       options={options}
       logos={logos}
+      darkLogos={darkLogos}
       columns={columns}
       expanded={expanded}
       onToggle={() => setExpanded((open) => !open)}
@@ -73,6 +78,8 @@ interface BrandTilesViewProps {
   options: readonly BrandOption[] | null;
   /** Logo URL per brand key (GET /api/brands); a brand without one shows its monogram. */
   logos?: ReadonlyMap<string, string>;
+  /** Brand keys whose logo needs the dark background (logoBackground "dark"). */
+  darkLogos?: ReadonlySet<string>;
   columns: number;
   expanded: boolean;
   onToggle: () => void;
@@ -86,6 +93,7 @@ interface BrandTilesViewProps {
 export function BrandTilesView({
   options,
   logos = NO_LOGOS,
+  darkLogos = NO_DARK_LOGOS,
   columns,
   expanded,
   onToggle,
@@ -139,6 +147,7 @@ export function BrandTilesView({
                 <BrandTile
                   option={option}
                   logoUrl={logos.get(option.key) ?? null}
+                  logoBackground={darkLogos.has(option.key) ? "dark" : "light"}
                 />
               </li>
             ))}
@@ -167,13 +176,19 @@ interface BrandTileProps {
   option: BrandOption;
   /** From GET /api/brands; null → the monogram. */
   logoUrl?: string | null;
+  /** From GET /api/brands: "dark" for a white logo. */
+  logoBackground?: LogoBackground;
 }
 
 /**
  * One square tile. With a logo URL the square shows the logo; when there is none, or the image
  * fails to load, the coloured monogram (the logo is never required).
  */
-export function BrandTile({ option, logoUrl = null }: BrandTileProps) {
+export function BrandTile({
+  option,
+  logoUrl = null,
+  logoBackground = "light",
+}: BrandTileProps) {
   // The URL that failed: a new URL (fresh data) gets a new try.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const nameRef = useRef<HTMLSpanElement>(null);
@@ -183,6 +198,7 @@ export function BrandTile({ option, logoUrl = null }: BrandTileProps) {
       option={option}
       logoUrl={logoUrl !== null && logoUrl !== failedUrl ? logoUrl : null}
       onLogoError={() => setFailedUrl(logoUrl)}
+      logoBackground={logoBackground}
       nameRef={nameRef}
       truncated={truncated}
     />
@@ -217,6 +233,8 @@ interface BrandTileViewProps {
   /** The logo to show, or null for the monogram. */
   logoUrl: string | null;
   onLogoError: () => void;
+  /** "dark": a white logo, shown on the dark background. Default "light". */
+  logoBackground?: LogoBackground;
   /** The name's <span>, measured by BrandTile. */
   nameRef?: Ref<HTMLSpanElement>;
   /** The name is cut off: the full name is shown over this tile on hover and focus. */
@@ -235,6 +253,7 @@ export function BrandTileView({
   option,
   logoUrl,
   onLogoError,
+  logoBackground = "light",
   nameRef,
   truncated = false,
 }: BrandTileViewProps) {
@@ -249,7 +268,13 @@ export function BrandTileView({
         onClick={() => window.scrollTo({ top: 0 })}
       >
         {logoUrl !== null ? (
-          <span className={styles.logoBox}>
+          <span
+            className={
+              logoBackground === "dark"
+                ? `${styles.logoBox} ${styles.logoBoxDark}`
+                : styles.logoBox
+            }
+          >
             <img
               className={styles.logo}
               src={logoUrl}
