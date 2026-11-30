@@ -16,7 +16,6 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import styles from "./BuyerHeader.module.css";
 import {
   BurgerIcon,
-  CartIcon,
   ChevronDownIcon,
   CloseIcon,
   HeartIcon,
@@ -261,7 +260,7 @@ function HeaderContent({
       </div>
 
       <nav className={styles.nav} aria-label={t.navLabel}>
-        {/* One group, left to right: Свайпати, Вподобане, Кошик, Профіль. */}
+        {/* One group, left to right: Свайпати, Вподобане, Профіль. */}
         <ul
           ref={reveal ? iconsRef : undefined}
           className={`${styles.group} ${styles.groupShop}`}
@@ -281,9 +280,6 @@ function HeaderContent({
             count={newFavorites}
           >
             <HeartIcon className={styles.icon} />
-          </IconLink>
-          <IconLink to="/cart" label={t.cart} active={pathname === "/cart"}>
-            <CartIcon className={styles.icon} />
           </IconLink>
           {buyerName === null ? (
             <IconLink

@@ -5,7 +5,7 @@
  * entries, gone when the page unmounts or the filters change. An entry keeps what the state
  * was before the decision, so undo puts everything back as it was instead of guessing:
  * the progress (the card is unviewed again), the brand scores, and — only when that very
- * swipe added it — the product in «Вподобане». The cart is never touched.
+ * swipe added it — the product in «Вподобане».
  * Pure functions only (no React).
  */
 import type { ProductList } from "../../shared/productLists";

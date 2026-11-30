@@ -177,7 +177,7 @@ export const favoritesLimitTexts = {
     `Збережено ${count} з ${limit} можливих`,
 } as const;
 
-/** Texts of the buyer header (BuyerHeader.tsx) and the cart placeholder page. */
+/** Texts of the buyer header (BuyerHeader.tsx). */
 export const headerTexts = {
   logoLabel: "FULLA — на головну",
   navLabel: "Навігація покупця",
@@ -186,7 +186,6 @@ export const headerTexts = {
   /** Accessible name of an icon with a counter of new items, e.g. «Вподобане: 3 нові товари». */
   withCount: (label: string, count: number) =>
     count === 0 ? label : `${label}: ${newProductsCount(count)}`,
-  cart: "Кошик",
   profile: "Профіль",
   city: "Місто",
   /** The city picker (shared/CityPicker.tsx). */
@@ -202,19 +201,6 @@ export const headerTexts = {
   /** The thin bar after scrolling: its arrow opens the full header over the page. */
   compactExpand: "Розгорнути меню",
   compactCollapse: "Згорнути меню",
-} as const;
-
-/** Cart page (/cart). The cart lives only in this browser's localStorage. */
-export const cartTexts = {
-  title: "Кошик",
-  empty: "Кошик порожній. Додайте речі зі стрічки кнопкою «Одразу в кошик».",
-  toFeed: "До стрічки",
-  goToBrandSite: "Перейти на сайт бренду",
-  goToBrandSiteLabel: (name: string) =>
-    `Перейти на сайт бренду: ${name} (відкриється в новій вкладці)`,
-  remove: "Прибрати",
-  removeLabel: (name: string) => `Прибрати з кошика: ${name}`,
-  listLabel: "Товари в кошику",
 } as const;
 
 /**
@@ -266,9 +252,6 @@ export const feedTexts = {
   likeLabel: "Сподобалось: зберегти й показати наступну річ",
   skip: "Не сьогодні",
   skipLabel: "Не сьогодні: пропустити й показати наступну річ",
-  toCart: "Одразу в кошик",
-  toCartLabel: "Одразу в кошик",
-  addedToCart: "Додано в кошик",
   stampLike: "Подобається",
   stampSkip: "Не сьогодні",
   allViewed: "Ви переглянули всі доступні речі",
@@ -291,7 +274,7 @@ export const feedTexts = {
     "Свайп вправо — подобається",
     "Вліво — не сьогодні",
     "Кнопки збоку від картки (на телефоні — під нею) роблять те саме",
-    "Натисніть на картку або кнопку «Перевернути» — деталі товару й кнопка «Одразу в кошик»",
+    "Натисніть на картку або кнопку «Перевернути» — деталі товару",
     "Свайпнули випадково? Маленька стрілка між кнопками повертає попередню картку (до 5 карток)",
   ],
   hintKeyboard:

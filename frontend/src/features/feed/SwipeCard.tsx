@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   animate,
   motion,
@@ -28,9 +28,8 @@ interface SwipeCardProps {
   onExited: () => void;
   flipped: boolean;
   onFlippedChange: (flipped: boolean) => void;
-  /** Passed to ProductCard: the demo stub text and the control on the back side. */
+  /** Passed to ProductCard: the demo stub text. */
   photoStub?: string;
-  backAction?: ReactNode;
   /** «Магазин у Львові» on the front (ProductCard). */
   storeBadge?: string | null;
   /**
@@ -53,7 +52,6 @@ export function SwipeCard({
   flipped,
   onFlippedChange,
   photoStub,
-  backAction,
   storeBadge,
   enterFrom = null,
   onEntered,
@@ -180,7 +178,6 @@ export function SwipeCard({
         flipped={flipped}
         onFlippedChange={onFlippedChange}
         photoStub={photoStub}
-        backAction={backAction}
         storeBadge={storeBadge}
       />
       <motion.span

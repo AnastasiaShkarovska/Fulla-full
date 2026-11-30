@@ -14,7 +14,6 @@ import {
   createFavoriteList,
 } from "../../shared/productLists";
 import { memoryStorage } from "../../shared/testStorage";
-import { CART_STORAGE_KEY, addToCart, readCart } from "../cart/cart";
 import { feedQueryKey } from "../feed/FeedPage";
 import { CatalogPage } from "./CatalogPage";
 import {
@@ -309,7 +308,7 @@ describe("the collection under the brand on the cards", () => {
   });
 });
 
-describe("«Вподобане» and the cart keep working with old saved cards", () => {
+describe("«Вподобане» keeps working with old saved cards", () => {
   const OLD = {
     id: "old-1",
     name: "Сукня",
@@ -344,19 +343,5 @@ describe("«Вподобане» and the cart keep working with old saved cards"
       collectionName: "SIL'",
     });
     expect(list.read()[1]).not.toHaveProperty("sizes");
-  });
-
-  it("cart: an old item reads as it is, a new one keeps its collection", () => {
-    const storage = memoryStorage();
-    storage.setItem(
-      CART_STORAGE_KEY,
-      JSON.stringify({ version: 1, items: [OLD] }),
-    );
-    expect(readCart(storage)).toEqual([OLD]);
-    addToCart(card("s1", MARKET, "SIL'"), storage);
-    expect(readCart(storage)[1]).toMatchObject({
-      brandName: MARKET,
-      collectionName: "SIL'",
-    });
   });
 });

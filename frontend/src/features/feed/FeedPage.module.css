@@ -399,38 +399,6 @@
   display: block;
 }
 
-/* «Одразу в кошик» on the back side of the card. */
-.cartButton {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 0 var(--space-2);
-  border-color: var(--color-olive-dark);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-olive-light);
-  color: var(--color-black);
-  font-size: var(--font-size-sm);
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.cartButton:hover:not(:disabled) {
-  border-color: var(--color-olive-dark);
-  background-color: var(--color-olive-dark);
-  color: var(--color-offwhite);
-}
-
-.cartButton:disabled {
-  border-color: var(--color-gray-border);
-  background-color: var(--color-offwhite);
-  color: var(--color-olive-dark);
-  opacity: 0.6;
-}
-
-.cartIcon {
-  flex: 0 0 auto;
-  font-size: var(--icon-size);
-}
-
 /* ---------- States ---------- */
 .status,
 .empty {
@@ -475,27 +443,6 @@
   border-color: var(--color-black);
   background-color: var(--color-offwhite);
   color: var(--color-black);
-}
-
-/* ---------- Toast ---------- */
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: var(--space-3);
-  z-index: 20;
-  margin: 0;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-black);
-  color: var(--color-offwhite);
-  font-weight: var(--font-weight-semibold);
-  transform: translate(-50%, 0);
-  transition: opacity var(--transition-fast);
-  pointer-events: none;
-}
-
-.toast[data-visible="false"] {
-  opacity: 0;
 }
 
 /* ---------- Hint dialog ---------- */
@@ -633,10 +580,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toast {
-    transition: none;
-  }
-
   .underCard {
     transform: none;
     transition: none;
