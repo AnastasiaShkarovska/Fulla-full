@@ -36,6 +36,43 @@ export function hasMore(visible: number, total: number): boolean {
   return visible < total;
 }
 
+/* ---------- Shuffled order of the catalogue tiles ---------- */
+
+/** A new random seed: one per visit of the page, so every reload shows another order. */
+export function newShuffleSeed(): number {
+  return Math.floor(Math.random() * 0x1_0000_0000);
+}
+
+/** 32-bit FNV-1a of the seed and the product ID: the product's place in this visit's order. */
+function shuffleRank(seed: number, id: string): number {
+  let hash = 0x811c9dc5 ^ seed;
+  for (let i = 0; i < id.length; i += 1) {
+    hash ^= id.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * The catalogue in a random order fixed by `seed`: the same seed always gives the same order,
+ * so «Показати ще», the filters and a refetch on focus never move the tiles already shown
+ * (a newly published product just takes its own place). Only the tiles of the catalogue page —
+ * the swipe feed keeps the server order `published_at, id`. Returns a new array.
+ */
+export function shuffleBySeed<T extends { id: string }>(
+  items: readonly T[],
+  seed: number,
+): T[] {
+  return items
+    .map((item) => ({ item, rank: shuffleRank(seed, item.id) }))
+    .sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0),
+    )
+    .map(({ item }) => item);
+}
+
 /* ---------- Price filter (client side over GET /api/feed: all published cards at once) ---------- */
 
 /** Range of the «Ціна» filter, in whole hryvnias. PRICE_MAX on the right means «no limit». */

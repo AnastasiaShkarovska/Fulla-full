@@ -32,6 +32,8 @@ import {
   storeBadge,
   withSelectedSizes,
   filterCatalog,
+  newShuffleSeed,
+  shuffleBySeed,
   filterChips,
   filterPanelReducer,
   hasMore,
@@ -81,6 +83,13 @@ export function CatalogPage() {
   // Same query as the swipe feed: one request, one cache.
   const feed = useQuery({ queryKey: feedQueryKey, queryFn: getFeed });
   const allItems = feed.data?.items ?? NO_ITEMS;
+  // A new order on every visit (reload, coming back to /); fixed while the buyer is here.
+  // The brand page keeps the server order (see `items` below).
+  const [shuffleSeed] = useState(newShuffleSeed);
+  const shuffled = useMemo(
+    () => shuffleBySeed(allItems, shuffleSeed),
+    [allItems, shuffleSeed],
+  );
 
   // The buyer's place (header): shops nearby first, the badge, the «Лише бренди…» switch.
   const city = useCitySelection();
@@ -133,10 +142,15 @@ export function CatalogPage() {
     onChange: onFiltersChange,
   });
   const items = useMemo(
-    () => sortByStoreIn(filterCatalog(allItems, filters, city), city),
+    () =>
+      sortByStoreIn(
+        // «Сторінка бренду» (also with a collection): the fixed server order, no shuffle.
+        filterCatalog(brandView === null ? shuffled : allItems, filters, city),
+        city,
+      ),
     // filterKey / cityKey stand for objects that are new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allItems, filterKey, cityKey],
+    [shuffled, allItems, brandView, filterKey, cityKey],
   );
   const place = selectionIn(city);
   // ADR-0020: the collections of the one chosen brand (a marketplace); [] for other brands.
