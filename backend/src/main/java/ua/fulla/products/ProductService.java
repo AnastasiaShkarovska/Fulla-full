@@ -201,6 +201,20 @@ public class ProductService {
             : BrandImportedCard.Result.NOT_CREATED;
     }
 
+    /**
+     * Dev demo seed only (ADR-0022): publishes the brand's imported Drafts with these external IDs
+     * through the same conditional {@code UPDATE} as {@link #publishMany} (T-1: consent required).
+     * Returns how many were published.
+     */
+    @Transactional
+    public int publishImported(UUID brandId, Collection<String> externalIds) {
+        if (externalIds.isEmpty()) {
+            return 0;
+        }
+        List<UUID> ids = repository.findIdsByExternalIds(brandId, externalIds);
+        return ids.isEmpty() ? 0 : repository.publishMany(ids, brandId).size();
+    }
+
     /** ADR-0017: the brand's Published imported cards of these (sold-out) items go to Draft. */
     public int hideBrandImported(UUID brandId, Collection<String> externalIds) {
         return repository.hideBrandImported(brandId, externalIds);

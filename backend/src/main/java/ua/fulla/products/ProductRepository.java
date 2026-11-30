@@ -265,6 +265,15 @@ class ProductRepository {
             .optional();
     }
 
+    /** IDs of the brand's own cards with these external IDs (ADR-0022, dev demo seed). */
+    List<UUID> findIdsByExternalIds(UUID brandId, Collection<String> externalIds) {
+        return jdbc.sql("SELECT id FROM products WHERE brand_id = :brandId AND external_id IN (:ids)")
+            .param("brandId", brandId)
+            .param("ids", List.copyOf(externalIds))
+            .query(UUID.class)
+            .list();
+    }
+
     /** Published imported cards of the brand among {@code externalIds} go to Draft. Returns how many. */
     int hideBrandImported(UUID brandId, Collection<String> externalIds) {
         if (externalIds.isEmpty()) {

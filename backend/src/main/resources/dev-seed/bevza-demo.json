@@ -1,0 +1,1660 @@
+{
+  "account": {
+    "email": "demo-bevza@example.com",
+    "password": "bevza-demo-2026",
+    "contactName": "Демо"
+  },
+  "profile": {
+    "name": "Bevza(demo)",
+    "websiteUrl": "https://bevza.com/"
+  },
+  "sourceUrl": "https://bevza.com/products.json?limit=250",
+  "products": [
+    {
+      "externalId": "/products/kozhukh-coat",
+      "name": "Пальто кожух",
+      "priceUah": 36850,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/11136.jpg?v=1751400971",
+      "productUrl": "https://bevza.com/products/kozhukh-coat",
+      "status": "PUBLISHED",
+      "category": "outerwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "темно-синій",
+          "hex": "#1F2F5C"
+        }
+      ],
+      "material": null,
+      "description": "Пальто А-силуету, нижче коліна, доповнене акцентним коміром, бічними кишенями та застібкою на гачок.\n75% кашемір, 25% вовна\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/kozhukh-puffer-coat",
+      "name": "Пухове пальто-кожух",
+      "priceUah": 20790,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/11_821.jpg?v=1751400947",
+      "productUrl": "https://bevza.com/products/kozhukh-puffer-coat",
+      "status": "PUBLISHED",
+      "category": "outerwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "молочний",
+          "hex": "#F3EEE2"
+        },
+        {
+          "name": "black seashell dress",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Об’ємне пухове пальто нижче коліна А-силуету з акцентним коміром, бічними кишенями та застібкою на ґудзики.\n100% поліестер\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/deconstructed-jacket-2",
+      "name": "Деконструйований жакет №2",
+      "priceUah": 22275,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/8-1200-FW_24.jpg?v=1724072954",
+      "productUrl": "https://bevza.com/products/deconstructed-jacket-2",
+      "status": "PUBLISHED",
+      "category": "outerwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "ванільний",
+          "hex": null
+        },
+        {
+          "name": "black seashell dress",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Вільний однобортний блейзер з двома прорізними кишенями та застібкою на ґудзики спереду. Доповнений знімними боковими деталями на ґудзиках\n50% вовна, 48% віскоза, 2% еластан\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/mermaid-top-creme-brulee",
+      "name": "Мермейд топ",
+      "priceUah": 17325,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/IMG_9412_ca4aadc9-74ec-4958-ac4e-392267f72d25.jpg?v=1795453947",
+      "productUrl": "https://bevza.com/products/mermaid-top-creme-brulee",
+      "status": "PUBLISHED",
+      "category": "tops",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "крем-брюле",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Топ на зав’язках із чашками у стилі русалки, прихованою бічною застібкою-блискавкою та відкритою спинкою.\n100% віскоза\nModel is 178cm/5’10ft and is wearing S size\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/white-mermaid-top",
+      "name": "Mermaid top",
+      "priceUah": 17325,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/4-831.png?v=1724758224",
+      "productUrl": "https://bevza.com/products/white-mermaid-top",
+      "status": "PUBLISHED",
+      "category": "tops",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "WHITE",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Tie top with mermaid cups, side hidden zipper and open back.\n100% viscose\nModel is 178cm/5’10ft and is wearing S size\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/black-mermaid-top",
+      "name": "Мермейд топ",
+      "priceUah": 17325,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/4-831-b.jpg?v=1724917784",
+      "productUrl": "https://bevza.com/products/black-mermaid-top",
+      "status": "PUBLISHED",
+      "category": "tops",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [
+        {
+          "name": "чорний",
+          "hex": "#1A1A1A"
+        }
+      ],
+      "material": null,
+      "description": "Топ на зав’язках із чашками у стилі русалки, прихованою бічною застібкою-блискавкою та відкритою спинкою.\n100% віскоза\nModel is 178cm/5’10ft and is wearing S size\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/envelope-trousers",
+      "name": "\"Envelope\" trousers",
+      "priceUah": 15262,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/12-875-AW2223-front-black-1.jpg?v=1795433103",
+      "productUrl": "https://bevza.com/products/envelope-trousers",
+      "status": "PUBLISHED",
+      "category": "trousers",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Loose-fitted low-waisted trousers with \"envelope\" front detail, two hidden side pockets and back zipper closure.\nEco leather\nModel is 178cm/5’10ft and is wearing S size\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/spikelet-neck-dress",
+      "name": "Сукня з колоском",
+      "priceUah": 38775,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/b30764.jpg?v=1753152539",
+      "productUrl": "https://bevza.com/products/spikelet-neck-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Максі-сукня з декором у вигляді кольє «Колосок» на вороті. Акцентована лінія плечей і глибокий боковий розріз.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/kosa-cocktail-dress",
+      "name": "Коктейльна сукня коса",
+      "priceUah": 24475,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/ss25-2.jpg?v=1753152537",
+      "productUrl": "https://bevza.com/products/kosa-cocktail-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Напівприталена сукня довжиною трохи вище коліна. Сукня з вирізом горловини, декорована плетеними бретелями, що перехрещуються на спині.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/sheer-shirt",
+      "name": "Прозора сорочка",
+      "priceUah": 10725,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/claspspp.png?v=1763503403",
+      "productUrl": "https://bevza.com/products/sheer-shirt",
+      "status": "PUBLISHED",
+      "category": "shirts",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "айворі",
+          "hex": null
+        },
+        {
+          "name": "чорний",
+          "hex": "#1A1A1A"
+        }
+      ],
+      "material": null,
+      "description": "Напівприталена прозора сорочка з коротким рукавом.\n100% шовк\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/carolyn-jumpsuit",
+      "name": "Комбінезон керолін",
+      "priceUah": 10670,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/carolyn.jpg?v=1753152554",
+      "productUrl": "https://bevza.com/products/carolyn-jumpsuit",
+      "status": "PUBLISHED",
+      "category": "jumpsuits",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": true
+        },
+        {
+          "label": "XL",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "білий",
+          "hex": "#FFFFFF"
+        }
+      ],
+      "material": null,
+      "description": "Комбінезон без бретелей із зібраним ліфом та квадратною вставкою спереду. Виріб приталений в зоні грудей і талії, із широкими штанинами вільного крою.\n100% бамбук\n97% шовк 3% еластан\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/square-trench-coat",
+      "name": "Квадратний тренч",
+      "priceUah": 27555,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bevzalookbook13598.jpg?v=1753152682",
+      "productUrl": "https://bevza.com/products/square-trench-coat",
+      "status": "PUBLISHED",
+      "category": "outerwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "айворі",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Тренч прямого силуету з поясом, боковими врізними кишенями, квадратним коміром-стійкою та застібкою на ґудзики спереду.\n100% поліестер\nпідкладка - 100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/vest-bodysuit",
+      "name": "Боді жилет",
+      "priceUah": 7425,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bevzalookbook12381.jpg?v=1753152712",
+      "productUrl": "https://bevza.com/products/vest-bodysuit",
+      "status": "PUBLISHED",
+      "category": "tops",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "білий",
+          "hex": "#FFFFFF"
+        },
+        {
+          "name": "чорний",
+          "hex": "#1A1A1A"
+        }
+      ],
+      "material": null,
+      "description": "Приталений боді з гладкого еластичного трикотажу з V-подібним вирізом та застібкою внизу.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/demi-dress",
+      "name": "Сукня демі",
+      "priceUah": 13090,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bevzalookbook12684_1.jpg?v=1753152521",
+      "productUrl": "https://bevza.com/products/demi-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [
+        {
+          "name": "чорний",
+          "hex": "#1A1A1A"
+        }
+      ],
+      "material": null,
+      "description": "Сукня максі з довгими рукавами та V-подібним вирізом, м'якою плісированою спідницею, відкритою спинкою, підкресленою структурованим широким вбудованим поясом.\n100% бамбук\nпояс - 100% шовк\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/bomber-blazer-ivory",
+      "name": "Жакет-бомбер",
+      "priceUah": 15675,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bevzalookbook13450.jpg?v=1753152724",
+      "productUrl": "https://bevza.com/products/bomber-blazer-ivory",
+      "status": "PUBLISHED",
+      "category": "outerwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [
+        {
+          "name": "айворі",
+          "hex": null
+        },
+        {
+          "name": "чорний",
+          "hex": "#1A1A1A"
+        }
+      ],
+      "material": null,
+      "description": "Розслаблений жакет-бомбер з лацканами, передніми і боковими кишенями, застібкою на ґудзики спереду. Жакет має зібраний поділ та горловину.\n53% поліестер 44% віскоза 3% еластан\nпідкладка - 100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/bomber-blazer",
+      "name": "Жакет-бомбер",
+      "priceUah": 15675,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bombblazer.png?v=1753152722",
+      "productUrl": "https://bevza.com/products/bomber-blazer",
+      "status": "PUBLISHED",
+      "category": "outerwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [
+        {
+          "name": "чорний",
+          "hex": "#1A1A1A"
+        },
+        {
+          "name": "айворі",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Розслаблений жакет-бомбер з лацканами, передніми і боковими кишенями, застібкою на ґудзики спереду. Жакет має зібраний поділ та горловину.\n53% поліестер 44% віскоза 3% еластан\nпідкладка - 100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/square-rain-coat-copy",
+      "name": "Квадратна куртка-дощовик",
+      "priceUah": 14190,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bevzalookbook12580_7.jpg?v=1753152717",
+      "productUrl": "https://bevza.com/products/square-rain-coat-copy",
+      "status": "PUBLISHED",
+      "category": "outerwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Водонепроникна легка куртка із застібкою-блискавкою спереду, поясом на шнурку та бічними врізними кишенями.\n53% бавовна 47% поліестер\nпідкладка - 100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/cate-b-mini-dress",
+      "name": "Міні сукня кейт б",
+      "priceUah": 16830,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bevzalookbook12227.jpg?v=1753152533",
+      "productUrl": "https://bevza.com/products/cate-b-mini-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Міні-сукня з драпіруванням.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/honeycomb-bicolor-dress",
+      "name": "Двоколірна сукня соти",
+      "priceUah": 21450,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bevzalookbook13217_1.jpg?v=1753152535",
+      "productUrl": "https://bevza.com/products/honeycomb-bicolor-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Напівприталена сукня з креп віскози, довжиною до щиколотки, з чашками \"Сотами\", потайною застібкою на блискавку і розрізом позаду.\nЧашки - 100% шовк\nНиз - 100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/60-trousers",
+      "name": "Брюки 60",
+      "priceUah": 10725,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bevzalookbook12922_1.jpg?v=1751400205",
+      "productUrl": "https://bevza.com/products/60-trousers",
+      "status": "PUBLISHED",
+      "category": "trousers",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Брюки вільного крою з напівприталеною талією, бічними вставками зі стрейч-нейлону, двома боковими кишенями та застібкою на блискавку.\n50% вовна 48% віскоза 2% еластан\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/square-jeans-1",
+      "name": "Квадратні джинси",
+      "priceUah": 9240,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bevzalookbook12404_1.jpg?v=1753152687",
+      "productUrl": "https://bevza.com/products/square-jeans-1",
+      "status": "PUBLISHED",
+      "category": "trousers",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Джинси з високою посадкою, широкими штанинами, з поясом на талії та передніми бічними кишенями.\n100% бавовна\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/dew-skirt",
+      "name": "Спідниця роса",
+      "priceUah": 11550,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/Bevza22030525.jpg?v=1753152567",
+      "productUrl": "https://bevza.com/products/dew-skirt",
+      "status": "PUBLISHED",
+      "category": "skirts",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Приталена спідниця з паєтками, довжиною до колін з потайною застібкою на блискавку позаду.\n100% поліестер\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/office-blouse",
+      "name": "Офісна блуза",
+      "priceUah": 18150,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bevzalookbook13719_39695af5-6699-4ff3-ba66-151884f38c5e.jpg?v=1753152685",
+      "productUrl": "https://bevza.com/products/office-blouse",
+      "status": "PUBLISHED",
+      "category": "tops",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Сорочка приталеного силуету з легкого атласу, застібкою на ґудзики спереду та вишитим логотипом на манжеті.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/dew-dress",
+      "name": "Сукня роса",
+      "priceUah": 17325,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/bevzalookbook13128_1.jpg?v=1753152525",
+      "productUrl": "https://bevza.com/products/dew-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [
+        {
+          "name": "Пудровий беж",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Приталена сукня з паєтками довжиною до колін та застібкою на блискавку на спині.\n100% поліестер\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/sequined-apron-maxi-dress",
+      "name": "Sequined apron maxi dress",
+      "priceUah": 21890,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/10-1203-FW_24_stills-front_c8f80609-d8c2-4382-b4fc-2c5404474b64.jpg?v=1726666616",
+      "productUrl": "https://bevza.com/products/sequined-apron-maxi-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Semi-fitted sequined halterneck ankle-length dress with draped cowl neckline, open back, back zip closure.\n100% polyester, lining - 100% viscose\nEstimated dispatch - 14 business days\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/fartukh-dress",
+      "name": "Сукня фартух",
+      "priceUah": 10395,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/pose_07477c9d-b130-4b12-86d5-f5b8e46e52e0.jpg?v=1751400382",
+      "productUrl": "https://bevza.com/products/fartukh-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [
+        {
+          "name": "білий",
+          "hex": "#FFFFFF"
+        },
+        {
+          "name": "black seashell dress",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Сукня міді з екошкіри на зав'язках через шию, із приталеним ліфом квадратної форми, структурованою спідницею та поясом для фіксації.\nекошкіра\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/stand-collar-dress",
+      "name": "Сукня зі стійким коміром",
+      "priceUah": 25245,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/front_46df48f7-f57e-4d86-b5f6-b862da80689f.jpg?v=1751400397",
+      "productUrl": "https://bevza.com/products/stand-collar-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Приталена двокольорова максі-сукня прямого силуету із бічною застібкою-блискавкою.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/sequined-apron-dress",
+      "name": "Sequined apron dress",
+      "priceUah": 17105,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/front_92887de1-46bd-42f7-98e4-06b7641ca380.jpg?v=1751400409",
+      "productUrl": "https://bevza.com/products/sequined-apron-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Semi-fitted sequined halterneck knee-length dress with draped cowl neckline, open back, side slit and back zip closure.\n100% polyester, lining - 100% viscose\nEstimated dispatch - 14 business days\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/bb-tunic-dress",
+      "name": "Туніка-сукня bb",
+      "priceUah": 16720,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/front_3caf4f09-78a1-4029-a6ab-b47a4d4bb75f.jpg?v=1751400431",
+      "productUrl": "https://bevza.com/products/bb-tunic-dress",
+      "status": "PUBLISHED",
+      "category": "tops",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [
+        {
+          "name": "білий",
+          "hex": "#FFFFFF"
+        },
+        {
+          "name": "black seashell dress",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Напівприталена сукня до коліна прямого силуету, з вишитою спереду монограмою BB, заднім розрізом і застібкою на гачок.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/mini-double-skirt",
+      "name": "Подвійна міні спідниця",
+      "priceUah": 13530,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/front_fbf1c135-2679-4e3f-b9bd-9ac2768276d9.jpg?v=1751400440",
+      "productUrl": "https://bevza.com/products/mini-double-skirt",
+      "status": "PUBLISHED",
+      "category": "skirts",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Міні-спідниця із бічною застібкою-блискавкою\n75% кашемір, 25% вовна\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/rectangular-wool-skirt",
+      "name": "Rectangular wool skirt",
+      "priceUah": 13365,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/skirt.png?v=1730723727",
+      "productUrl": "https://bevza.com/products/rectangular-wool-skirt",
+      "status": "PUBLISHED",
+      "category": "skirts",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Column silhouette wool-twill maxi-length skirt with high-rise waist threaded with a belt.\n100% wool, belt - 100% leather\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/manishka-vest",
+      "name": "Жилет-манішка",
+      "priceUah": 12925,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/Background.jpg?v=1751400483",
+      "productUrl": "https://bevza.com/products/manishka-vest",
+      "status": "PUBLISHED",
+      "category": "tops",
+      "sizes": [],
+      "colors": [],
+      "material": null,
+      "description": "Вільний жилет із розрізами з боків та квадратним високим коміром\n100% вовна\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/stand-collar-blouse-copy",
+      "name": "Блуза зі стійкою-коміром",
+      "priceUah": 17820,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/11_56.jpg?v=1753871851",
+      "productUrl": "https://bevza.com/products/stand-collar-blouse-copy",
+      "status": "PUBLISHED",
+      "category": "tops",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [
+        {
+          "name": "ванільний",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Блуза вільного крою зі стійкою-коміром і V-подібним вирізом, з розрізами з боків.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/bb-monogram-dress-1",
+      "name": "Сукня з монограмою bb",
+      "priceUah": 23155,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/m-1.jpg?v=1751400518",
+      "productUrl": "https://bevza.com/products/bb-monogram-dress-1",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Напівприталена максі-сукня прямого силуету без рукавів, із вишитою монограмою BB спереду, розрізом ззаду та застібкою на гачок.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/zipper-long-dress-1",
+      "name": "Довга сукня із блискавками",
+      "priceUah": 13200,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/New-2.jpg?v=1751400554",
+      "productUrl": "https://bevza.com/products/zipper-long-dress-1",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Напівприталена в'язана сукня до щиколотки, оздоблена двома застібками-блискавками спереду\n50% вовна, 50% акрил\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/turtleneck-long-dress",
+      "name": "Довга сукня-гольф",
+      "priceUah": 10890,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/11_722_m-3.jpg?v=1751400567",
+      "productUrl": "https://bevza.com/products/turtleneck-long-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "синій",
+          "hex": "#2850A8"
+        },
+        {
+          "name": "сірий меланж",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Вільна міді-сукня з коміром-гольфом, заниженою талією, спущеними плечима та класпом колосок\n60% віскоза, 35% акрил, 5% еластан\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/zipper-long-dress",
+      "name": "Довга сукня із блискавками",
+      "priceUah": 13200,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/11_287.jpg?v=1751400594",
+      "productUrl": "https://bevza.com/products/zipper-long-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Напівприталена в'язана сукня до щиколотки, оздоблена двома застібками-блискавками спереду\n50% вовна, 50% акрил\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/apron-long-dress",
+      "name": "Довга сукня фартух",
+      "priceUah": 25410,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/fw241596_m-1.jpg?v=1751400620",
+      "productUrl": "https://bevza.com/products/apron-long-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Напівприталена двостороння максі-сукня на зав'язках із драпірованим, відкритою спиною та поясом для фіксації.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/apron-dress",
+      "name": "Apron dress",
+      "priceUah": 16060,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/10-1196-FW24_3.jpg?v=1724687580",
+      "productUrl": "https://bevza.com/products/apron-dress",
+      "status": "PUBLISHED",
+      "category": "dresses",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Halterneck eco-leather maxi dress with square-neck fitted bodice, structured skirt and belt fastening.\neco leather\nColor: black\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/rectangular-pencil-skirt",
+      "name": "Прямокутна спідниця-олівець",
+      "priceUah": 14245,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/14-1182-FW_24__m-1.jpg?v=1751400667",
+      "productUrl": "https://bevza.com/products/rectangular-pencil-skirt",
+      "status": "PUBLISHED",
+      "category": "skirts",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Двостороння спідниця довжини міді з високою посадкою, доповнена поясом. Виконана з вовняного твілу в поєднанні з віскозним сатином.\nОдна сторона - 100% віскоза\nІнша сторона - 50% вовна, 48% віскоза, 2% еластан\nПояс - 100% шкіра\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/wheat-trousers",
+      "name": "Брюки пшениця",
+      "priceUah": 11605,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/11_401.jpg?v=1751400711",
+      "productUrl": "https://bevza.com/products/wheat-trousers",
+      "status": "PUBLISHED",
+      "category": "trousers",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Штани вільного крою із середньою посадкою, на еластичному поясі, доповнені бічними акцентними смугами.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/costume-trousers",
+      "name": "Костюмні брюки",
+      "priceUah": 12925,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/12-1232-FW_24____new_1.jpg?v=1751400731",
+      "productUrl": "https://bevza.com/products/costume-trousers",
+      "status": "PUBLISHED",
+      "category": "trousers",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "ванільний",
+          "hex": null
+        },
+        {
+          "name": "black seashell dress",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Напівприталені штани з манжетами та двома бічними кишенями. Мають чіткі стрілки для створення структурованого силуету.\n50% вовна, 48% віскоза, 2% еластан\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/wide-culottes",
+      "name": "Широкі кюлоти",
+      "priceUah": 11550,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/12-1159-FW_24__2.jpg?v=1751400760",
+      "productUrl": "https://bevza.com/products/wide-culottes",
+      "status": "PUBLISHED",
+      "category": "trousers",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Напівприталені широкі кюлоти із м’якими складками, двома бічними кишенями та бюстгальтерною застібкою спереду.\n50% вовна, 48% віскоза, 2% еластан\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/stand-collar-blouse",
+      "name": "Блуза зі стійкою-коміром",
+      "priceUah": 17820,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/4-1184-FW_24__1_dcc1fe92-bdf5-44e3-962c-c9f4408ee3b5.jpg?v=1751400781",
+      "productUrl": "https://bevza.com/products/stand-collar-blouse",
+      "status": "PUBLISHED",
+      "category": "tops",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "темно-синій",
+          "hex": "#1F2F5C"
+        },
+        {
+          "name": "black seashell dress",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Блуза вільного крою зі стійкою-коміром і V-подібним вирізом, з розрізами з боків.\n100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/kosa-sweater",
+      "name": "Светр коса",
+      "priceUah": 39600,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/1173.jpg?v=1751400868",
+      "productUrl": "https://bevza.com/products/kosa-sweater",
+      "status": "PUBLISHED",
+      "category": "knitwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "XL",
+          "available": true
+        }
+      ],
+      "colors": [
+        {
+          "name": "темно-синій",
+          "hex": "#1F2F5C"
+        },
+        {
+          "name": "black seashell dress",
+          "hex": null
+        },
+        {
+          "name": "Ivory",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Вільний светр із коміром-гольфом, виконаний із вовняної суміші та декорований рельєфною ручною в’язкою. М'яка текстура додає комфорту. Виготовлено майстрами вручну\n50% вовна, 50% акрил"
+    },
+    {
+      "externalId": "/products/tisto-vest",
+      "name": "Жилет тісто",
+      "priceUah": 45925,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/17-1234-FW_24__2.jpg?v=1751400901",
+      "productUrl": "https://bevza.com/products/tisto-vest",
+      "status": "PUBLISHED",
+      "category": "knitwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": true
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Вільний об'ємний в'язаний жилет з м'якою текстурою із застібкою на гачки спереду. Виготовлений майстрами вручну.\n50% вовна, 50% акрил"
+    },
+    {
+      "externalId": "/products/sharp-jacket",
+      "name": "Загострений жакет",
+      "priceUah": 18920,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/fw241334.jpg?v=1751400921",
+      "productUrl": "https://bevza.com/products/sharp-jacket",
+      "status": "PUBLISHED",
+      "category": "jackets",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Жакет прямого силуету без коміра, зі структурованим кроєм, загостреними лацканами та одним ґудзиком спереду\nВерхня частина – 50% вовна, 48% віскоза, 2% еластан\nНижня частина – 100% віскоза\nПідкладка – 100% віскоза\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/square-sweater-1",
+      "name": "Квадратний светр",
+      "priceUah": 21120,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/front.jpg?v=1751400460",
+      "productUrl": "https://bevza.com/products/square-sweater-1",
+      "status": "DRAFT",
+      "category": "knitwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": false
+        },
+        {
+          "label": "S",
+          "available": false
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Вільний светр зі спущеними плечима та квадратним високим коміром\n75% кашемір, 25% вовна\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/zipper-cape",
+      "name": "Кейп на блискавці",
+      "priceUah": 25080,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/1-1197-FW_24_.1jpg.jpg?v=1751400991",
+      "productUrl": "https://bevza.com/products/zipper-cape",
+      "status": "DRAFT",
+      "category": "outerwear",
+      "sizes": [],
+      "colors": [],
+      "material": null,
+      "description": "Універсальне кейп-пальто нижче коліна з вовняно-кашемірової суміші, з бічною застібкою-блискавкою та вишитою монограмою\n75% кашемір, 25% вовна\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/stand-collar-coat",
+      "name": "Пальто зі стійким коміром",
+      "priceUah": 39820,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/fw241497.jpg?v=1751401028",
+      "productUrl": "https://bevza.com/products/stand-collar-coat",
+      "status": "DRAFT",
+      "category": "outerwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": false
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [
+        {
+          "name": "Ivory",
+          "hex": null
+        },
+        {
+          "name": "black seashell dress",
+          "hex": null
+        }
+      ],
+      "material": null,
+      "description": "Довге пальто з запахом і поясом, задньою шліцею, бічними прорізними кишенями та знімним квадратним коміром\n75% кашемір, 25% вовна\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    },
+    {
+      "externalId": "/products/double-long-coat-1",
+      "name": "Довге подвійне пальто",
+      "priceUah": 19910,
+      "photoUrl": "https://cdn.shopify.com/s/files/1/0033/8162/4883/files/1-1183-FW_24__1.jpg?v=1751401013",
+      "productUrl": "https://bevza.com/products/double-long-coat-1",
+      "status": "DRAFT",
+      "category": "outerwear",
+      "sizes": [
+        {
+          "label": "XS",
+          "available": true
+        },
+        {
+          "label": "S",
+          "available": true
+        },
+        {
+          "label": "M",
+          "available": true
+        },
+        {
+          "label": "L",
+          "available": false
+        }
+      ],
+      "colors": [],
+      "material": null,
+      "description": "Вільне довге пальто із запахом, спущеними плечима та поясом\n100% вовна\nЗверніть увагу: усі архівні вироби не підлягають поверненню та обміну."
+    }
+  ]
+}

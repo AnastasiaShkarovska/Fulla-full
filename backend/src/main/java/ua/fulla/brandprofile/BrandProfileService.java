@@ -23,6 +23,7 @@ import ua.fulla.common.CityDirectory;
 import ua.fulla.common.BrandNameValidator;
 import ua.fulla.common.DisplayName;
 import ua.fulla.common.ErrorCode;
+import ua.fulla.common.NameMatch;
 import ua.fulla.common.SiteDomain;
 import ua.fulla.common.WebsiteUrlValidator;
 
@@ -77,6 +78,14 @@ public class BrandProfileService {
             return null;
         });
         return get(brandId);
+    }
+
+    /**
+     * Dev demo seed only (ADR-0022): whether any brand already has this name, compared like the
+     * login does ({@link NameMatch}: case, spaces, Unicode forms don't matter).
+     */
+    public boolean nameInUse(String rawName) {
+        return repository.allNames().stream().anyMatch(saved -> NameMatch.same(saved, rawName));
     }
 
     public BrandProfile get(UUID brandId) {
