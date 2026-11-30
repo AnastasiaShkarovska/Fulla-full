@@ -58,7 +58,7 @@ async function renderAsGuest(path: string): Promise<string> {
 }
 
 describe("«Гардероб їжачка»", () => {
-  it("/account has the round button with its aria-label and tooltip, leading to /account/hedgehog", () => {
+  it("/account has the hanger on the avatar, with its aria-label and tooltip, leading to /account/hedgehog", () => {
     const html = renderToString(
       <MemoryRouter>
         <AccountView
@@ -75,9 +75,15 @@ describe("«Гардероб їжачка»", () => {
     expect(link).toBeDefined();
     expect(link).toContain('aria-label="Гардероб їжачка"');
     expect(link).toContain('title="Гардероб їжачка"');
-    // Before the hero, so it sits in the card's top-left corner above the avatar.
+    // Inside the avatar block: the avatar and the link are the only children of one box,
+    // and no other wardrobe link is left in the card's corner.
+    expect(html).toMatch(
+      /<div[^>]*><span[^>]*><img[^>]*alt="Аватар: їжачок"[^>]*\/><\/span><a[^>]*href="\/account\/hedgehog"[^>]*><svg[^>]*>.*?<\/svg><\/a><\/div>/,
+    );
+    expect(html.match(/href="\/account\/hedgehog"/g)).toHaveLength(1);
+    // Before the title, in the hero.
     expect(html.indexOf("/account/hedgehog")).toBeLessThan(
-      html.indexOf('alt="Аватар: їжачок"'),
+      html.indexOf('id="account-title"'),
     );
   });
 

@@ -8,8 +8,6 @@
 }
 
 .card {
-  /* The wardrobe button is positioned against the card. */
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -27,41 +25,49 @@
   }
 }
 
-/* «Гардероб їжачка»: a small round icon button in the card's top-left corner, the size of
-   the header icons. The 140px avatar is centred: at 320px its left edge is 74px into the card,
-   the button ends at 16 + 40 = 56px, so they never overlap. */
-.wardrobe,
-.wardrobe:hover {
+/* The avatar and its «Гардероб їжачка» badge. */
+.avatarBox {
+  position: relative;
+  display: inline-flex;
+}
+
+/* «Гардероб їжачка»: a bare hanger on the avatar's top-left edge, like a badge on a profile
+   photo. No circle, border or shadow: only the icon, dark, with a thin light contour around
+   its lines so it reads on the beige and on the spikes. The 40×40 hit area is transparent;
+   its centre sits on the circle's edge at 45° (≈ 21px in from each side of the 140px box),
+   away from the face on the right. */
+.wardrobe {
   position: absolute;
-  top: var(--space-2);
-  left: var(--space-2);
+  top: 0;
+  left: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--wardrobe-button-size);
-  height: var(--wardrobe-button-size);
-  border: var(--border-width) solid var(--color-border);
+  width: var(--wardrobe-hit-size);
+  height: var(--wardrobe-hit-size);
   border-radius: 50%;
-  background-color: var(--color-surface);
-  color: var(--color-text);
+  color: var(--color-olive-dark);
   text-decoration: none;
-  transition:
-    color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.wardrobe:hover {
-  border-color: var(--color-auth-accent);
-  color: var(--color-auth-accent);
 }
 
 .wardrobe:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
-  outline-offset: var(--focus-ring-width);
+  outline-offset: 0;
 }
 
 .wardrobeIcon {
-  font-size: var(--icon-size);
+  font-size: var(--wardrobe-icon-size);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 1px var(--color-white))
+    drop-shadow(0 0 1px var(--color-white));
+  transition: transform var(--transition-fast);
+}
+
+/* Hover and focus: the icon darkens (olive-dark → black) and grows a little. */
+.wardrobe:hover .wardrobeIcon,
+.wardrobe:focus-visible .wardrobeIcon {
+  color: var(--color-text);
+  transform: scale(1.1);
 }
 
 .hero {

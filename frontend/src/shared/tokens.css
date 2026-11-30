@@ -174,8 +174,9 @@
      (560 → 672px), so it never stretches on a big screen (set in the media queries at the end). */
   --account-card-width: var(--auth-card-width);
   --account-card-max-width: calc(var(--container-narrow) * 1.2);
-  /* «Гардероб їжачка» on /account: a round icon button, a little smaller than the header's. */
-  --wardrobe-button-size: 40px;
+  /* «Гардероб їжачка» on /account: the hanger on the avatar and its transparent hit area. */
+  --wardrobe-icon-size: 26px;
+  --wardrobe-hit-size: 40px;
   --auth-control-height: 52px;
   --auth-font-size: 1.125rem; /* 18px */
   /* Space between the header and the card: comfortable, never a big empty band. */

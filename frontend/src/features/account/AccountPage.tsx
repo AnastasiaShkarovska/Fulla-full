@@ -82,17 +82,20 @@ export function AccountView({
   return (
     <section className={styles.page} aria-labelledby="account-title">
       <div className={styles.card}>
-        {/* Top-left corner, above the avatar's level; the avatar is centred, so they never meet. */}
-        <Link
-          to="/account/hedgehog"
-          className={styles.wardrobe}
-          aria-label={t.wardrobe}
-          title={t.wardrobe}
-        >
-          <HangerIcon className={styles.wardrobeIcon} />
-        </Link>
         <div className={styles.hero}>
-          <BuyerAvatar size={140} />
+          {/* The wardrobe link is a badge on the avatar's top-left edge (spikes only, the face
+              looks right), so it never covers the face or reaches the title below. */}
+          <div className={styles.avatarBox}>
+            <BuyerAvatar size={140} />
+            <Link
+              to="/account/hedgehog"
+              className={styles.wardrobe}
+              aria-label={t.wardrobe}
+              title={t.wardrobe}
+            >
+              <HangerIcon className={styles.wardrobeIcon} />
+            </Link>
+          </div>
           <h1 id="account-title" className={styles.title}>
             {t.hello(buyer.name)}
           </h1>

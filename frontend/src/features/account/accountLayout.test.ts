@@ -63,3 +63,35 @@ describe("/account: no horizontal overflow", () => {
     );
   });
 });
+
+describe("/account: «Гардероб їжачка» on the avatar", () => {
+  it("is a bare icon over the avatar: no circle, border or shadow", () => {
+    const link = ruleBody(accountCss, ".wardrobe");
+    expect(link).toMatch(/position:\s*absolute;/);
+    expect(link).not.toMatch(/background|border:|box-shadow/);
+    expect(ruleBody(accountCss, ".avatarBox")).toMatch(/position:\s*relative;/);
+    // The card no longer positions anything in its corner.
+    expect(ruleBody(accountCss, ".card")).not.toMatch(/position/);
+  });
+
+  it("the icon is 24–28px, the transparent hit area at least 40×40px", () => {
+    const icon = Number(/--wardrobe-icon-size:\s*(\d+)px/.exec(tokensCss)?.[1]);
+    const hit = Number(/--wardrobe-hit-size:\s*(\d+)px/.exec(tokensCss)?.[1]);
+    expect(icon).toBeGreaterThanOrEqual(24);
+    expect(icon).toBeLessThanOrEqual(28);
+    expect(hit).toBeGreaterThanOrEqual(40);
+    const link = ruleBody(accountCss, ".wardrobe");
+    expect(link).toMatch(/width:\s*var\(--wardrobe-hit-size\);/);
+    expect(link).toMatch(/height:\s*var\(--wardrobe-hit-size\);/);
+  });
+
+  it("hover and keyboard focus change the icon; focus shows a ring", () => {
+    expect(
+      ruleBody(
+        accountCss,
+        ".wardrobe:hover .wardrobeIcon,\n.wardrobe:focus-visible .wardrobeIcon",
+      ),
+    ).toMatch(/color:/);
+    expect(ruleBody(accountCss, ".wardrobe:focus-visible")).toMatch(/outline:/);
+  });
+});
