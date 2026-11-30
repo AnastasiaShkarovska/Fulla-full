@@ -78,26 +78,28 @@
   text-align: center;
 }
 
-/* «Мій кабінет»: the page's h1 above the card, on its left edge, styled like the home page's
-   section titles («Бренди», «Усі товари»: CatalogPage.module.css .title). */
+/* «Мій кабінет»: the page's h1, centred above the card, in the style of the home page's
+   section titles («Бренди», «Усі товари»: CatalogPage.module.css .title) but larger: 20px on a
+   phone (one line from 320px: never wraps), 24px (+20%) from the tablet breakpoint. */
 .pageHeading {
-  margin: 0 0 var(--space-2);
-  overflow-wrap: anywhere;
+  margin: 0 0 var(--space-3);
   color: var(--color-black);
   font-size: var(--font-size-lg);
   letter-spacing: var(--letter-spacing-wide);
+  text-align: center;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
-/* «Профіль покупця» above the avatar: small spaced capitals, muted, centred, like «SWIPING»
-   under the logo. In the hero's column, so it never reaches the hanger badge on the avatar. */
-.caption {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: var(--letter-spacing-logo);
-  text-transform: uppercase;
+@media (min-width: 768px) {
+  .pageHeading {
+    font-size: var(--font-size-xl);
+  }
+}
+
+/* /account: the avatar starts close to the card's top edge (no empty band above it). */
+.accountCard {
+  padding-top: var(--space-3);
 }
 
 /* «Привіт, <імʼя>!» (an h2 on /account, the h1 of /account/hedgehog): the h1 size either way. */

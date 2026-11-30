@@ -83,9 +83,8 @@ export function AccountView({
       <h1 id="account-title" className={styles.pageHeading}>
         {t.accountHeading}
       </h1>
-      <div className={styles.card}>
+      <div className={`${styles.card} ${styles.accountCard}`}>
         <div className={styles.hero}>
-          <p className={styles.caption}>{t.buyerProfileCaption}</p>
           {/* The wardrobe link is a badge on the avatar's top-left edge (spikes only, the face
               looks right), so it never covers the face or reaches the title below. */}
           <div className={styles.avatarBox}>

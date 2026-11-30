@@ -479,8 +479,6 @@ export const buyerProfileTexts = {
   pageTitle: "Мій кабінет — FULLA",
   /** The h1 of /account, above the card. */
   accountHeading: "Мій кабінет",
-  /** The small caption above the avatar on /account. */
-  buyerProfileCaption: "Профіль покупця",
   hello: (name: string) => `Привіт, ${name}!`,
   favoritesTitle: "Вподобане",
   favoritesCount: (count: number, limit: number) => `${count} з ${limit}`,

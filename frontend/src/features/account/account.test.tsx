@@ -266,14 +266,32 @@ describe("/account: clearly the buyer's cabinet", () => {
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(html).toMatch(/<h1 id="account-title"[^>]*>Мій кабінет<\/h1>/);
     expect(html).toContain('aria-labelledby="account-title"');
-    expect(html.indexOf("<h1")).toBeLessThan(html.indexOf("Профіль покупця"));
+    // Above the card: before the avatar and the greeting.
+    expect(html.indexOf("<h1")).toBeLessThan(
+      html.indexOf('alt="Аватар: їжачок"'),
+    );
+    expect(html.indexOf("<h1")).toBeLessThan(html.indexOf("Привіт, Софія!"));
   });
 
-  it("«Профіль покупця» stands above the avatar, outside the avatar box with the hanger", () => {
-    const caption = html.indexOf(">Профіль покупця</p>");
-    expect(caption).toBeGreaterThan(-1);
-    expect(caption).toBeLessThan(html.indexOf('alt="Аватар: їжачок"'));
-    expect(caption).toBeLessThan(html.indexOf('href="/account/hedgehog"'));
+  it("no «Профіль покупця» caption above the avatar", () => {
+    expect(html).not.toContain("Профіль покупця");
+    expect(buyerProfileTexts).not.toHaveProperty("buyerProfileCaption");
+  });
+
+  it("«Мій кабінет» is centred, on one line, and larger from the tablet breakpoint", () => {
+    const css = readFileSync(
+      decodeURIComponent(
+        new URL("./AccountPage.module.css", import.meta.url).pathname,
+      ),
+      "utf8",
+    );
+    const heading = /\n\.pageHeading\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(heading).toMatch(/text-align:\s*center;/);
+    expect(heading).toMatch(/white-space:\s*nowrap;/);
+    expect(heading).toMatch(/font-size:\s*var\(--font-size-lg\);/);
+    expect(css).toMatch(
+      /@media \(min-width: 768px\) \{\s*\.pageHeading \{\s*font-size: var\(--font-size-xl\);/,
+    );
   });
 
   it("the tab title is «Мій кабінет — FULLA» (wardrobe: «Гардероб їжачка — FULLA»)", () => {
