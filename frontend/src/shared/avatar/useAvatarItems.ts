@@ -3,7 +3,11 @@ import { useRef, useState } from "react";
 import { apiGet, apiPut } from "../../api/client";
 import type { AvatarItems } from "../../api/types";
 import { useBuyerSession } from "../buyerSession";
-import { createAvatarSaver, type AvatarSaver } from "./avatarSaver";
+import {
+  createAvatarSaver,
+  staleBackendHint,
+  type AvatarSaver,
+} from "./avatarSaver";
 import { normalizeItems } from "./wardrobe";
 
 /** Removed with the rest of the account's data by resetForNewSession (login, logout). */
@@ -59,7 +63,11 @@ export function useAvatarItems(): AvatarItemsState {
       queryClient.setQueryData<AvatarItems>(confirmedQueryKey, { itemIds });
       queryClient.setQueryData<AvatarItems>(avatarItemsQueryKey, { itemIds });
     },
-    onFailed: () => {
+    onFailed: (error) => {
+      if (import.meta.env.DEV) {
+        const hint = staleBackendHint(error);
+        if (hint !== null) console.error(hint);
+      }
       // Not a silent step back: the page says the save failed, shows the last set the server
       // confirmed and asks the server again.
       setSaveFailed(true);

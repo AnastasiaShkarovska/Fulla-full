@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { createAvatarSaver } from "./avatarSaver";
+import { ApiError } from "../../api/client";
+import { createAvatarSaver, staleBackendHint } from "./avatarSaver";
 
 /** A PUT that answers only when the test says so. */
 function controlledPut() {
@@ -67,5 +68,32 @@ describe("saving the worn set: one request at a time, the latest state wins", ()
     calls[1]?.resolve();
     await saver.idle();
     expect(onSaved).toHaveBeenCalledWith(["hoodie-bear"]);
+  });
+});
+
+describe("a backend older than the page (2026-11-30: every save failed)", () => {
+  it("PUT answered 404 NOT_FOUND: the save fails, nothing is applied, the dev hint names the cause", async () => {
+    const notFound = new ApiError(404, "NOT_FOUND");
+    const onSaved = vi.fn();
+    const onFailed = vi.fn();
+    const saver = createAvatarSaver({
+      put: () => Promise.reject(notFound),
+      onSaved,
+      onFailed,
+    });
+
+    saver.save(["scarf"]);
+    await saver.idle();
+
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onFailed).toHaveBeenCalledWith(notFound);
+    expect(staleBackendHint(notFound)).toMatch(/npm run dev/);
+    expect(staleBackendHint(notFound)).toMatch(/V20261208_1200/);
+  });
+
+  it("other failures get no such hint", () => {
+    expect(staleBackendHint(new ApiError(400, "VALIDATION_FAILED"))).toBeNull();
+    expect(staleBackendHint(new ApiError(404, "UNAUTHENTICATED"))).toBeNull();
+    expect(staleBackendHint(new TypeError("fetch failed"))).toBeNull();
   });
 });
