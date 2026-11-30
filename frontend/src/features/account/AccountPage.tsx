@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { BuyerMe } from "../../api/types";
 import { BuyerAvatar } from "../../shared/BuyerAvatar/BuyerAvatar";
@@ -6,6 +6,7 @@ import { useBuyerSession } from "../../shared/buyerSession";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { errorMessage } from "../../shared/errors";
 import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
+import { useDocumentTitle } from "../../shared/documentTitle";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
 import { HangerIcon } from "../../shared/icons";
 import { favoriteList, useProductList } from "../../shared/productLists";
@@ -27,9 +28,7 @@ export function AccountPage() {
   const skipped =
     (location.state as AccountLocationState | null)?.skippedFavorites ?? 0;
 
-  useEffect(() => {
-    document.title = t.pageTitle;
-  }, []);
+  useDocumentTitle(t.pageTitle);
 
   if (buyer === null) return null;
 
@@ -81,8 +80,12 @@ export function AccountView({
 }: AccountViewProps) {
   return (
     <section className={styles.page} aria-labelledby="account-title">
+      <h1 id="account-title" className={styles.pageHeading}>
+        {t.accountHeading}
+      </h1>
       <div className={styles.card}>
         <div className={styles.hero}>
+          <p className={styles.caption}>{t.buyerProfileCaption}</p>
           {/* The wardrobe link is a badge on the avatar's top-left edge (spikes only, the face
               looks right), so it never covers the face or reaches the title below. */}
           <div className={styles.avatarBox}>
@@ -96,9 +99,7 @@ export function AccountView({
               <HangerIcon className={styles.wardrobeIcon} />
             </Link>
           </div>
-          <h1 id="account-title" className={styles.title}>
-            {t.hello(buyer.name)}
-          </h1>
+          <h2 className={styles.title}>{t.hello(buyer.name)}</h2>
           <p className={styles.login}>{buyer.email ?? buyer.phone}</p>
         </div>
 

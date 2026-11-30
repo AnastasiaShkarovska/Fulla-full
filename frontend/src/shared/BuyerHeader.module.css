@@ -105,16 +105,17 @@
 }
 
 /* Active page: underline under the icon. */
-.header .iconLink[aria-current="page"] {
+.header .iconLink:is([aria-current="page"], [aria-current="true"]) {
   color: var(--color-header-highlight);
 }
 
-.header .iconLink[aria-current="page"]:hover,
-.header .iconLink[aria-current="page"]:focus-visible {
+.header .iconLink:is([aria-current="page"], [aria-current="true"]):hover,
+.header
+  .iconLink:is([aria-current="page"], [aria-current="true"]):focus-visible {
   color: var(--color-header-hover);
 }
 
-.header .iconLink[aria-current="page"]::after {
+.header .iconLink:is([aria-current="page"], [aria-current="true"])::after {
   position: absolute;
   right: var(--space-1);
   bottom: var(--space-half);

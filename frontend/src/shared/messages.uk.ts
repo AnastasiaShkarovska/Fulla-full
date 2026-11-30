@@ -473,10 +473,14 @@ export const storeCitiesTexts = {
 /** The buyer's avatar and the profile page /account (US-03). */
 export const buyerProfileTexts = {
   avatarAlt: "Аватар: їжачок",
-  /** The header link: «Мій профіль, Софія» when logged in, «Увійти» otherwise. */
-  myProfile: (name: string) => `Мій профіль, ${name}`,
+  /** The header avatar (tooltip and aria-label) when logged in; «Увійти» otherwise. */
+  myAccount: "Мій кабінет",
   signIn: "Увійти",
-  pageTitle: "Мій профіль — FULLA",
+  pageTitle: "Мій кабінет — FULLA",
+  /** The h1 of /account, above the card. */
+  accountHeading: "Мій кабінет",
+  /** The small caption above the avatar on /account. */
+  buyerProfileCaption: "Профіль покупця",
   hello: (name: string) => `Привіт, ${name}!`,
   favoritesTitle: "Вподобане",
   favoritesCount: (count: number, limit: number) => `${count} з ${limit}`,
@@ -487,7 +491,7 @@ export const buyerProfileTexts = {
   logoutConfirm: "Вийти",
   logoutCancel: "Залишитися",
   loading: "Завантаження…",
-  /** The round button in the top-left corner of the /account card (tooltip and aria-label). */
+  /** The hanger badge on the /account avatar (tooltip and aria-label). */
   wardrobe: "Гардероб їжачка",
   /** /account/hedgehog: a placeholder until the wardrobe is ready. */
   wardrobePageTitle: "Гардероб їжачка — FULLA",

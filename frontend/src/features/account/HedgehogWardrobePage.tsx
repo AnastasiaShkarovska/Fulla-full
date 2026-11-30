@@ -1,6 +1,6 @@
-import { useEffect } from "react";
 import { Link } from "react-router";
 import { BuyerAvatar } from "../../shared/BuyerAvatar/BuyerAvatar";
+import { useDocumentTitle } from "../../shared/documentTitle";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
 import styles from "./AccountPage.module.css";
 
@@ -9,9 +9,7 @@ import styles from "./AccountPage.module.css";
  * hedgehog, «Скоро…» and the way back. Reached only through RequireBuyer, like /account.
  */
 export function HedgehogWardrobePage() {
-  useEffect(() => {
-    document.title = t.wardrobePageTitle;
-  }, []);
+  useDocumentTitle(t.wardrobePageTitle);
   return <HedgehogWardrobeView />;
 }
 

@@ -81,9 +81,9 @@ describe("«Гардероб їжачка»", () => {
       /<div[^>]*><span[^>]*><img[^>]*alt="Аватар: їжачок"[^>]*\/><\/span><a[^>]*href="\/account\/hedgehog"[^>]*><svg[^>]*>.*?<\/svg><\/a><\/div>/,
     );
     expect(html.match(/href="\/account\/hedgehog"/g)).toHaveLength(1);
-    // Before the title, in the hero.
+    // In the hero, before the greeting.
     expect(html.indexOf("/account/hedgehog")).toBeLessThan(
-      html.indexOf('id="account-title"'),
+      html.indexOf("Привіт, Софія!"),
     );
   });
 

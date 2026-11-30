@@ -78,10 +78,34 @@
   text-align: center;
 }
 
+/* «Мій кабінет»: the page's h1 above the card, on its left edge, styled like the home page's
+   section titles («Бренди», «Усі товари»: CatalogPage.module.css .title). */
+.pageHeading {
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+  color: var(--color-black);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+/* «Профіль покупця» above the avatar: small spaced capitals, muted, centred, like «SWIPING»
+   under the logo. In the hero's column, so it never reaches the hanger badge on the avatar. */
+.caption {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-logo);
+  text-transform: uppercase;
+}
+
+/* «Привіт, <імʼя>!» (an h2 on /account, the h1 of /account/hedgehog): the h1 size either way. */
 .title {
   margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
   font-family: var(--font-heading);
+  font-size: var(--font-size-h1);
 }
 
 /* The email or phone: small and muted. */
