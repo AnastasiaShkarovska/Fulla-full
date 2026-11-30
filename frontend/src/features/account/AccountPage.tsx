@@ -7,6 +7,7 @@ import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { errorMessage } from "../../shared/errors";
 import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
+import { HangerIcon } from "../../shared/icons";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { useBuyerLogout, type AccountLocationState } from "../buyer-auth/api";
 import styles from "./AccountPage.module.css";
@@ -81,6 +82,15 @@ export function AccountView({
   return (
     <section className={styles.page} aria-labelledby="account-title">
       <div className={styles.card}>
+        {/* Top-left corner, above the avatar's level; the avatar is centred, so they never meet. */}
+        <Link
+          to="/account/hedgehog"
+          className={styles.wardrobe}
+          aria-label={t.wardrobe}
+          title={t.wardrobe}
+        >
+          <HangerIcon className={styles.wardrobeIcon} />
+        </Link>
         <div className={styles.hero}>
           <BuyerAvatar size={140} />
           <h1 id="account-title" className={styles.title}>

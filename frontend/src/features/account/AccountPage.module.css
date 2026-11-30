@@ -8,6 +8,8 @@
 }
 
 .card {
+  /* The wardrobe button is positioned against the card. */
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -23,6 +25,43 @@
   .card {
     padding: var(--space-3) var(--space-2);
   }
+}
+
+/* «Гардероб їжачка»: a small round icon button in the card's top-left corner, the size of
+   the header icons. The 140px avatar is centred: at 320px its left edge is 74px into the card,
+   the button ends at 16 + 40 = 56px, so they never overlap. */
+.wardrobe,
+.wardrobe:hover {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--wardrobe-button-size);
+  height: var(--wardrobe-button-size);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 50%;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.wardrobe:hover {
+  border-color: var(--color-auth-accent);
+  color: var(--color-auth-accent);
+}
+
+.wardrobe:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
+  outline-offset: var(--focus-ring-width);
+}
+
+.wardrobeIcon {
+  font-size: var(--icon-size);
 }
 
 .hero {
@@ -121,4 +160,10 @@
   margin: 0;
   color: var(--color-error);
   font-size: var(--font-size-sm);
+}
+
+/* /account/hedgehog: the «coming soon» line under the title. */
+.soon {
+  margin: 0;
+  color: var(--color-text-muted);
 }

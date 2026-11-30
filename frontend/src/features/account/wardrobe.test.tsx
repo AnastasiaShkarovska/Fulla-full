@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { renderToString } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createStaticHandler,
+  createStaticRouter,
+  MemoryRouter,
+  StaticRouterProvider,
+  type RouteObject,
+} from "react-router";
+import type { BuyerMe } from "../../api/types";
+import { routes } from "../../routes";
+import { RequireBuyer } from "../../shared/RequireBuyer";
+import { sessionQueryKey } from "../../shared/session";
+import { AccountView } from "./AccountPage";
+import { HedgehogWardrobeView } from "./HedgehogWardrobePage";
+
+const buyer: BuyerMe = {
+  id: "b1",
+  name: "Софія",
+  email: "sofia@mail.com",
+  phone: null,
+  createdAt: "2026-11-30T10:00:00Z",
+};
+
+/** The route at `path` and the chain of its parents (outermost first). */
+function findRoute(
+  list: RouteObject[],
+  path: string,
+  parents: RouteObject[] = [],
+): RouteObject[] | null {
+  for (const route of list) {
+    if (route.path === path) return [...parents, route];
+    const found = route.children
+      ? findRoute(route.children, path, [...parents, route])
+      : null;
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The real route tree at `path`, rendered on the server for a guest (no DOM in the tests). */
+async function renderAsGuest(path: string): Promise<string> {
+  const handler = createStaticHandler(routes);
+  const context = await handler.query(new Request(`http://localhost${path}`));
+  if (context instanceof Response) throw new Error("unexpected redirect");
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(sessionQueryKey, { accountType: null, email: null });
+  return renderToString(
+    <QueryClientProvider client={queryClient}>
+      <StaticRouterProvider
+        router={createStaticRouter(handler.dataRoutes, context)}
+        context={context}
+        hydrate={false}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+describe("«Гардероб їжачка»", () => {
+  it("/account has the round button with its aria-label and tooltip, leading to /account/hedgehog", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <AccountView
+          buyer={buyer}
+          favoritesCount={0}
+          skipped={0}
+          busy={false}
+          error={null}
+          onLogout={() => undefined}
+        />
+      </MemoryRouter>,
+    );
+    const link = /<a[^>]*href="\/account\/hedgehog"[^>]*>/.exec(html)?.[0];
+    expect(link).toBeDefined();
+    expect(link).toContain('aria-label="Гардероб їжачка"');
+    expect(link).toContain('title="Гардероб їжачка"');
+    // Before the hero, so it sits in the card's top-left corner above the avatar.
+    expect(html.indexOf("/account/hedgehog")).toBeLessThan(
+      html.indexOf('alt="Аватар: їжачок"'),
+    );
+  });
+
+  it("the page: title, the big hedgehog, «Скоро…» and the way back to the cabinet", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <HedgehogWardrobeView />
+      </MemoryRouter>,
+    );
+    expect(html).toMatch(/<h1[^>]*>Гардероб їжачка<\/h1>/);
+    expect(html).toContain('alt="Аватар: їжачок"');
+    expect(html).toContain(
+      "Скоро тут можна буде вдягати й перевдягати свого їжачка",
+    );
+    expect(html).toMatch(/<a[^>]*href="\/account"[^>]*>Назад до кабінету<\/a>/);
+  });
+
+  it("/account/hedgehog is protected like /account (RequireBuyer)", () => {
+    for (const path of ["/account", "/account/hedgehog"]) {
+      const chain = findRoute(routes, path);
+      expect(chain).not.toBeNull();
+      const parent = chain?.[chain.length - 2];
+      expect((parent?.element as { type?: unknown } | undefined)?.type).toBe(
+        RequireBuyer,
+      );
+    }
+  });
+
+  it("a guest does not see the wardrobe (sent to the login page)", async () => {
+    const html = await renderAsGuest("/account/hedgehog");
+    expect(html).not.toContain("Гардероб їжачка</h1>");
+    expect(html).not.toContain("Скоро тут можна буде");
+  });
+});

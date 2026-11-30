@@ -487,6 +487,13 @@ export const buyerProfileTexts = {
   logoutConfirm: "Вийти",
   logoutCancel: "Залишитися",
   loading: "Завантаження…",
+  /** The round button in the top-left corner of the /account card (tooltip and aria-label). */
+  wardrobe: "Гардероб їжачка",
+  /** /account/hedgehog: a placeholder until the wardrobe is ready. */
+  wardrobePageTitle: "Гардероб їжачка — FULLA",
+  wardrobeTitle: "Гардероб їжачка",
+  wardrobeSoon: "Скоро тут можна буде вдягати й перевдягати свого їжачка",
+  backToAccount: "Назад до кабінету",
   /** After the merge of the guest «Вподобане» (POST /api/me/favorites) some did not fit. */
   favoritesSkipped: (count: number, limit: number) =>
     `${count} ${count === 1 ? "товар не вмістився" : count < 5 ? "товари не вмістилися" : "товарів не вмістилися"} у Вподобане: можна зберегти до ${limit}`,

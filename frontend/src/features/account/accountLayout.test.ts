@@ -23,11 +23,15 @@ function ruleBody(css: string, selector: string): string {
 }
 
 describe("/account: no horizontal overflow", () => {
-  it("html and body clip sideways overflow and do not rubber-band sideways", () => {
-    const body = ruleBody(indexCss, "html,\nbody");
-    expect(body).toMatch(/overflow-x:\s*clip;/);
-    expect(body).toMatch(/overscroll-behavior-x:\s*none;/);
-    // clip, never hidden: hidden would make a scroll container and break the sticky header.
+  it("the layout root clips sideways overflow; html and body do not rubber-band sideways", () => {
+    expect(ruleBody(indexCss, "html,\nbody")).toMatch(
+      /overscroll-behavior-x:\s*none;/,
+    );
+    expect(ruleBody(indexCss, ".layout")).toMatch(/overflow-x:\s*clip;/);
+    // Never on html/body: there it becomes «hidden» on the viewport, which can stay scrolled
+    // sideways (card left of centre, empty band on the right). Never hidden anywhere: that
+    // would make a scroll container and break the sticky header.
+    expect(ruleBody(indexCss, "html,\nbody")).not.toMatch(/overflow/);
     expect(indexCss).not.toMatch(/overflow-x:\s*hidden/);
   });
 
@@ -40,6 +44,8 @@ describe("/account: no horizontal overflow", () => {
     // No viewport units or negative offsets on /account: the card follows its container.
     expect(accountCss).not.toMatch(/\d(vw|vi)\b/);
     expect(accountCss).not.toMatch(/margin[^;]*:\s*-/);
+    // One column only: no grid that could reserve an empty second column on the right.
+    expect(accountCss).not.toMatch(/grid-template-columns/);
   });
 
   it("the account card is capped ~20% above the old narrow column", () => {
