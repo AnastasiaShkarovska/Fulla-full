@@ -13,7 +13,6 @@ import { getFeed } from "../../api/client";
 import type { FeedCard } from "../../api/types";
 import { errorMessage } from "../../shared/errors";
 import {
-  CartIcon,
   CloseIcon,
   FiltersIcon,
   HeartIcon,
@@ -27,7 +26,6 @@ import {
   useFavoritesLimit,
 } from "../../shared/favoritesLimit";
 import { addToFavorites, favoriteList } from "../../shared/productLists";
-import { addToCart } from "../cart/cart";
 import {
   brandOptions,
   collectionOptions,
@@ -91,7 +89,6 @@ import styles from "./FeedPage.module.css";
 
 export const feedQueryKey = ["feed"] as const;
 
-const TOAST_MS = 2000;
 const PANEL_ID = "feed-filters";
 
 /**
@@ -277,15 +274,8 @@ export function FeedPage() {
   /** Unviewed cards under the filters as they are now: the drawer's «Показати N товарів». */
   const resultCount = filteredQueue(items, filters, progress, city).length;
   const [flipped, setFlipped] = useState(false);
-  const [toastId, setToastId] = useState(0);
   // Opens only by the «?» button, never on its own.
   const [hintOpen, setHintOpen] = useState(false);
-
-  useEffect(() => {
-    if (toastId === 0) return;
-    const timer = window.setTimeout(() => setToastId(0), TOAST_MS);
-    return () => window.clearTimeout(timer);
-  }, [toastId]);
 
   /** Like or skip of the current card: swipe, buttons and keys all end here (BR-11). */
   const decide = useCallback(
@@ -376,8 +366,8 @@ export function FeedPage() {
   /**
    * «Повернути попередню»: the last decided card comes back on top (from the side it was swiped
    * to), the card on top goes right under it, the rest keeps its order. Progress, brand scores
-   * and «Вподобане» (only if that swipe added the product) are as before the decision; the cart
-   * is not touched. Ignored while a card flies off or comes back (double press).
+   * and «Вподобане» (only if that swipe added the product) are as before the decision.
+   * Ignored while a card flies off or comes back (double press).
    */
   const undo = useCallback(() => {
     if (!undoAllowed) return;
@@ -418,12 +408,6 @@ export function FeedPage() {
     setFlying(null);
     setFlipped(false);
   }, [setFlipped]);
-
-  const handleAddToCart = useCallback(() => {
-    if (current === null || flying !== null) return;
-    addToCart(current);
-    setToastId((id) => id + 1);
-  }, [current, flying]);
 
   // Keyboard: ← not today, → like, space flips. Latest handlers via a ref.
   const keyHandlers = useRef({
@@ -631,19 +615,6 @@ export function FeedPage() {
             storeBadge={storeBadge(top, city)}
             enterFrom={isReturning ? returning.from : null}
             onEntered={handleEntered}
-            backAction={
-              // On the back side with the details; the cart logic is unchanged.
-              <button
-                type="button"
-                className={styles.cartButton}
-                aria-label={t.toCartLabel}
-                disabled={actionsDisabled}
-                onClick={handleAddToCart}
-              >
-                <CartIcon className={styles.cartIcon} />
-                {t.toCart}
-              </button>
-            }
           />
         </div>
 
@@ -802,10 +773,6 @@ export function FeedPage() {
       <div className={catalogStyles.visuallyHidden} aria-live="polite">
         {undoCount > 0 && <p key={undoCount}>{t.undone}</p>}
       </div>
-
-      <p className={styles.toast} role="status" data-visible={toastId !== 0}>
-        {toastId !== 0 ? t.addedToCart : ""}
-      </p>
 
       <HintDialog open={hintOpen} onClose={() => setHintOpen(false)} />
     </section>

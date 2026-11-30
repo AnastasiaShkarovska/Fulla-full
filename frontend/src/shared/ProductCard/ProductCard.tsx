@@ -23,8 +23,6 @@ interface ProductCardProps {
   onFlippedChange?: (flipped: boolean) => void;
   /** Text of a plain grey stub shown instead of the photo (demo data only). */
   photoStub?: string;
-  /** Extra control on the back side under the details (the feed puts «Одразу в кошик» here). */
-  backAction?: ReactNode;
   /**
    * false: the compact card of the «Вподобане» list — only the front, no «Перевернути» and no
    * back side. Default true (the feed, the full card over «Вподобане»).
@@ -67,7 +65,6 @@ export function ProductCard({
   flipped: flippedProp,
   onFlippedChange,
   photoStub,
-  backAction,
   flippable = true,
   photoBlurred,
   titleId,
@@ -258,8 +255,6 @@ export function ProductCard({
               </section>
               {!hasDetails && <p className={styles.noDetails}>{t.noDetails}</p>}
             </div>
-
-            {backAction}
 
             <button
               type="button"

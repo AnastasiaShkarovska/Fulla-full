@@ -12,7 +12,6 @@ import { FavoritesPage } from "./features/favorites/FavoritesPage";
 import { BuyerRegisterPage } from "./features/buyer-auth/BuyerRegisterPage";
 import { LoginPage } from "./features/buyer-auth/LoginPage";
 import { ForgotPasswordPage } from "./features/buyer-auth/ForgotPasswordPage";
-import { CartPage } from "./features/cart/CartPage";
 import { BrandRegisterPage } from "./features/cabinet-auth/BrandRegisterPage";
 import { BrandHomePage } from "./features/cabinet-home/BrandHomePage";
 import { BrandProfilePage } from "./features/cabinet-profile/BrandProfilePage";
@@ -45,7 +44,6 @@ export const routes: RouteObject[] = [
             children: [{ path: "/account", element: <AccountPage /> }],
           },
           { path: "/forgot-password", element: <ForgotPasswordPage /> },
-          { path: "/cart", element: <CartPage /> },
           { path: "/brand/register", element: <BrandRegisterPage /> },
           {
             // Cabinet pages need a brand session (US-21.1 CL).

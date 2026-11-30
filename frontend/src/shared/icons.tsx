@@ -47,15 +47,6 @@ export function SwipeIcon(props: IconProps) {
   );
 }
 
-export function CartIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M5.5 8h13l-1 12h-11l-1-12Z" />
-      <path d="M9 10V7a3 3 0 0 1 6 0v3" />
-    </Icon>
-  );
-}
-
 export function UserIcon(props: IconProps) {
   return (
     <Icon {...props}>
