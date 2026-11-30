@@ -56,6 +56,14 @@ class CatalogSyncService {
     }
 
     /**
+     * The tile background the source's logo needs, from {@code logo-background} of its config:
+     * {@code light}, {@code dark} or {@code #rrggbb} (checked by {@link ImportProperties.Source}).
+     */
+    void saveLogoBackground(String code, String background) {
+        sources.saveLogoBackground(code, background);
+    }
+
+    /**
      * Upserts every item (new card, or new price, sizes and availability for a known
      * {@code external_id}; the same ID twice in one batch is stored once). After a complete
      * batch, the source's published cards that the batch didn't contain are hidden (T-16);

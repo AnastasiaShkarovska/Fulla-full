@@ -19,15 +19,22 @@ class VsiSvoiFeedImporter implements CatalogImporter {
     static final String FALLBACK_BRAND = "Всі. Свої";
     static final long FEED_MAX_BYTES = 30L * 1024 * 1024;
 
+    private final String code;
     private final URI baseUrl;
 
     VsiSvoiFeedImporter(URI baseUrl) {
+        this(CODE, baseUrl);
+    }
+
+    /** @param code {@code catalog_sources.code} from {@code fulla.import.sources} ({@code vsisvoi}) */
+    VsiSvoiFeedImporter(String code, URI baseUrl) {
+        this.code = code;
         this.baseUrl = baseUrl;
     }
 
     @Override
     public String code() {
-        return CODE;
+        return code;
     }
 
     @Override

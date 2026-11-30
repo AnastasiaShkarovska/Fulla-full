@@ -300,6 +300,8 @@ export function CatalogPage() {
           />
           {feed.isSuccess && (
             <CollectionPills
+              // Open/closed is not kept: another brand page starts collapsed.
+              key={chosenBrand}
               collections={collections}
               total={brandTotal}
               selected={filters.collection}

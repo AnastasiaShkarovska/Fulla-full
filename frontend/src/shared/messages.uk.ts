@@ -357,8 +357,9 @@ export const catalogTexts = {
   collectionsLabel: "Колекції",
   collectionAll: "Усі",
   collectionPill: (name: string, count: number) => `${name} · ${count}`,
-  collectionsAll: (count: number) => `Усі колекції (${count})`,
-  collectionsCollapse: "Згорнути",
+  /** The collapsed toggle of a brand page's collections: their number, without «Усі». */
+  collectionsShow: (count: number) => `Колекції (${count})`,
+  collectionsHide: "Сховати колекції",
   collectionChip: (name: string) => `Колекція: ${name}`,
   collectionChipLabel: (name: string) => `Скинути фільтр: колекція ${name}`,
   resetAll: "Скинути все",

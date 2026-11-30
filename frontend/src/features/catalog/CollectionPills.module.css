@@ -1,5 +1,5 @@
-/* ADR-0020: «Колекції» on a brand page with collections (CollectionPills.tsx). Text pills in
-   rows, mobile-first; two rows until «Усі колекції (N)». Only existing tokens. */
+/* ADR-0020: «Колекції» on a brand page with collections (CollectionPills.tsx). Collapsed under
+   «Колекції (N)»; open: text pills in rows, mobile-first. Only existing tokens. */
 
 .section {
   display: flex;
@@ -8,9 +8,41 @@
   min-width: 0;
 }
 
-/* Same look as «Бренди» and «Усі товари». */
-.title {
-  composes: title from "./CatalogPage.module.css";
+/* The heading names the section for screen readers; the button shows the same word. */
+.visuallyHidden {
+  composes: visuallyHidden from "./CatalogPage.module.css";
+}
+
+/* The toggle and, while collapsed, the chosen collection next to it. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* «Колекції (N)» / «Сховати колекції»: the button of «Усі бренди (N)» / «Згорнути». */
+.toggle {
+  composes: secondaryButton from "./CatalogPage.module.css";
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.chevron {
+  font-size: var(--icon-size-sm);
+  transition: transform var(--transition-fast);
+}
+
+/* Up while open. */
+.chevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+
+/* The height is animated by motion when the pills open or close. */
+.listBox {
+  overflow: hidden;
 }
 
 .list {
@@ -18,17 +50,9 @@
   flex-wrap: wrap;
   gap: var(--space-1);
   margin: 0;
-  /* Room for the focus ring, also at the clipped edge. */
+  /* Room for the focus ring at the clipped edge. */
   padding: var(--space-half);
   list-style: none;
-}
-
-/* Two rows of pills (each --icon-button-size high) and their gap; the rest is clipped and inert. */
-.list[data-collapsed="true"] {
-  max-height: calc(
-    2 * var(--icon-button-size) + var(--space-1) + 2 * var(--space-half)
-  );
-  overflow: hidden;
 }
 
 .list > li {
@@ -65,10 +89,30 @@
 
 /* The chosen one: filled, dark background and light text (19:1). */
 .pill[aria-pressed="true"],
-.pill[aria-pressed="true"]:hover {
+.pill[aria-pressed="true"]:hover,
+.chosen,
+.chosen:hover {
   border-color: var(--color-black);
   background-color: var(--color-black);
   color: var(--color-white);
+}
+
+/* The chosen collection while collapsed: «Назва · N ✕», the whole pill clears the filter. */
+.chosen {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pillText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chosen svg {
+  flex: none;
+  font-size: var(--icon-size-sm);
 }
 
 .pill:focus-visible {
@@ -77,17 +121,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pill {
+  .pill,
+  .chevron {
     transition: none;
   }
-}
-
-/* «Усі колекції (N)» / «Згорнути»: like «Усі бренди (N)» of the home page. */
-.more {
-  display: flex;
-  justify-content: center;
-}
-
-.moreButton {
-  composes: secondaryButton from "./CatalogPage.module.css";
 }

@@ -30,6 +30,8 @@ import ua.fulla.feed.BrandListRepository.BrandRow;
 @Service
 class BrandListService {
 
+    static final String LIGHT = "light";
+
     private static final Comparator<Object> UKRAINIAN = Collator.getInstance(Locale.forLanguageTag("uk"));
 
     private final BrandListRepository repository;
@@ -55,12 +57,22 @@ class BrandListService {
     private BrandSummary merge(String key, List<BrandRow> rows) {
         BrandRow main = rows.stream().max(Comparator.comparingInt(BrandRow::productCount)).orElseThrow();
         int count = rows.stream().mapToInt(BrandRow::productCount).sum();
-        String logo = rows.stream().filter(row -> !row.imported()).map(this::logoUrl)
-            .filter(url -> url != null).findFirst()
-            .orElseGet(() -> rows.stream().map(this::logoUrl).filter(url -> url != null).findFirst().orElse(null));
+        // The owner whose logo is shown: a registered brand before a source.
+        BrandRow logoOwner = rows.stream().filter(row -> !row.imported() && logoUrl(row) != null).findFirst()
+            .orElseGet(() -> rows.stream().filter(row -> logoUrl(row) != null).findFirst().orElse(null));
+        String logo = logoOwner == null ? null : logoUrl(logoOwner);
         List<String> cities = CityDirectory.sorted(rows.stream()
             .flatMap(row -> FeedRepository.storeCities(row.storeCities()).stream()).toList());
-        return new BrandSummary(key, main.name().strip(), logo, count, cities);
+        return new BrandSummary(key, main.name().strip(), logo, count, cities, logoBackground(logoOwner));
+    }
+
+    /**
+     * The configured background of a shown source logo ({@code "dark"} or {@code "#rrggbb"});
+     * {@code "light"} for registered brands and without a logo.
+     */
+    static String logoBackground(BrandRow logoOwner) {
+        return logoOwner != null && logoOwner.imported() && logoOwner.sourceLogoBackground() != null
+            ? logoOwner.sourceLogoBackground() : LIGHT;
     }
 
     /** The logo this owner may show, as {@code logoDisplayUrl} of the profile does it; or null. */

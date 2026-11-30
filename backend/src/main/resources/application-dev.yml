@@ -22,10 +22,45 @@ fulla:
     delay-between-requests: 2s   # never below 2 s
     max-products-per-source: 50  # never above 50
     max-requests-per-source: 100 # never above 100
+    # The sources, read one after another in this order. A new single-brand site needs only
+    # code (^[a-z0-9-]+$, ≤ 30 chars, never change it later: cards are keyed by it), an https://
+    # origin and the brand name; type defaults to generic (Shopify /products.json, else
+    # sitemap.xml + JSON-LD Product, prices in UAH only). An invalid entry stops the start.
+    # Optional sitemap-path (generic only): the product sitemap when it is not /sitemap.xml.
+    # Optional logo-background: light (default, white) | dark | "#RRGGBB" — the background of the
+    # logo area of the brand tile on the home page: dark for a white logo, a colour for a logo on
+    # a solid background (its corner pixel, read once by hand; the import never downloads the
+    # logo, ADR-0015). Quote a colour: # starts a YAML comment. Anything else stops the start.
     sources:
-      vsisvoi: https://vsisvoi.ua
-      onebyone: https://onebyone.ua
-      cher17: https://cher17.com
+      - code: vsisvoi
+        url: https://vsisvoi.ua
+        type: vsisvoi-feed       # marketplace: the brand of each item comes from the feed
+        logo-background: dark    # the site's logo is white
+      - code: onebyone
+        url: https://onebyone.ua
+        brand-name: One By One
+        type: one-by-one
+      - code: cher17
+        url: https://cher17.com
+        brand-name: CHER'17
+        type: cher17
+      - code: gunia
+        url: https://guniaproject.com.ua   # the UAH store; guniaproject.com sells in USD
+        brand-name: Gunia Project
+      - code: gepur
+        url: https://gepur.com
+        brand-name: Gepur
+        sitemap-path: /xml/sitemap_uk.xml  # from robots.txt; /sitemap.xml only redirects
+        logo-background: "#ffcfd6"         # the logo is white letters on pink
+      - code: andretan
+        url: https://andretan.ua
+        brand-name: Andre Tan
+        type: andre-tan          # the page's JSON-LD lists similar products: read the main block
+        logo-background: dark    # the site's logo is white
+      - code: mamakazala
+        url: https://mamakazala.com.ua
+        brand-name: Mamakazala
+        logo-background: "#020106"         # the logo is a white unicorn on near-black
   brand-import:
     # Demo mode (ADR-0017, like the ADR-0014 demo import): a brand imports from the website in
     # its profile without proving ownership. Local development only; the fetcher's safety limits

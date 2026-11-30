@@ -9,7 +9,7 @@ import java.net.URI;
  */
 interface CatalogImporter {
 
-    /** {@code catalog_sources.code}: {@code vsisvoi}, {@code onebyone} or {@code cher17}. */
+    /** {@code catalog_sources.code} from {@code fulla.import.sources}, e.g. {@code vsisvoi} or {@code gunia}. */
     String code();
 
     /** The source's {@code https://} origin; every fetched URL must have its host. */

@@ -25,6 +25,8 @@ class BrandListRepository {
             /** The source site's logo is this brand's: a single-brand source or a marketplace (ADR-0020). */
             boolean ownsSourceLogo,
             String sourceLogoUrl,
+            /** {@code catalog_sources.logo_background} ('light', 'dark' or '#rrggbb'); 'light' for registered brands. */
+            String sourceLogoBackground,
             /** A registered brand: the logo of its own site, found by its site import (ADR-0017). */
             String siteLogoUrl,
             /** The registered brand's store cities, joined with commas; empty for source brands. */
@@ -49,6 +51,7 @@ class BrandListRepository {
                        bp.consent_given_at IS NOT NULL AS consented,
                        bp.logo_image_id, bp.logo_url,
                        false AS owns_source_logo, NULL AS source_logo_url,
+                       'light' AS source_logo_background,
                        bi.site_logo_url,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = bp.brand_id), '') AS store_cities
                 FROM products p
@@ -61,20 +64,21 @@ class BrandListRepository {
                 SELECT owner.name, count(*), true, false, NULL, NULL,
                        owner.marketplace
                            OR (SELECT count(*) FROM source_brands other WHERE other.source_id = owner.source_id) = 1,
-                       owner.logo_url, NULL, ''
+                       owner.logo_url, owner.logo_background, NULL, ''
                 FROM (
                     -- A marketplace (ADR-0020) is one owner: all its source brands together.
                     SELECT COALESCE(cs.marketplace_name, sb.name) AS name,
                            cs.id AS source_id,
                            CASE WHEN cs.marketplace_name IS NULL THEN sb.id END AS source_brand_id,
                            cs.marketplace_name IS NOT NULL AS marketplace,
-                           cs.logo_url
+                           cs.logo_url, cs.logo_background
                     FROM products p
                     JOIN source_brands sb ON sb.id = p.source_brand_id
                     JOIN catalog_sources cs ON cs.id = sb.source_id
                     WHERE p.status = 'published'
                 ) owner
-                GROUP BY owner.source_id, owner.source_brand_id, owner.name, owner.marketplace, owner.logo_url
+                GROUP BY owner.source_id, owner.source_brand_id, owner.name, owner.marketplace, owner.logo_url,
+                         owner.logo_background
                 """)
             .query(BrandListRepository::mapRow)
             .list();
@@ -90,6 +94,7 @@ class BrandListRepository {
             rs.getString("logo_url"),
             rs.getBoolean("owns_source_logo"),
             rs.getString("source_logo_url"),
+            rs.getString("source_logo_background"),
             rs.getString("site_logo_url"),
             rs.getString("store_cities"));
     }

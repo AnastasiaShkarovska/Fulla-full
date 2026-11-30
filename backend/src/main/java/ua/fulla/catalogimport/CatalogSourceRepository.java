@@ -66,6 +66,14 @@ class CatalogSourceRepository {
             .update();
     }
 
+    /** {@code logo-background} of the source's config entry ('light', 'dark' or '#rrggbb', ADR-0015). */
+    void saveLogoBackground(String code, String logoBackground) {
+        jdbc.sql("UPDATE catalog_sources SET logo_background = :background WHERE code = :code")
+            .param("background", logoBackground)
+            .param("code", code)
+            .update();
+    }
+
     /** The ID of the account-less brand with this name in this source; created on first use. */
     UUID sourceBrandId(UUID sourceId, String name) {
         jdbc.sql("""

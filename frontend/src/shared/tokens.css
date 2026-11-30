@@ -345,6 +345,9 @@
   --monogram-green-fg: var(--color-white);
   --monogram-khaki-bg: var(--color-olive-light); /* black 5.6:1 */
   --monogram-khaki-fg: var(--color-black);
+  /* A white brand logo (logoBackground "dark", e.g. Всі. Свої): the darkest of the olive
+     palette the monograms use; white 10:1. */
+  --brand-logo-dark-bg: var(--color-olive-dark);
   /* Hover/focus of a brand tile: it rises a little. */
   --tile-lift: -2px;
 }

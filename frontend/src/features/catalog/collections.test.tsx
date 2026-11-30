@@ -4,6 +4,7 @@
  * the URL (?brand=<key>&collection=<key>); the collection under the brand on the cards.
  */
 import { describe, expect, it, vi } from "vitest";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -16,11 +17,7 @@ import {
 import { memoryStorage } from "../../shared/testStorage";
 import { feedQueryKey } from "../feed/FeedPage";
 import { CatalogPage } from "./CatalogPage";
-import {
-  COLLECTION_ROWS,
-  CollectionPillsView,
-  firstHiddenPill,
-} from "./CollectionPills";
+import { CollectionPillsView } from "./CollectionPills";
 import {
   brandOptions,
   collectionOptions,
@@ -40,6 +37,15 @@ vi.mock("../../shared/reveal", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../shared/reveal")>()),
   useReveal: () => () => undefined,
 }));
+
+type AnyProps = Record<string, unknown> & { children?: ReactNode };
+
+/** Every element of a hook-free view's tree (components are not rendered). */
+function elements(node: ReactNode): ReactElement<AnyProps>[] {
+  if (Array.isArray(node)) return node.flatMap(elements);
+  if (!isValidElement<AnyProps>(node)) return [];
+  return [node, ...elements(node.props.children)];
+}
 
 const MARKET = "Всі. Свої";
 const KEY = "всі. свої";
@@ -174,105 +180,135 @@ describe("?collection= in the URL", () => {
 });
 
 describe("brand page: the «Колекції» block", () => {
-  it("shows «Усі · N» first, then every collection by name, «Усі» pressed", () => {
+  it("is collapsed by default: no pills, only «Колекції (3)» (without «Усі»)", () => {
     const markup = page(`/?brand=${encodeURIComponent(KEY)}`);
     expect(markup).toMatch(/<h2 id="collections-title"[^>]*>Колекції<\/h2>/);
-    const pills = [
-      ...markup.matchAll(/aria-pressed="(true|false)">([^<]+)<\/button>/g),
-    ]
-      .map(([, pressed, text]) => `${pressed}:${text}`)
-      .filter((pill) => pill.includes(" · "));
-    expect(pills).toEqual([
-      "true:Усі · 5",
-      "false:Lucky Humanoid · 1",
-      "false:SIL&#x27; · 2",
-      "false:Tim Faden · 1",
-    ]);
-    // Text only: no photos, no monograms, no tiles in the block.
-    const block = markup.slice(
-      markup.indexOf('aria-labelledby="collections-title"'),
-      markup.indexOf(
-        "</section>",
-        markup.indexOf('aria-labelledby="collections-title"'),
-      ),
+    expect(markup).toMatch(
+      /<button[^>]*aria-expanded="false" aria-controls="collections-list"[^>]*>Колекції \(3\)<svg/,
     );
-    expect(block).not.toContain("<img");
-    expect(block).not.toContain("monogram");
+    expect(markup).toContain('id="collections-list"');
+    expect(markup).not.toContain("Усі · 5");
+    expect(markup).not.toContain("Tim Faden · 1");
   });
 
-  it("presses the collection of the URL, shows only its cards and its chip", () => {
+  it("opened with ?collection=: still collapsed, the chosen pill with ✕ next to the button", () => {
     const markup = page(
       `/?brand=${encodeURIComponent(KEY)}&collection=${encodeURIComponent("sil'")}`,
     );
-    expect(markup).toContain('aria-pressed="true">SIL&#x27; · 2</button>');
-    expect(markup).toContain('aria-pressed="false">Усі · 5</button>');
+    expect(markup).toMatch(/aria-expanded="false"[^>]*>Колекції \(3\)/);
+    expect(markup).toMatch(
+      /<button[^>]*aria-label="Скинути фільтр: колекція SIL&#x27;"[^>]*><span[^>]*>SIL&#x27; · 2<\/span><svg/,
+    );
+    expect(markup).not.toContain("Усі · 5");
     expect(markup).toContain("Товар s1");
     expect(markup).toContain("Товар s2");
     expect(markup).not.toContain("Товар t1");
-    // The chosen collection is a chip with ✕; the brand itself has no chip on its own page.
+    // The chip above the grid stays too; the brand itself has no chip on its own page.
     expect(markup).toMatch(
       /<button[^>]*aria-label="Скинути фільтр: колекція SIL&#x27;"[^>]*>Колекція: SIL&#x27;/,
     );
     expect(markup).not.toContain("Скинути фільтр: бренд");
   });
 
-  it("is not shown for a brand without collections", () => {
+  it("is not shown for a brand without collections: no button", () => {
     const markup = page("/?brand=gunia");
     expect(markup).not.toContain("collections-title");
+    expect(markup).not.toContain("Колекції (");
     expect(markup).not.toContain("Усі · ");
   });
 });
 
-describe("«Колекції»: two rows, then «Усі колекції (N)» / «Згорнути»", () => {
+describe("«Колекції (N)» / «Сховати колекції»", () => {
   const collections = collectionOptions(FEED, KEY);
-  const view = (hiddenFrom: number | null, expanded: boolean) =>
-    renderToString(
-      <CollectionPillsView
-        collections={collections}
-        total={5}
-        selected={undefined}
-        onSelect={() => {}}
-        hiddenFrom={hiddenFrom}
-        expanded={expanded}
-        onToggle={() => {}}
-      />,
+  const props = (
+    expanded: boolean,
+    selected: string | undefined = undefined,
+  ) => ({
+    collections,
+    total: 5,
+    selected,
+    onSelect: vi.fn<(key: string | null) => void>(),
+    expanded,
+    onToggle: vi.fn<() => void>(),
+  });
+  const html = (expanded: boolean, selected?: string) =>
+    renderToString(<CollectionPillsView {...props(expanded, selected)} />);
+  const buttons = (tree: ReactNode) =>
+    elements(tree).filter((element) => element.type === "button");
+  const pillsOf = (markup: string) =>
+    [...markup.matchAll(/aria-pressed="(true|false)">([^<]+)<\/button>/g)].map(
+      ([, pressed, text]) => `${pressed}:${text}`,
     );
 
-  it("finds the first pill below the second row", () => {
-    expect(COLLECTION_ROWS).toBe(2);
-    expect(firstHiddenPill([0, 0, 0, 52, 52, 104, 104])).toBe(5);
-    expect(firstHiddenPill([0, 0, 52, 52])).toBeNull();
-    expect(firstHiddenPill([0, 52, 104])).toBe(2);
-    expect(firstHiddenPill([])).toBeNull();
-  });
-
-  it("all pills fit: no button, nothing clipped", () => {
-    const markup = view(null, false);
-    expect(markup).not.toContain("Усі колекції (");
-    expect(markup).toContain('data-collapsed="false"');
-    expect(markup).not.toContain("inert");
-  });
-
-  it("collapsed: two rows, the rest inert, «Усі колекції (3)»", () => {
-    const markup = view(2, false);
-    expect(markup).toContain('data-collapsed="true"');
-    expect(markup).toMatch(
-      /<button[^>]*aria-expanded="false" aria-controls="collections-list"[^>]*>Усі колекції \(3\)<\/button>/,
-    );
-    const items = markup.match(/<li[^>]*>/g) ?? [];
-    expect(items.map((item) => item.includes("inert"))).toEqual([
-      false,
-      false,
-      true,
-      true,
+  it("expanded: the same pills as before, «Усі · N» first, and «Сховати колекції»", () => {
+    const markup = html(true);
+    expect(pillsOf(markup)).toEqual([
+      "true:Усі · 5",
+      "false:Lucky Humanoid · 1",
+      "false:SIL&#x27; · 2",
+      "false:Tim Faden · 1",
     ]);
+    expect(markup).toMatch(
+      /aria-expanded="true" aria-controls="collections-list"[^>]*>Сховати колекції<svg[^>]*data-open="true"/,
+    );
+    // Text only: no photos, no monograms, no tiles in the block.
+    expect(markup).not.toContain("<img");
   });
 
-  it("expanded: every pill reachable and «Згорнути»", () => {
-    const markup = view(2, true);
-    expect(markup).toContain('data-collapsed="false"');
-    expect(markup).not.toContain("inert");
-    expect(markup).toMatch(/aria-expanded="true"[^>]*>Згорнути<\/button>/);
+  it("collapsed: no pills, the arrow points down", () => {
+    const markup = html(false);
+    expect(pillsOf(markup)).toEqual([]);
+    expect(markup).toMatch(
+      /aria-expanded="false"[^>]*>Колекції \(3\)<svg[^>]*data-open="false"/,
+    );
+  });
+
+  it("the button opens and closes: aria-expanded follows, the same button both times", () => {
+    const closed = props(false);
+    const closedTree = CollectionPillsView(closed);
+    const [toggle] = buttons(closedTree);
+    expect(toggle?.props["aria-expanded"]).toBe(false);
+    (toggle?.props.onClick as () => void)();
+    expect(closed.onToggle).toHaveBeenCalledTimes(1);
+
+    const open = props(true);
+    const [openToggle] = buttons(CollectionPillsView(open));
+    expect(openToggle?.props["aria-expanded"]).toBe(true);
+    expect(openToggle?.props["aria-controls"]).toBe("collections-list");
+    (openToggle?.props.onClick as () => void)();
+    expect(open.onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("a pill in the open block selects its collection; the block does not close itself", () => {
+    const open = props(true);
+    const tree = CollectionPillsView(open);
+    const sil = buttons(tree).find(
+      (button) => button.props.children === "SIL' · 2",
+    );
+    (sil?.props.onClick as () => void)();
+    expect(open.onSelect).toHaveBeenCalledWith("sil'");
+    expect(open.onToggle).not.toHaveBeenCalled();
+  });
+
+  it("collapsed with a chosen collection: one filled pill whose ✕ clears it", () => {
+    const closed = props(false, "sil'");
+    const chosen = buttons(CollectionPillsView(closed)).find(
+      (button) =>
+        button.props["aria-label"] === "Скинути фільтр: колекція SIL'",
+    );
+    expect(String(chosen?.props.className)).toMatch(/_chosen/);
+    (chosen?.props.onClick as () => void)();
+    expect(closed.onSelect).toHaveBeenCalledWith(null);
+    // Open: the chosen one is a pressed pill in the list, not a pill with ✕.
+    const markup = html(true, "sil'");
+    expect(markup).not.toContain("Скинути фільтр");
+    expect(pillsOf(markup)).toContain("true:SIL&#x27; · 2");
+  });
+
+  it("no collections: nothing", () => {
+    expect(
+      CollectionPillsView({ ...props(false), collections: [] }),
+    ).toBeNull();
   });
 });
 
