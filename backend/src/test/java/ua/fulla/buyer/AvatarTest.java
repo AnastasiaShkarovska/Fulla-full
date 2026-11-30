@@ -84,6 +84,25 @@ class AvatarTest {
     }
 
     @Test
+    void twoCompatibleIdsAreBothSaved() throws Exception {
+        MockHttpSession buyer = register("g");
+        wear(buyer, List.of("beanie-hat", "scarf"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds.length()").value(2));
+        wear(buyer, List.of("scarf", "hoodie-bear"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds.length()").value(2));
+        mvc.perform(get("/api/me/avatar").session(buyer))
+            .andExpect(jsonPath("$.itemIds[0]").value("scarf"))
+            .andExpect(jsonPath("$.itemIds[1]").value("hoodie-bear"));
+
+        // incompatible: 400 and the saved pair stays
+        wear(buyer, List.of("hoodie-bear", "scarf", "beanie-hat")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/me/avatar").session(buyer))
+            .andExpect(jsonPath("$.itemIds.length()").value(2));
+    }
+
+    @Test
     void anUnknownIdIsA400AndNothingChanges() throws Exception {
         MockHttpSession buyer = register("b");
         wear(buyer, List.of("scarf")).andExpect(status().isOk());
