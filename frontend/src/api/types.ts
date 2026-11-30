@@ -147,6 +147,24 @@ export interface BuyerRegisterRequest {
 }
 
 /**
+ * PATCH /api/me/profile (api.md §2.3): name, email and phone are sent every time; null (or
+ * blank) email / phone removes it, but one must stay. `currentPassword` only when the email or
+ * the phone changes. Answer: BuyerMe.
+ */
+export interface BuyerProfileRequest {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  currentPassword: string | null;
+}
+
+/** POST /api/me/password (api.md §2.3): 204; the buyer's other sessions end. */
+export interface BuyerPasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+/**
  * PUT /api/brand/profile. No `contactName` since 2026-12-02 (the profile page no longer edits it):
  * the server keeps the stored value when the field is left out.
  */

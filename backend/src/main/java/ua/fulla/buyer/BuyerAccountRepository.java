@@ -80,6 +80,31 @@ class BuyerAccountRepository {
             .update();
     }
 
+    /**
+     * Name, email and phone of the account (api.md, PATCH /api/me/profile), already normalized; one
+     * of email / phone may be null (the CHECK requires at least one). A taken email or phone fails
+     * on its UNIQUE index with DuplicateKeyException (no check before the update, NFR-04).
+     */
+    void updateProfile(UUID id, String displayName, String email, String phone) {
+        jdbc.sql("""
+                UPDATE buyer_accounts SET display_name = :displayName, email = :email, phone = :phone
+                WHERE id = :id
+                """)
+            .param("displayName", displayName)
+            .param("email", email)
+            .param("phone", phone)
+            .param("id", id)
+            .update();
+    }
+
+    /** The new BCrypt hash (POST /api/me/password). */
+    void updatePasswordHash(UUID id, String passwordHash) {
+        jdbc.sql("UPDATE buyer_accounts SET password_hash = :passwordHash WHERE id = :id")
+            .param("passwordHash", passwordHash)
+            .param("id", id)
+            .update();
+    }
+
     private static BuyerAccount mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new BuyerAccount(
             rs.getObject("id", UUID.class),

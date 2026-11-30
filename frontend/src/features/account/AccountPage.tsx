@@ -108,6 +108,36 @@ export function AccountView({
           <p className={styles.login}>{buyer.email ?? buyer.phone}</p>
         </div>
 
+        <section
+          className={styles.favorites}
+          aria-labelledby="account-personal"
+        >
+          <h2 id="account-personal" className={styles.favoritesTitle}>
+            {t.personalTitle}
+          </h2>
+          <dl className={styles.personal}>
+            <div>
+              <dt>{t.nameLabel}</dt>
+              <dd>{buyer.name}</dd>
+            </div>
+            {buyer.email !== null && (
+              <div>
+                <dt>{t.emailLabel}</dt>
+                <dd>{buyer.email}</dd>
+              </div>
+            )}
+            {buyer.phone !== null && (
+              <div>
+                <dt>{t.phoneLabel}</dt>
+                <dd>{buyer.phone}</dd>
+              </div>
+            )}
+          </dl>
+          <Link to="/account/profile" className={styles.primary}>
+            {t.edit}
+          </Link>
+        </section>
+
         {skipped > 0 && (
           <p className={styles.notice} role="status">
             {t.favoritesSkipped(skipped, FAVORITES_LIMIT_ACCOUNT)}

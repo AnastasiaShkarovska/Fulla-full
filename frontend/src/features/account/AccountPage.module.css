@@ -139,6 +139,24 @@
   font-size: var(--font-size-md);
 }
 
+/* «Особисті дані»: label above value, muted label, long emails wrap. */
+.personal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-1);
+}
+
+.personal dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.personal dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .count {
   margin: 0 0 var(--space-1);
   color: var(--color-text-muted);

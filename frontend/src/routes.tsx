@@ -1,4 +1,5 @@
 import { AccountPage } from "./features/account/AccountPage";
+import { BuyerProfilePage } from "./features/account/BuyerProfilePage";
 import { HedgehogWardrobePage } from "./features/account/HedgehogWardrobePage";
 import { RequireBuyer } from "./shared/RequireBuyer";
 import type { RouteObject } from "react-router";
@@ -45,6 +46,7 @@ export const routes: RouteObject[] = [
             children: [
               { path: "/account", element: <AccountPage /> },
               { path: "/account/hedgehog", element: <HedgehogWardrobePage /> },
+              { path: "/account/profile", element: <BuyerProfilePage /> },
             ],
           },
           { path: "/forgot-password", element: <ForgotPasswordPage /> },

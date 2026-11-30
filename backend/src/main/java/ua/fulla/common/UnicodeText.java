@@ -12,4 +12,9 @@ public final class UnicodeText {
     public static String trim(String value) {
         return value.replaceAll("^[\\s\\p{Z}]+|[\\s\\p{Z}]+$", "");
     }
+
+    /** null, empty, or only spaces (non-breaking ones too): "not given" for an optional field. */
+    public static boolean isBlank(String value) {
+        return value == null || trim(value).isEmpty();
+    }
 }

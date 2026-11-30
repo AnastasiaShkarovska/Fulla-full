@@ -19,10 +19,12 @@ import org.springframework.stereotype.Component;
 public class SessionLogin {
 
     private final SecurityContextRepository contextRepository;
+    private final AccountSessions accountSessions;
 
     /** @param contextRepository the same bean the filter chain reads the login from (SecurityConfig) */
-    SessionLogin(SecurityContextRepository contextRepository) {
+    SessionLogin(SecurityContextRepository contextRepository, AccountSessions accountSessions) {
         this.contextRepository = contextRepository;
+        this.accountSessions = accountSessions;
     }
 
     /** Starts a fresh session for the account; any earlier login in this browser is replaced. */
@@ -30,10 +32,24 @@ public class SessionLogin {
         // A new session = a new session ID (no session fixation) and nothing left of the old login.
         HttpSession old = request.getSession(false);
         if (old != null) {
+            accountSessions.remove(old);
             old.invalidate();
         }
-        request.getSession(true);
+        HttpSession session = request.getSession(true);
+        accountSessions.add(account, session);
+        saveAuthentication(request, response, account);
+    }
 
+    /**
+     * Keeps the session and its ID, but replaces the principal, e.g. after the buyer changed the
+     * email or phone ({@code GET /api/session} then shows the new login). The role stays.
+     */
+    public void updatePrincipal(HttpServletRequest request, HttpServletResponse response, SessionAccount account) {
+        saveAuthentication(request, response, account);
+    }
+
+    private void saveAuthentication(HttpServletRequest request, HttpServletResponse response,
+            SessionAccount account) {
         var authority = new SimpleGrantedAuthority("ROLE_" + account.accountType().name());
         var authentication = UsernamePasswordAuthenticationToken.authenticated(account, null, List.of(authority));
         SecurityContext context = SecurityContextHolder.createEmptyContext();
@@ -46,6 +62,7 @@ public class SessionLogin {
     public void logout(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null) {
+            accountSessions.remove(session);
             session.invalidate();
         }
         SecurityContextHolder.clearContext();
