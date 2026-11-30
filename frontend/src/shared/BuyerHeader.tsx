@@ -39,6 +39,7 @@ import {
   type CitySelection,
 } from "./cities";
 import { CityPicker } from "./CityPicker";
+import { useAvatarItems } from "./avatar/useAvatarItems";
 import { useBuyerSession } from "./buyerSession";
 import { withFilterParams } from "./filterLinks";
 import { buyerProfileTexts, headerTexts as t } from "./messages.uk";
@@ -64,7 +65,8 @@ const EXPAND_SECONDS = 0.25;
 type IconLinkProps = {
   to: string;
   label: string;
-  active: boolean;
+  /** true = this page (aria-current="page"); "section" = a page inside it, e.g. /account/hedgehog. */
+  active: boolean | "section";
   /** Small counter of new items on the icon; hidden at 0. */
   count?: number;
   linkRef?: Ref<HTMLAnchorElement>;
@@ -88,7 +90,9 @@ function IconLink({
         className={styles.iconLink}
         aria-label={fullLabel}
         title={fullLabel}
-        aria-current={active ? "page" : undefined}
+        aria-current={
+          active === "section" ? "true" : active ? "page" : undefined
+        }
       >
         {children}
         {count !== undefined && count > 0 && (
@@ -116,6 +120,8 @@ type HeaderContentProps = {
   newFavorites: number;
   /** The logged-in buyer's name: the avatar links to /account; null = «Увійти» → /login. */
   buyerName?: string | null;
+  /** What the logged-in buyer's hedgehog wears (ADR-0023): the header avatar shows it too. */
+  avatarItems?: readonly string[];
   /** The first icon, focused when the header opens from the thin bar. */
   firstLinkRef?: Ref<HTMLAnchorElement>;
 };
@@ -131,6 +137,7 @@ function HeaderContent({
   onLanguage,
   newFavorites,
   buyerName = null,
+  avatarItems = [],
   firstLinkRef,
 }: HeaderContentProps) {
   // The menu is open only on the page where it was opened, so navigating closes it.
@@ -189,6 +196,8 @@ function HeaderContent({
     pathname === "/login" ||
     pathname === "/register" ||
     pathname === "/account";
+  /** /account/hedgehog, /account/profile …: inside the cabinet, not the cabinet page itself. */
+  const inAccount = pathname.startsWith("/account/");
 
   return (
     <div className={`${styles.container} ${styles.inner}`}>
@@ -247,6 +256,7 @@ function HeaderContent({
           icon={<PinIcon className={styles.fieldIcon} />}
           className={styles.field}
           buttonClassName={styles.select}
+          popupClassName={styles.cityPopup}
         />
         <Dropdown
           label={t.language}
@@ -292,10 +302,10 @@ function HeaderContent({
           ) : (
             <IconLink
               to="/account"
-              label={buyerProfileTexts.myProfile(buyerName)}
-              active={isProfile}
+              label={buyerProfileTexts.myAccount}
+              active={inAccount ? "section" : isProfile}
             >
-              <BuyerAvatar size={32} decorative />
+              <BuyerAvatar size={32} decorative items={avatarItems} />
             </IconLink>
           )}
         </ul>
@@ -715,6 +725,7 @@ export function BuyerHeader() {
   }, [animating]);
   // Items added since /favorites was last opened; opening the page resets it.
   const { buyer } = useBuyerSession();
+  const { items: avatarItems } = useAvatarItems();
   const newFavorites = useNewItemsCount(
     favoriteList,
     favoritesSeen,
@@ -815,6 +826,7 @@ export function BuyerHeader() {
         onLanguage: changeLanguage,
         newFavorites,
         buyerName: buyer?.name ?? null,
+        avatarItems,
       }}
       reveal={!revealed}
       panelId={panelId}

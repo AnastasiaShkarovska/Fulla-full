@@ -22,7 +22,8 @@ public final class ValidationExamples {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ExamplesFile(List<Example> httpUrl, List<Example> httpsUrl, List<Example> websiteUrl,
-            List<NormalizedExample> websiteUrlNormalized, List<LoginExample> loginId) {}
+            List<NormalizedExample> websiteUrlNormalized, List<LoginExample> loginId,
+            List<Example> optionalEmail, List<Example> optionalPhone) {}
 
     /** What the website becomes before it is checked and saved (WebsiteUrlValidator.normalize). */
     public record NormalizedExample(String value, String normalized) {}
@@ -47,6 +48,16 @@ public final class ValidationExamples {
     /** Examples for LoginId.parse (the buyer's email or phone, ADR-0016). */
     public static List<LoginExample> loginId() {
         return EXAMPLES.loginId();
+    }
+
+    /** Examples for @OptionalEmail (the email on /account/profile; blank = none). */
+    public static Stream<String> optionalEmail(boolean valid) {
+        return values(EXAMPLES.optionalEmail(), valid);
+    }
+
+    /** Examples for @OptionalPhone (the phone on /account/profile; blank = none). */
+    public static Stream<String> optionalPhone(boolean valid) {
+        return values(EXAMPLES.optionalPhone(), valid);
     }
 
     /** Examples for @WebsiteUrl (the brand's website, US-21). */

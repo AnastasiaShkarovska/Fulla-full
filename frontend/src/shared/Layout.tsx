@@ -28,10 +28,14 @@ export function Layout() {
     pathname === "/favorites" ||
     // The auth card is up to 880px wide (--auth-card-width): more than the narrow column.
     pathname === "/login" ||
-    pathname === "/register";
+    pathname === "/register" ||
+    // /account and /account/hedgehog: the card (--account-card-width, up to 672px) is wider
+    // than the narrow column.
+    pathname === "/account" ||
+    pathname.startsWith("/account/");
 
   return (
-    <div className={isWide ? "layout layout--wide" : "layout"}>
+    <div className={layoutClassName(pathname, isWide)}>
       {/* Buyer pages get the new header; the cabinet keeps its own, unchanged. */}
       {!isCabinet && <BuyerHeader />}
       {/* «Вподобане заповнене»: one dialog for the feed, the catalogue hearts and the rest. */}
@@ -84,4 +88,24 @@ export function Layout() {
       </main>
     </div>
   );
+}
+
+/** /account and the pages inside it (/account/profile, /account/hedgehog …). */
+export function isAccountPath(pathname: string): boolean {
+  return pathname === "/account" || pathname.startsWith("/account/");
+}
+
+/**
+ * The layout's classes. `layout--account` gives the cabinet pages at least a screen of height
+ * (index.css), so they can always scroll past the full header and it folds into the bar and
+ * back like on the home page; their own content is often shorter than a laptop screen.
+ */
+export function layoutClassName(pathname: string, isWide: boolean): string {
+  return [
+    "layout",
+    isWide && "layout--wide",
+    isAccountPath(pathname) && "layout--account",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

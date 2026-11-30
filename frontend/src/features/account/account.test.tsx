@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyDocumentTitle } from "../../shared/documentTitle";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { ApiError } from "../../api/client";
@@ -58,14 +60,14 @@ function listWith(...ids: string[]) {
 
 const noop = () => {};
 
-function header(buyerName: string | null) {
+function header(buyerName: string | null, pathname = "/") {
   return renderToString(
     <MemoryRouter>
       <BuyerHeaderView
         mode="full"
         enter={null}
         content={{
-          pathname: "/",
+          pathname,
           city: { kind: "all" },
           onCity: noop,
           language: "UA",
@@ -87,14 +89,26 @@ function header(buyerName: string | null) {
 }
 
 describe("header: the hedgehog for a logged-in buyer", () => {
-  it("shows the avatar linking to /account, «Мій профіль, <імʼя>»", () => {
+  it("shows the avatar linking to /account, «Мій кабінет»", () => {
     const html = header("Софія");
     const link =
       html.match(/<a[^>]*href="\/account"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
-    expect(link).toContain('aria-label="Мій профіль, Софія"');
+    expect(link).toContain('aria-label="Мій кабінет"');
+    expect(link).toContain('title="Мій кабінет"');
+    expect(link).not.toContain("aria-current");
     expect(link).toMatch(/<img[^>]*src="[^"]*hedgehog-avatar\.png"/);
     expect(link).not.toContain(".webp");
     expect(html).not.toContain('href="/login"');
+  });
+
+  it("marks the avatar as the current page on /account, and as active inside the cabinet", () => {
+    const avatarLink = (pathname: string) =>
+      header("Софія", pathname).match(/<a[^>]*href="\/account"[^>]*>/)?.[0] ??
+      "";
+    expect(avatarLink("/account")).toContain('aria-current="page"');
+    expect(avatarLink("/account/hedgehog")).toContain('aria-current="true"');
+    expect(avatarLink("/account/profile")).toContain('aria-current="true"');
+    expect(avatarLink("/feed")).not.toContain("aria-current");
   });
 
   it("shows the person icon linking to /login, «Увійти», for a guest", () => {
@@ -133,7 +147,7 @@ describe("/account", () => {
     );
     expect(html).toContain('alt="Аватар: їжачок"');
     expect(html).toContain('width="140"');
-    expect(html).toMatch(/<h1[^>]*>Привіт, Софія!<\/h1>/);
+    expect(html).toMatch(/<h2[^>]*>Привіт, Софія!<\/h2>/);
     expect(html).toContain("sofia@mail.com");
     expect(html).toContain("7 з 100");
     expect(html).toMatch(
@@ -231,5 +245,83 @@ describe("logout", () => {
     const list = listWith("a", "b");
     clearList(list);
     expect(list.read()).toEqual([]);
+  });
+});
+
+describe("/account: clearly the buyer's cabinet", () => {
+  const html = renderToString(
+    <MemoryRouter>
+      <AccountView
+        buyer={buyer}
+        favoritesCount={0}
+        skipped={0}
+        busy={false}
+        error={null}
+        onLogout={noop}
+      />
+    </MemoryRouter>,
+  );
+
+  it("the page's only h1 is «Мій кабінет», above the card, naming the section", () => {
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).toMatch(/<h1 id="account-title"[^>]*>Мій кабінет<\/h1>/);
+    expect(html).toContain('aria-labelledby="account-title"');
+    // Inside the card (card → hero → h1 first), above the avatar and the greeting.
+    expect(html).toMatch(
+      /aria-labelledby="account-title"><div[^>]*><div[^>]*><h1 id="account-title"/,
+    );
+    expect(html.indexOf("<h1")).toBeLessThan(
+      html.indexOf('alt="Аватар: їжачок"'),
+    );
+    // Not over the hanger badge: the badge is in the avatar's own box, after the title.
+    expect(html.indexOf("</h1>")).toBeLessThan(
+      html.indexOf('href="/account/hedgehog"'),
+    );
+    expect(html.indexOf("<h1")).toBeLessThan(html.indexOf("Привіт, Софія!"));
+  });
+
+  it("no «Профіль покупця» caption above the avatar", () => {
+    expect(html).not.toContain("Профіль покупця");
+    expect(buyerProfileTexts).not.toHaveProperty("buyerProfileCaption");
+  });
+
+  it("«Мій кабінет» is centred, on one line, and larger from the tablet breakpoint", () => {
+    const css = readFileSync(
+      decodeURIComponent(
+        new URL("./AccountPage.module.css", import.meta.url).pathname,
+      ),
+      "utf8",
+    );
+    const heading = /\n\.pageHeading\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(heading).toMatch(/text-align:\s*center;/);
+    expect(heading).toMatch(/white-space:\s*nowrap;/);
+    expect(heading).toMatch(/font-size:\s*var\(--font-size-lg\);/);
+    expect(css).toMatch(
+      /@media \(min-width: 768px\) \{\s*\.pageHeading \{\s*font-size: var\(--font-size-xl\);/,
+    );
+  });
+
+  it("the tab title is «Мій кабінет — FULLA» (wardrobe: «Гардероб їжачка — FULLA»)", () => {
+    expect(buyerProfileTexts.pageTitle).toBe("Мій кабінет — FULLA");
+    expect(buyerProfileTexts.wardrobePageTitle).toBe("Гардероб їжачка — FULLA");
+    const doc = { title: "FULLA" };
+    const restore = applyDocumentTitle(buyerProfileTexts.pageTitle, doc);
+    expect(doc.title).toBe("Мій кабінет — FULLA");
+    restore();
+    expect(doc.title).toBe("FULLA");
+  });
+
+  it("AccountPage and the wardrobe page set their titles through useDocumentTitle", () => {
+    const read = (path: string) =>
+      readFileSync(
+        decodeURIComponent(new URL(path, import.meta.url).pathname),
+        "utf8",
+      );
+    expect(read("./AccountPage.tsx")).toContain(
+      "useDocumentTitle(t.pageTitle)",
+    );
+    expect(read("./HedgehogWardrobePage.tsx")).toContain(
+      "useDocumentTitle(t.wardrobePageTitle)",
+    );
   });
 });

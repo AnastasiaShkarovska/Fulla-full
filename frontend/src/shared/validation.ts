@@ -5,6 +5,7 @@ import { parseLoginId } from "./loginId";
 import {
   brandNameInvalidMessage,
   buyerAuthTexts,
+  buyerProfileTexts,
   loginTexts,
   messages,
   websiteUrlInvalidMessage,
@@ -178,6 +179,95 @@ export const buyerRegisterSchema = z
   );
 
 export type BuyerRegisterForm = z.infer<typeof buyerRegisterSchema>;
+
+/** «Email» on /account/profile (@OptionalEmail): blank = no email, else the strict email rule. */
+export function isOptionalEmail(value: string): boolean {
+  const email = value.trim().toLowerCase();
+  return email === "" || (email.length <= EMAIL_MAX && EMAIL.test(email));
+}
+
+/** «Номер телефону» on /account/profile (@OptionalPhone): blank = no phone, else a phone. */
+export function isOptionalPhone(value: string): boolean {
+  return value.trim() === "" || parseLoginId(value)?.kind === "phone";
+}
+
+/** The email and phone as the server stores them (null = none), to see whether they changed. */
+export function normalizedContacts(email: string, phone: string) {
+  const cleanEmail = email.trim().toLowerCase();
+  return {
+    email: cleanEmail === "" ? null : cleanEmail,
+    phone: phone.trim() === "" ? null : (parseLoginId(phone)?.value ?? phone),
+  };
+}
+
+/**
+ * «Особисті дані» on /account/profile (PATCH /api/me/profile): the name as at registration, an
+ * optional email and phone of which one must stay (ADR-0016), and «Поточний пароль», required
+ * only when the email or the phone differs from `saved` (the account as it is now).
+ */
+export function buyerProfileSchema(saved: {
+  email: string | null;
+  phone: string | null;
+}) {
+  return z
+    .object({
+      name: personName,
+      email: z.string().refine(isOptionalEmail, buyerProfileTexts.emailInvalid),
+      phone: z.string().refine(isOptionalPhone, buyerProfileTexts.phoneInvalid),
+      currentPassword: z.string(),
+    })
+    .superRefine(({ email, phone, currentPassword }, context) => {
+      if (email.trim() === "" && phone.trim() === "") {
+        for (const path of ["email", "phone"]) {
+          context.addIssue({
+            code: "custom",
+            path: [path],
+            message: buyerProfileTexts.contactRequired,
+          });
+        }
+        return;
+      }
+      if (!isOptionalEmail(email) || !isOptionalPhone(phone)) return;
+      const next = normalizedContacts(email, phone);
+      const changed = next.email !== saved.email || next.phone !== saved.phone;
+      if (changed && currentPassword === "") {
+        context.addIssue({
+          code: "custom",
+          path: ["currentPassword"],
+          message: buyerProfileTexts.currentPasswordRequired,
+        });
+      }
+    });
+}
+
+export type BuyerProfileForm = z.infer<ReturnType<typeof buyerProfileSchema>>;
+
+/** «Зміна пароля» (POST /api/me/password): the new password has the registration rules. */
+export const buyerPasswordSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, buyerProfileTexts.currentPasswordRequired),
+    newPassword: newAccountPassword,
+    confirmPassword: z.string().min(1, buyerAuthTexts.confirmRequired),
+  })
+  .refine(
+    ({ newPassword, confirmPassword }) =>
+      confirmPassword === "" || newPassword === confirmPassword,
+    {
+      message: buyerAuthTexts.passwordsMismatch,
+      path: ["confirmPassword"],
+      when: (payload) => {
+        const value = payload.value as Partial<Record<string, unknown>>;
+        return (
+          typeof value.newPassword === "string" &&
+          typeof value.confirmPassword === "string"
+        );
+      },
+    },
+  );
+
+export type BuyerPasswordForm = z.infer<typeof buyerPasswordSchema>;
 
 /** Brand name in the profile (US-22.1): the same rule as at registration. */
 export const brandNameSchema = z.object({

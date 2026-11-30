@@ -152,4 +152,12 @@ class BrandProfileRepository {
             Timestamps.instant(rs, "created_at"),
             Timestamps.instant(rs, "updated_at"));
     }
+
+    /**
+     * The saved names of all brands. The one query not filtered by a brand ID: only the dev demo
+     * seed uses it (ADR-0022), never a request.
+     */
+    List<String> allNames() {
+        return jdbc.sql("SELECT name FROM brand_profiles WHERE name IS NOT NULL").query(String.class).list();
+    }
 }

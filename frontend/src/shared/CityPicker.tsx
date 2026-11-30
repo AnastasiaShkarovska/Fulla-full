@@ -128,6 +128,8 @@ interface CityPickerProps {
   icon?: ReactNode;
   className?: string;
   buttonClassName?: string;
+  /** Extra class of the open popup (its placement in the consumer). */
+  popupClassName?: string;
 }
 
 /**
@@ -142,6 +144,7 @@ export function CityPicker({
   icon,
   className,
   buttonClassName,
+  popupClassName,
 }: CityPickerProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -251,7 +254,7 @@ export function CityPicker({
       <AnimatePresence>
         {open && (
           <motion.div
-            className={styles.popup}
+            className={`${styles.popup} ${popupClassName ?? ""}`}
             initial={{ opacity: 0, y: reduceMotion ? 0 : -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}

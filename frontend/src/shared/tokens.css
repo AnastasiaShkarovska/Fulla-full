@@ -38,6 +38,11 @@
   --color-brown: #6f5543; /* white text 6.9:1 */
   --color-beige: #e8dfcf; /* black text 14.7:1 */
   --color-warm-gray: #c2bcb2; /* black text 10.3:1 */
+  /* Gold accent («Редагувати» on /account): dark text on it — 6.9:1 on gold, 4.9:1 on the
+     darker hover gold (WCAG AA); white text would be only 2.8:1. */
+  --color-gold: #b8963e;
+  --color-gold-hover: #9c7c2e;
+  --color-on-gold: var(--color-black);
   --color-error: #a63d2f;
   --color-success: #4f6b3a;
 
@@ -169,6 +174,14 @@
   --auth-card-width: 100%;
   --auth-card-padding: clamp(var(--space-3), 4vw, 56px);
   /* Fields and the main button: taller than --control-height, text one step larger. */
+  /* /account (buyer profile): the auth card's width on a phone; from --bp-tablet the auth card
+     × 1.2, capped at --account-card-max-width = ~20% wider than the narrow column it had before
+     (560 → 672px), so it never stretches on a big screen (set in the media queries at the end). */
+  --account-card-width: var(--auth-card-width);
+  --account-card-max-width: calc(var(--container-narrow) * 1.2);
+  /* «Гардероб їжачка» on /account: the hanger on the avatar and its transparent hit area. */
+  --wardrobe-icon-size: 26px;
+  --wardrobe-hit-size: 40px;
   --auth-control-height: 52px;
   --auth-font-size: 1.125rem; /* 18px */
   /* Space between the header and the card: comfortable, never a big empty band. */
@@ -356,6 +369,10 @@
 @media (min-width: 768px) {
   :root {
     --auth-card-width: 80vw;
+    --account-card-width: min(
+      calc(var(--auth-card-width) * 1.2),
+      var(--account-card-max-width)
+    );
   }
 }
 

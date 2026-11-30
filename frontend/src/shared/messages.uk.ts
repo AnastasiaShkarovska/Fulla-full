@@ -211,13 +211,16 @@ export const headerTexts = {
 export const productCardTexts = {
   photoPlaceholder: "Фото недоступне",
   sizes: "Розміри",
-  /** «+3» after the sizes that fit in one line on the front side. */
+  /** «+3» after the sizes that fit in one line: a button that shows the rest. */
   moreSizes: (count: number) => `+${count}`,
   moreSizesLabel: (count: number) =>
-    `Ще ${count} ${pluralUk(count, ["розмір", "розміри", "розмірів"])}`,
+    `Показати ще ${count} ${pluralUk(count, ["розмір", "розміри", "розмірів"])}`,
+  /** The same button once the rest is shown: «−», folds them back into one line. */
+  lessSizes: "−",
+  lessSizesLabel: "Згорнути розміри",
   outOfStock: "Немає в наявності",
-  /** A sold-out size circle on the front side: «M, Немає в наявності». */
-  soldOutSizeLabel: (label: string) => `${label}, Немає в наявності`,
+  /** A sold-out size circle: «M — немає в наявності». */
+  soldOutSizeLabel: (label: string) => `${label} — немає в наявності`,
   /**
    * A size with its red badge (1–4 items left, shared/sizes.ts lowStockQuantity), for screen
    * readers: «M, залишилось 2 шт.». Wording pending the team lead's confirmation.
@@ -473,10 +476,12 @@ export const storeCitiesTexts = {
 /** The buyer's avatar and the profile page /account (US-03). */
 export const buyerProfileTexts = {
   avatarAlt: "Аватар: їжачок",
-  /** The header link: «Мій профіль, Софія» when logged in, «Увійти» otherwise. */
-  myProfile: (name: string) => `Мій профіль, ${name}`,
+  /** The header avatar (tooltip and aria-label) when logged in; «Увійти» otherwise. */
+  myAccount: "Мій кабінет",
   signIn: "Увійти",
-  pageTitle: "Мій профіль — FULLA",
+  pageTitle: "Мій кабінет — FULLA",
+  /** The h1 of /account, above the card. */
+  accountHeading: "Мій кабінет",
   hello: (name: string) => `Привіт, ${name}!`,
   favoritesTitle: "Вподобане",
   favoritesCount: (count: number, limit: number) => `${count} з ${limit}`,
@@ -487,9 +492,72 @@ export const buyerProfileTexts = {
   logoutConfirm: "Вийти",
   logoutCancel: "Залишитися",
   loading: "Завантаження…",
+  /** «Особисті дані» on /account and the page /account/profile (PATCH /api/me/profile). */
+  personalTitle: "Особисті дані",
+  nameLabel: "Імʼя",
+  emailLabel: "Email",
+  phoneLabel: "Номер телефону",
+  edit: "Редагувати",
+  editPageTitle: "Профіль — FULLA",
+  editTitle: "Редагування профілю",
+  passwordTitle: "Зміна пароля",
+  currentPassword: "Поточний пароль",
+  currentPasswordHint: "Потрібен, якщо змінюєте email або номер телефону",
+  newPassword: "Новий пароль",
+  confirmNewPassword: "Повторіть новий пароль",
+  save: "Зберегти",
+  saving: "Зберігаємо…",
+  cancel: "Скасувати",
+  saved: "Зміни збережено",
+  contactRequired: "Вкажіть email або номер телефону",
+  emailInvalid: "Введіть email у форматі name@mail.com",
+  phoneInvalid: "Введіть номер телефону у форматі +380…",
+  /** 409 on /account/profile: here it may say which one is taken (the buyer is logged in). */
+  emailTaken: "Цей email уже використовує інший акаунт",
+  phoneTaken: "Цей номер телефону вже використовує інший акаунт",
+  currentPasswordRequired: "Введіть поточний пароль",
+  wrongCurrentPassword: "Неправильний поточний пароль",
+  /** The hanger badge on the /account avatar (tooltip and aria-label). */
+  wardrobe: "Гардероб їжачка",
+  /** /account/hedgehog (ADR-0023); the rest of its texts are in wardrobeTexts. */
+  wardrobePageTitle: "Гардероб їжачка — FULLA",
+  wardrobeTitle: "Гардероб їжачка",
+  backToAccount: "Назад до кабінету",
   /** After the merge of the guest «Вподобане» (POST /api/me/favorites) some did not fit. */
   favoritesSkipped: (count: number, limit: number) =>
     `${count} ${count === 1 ? "товар не вмістився" : count < 5 ? "товари не вмістилися" : "товарів не вмістилися"} у Вподобане: можна зберегти до ${limit}`,
+} as const;
+
+/** «Гардероб їжачка» (/account/hedgehog, ADR-0023): items, their states and messages. */
+export const wardrobeTexts = {
+  avatarAlt: "Аватар: їжачок",
+  /** «Аватар: їжачок у худі-жабці та шарфі». */
+  avatarAltWearing: (worn: readonly string[]) =>
+    `Аватар: їжачок у ${worn.length > 1 ? `${worn.slice(0, -1).join(", ")} та ${worn[worn.length - 1]}` : (worn[0] ?? "")}`,
+  /** The names on the item cards, by item ID (shared/avatar/wardrobe.ts). */
+  itemNames: {
+    "beanie-hat": "Шапка",
+    scarf: "Шарф",
+    "hoodie-bear": "Худі-ведмедик",
+    "hoodie-frog": "Худі-жабка",
+  },
+  /** «у …» in the avatar's alt, by item ID. */
+  itemWornIn: {
+    "beanie-hat": "шапці",
+    scarf: "шарфі",
+    "hoodie-bear": "худі-ведмедику",
+    "hoodie-frog": "худі-жабці",
+  },
+  /** aria-live after a click took an item off because its slot does not combine, by that slot. */
+  removedBecauseOf: {
+    head: "Шапку знято: під капюшон вона не влазить",
+    costume: "Худі знято: під капюшон шапка не влазить",
+  },
+  itemsTitle: "Речі",
+  worn: "Вдягнено",
+  takeOffAll: "Зняти все",
+  allTakenOff: "Усе знято",
+  saveFailed: "Не вдалося зберегти вбрання. Спробуйте ще раз.",
 } as const;
 
 /** Buyer login (the «Вхід» tab of /login, US-03) and registration (/register, US-02). */

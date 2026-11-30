@@ -1,5 +1,5 @@
 {
-  "_comment": "One list of URL examples for both sides (R-T17, final-review №6). Read by validation.test.ts (Vitest) and by HttpUrlValidatorTest, HttpsUrlValidatorTest, WebsiteUrlValidatorTest, LoginIdTest and ProductTest (JUnit). «loginId»: what parseLoginId / LoginId.parse make of the buyer's «Email або номер телефону» (normalized null = invalid). The backend (java.net.URI) is the reference. IDN hosts such as магазин.укр: MVP: не підтримуємо, Post-MVP: IDN.toASCII. «websiteUrlNormalized»: what normalizeWebsiteUrl / WebsiteUrlValidator.normalize save (tracking parameters srsltid, fbclid, gclid, utm_* removed).",
+  "_comment": "One list of URL examples for both sides (R-T17, final-review №6). Read by validation.test.ts (Vitest) and by HttpUrlValidatorTest, HttpsUrlValidatorTest, WebsiteUrlValidatorTest, LoginIdTest and ProductTest (JUnit). «loginId»: what parseLoginId / LoginId.parse make of the buyer's «Email або номер телефону» (normalized null = invalid). The backend (java.net.URI) is the reference. IDN hosts such as магазин.укр: MVP: не підтримуємо, Post-MVP: IDN.toASCII. «websiteUrlNormalized»: what normalizeWebsiteUrl / WebsiteUrlValidator.normalize save (tracking parameters srsltid, fbclid, gclid, utm_* removed). «optionalEmail» / «optionalPhone»: the email and phone fields of /account/profile (@OptionalEmail, @OptionalPhone; buyerProfileSchema): blank = not given.",
   "httpUrl": [
     {
       "value": "https://brand-site.ua/linen-dress",
@@ -500,6 +500,74 @@
     {
       "value": "https://brand.ua/?ref=fulla",
       "normalized": "https://brand.ua/?ref=fulla"
+    }
+  ],
+  "optionalEmail": [
+    {
+      "value": "",
+      "valid": true
+    },
+    {
+      "value": "   ",
+      "valid": true
+    },
+    {
+      "value": "Sofia@Mail.com",
+      "valid": true
+    },
+    {
+      "value": " buyer@mail.com ",
+      "valid": true
+    },
+    {
+      "value": "no-at-sign",
+      "valid": false
+    },
+    {
+      "value": "a@b",
+      "valid": false
+    },
+    {
+      "value": "+380671234567",
+      "valid": false
+    }
+  ],
+  "optionalPhone": [
+    {
+      "value": "",
+      "valid": true
+    },
+    {
+      "value": "  ",
+      "valid": true
+    },
+    {
+      "value": "0671234567",
+      "valid": true
+    },
+    {
+      "value": "+380 67 123 45 67",
+      "valid": true
+    },
+    {
+      "value": "380671234567",
+      "valid": true
+    },
+    {
+      "value": "+48123456789",
+      "valid": true
+    },
+    {
+      "value": "12",
+      "valid": false
+    },
+    {
+      "value": "buyer@mail.com",
+      "valid": false
+    },
+    {
+      "value": "067-abc",
+      "valid": false
     }
   ]
 }

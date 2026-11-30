@@ -1,7 +1,9 @@
-/* /account: the same column and card as the auth pages (AuthForm.module.css), mobile-first
-   (ADR-0002); nothing is wider than the page from 320 px. */
+/* /account: the card of the auth pages (AuthForm.module.css), mobile-first (ADR-0002): the
+   whole column with the gutters on a phone, --account-card-width (~20% wider than before,
+   capped) from --bp-tablet. min(100%, …): never wider than the page from 320 px; centred by the
+   auto margins. */
 .page {
-  width: min(100%, var(--auth-card-width));
+  width: min(100%, var(--account-card-width));
   margin: var(--auth-page-offset) auto 0;
 }
 
@@ -23,6 +25,51 @@
   }
 }
 
+/* The avatar and its «Гардероб їжачка» badge. */
+.avatarBox {
+  position: relative;
+  display: inline-flex;
+}
+
+/* «Гардероб їжачка»: a bare hanger on the avatar's top-left edge, like a badge on a profile
+   photo. No circle, border or shadow: only the icon, dark, with a thin light contour around
+   its lines so it reads on the beige and on the spikes. The 40×40 hit area is transparent;
+   its centre sits on the circle's edge at 45° (≈ 21px in from each side of the 140px box),
+   away from the face on the right. */
+.wardrobe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--wardrobe-hit-size);
+  height: var(--wardrobe-hit-size);
+  border-radius: 50%;
+  color: var(--color-olive-dark);
+  text-decoration: none;
+}
+
+.wardrobe:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
+  outline-offset: 0;
+}
+
+.wardrobeIcon {
+  font-size: var(--wardrobe-icon-size);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 1px var(--color-white))
+    drop-shadow(0 0 1px var(--color-white));
+  transition: transform var(--transition-fast);
+}
+
+/* Hover and focus: the icon darkens (olive-dark → black) and grows a little. */
+.wardrobe:hover .wardrobeIcon,
+.wardrobe:focus-visible .wardrobeIcon {
+  color: var(--color-text);
+  transform: scale(1.1);
+}
+
 .hero {
   display: flex;
   flex-direction: column;
@@ -31,10 +78,37 @@
   text-align: center;
 }
 
+/* «Мій кабінет»: the page's h1, centred inside the card above the avatar, in the style of the
+   home page's section titles («Бренди», «Усі товари»: CatalogPage.module.css .title) but
+   larger: 20px on a phone (one line from 320px: never wraps), 24px (+20%) from the tablet
+   breakpoint. */
+.pageHeading {
+  margin: 0 0 var(--space-1);
+  color: var(--color-black);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-wide);
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .pageHeading {
+    font-size: var(--font-size-xl);
+  }
+}
+
+/* /account: the avatar starts close to the card's top edge (no empty band above it). */
+.accountCard {
+  padding-top: var(--space-3);
+}
+
+/* «Привіт, <імʼя>!» (an h2 on /account, the h1 of /account/hedgehog): the h1 size either way. */
 .title {
   margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
   font-family: var(--font-heading);
+  font-size: var(--font-size-h1);
 }
 
 /* The email or phone: small and muted. */
@@ -64,6 +138,90 @@
 .favoritesTitle {
   margin: 0;
   font-size: var(--font-size-md);
+}
+
+/* «Особисті дані»: label above value, muted label, long emails wrap. */
+.personal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-1);
+}
+
+.personal dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.personal dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A block's title row: «Особисті дані» on the left, «Редагувати» on the right, also on a phone.
+   The title never breaks inside a word; where the row is too narrow for title + text (phones
+   below ~390px), the button keeps only its pencil (the text stays its accessible name). */
+.blockHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-half);
+  container-type: inline-size;
+}
+
+.blockHeader > h2 {
+  overflow-wrap: normal;
+  hyphens: manual;
+  white-space: nowrap;
+}
+
+/* «Редагувати»: a small gold button with a pencil; dark text on gold (6.9:1, hover 4.9:1). */
+.edit,
+.edit:hover {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-half);
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 6px;
+  border: var(--border-width) solid var(--color-gold);
+  border-radius: var(--radius-md);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+/* Too narrow for the title and the text side by side: only the pencil, the text is still read. */
+@container (max-width: 279px) {
+  .editText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.edit:hover {
+  border-color: var(--color-gold-hover);
+  background-color: var(--color-gold-hover);
+}
+
+.edit:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-on-gold);
+  outline-offset: var(--focus-ring-width);
+}
+
+.editIcon {
+  font-size: var(--icon-size-sm);
 }
 
 .count {

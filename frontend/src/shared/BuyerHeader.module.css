@@ -105,16 +105,17 @@
 }
 
 /* Active page: underline under the icon. */
-.header .iconLink[aria-current="page"] {
+.header .iconLink:is([aria-current="page"], [aria-current="true"]) {
   color: var(--color-header-highlight);
 }
 
-.header .iconLink[aria-current="page"]:hover,
-.header .iconLink[aria-current="page"]:focus-visible {
+.header .iconLink:is([aria-current="page"], [aria-current="true"]):hover,
+.header
+  .iconLink:is([aria-current="page"], [aria-current="true"]):focus-visible {
   color: var(--color-header-hover);
 }
 
-.header .iconLink[aria-current="page"]::after {
+.header .iconLink:is([aria-current="page"], [aria-current="true"])::after {
   position: absolute;
   right: var(--space-1);
   bottom: var(--space-half);
@@ -448,6 +449,16 @@
   .shell[data-mode="expanded"] .prefsOpen {
     right: auto;
     left: var(--header-gutter);
+  }
+}
+
+/* Tablet, expanded header: the menu opens from the left, so the city list (320px, wider than
+   the menu) hangs to the right of its button; aligned to the right it ran 72px off the
+   window's left edge at 768px. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .shell[data-mode="expanded"] .cityPopup {
+    right: auto;
+    left: 0;
   }
 }
 

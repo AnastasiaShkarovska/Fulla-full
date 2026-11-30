@@ -1,0 +1,53 @@
+/* /account/profile: the two forms in the cards of the auth pages (AuthForm.module.css). */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+/* «Зберегти» and «Скасувати»: one column on a phone, side by side from 480px. */
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+@media (min-width: 480px) {
+  .buttons {
+    flex-direction: row-reverse;
+  }
+
+  .buttons > * {
+    flex: 1 1 0;
+  }
+}
+
+/* «Скасувати»: outlined, as tall as the green button. */
+.cancel,
+.cancel:hover {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--auth-control-height);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  text-decoration: none;
+}
+
+.cancel:hover {
+  border-color: var(--color-text);
+}
+
+.cancel:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
+  outline-offset: var(--focus-ring-width);
+}

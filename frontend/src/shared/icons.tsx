@@ -56,6 +56,26 @@ export function UserIcon(props: IconProps) {
   );
 }
 
+/** A coat hanger: «Гардероб їжачка» on /account. */
+export function HangerIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9.5 6.5a2.5 2.5 0 1 1 3.6 2.24c-.66.33-1.1.98-1.1 1.72V11" />
+      <path d="M12 11 3.6 17.1a1 1 0 0 0 .59 1.8h15.62a1 1 0 0 0 .59-1.8Z" />
+    </Icon>
+  );
+}
+
+/** A pencil: «Редагувати» on /account. */
+export function PencilIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+      <path d="m14.5 5.5 3 3" />
+    </Icon>
+  );
+}
+
 export function PinIcon(props: IconProps) {
   return (
     <Icon {...props}>

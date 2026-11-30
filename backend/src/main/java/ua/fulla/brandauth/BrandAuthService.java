@@ -18,7 +18,7 @@ import ua.fulla.common.PasswordLengthValidator;
 import ua.fulla.common.StrictEmailValidator;
 
 @Service
-class BrandAuthService {
+public class BrandAuthService {
 
     /** The account that has just registered or logged in. */
     record AuthenticatedBrand(UUID brandId, String email, ProfileState profileState) {}
@@ -55,6 +55,21 @@ class BrandAuthService {
         // With a name the profile is ACTIVE at once (domain-model.md §4.1).
         ProfileState state = profiles.create(brandId, contactName, name, websiteUrl).state();
         return new AuthenticatedBrand(brandId, email, state);
+    }
+
+    /**
+     * Dev demo seed only ({@code ua.fulla.ops.DemoBrandSeeder}, ADR-0022): the same account +
+     * profile as {@link #register}, inside the caller's transaction. A registered email gives
+     * {@code Optional.empty()}; it is looked up first, so the seed's transaction is not broken by
+     * the UNIQUE index (which still decides if two starts race: then the seed fails and rolls back).
+     */
+    @Transactional
+    public Optional<UUID> registerDemo(String rawEmail, String password, String contactName, String name,
+            String websiteUrl) {
+        if (repository.findByEmail(StrictEmailValidator.normalize(rawEmail)).isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(register(rawEmail, password, contactName, name, websiteUrl).brandId());
     }
 
     /**

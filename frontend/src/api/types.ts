@@ -119,6 +119,14 @@ export interface FavoritesMergeResponse {
   skippedIds: string[];
 }
 
+/**
+ * GET and PUT /api/me/avatar (api.md §2.3, ADR-0023): the IDs of the items the registered
+ * buyer's hedgehog wears. PUT replaces the whole set and answers with it.
+ */
+export interface AvatarItems {
+  itemIds: string[];
+}
+
 /** Answer of buyer register (201) and login (200). */
 export interface BuyerSessionResponse {
   /** One of email / phone is set (the login), the other is null (ADR-0016). */
@@ -136,6 +144,24 @@ export interface BuyerRegisterRequest {
   name: string;
   login: string;
   password: string;
+}
+
+/**
+ * PATCH /api/me/profile (api.md §2.3): name, email and phone are sent every time; null (or
+ * blank) email / phone removes it, but one must stay. `currentPassword` only when the email or
+ * the phone changes. Answer: BuyerMe.
+ */
+export interface BuyerProfileRequest {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  currentPassword: string | null;
+}
+
+/** POST /api/me/password (api.md §2.3): 204; the buyer's other sessions end. */
+export interface BuyerPasswordRequest {
+  currentPassword: string;
+  newPassword: string;
 }
 
 /**

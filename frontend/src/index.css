@@ -7,6 +7,17 @@
   box-sizing: border-box;
 }
 
+/* No sideways rubber band: on a macOS trackpad (Chrome, Safari) a two-finger sideways swipe
+   otherwise pulls the whole viewport, fixed header included, even when nothing overflows: the
+   card «walks» and the header icons are cut at the right edge. The overflow guard itself is on
+   .layout (below), not here: overflow on html/body is moved to the viewport as «hidden», which
+   can still be left scrolled sideways — the page then sits left of centre with an empty band on
+   the right that cannot be scrolled back. */
+html,
+body {
+  overscroll-behavior-x: none;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }
@@ -268,10 +279,22 @@ button:disabled {
   /* Buyer pages: narrow column. Layout.tsx switches the cabinet to the wide one. */
   --container-width: var(--container-narrow);
   min-width: 0;
+  /* Guard: a child that is ever wider than the window is cut at the layout's edge and never
+     makes the page scroll sideways. clip (not hidden): no scroll container and no scroll
+     offset, so the sticky/fixed header keeps working; focus rings stay visible because the
+     content keeps the layout gutter (≥ 16px) from the edge. */
+  overflow-x: clip;
 }
 
 .layout--wide {
   --container-width: var(--container-wide);
+}
+
+/* /account and its pages (Layout.tsx): at least one screen tall below the header's place, so
+   the page always scrolls past the full header and it folds into the thin bar (headerState.ts)
+   even when the cabinet's content is shorter than the window. */
+.layout--account .layout-main {
+  min-height: 100dvh;
 }
 
 /* Full-width bar; its content is aligned with the page container. */
