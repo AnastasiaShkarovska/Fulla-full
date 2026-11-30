@@ -31,7 +31,6 @@ import ua.fulla.feed.BrandListRepository.BrandRow;
 class BrandListService {
 
     static final String LIGHT = "light";
-    static final String DARK = "dark";
 
     private static final Comparator<Object> UKRAINIAN = Collator.getInstance(Locale.forLanguageTag("uk"));
 
@@ -67,10 +66,13 @@ class BrandListService {
         return new BrandSummary(key, main.name().strip(), logo, count, cities, logoBackground(logoOwner));
     }
 
-    /** {@code "dark"} only for a source logo configured so; without a logo always {@code "light"}. */
+    /**
+     * The configured background of a shown source logo ({@code "dark"} or {@code "#rrggbb"});
+     * {@code "light"} for registered brands and without a logo.
+     */
     static String logoBackground(BrandRow logoOwner) {
-        return logoOwner != null && logoOwner.imported() && DARK.equals(logoOwner.sourceLogoBackground())
-            ? DARK : LIGHT;
+        return logoOwner != null && logoOwner.imported() && logoOwner.sourceLogoBackground() != null
+            ? logoOwner.sourceLogoBackground() : LIGHT;
     }
 
     /** The logo this owner may show, as {@code logoDisplayUrl} of the profile does it; or null. */

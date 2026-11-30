@@ -27,8 +27,10 @@ fulla:
     # origin and the brand name; type defaults to generic (Shopify /products.json, else
     # sitemap.xml + JSON-LD Product, prices in UAH only). An invalid entry stops the start.
     # Optional sitemap-path (generic only): the product sitemap when it is not /sitemap.xml.
-    # Optional logo-background: light (default) | dark — the tile background behind the site's
-    # logo on the home page; dark for a white logo (only the logo URL is stored, ADR-0015).
+    # Optional logo-background: light (default, white) | dark | "#RRGGBB" — the background of the
+    # logo area of the brand tile on the home page: dark for a white logo, a colour for a logo on
+    # a solid background (its corner pixel, read once by hand; the import never downloads the
+    # logo, ADR-0015). Quote a colour: # starts a YAML comment. Anything else stops the start.
     sources:
       - code: vsisvoi
         url: https://vsisvoi.ua
@@ -49,6 +51,7 @@ fulla:
         url: https://gepur.com
         brand-name: Gepur
         sitemap-path: /xml/sitemap_uk.xml  # from robots.txt; /sitemap.xml only redirects
+        logo-background: "#ffcfd6"         # the logo is white letters on pink
       - code: andretan
         url: https://andretan.ua
         brand-name: Andre Tan
@@ -57,6 +60,7 @@ fulla:
       - code: mamakazala
         url: https://mamakazala.com.ua
         brand-name: Mamakazala
+        logo-background: "#020106"         # the logo is a white unicorn on near-black
   brand-import:
     # Demo mode (ADR-0017, like the ADR-0014 demo import): a brand imports from the website in
     # its profile without proving ownership. Local development only; the fetcher's safety limits

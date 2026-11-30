@@ -164,7 +164,10 @@
   letter-spacing: var(--letter-spacing-heading);
 }
 
-/* A brand logo instead of the monogram: the same square area, light background, contained. */
+/* A brand logo instead of the monogram: the same square area, white like the card surface (most
+   logos are on white or transparent), the logo centred and contained. A logo on a solid colour
+   gets that colour (logoBackground "#rrggbb"), so the whole area is one colour, not a square in
+   a square. The tile's own frame stays outside it; the focus ring is outside the tile. */
 .logoBox {
   display: flex;
   flex: 1;
@@ -172,12 +175,17 @@
   justify-content: center;
   min-height: 0;
   padding: var(--space-1);
-  background-color: var(--color-offwhite);
+  background-color: var(--color-surface);
 }
 
 /* logoBackground "dark": a white logo (Всі. Свої) would vanish on the light background. */
 .logoBox.logoBoxDark {
   background-color: var(--brand-logo-dark-bg);
+}
+
+/* logoBackground "#rrggbb": the logo's own background colour, set inline as --logo-box-bg. */
+.logoBox.logoBoxColor {
+  background-color: var(--logo-box-bg);
 }
 
 .logo {

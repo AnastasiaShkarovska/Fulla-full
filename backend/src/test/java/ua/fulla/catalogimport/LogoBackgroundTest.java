@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -27,11 +29,10 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import ua.fulla.catalogimport.ImportProperties.LogoBackground;
 
 /**
- * {@code logo-background} of {@code fulla.import.sources} (ADR-0015): the white logo of
- * Всі. Свої gets a dark tile. Config → {@code catalog_sources.logo_background} →
+ * {@code logo-background} of {@code fulla.import.sources} (ADR-0015 + addendum 2026-11-30): the
+ * white logo of Всі. Свої gets a dark tile, a logo on a solid colour (Gepur) that colour. Config → {@code catalog_sources.logo_background} →
  * {@code logoBackground} of {@code GET /api/brands}. With the dev flag {@code source-logos} on,
  * as in application-dev.yml, so the source logo is shown at all.
  */
@@ -51,29 +52,37 @@ class LogoBackgroundTest {
     MockMvc mvc;
 
     @Test
-    void devConfigGivesVsiSvoiADarkLogoBackgroundAndTheOthersLight() throws IOException {
+    void devConfigGivesEachSourceItsLogoBackground() throws IOException {
         assertThat(devSources()).extracting(ImportProperties.Source::code, ImportProperties.Source::logoBackground)
             .contains(
-                tuple("vsisvoi", LogoBackground.DARK),
-                tuple("onebyone", LogoBackground.LIGHT),
-                tuple("cher17", LogoBackground.LIGHT),
-                tuple("gunia", LogoBackground.LIGHT));
+                tuple("vsisvoi", "dark"),
+                tuple("gepur", "#ffcfd6"),
+                tuple("mamakazala", "#020106"),
+                tuple("andretan", "dark"),
+                tuple("onebyone", "light"),
+                tuple("cher17", "light"),
+                tuple("gunia", "light"));
     }
 
     @Test
-    void anUnknownLogoBackgroundStopsTheStart() {
-        assertThatThrownBy(() -> new Binder(new MapConfigurationPropertySource(Map.of(
-                "fulla.import.sources[0].code", "gunia",
-                "fulla.import.sources[0].url", "https://guniaproject.com.ua",
-                "fulla.import.sources[0].brand-name", "Gunia Project",
-                "fulla.import.sources[0].logo-background", "grey")))
-            .bindOrCreate("fulla.import", ImportProperties.class))
-            .isInstanceOf(BindException.class);
+    void aColourIsStoredInLowerCase() {
+        assertThat(bind("#FFCFD6").logoBackground()).isEqualTo("#ffcfd6");
+        assertThat(bind(" Dark ").logoBackground()).isEqualTo("dark");
+        assertThat(bind("").logoBackground()).isEqualTo("light");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"grey", "#fff", "#ffcfd", "#ffcfd6a", "ffcfd6", "#gggggg", "rgb(1,2,3)",
+        "#ffcfd6;color:red", "url(https://x.example/a.png)"})
+    void anInvalidLogoBackgroundStopsTheStart(String value) {
+        assertThatThrownBy(() -> bind(value))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("logo-background");
     }
 
     @Test
     void apiBrandsReturnsDarkForTheVsiSvoiSource() throws Exception {
-        LogoBackground configured = devSources().stream().filter(s -> s.code().equals("vsisvoi"))
+        String configured = devSources().stream().filter(s -> s.code().equals("vsisvoi"))
             .findFirst().orElseThrow().logoBackground();
         // A code of its own: the test database is shared with other tests.
         String code = "vsisvoi-" + UUID.randomUUID().toString().substring(0, 8);
@@ -89,6 +98,31 @@ class LogoBackgroundTest {
     }
 
     @Test
+    void apiBrandsReturnsTheColourForTheGepurSource() throws Exception {
+        String configured = devSources().stream().filter(s -> s.code().equals("gepur"))
+            .findFirst().orElseThrow().logoBackground();
+        String code = "gepur-" + UUID.randomUUID().toString().substring(0, 8);
+        String name = "Gepur " + code;
+        UUID sourceId = sync.registerSource(code, "https://gepur.com");
+        sync.saveLogo(code, "https://img.gepur.com/logo.png");
+        sync.saveLogoBackground(code, configured);
+        importedCard(sourceId, name);
+
+        assertThat(brand(name)).containsEntry("logoUrl", "https://img.gepur.com/logo.png")
+            .containsEntry("logoBackground", "#ffcfd6");
+    }
+
+    @Test
+    void theDatabaseRefusesAnythingButLightDarkOrAColour() {
+        String code = "t-" + UUID.randomUUID().toString().substring(0, 8);
+        sync.registerSource(code, "https://" + code + ".example.com");
+        assertThatThrownBy(() -> sync.saveLogoBackground(code, "#FFCFD6"))
+            .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> sync.saveLogoBackground(code, "red"))
+            .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
     void aSourceWithoutTheSettingIsLight() throws Exception {
         String code = "t-" + UUID.randomUUID().toString().substring(0, 8);
         String name = "Solo " + code;
@@ -99,13 +133,23 @@ class LogoBackgroundTest {
         assertThat(brand(name)).containsEntry("logoBackground", "light");
 
         // The setting follows the config on every start: dark, then back to light.
-        sync.saveLogoBackground(code, LogoBackground.DARK);
+        sync.saveLogoBackground(code, "dark");
         assertThat(brand(name)).containsEntry("logoBackground", "dark");
-        sync.saveLogoBackground(code, LogoBackground.LIGHT);
+        sync.saveLogoBackground(code, "light");
         assertThat(brand(name)).containsEntry("logoBackground", "light");
     }
 
     // ---------- helpers ----------
+
+    /** One source with this {@code logo-background}, bound the way Spring does at start. */
+    private static ImportProperties.Source bind(String logoBackground) {
+        return new Binder(new MapConfigurationPropertySource(Map.of(
+                "fulla.import.sources[0].code", "gunia",
+                "fulla.import.sources[0].url", "https://guniaproject.com.ua",
+                "fulla.import.sources[0].brand-name", "Gunia Project",
+                "fulla.import.sources[0].logo-background", logoBackground)))
+            .bindOrCreate("fulla.import", ImportProperties.class).sources().get(0);
+    }
 
     private static List<ImportProperties.Source> devSources() throws IOException {
         List<PropertySource<?>> yaml = new YamlPropertySourceLoader()

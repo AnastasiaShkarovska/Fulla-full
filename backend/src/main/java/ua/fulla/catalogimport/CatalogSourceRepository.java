@@ -66,7 +66,7 @@ class CatalogSourceRepository {
             .update();
     }
 
-    /** {@code logo-background} of the source's config entry ('light' or 'dark', ADR-0015). */
+    /** {@code logo-background} of the source's config entry ('light', 'dark' or '#rrggbb', ADR-0015). */
     void saveLogoBackground(String code, String logoBackground) {
         jdbc.sql("UPDATE catalog_sources SET logo_background = :background WHERE code = :code")
             .param("background", logoBackground)

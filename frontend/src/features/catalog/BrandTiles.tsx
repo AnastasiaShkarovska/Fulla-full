@@ -18,8 +18,9 @@ import {
   BRAND_TILE_MEDIA,
   BRAND_TILE_ROWS,
   brandTileColumns,
-  darkLogoKeys,
   hasHiddenBrandTiles,
+  isLogoColor,
+  logoBackgroundsByKey,
   logosByKey,
   monogram,
   monogramStyle,
@@ -30,7 +31,7 @@ import styles from "./BrandTiles.module.css";
 const TITLE_ID = "brand-tiles-title";
 const LIST_ID = "brand-tiles-list";
 const NO_LOGOS: ReadonlyMap<string, string> = new Map();
-const NO_DARK_LOGOS: ReadonlySet<string> = new Set();
+const NO_LOGO_BACKGROUNDS: ReadonlyMap<string, LogoBackground> = new Map();
 
 /** GET /api/brands: only for the logos; the tiles themselves come from the feed. */
 export const brandsQueryKey = ["brands"] as const;
@@ -56,13 +57,15 @@ export function BrandTiles({
   // Logos are an extra: while loading or on an error every tile keeps its monogram.
   const brands = useQuery({ queryKey: brandsQueryKey, queryFn: getBrands });
   const logos = brands.data ? logosByKey(brands.data) : NO_LOGOS;
-  const darkLogos = brands.data ? darkLogoKeys(brands.data) : NO_DARK_LOGOS;
+  const logoBackgrounds = brands.data
+    ? logoBackgroundsByKey(brands.data)
+    : NO_LOGO_BACKGROUNDS;
 
   return (
     <BrandTilesView
       options={options}
       logos={logos}
-      darkLogos={darkLogos}
+      logoBackgrounds={logoBackgrounds}
       columns={columns}
       expanded={expanded}
       onToggle={() => setExpanded((open) => !open)}
@@ -78,8 +81,8 @@ interface BrandTilesViewProps {
   options: readonly BrandOption[] | null;
   /** Logo URL per brand key (GET /api/brands); a brand without one shows its monogram. */
   logos?: ReadonlyMap<string, string>;
-  /** Brand keys whose logo needs the dark background (logoBackground "dark"). */
-  darkLogos?: ReadonlySet<string>;
+  /** Background of the logo area per brand key ("dark" or "#rrggbb"); missing → white. */
+  logoBackgrounds?: ReadonlyMap<string, LogoBackground>;
   columns: number;
   expanded: boolean;
   onToggle: () => void;
@@ -93,7 +96,7 @@ interface BrandTilesViewProps {
 export function BrandTilesView({
   options,
   logos = NO_LOGOS,
-  darkLogos = NO_DARK_LOGOS,
+  logoBackgrounds = NO_LOGO_BACKGROUNDS,
   columns,
   expanded,
   onToggle,
@@ -147,7 +150,7 @@ export function BrandTilesView({
                 <BrandTile
                   option={option}
                   logoUrl={logos.get(option.key) ?? null}
-                  logoBackground={darkLogos.has(option.key) ? "dark" : "light"}
+                  logoBackground={logoBackgrounds.get(option.key) ?? "light"}
                 />
               </li>
             ))}
@@ -269,11 +272,8 @@ export function BrandTileView({
       >
         {logoUrl !== null ? (
           <span
-            className={
-              logoBackground === "dark"
-                ? `${styles.logoBox} ${styles.logoBoxDark}`
-                : styles.logoBox
-            }
+            className={logoBoxClass(logoBackground)}
+            style={logoBoxStyle(logoBackground)}
           >
             <img
               className={styles.logo}
@@ -306,4 +306,19 @@ export function BrandTileView({
       )}
     </div>
   );
+}
+
+/** White by default; "dark" for a white logo; a colour gets its own class and variable. */
+function logoBoxClass(background: LogoBackground): string {
+  const base = styles.logoBox ?? "";
+  if (background === "dark") return `${base} ${styles.logoBoxDark ?? ""}`;
+  if (isLogoColor(background)) return `${base} ${styles.logoBoxColor ?? ""}`;
+  return base;
+}
+
+/** Only a checked `#rrggbb` ever reaches the inline style. */
+function logoBoxStyle(background: LogoBackground): CSSProperties | undefined {
+  return isLogoColor(background)
+    ? ({ "--logo-box-bg": background } as CSSProperties)
+    : undefined;
 }

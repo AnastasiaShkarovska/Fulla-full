@@ -55,9 +55,12 @@ class CatalogSyncService {
         sources.saveLogo(code, logoUrl);
     }
 
-    /** The tile background the source's logo needs, from {@code logo-background} of its config. */
-    void saveLogoBackground(String code, ImportProperties.LogoBackground background) {
-        sources.saveLogoBackground(code, background.column());
+    /**
+     * The tile background the source's logo needs, from {@code logo-background} of its config:
+     * {@code light}, {@code dark} or {@code #rrggbb} (checked by {@link ImportProperties.Source}).
+     */
+    void saveLogoBackground(String code, String background) {
+        sources.saveLogoBackground(code, background);
     }
 
     /**

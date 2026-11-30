@@ -80,10 +80,10 @@ class CatalogImportJob {
     }
 
     /** {@code logo-background} of the config entry with this code; light when there is none. */
-    private ImportProperties.LogoBackground logoBackground(String code) {
+    private String logoBackground(String code) {
         return properties.sources().stream().filter(source -> source.code().equals(code))
             .map(ImportProperties.Source::logoBackground).findFirst()
-            .orElse(ImportProperties.LogoBackground.LIGHT);
+            .orElse(ImportProperties.LOGO_BACKGROUND_DEFAULT);
     }
 
     /**

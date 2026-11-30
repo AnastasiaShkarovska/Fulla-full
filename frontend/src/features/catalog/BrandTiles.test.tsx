@@ -1,12 +1,13 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { Link, MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { FeedCard } from "../../api/types";
+import type { FeedCard, LogoBackground } from "../../api/types";
 import { feedQueryKey } from "../feed/FeedPage";
 import { BrandTile, BrandTileView, BrandTilesView } from "./BrandTiles";
-import { darkLogoKeys, logosByKey } from "./brandGrid";
+import { logoBackgroundsByKey, logosByKey } from "./brandGrid";
 import { CatalogPage } from "./CatalogPage";
 import { brandOptions } from "./catalog";
 
@@ -377,33 +378,67 @@ describe("which brands get a tile (published cards only)", () => {
 
 describe("logo background (logoBackground of GET /api/brands)", () => {
   const VSISVOI = "https://vsisvoi.ua/logo-white.svg";
-  const LOGO = "https://guniaproject.com.ua/logo.png";
-  const tile = (name: string, logoBackground?: "light" | "dark") =>
+  const GEPUR = "https://img.gepur.com/logo.png";
+  const tile = (name: string, logoBackground?: LogoBackground) =>
     renderToString(
       <MemoryRouter>
         <BrandTileView
           option={brandOptions([{ brandName: name }])[0]!}
-          logoUrl={VSISVOI}
+          logoUrl={GEPUR}
           onLogoError={() => {}}
           {...(logoBackground ? { logoBackground } : {})}
         />
       </MemoryRouter>,
     );
-  const logoBoxClass = (markup: string) =>
-    /<span class="([^"]*_logoBox[^"]*)"/.exec(markup)?.[1] ?? "";
+  /** The class and style of the logo area. */
+  const logoBox = (markup: string) => {
+    const match = /<span class="([^"]*_logoBox[^"]*)"( style="([^"]*)")?/.exec(
+      markup,
+    );
+    return { className: match?.[1] ?? "", style: match?.[3] ?? "" };
+  };
 
-  it("a tile with dark has the dark logo area", () => {
-    expect(logoBoxClass(tile("Всі. Свої", "dark"))).toMatch(/_logoBoxDark/);
+  it("a tile with a colour has that colour as the background of its logo area", () => {
+    const box = logoBox(tile("Gepur", "#ffcfd6"));
+    expect(box.className).toMatch(/_logoBoxColor/);
+    expect(box.style).toBe("--logo-box-bg:#ffcfd6");
   });
 
-  it("without the field (or light) the logo area is as before", () => {
-    expect(logoBoxClass(tile("BEVZA"))).not.toMatch(/_logoBoxDark/);
-    expect(logoBoxClass(tile("BEVZA"))).toMatch(/_logoBox/);
-    expect(logoBoxClass(tile("CHER'17", "light"))).not.toMatch(/_logoBoxDark/);
+  it("without the field (or light): the white logo area, no inline colour", () => {
+    for (const markup of [tile("BEVZA (demo)"), tile("CHER'17", "light")]) {
+      const box = logoBox(markup);
+      expect(box.className).toMatch(/_logoBox/);
+      expect(box.className).not.toMatch(/_logoBoxDark|_logoBoxColor/);
+      expect(box.style).toBe("");
+    }
   });
 
-  it("darkLogoKeys keeps only dark brands that have a logo, by brandKey", () => {
-    const dark = darkLogoKeys([
+  it("dark: the dark logo area, no inline colour", () => {
+    const box = logoBox(tile("Всі. Свої", "dark"));
+    expect(box.className).toMatch(/_logoBoxDark/);
+    expect(box.style).toBe("");
+  });
+
+  it("a value that is not #rrggbb never reaches the style", () => {
+    const box = logoBox(
+      tile("Bad", "#fff;background:url(x)" as LogoBackground),
+    );
+    expect(box.className).not.toMatch(/_logoBoxColor/);
+    expect(box.style).toBe("");
+  });
+
+  it("the white default is the surface token, not the grey page background", () => {
+    const css = readFileSync(
+      "src/features/catalog/BrandTiles.module.css",
+      "utf8",
+    );
+    const rule = /\.logoBox \{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(rule).toContain("background-color: var(--color-surface);");
+    expect(rule).not.toContain("offwhite");
+  });
+
+  it("logoBackgroundsByKey keeps dark and valid colours of brands with a logo, by brandKey", () => {
+    const backgrounds = logoBackgroundsByKey([
       {
         key: "всі. свої",
         name: "Всі. Свої",
@@ -412,36 +447,58 @@ describe("logo background (logoBackground of GET /api/brands)", () => {
         logoBackground: "dark",
       },
       {
+        key: "Gepur",
+        name: "Gepur",
+        logoUrl: GEPUR,
+        productCount: 5,
+        logoBackground: "#ffcfd6",
+      },
+      {
         key: "one by one",
         name: "One By One",
-        logoUrl: "https://onebyone.ua/logo.png",
+        logoUrl: "https://onebyone.ua/logo.svg",
         productCount: 5,
         logoBackground: "light",
       },
-      { key: "gunia", name: "Gunia Project", logoUrl: LOGO, productCount: 3 },
+      { key: "bevza", name: "Bevza", logoUrl: GEPUR, productCount: 3 },
       {
         key: "nologo",
         name: "NoLogo",
         logoUrl: null,
         productCount: 1,
-        logoBackground: "dark",
+        logoBackground: "#000000",
+      },
+      {
+        key: "bad",
+        name: "Bad",
+        logoUrl: GEPUR,
+        productCount: 1,
+        logoBackground: "red" as LogoBackground,
       },
     ]);
-    expect([...dark]).toEqual(["всі. свої"]);
+    expect([...backgrounds]).toEqual([
+      ["всі. свої", "dark"],
+      ["gepur", "#ffcfd6"],
+    ]);
   });
 
-  it("passes dark only to the brand that needs it", () => {
+  it("passes each brand's background to its tile, white for the others", () => {
     const options = brandOptions([
       { brandName: "Всі. Свої" },
+      { brandName: "Gepur" },
       { brandName: "One By One" },
     ]);
     const tree = BrandTilesView({
       options,
       logos: new Map([
         ["всі. свої", VSISVOI],
-        ["one by one", LOGO],
+        ["gepur", GEPUR],
+        ["one by one", GEPUR],
       ]),
-      darkLogos: new Set(["всі. свої"]),
+      logoBackgrounds: new Map<string, LogoBackground>([
+        ["всі. свої", "dark"],
+        ["gepur", "#ffcfd6"],
+      ]),
       columns: 3,
       expanded: false,
       onToggle: () => {},
@@ -449,9 +506,13 @@ describe("logo background (logoBackground of GET /api/brands)", () => {
     const tiles = elements(tree).filter(
       (element) => element.type === BrandTile,
     );
-    expect(tiles.map((t) => [t.props.option, t.props.logoBackground])).toEqual([
-      [options.find((o) => o.label === "Всі. Свої"), "dark"],
-      [options.find((o) => o.label === "One By One"), "light"],
-    ]);
+    expect(
+      Object.fromEntries(
+        tiles.map((tile) => [
+          (tile.props.option as { label: string }).label,
+          tile.props.logoBackground,
+        ]),
+      ),
+    ).toEqual({ "Всі. Свої": "dark", Gepur: "#ffcfd6", "One By One": "light" });
   });
 });

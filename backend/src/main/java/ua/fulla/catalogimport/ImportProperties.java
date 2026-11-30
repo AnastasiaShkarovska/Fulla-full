@@ -75,18 +75,13 @@ record ImportProperties(
     }
 
     /**
-     * {@code logo-background}: the tile background the source site's logo needs (ADR-0015). The
-     * logo is only a URL, so the browser can't measure it; {@code dark} is for a white logo.
+     * {@code logo-background}: the background of the logo area of the source's brand tile
+     * (ADR-0015, addendum 2026-11-30). The logo is only a URL, so the browser can't measure it:
+     * {@code light} (the default, white), {@code dark} (for a white logo) or the logo's own
+     * background colour {@code #rrggbb}. The same rule as the DB {@code CHECK}.
      */
-    enum LogoBackground {
-        LIGHT,
-        DARK;
-
-        /** {@code catalog_sources.logo_background} and the JSON value of {@code GET /api/brands}. */
-        String column() {
-            return name().toLowerCase(Locale.ROOT);
-        }
-    }
+    static final Pattern LOGO_BACKGROUND = Pattern.compile("^(light|dark|#[0-9a-f]{6})$");
+    static final String LOGO_BACKGROUND_DEFAULT = "light";
 
     /**
      * One entry of {@code fulla.import.sources}. A new single-brand site needs only
@@ -98,13 +93,19 @@ record ImportProperties(
      * @param sitemapPath optional, {@code generic} only: the path of the product sitemap on the
      *                    source's own origin when it is not {@code /sitemap.xml} (e.g. the one named
      *                    in robots.txt); {@code /}, then letters, digits, {@code . _ - /}, ≤ 100 characters
-     * @param logoBackground optional: {@code light} (the default) or {@code dark} for a white logo
+     * @param logoBackground optional: {@code light} (the default), {@code dark} for a white logo, or
+     *                    the logo's background colour {@code #RRGGBB} (stored in lower case)
      */
     record Source(String code, String url, String brandName, SourceType type, String sitemapPath,
-            LogoBackground logoBackground) {
+            String logoBackground) {
 
         Source {
-            logoBackground = logoBackground == null ? LogoBackground.LIGHT : logoBackground;
+            logoBackground = logoBackground == null || logoBackground.isBlank()
+                ? LOGO_BACKGROUND_DEFAULT : logoBackground.strip().toLowerCase(Locale.ROOT);
+            if (!LOGO_BACKGROUND.matcher(logoBackground).matches()) {
+                throw new IllegalArgumentException("fulla.import.sources: logo-background of '" + code
+                    + "' must be light, dark or a colour #RRGGBB, got '" + logoBackground + "'");
+            }
             if (code == null || code.length() > CODE_MAX || !CODE.matcher(code).matches()) {
                 throw new IllegalArgumentException(
                     "fulla.import.sources: code '" + code + "' must match ^[a-z0-9-]+$ (at most 30 characters)");

@@ -25,7 +25,7 @@ class BrandListRepository {
             /** The source site's logo is this brand's: a single-brand source or a marketplace (ADR-0020). */
             boolean ownsSourceLogo,
             String sourceLogoUrl,
-            /** {@code catalog_sources.logo_background} ('light' or 'dark'); 'light' for registered brands. */
+            /** {@code catalog_sources.logo_background} ('light', 'dark' or '#rrggbb'); 'light' for registered brands. */
             String sourceLogoBackground,
             /** A registered brand: the logo of its own site, found by its site import (ADR-0017). */
             String siteLogoUrl,
