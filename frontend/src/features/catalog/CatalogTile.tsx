@@ -169,6 +169,7 @@ function TilePhoto({ url, alt }: { url: string; alt: string }) {
       alt={alt}
       loading="lazy"
       decoding="async"
+      referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
     />
   );

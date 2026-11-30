@@ -295,6 +295,7 @@ function ProductPhoto({ url, alt }: { url: string; alt: string }) {
       src={url}
       alt={alt}
       draggable={false}
+      referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
     />
   );
