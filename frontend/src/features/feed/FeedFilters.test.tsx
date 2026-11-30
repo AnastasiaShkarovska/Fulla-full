@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
@@ -15,8 +15,15 @@ vi.mock("../../shared/reveal", async (importOriginal) => ({
   useReveal: () => () => undefined,
 }));
 
+// The deck order is drawn (shuffle.ts, brandAffinity.ts); a fixed Math.random keeps it the
+// same in every run. The checks below don't depend on which cards come first.
+beforeEach(() => {
+  vi.spyOn(Math, "random").mockReturnValue(0.999999);
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const card = (id: string, brandName: string, priceUah: number): FeedCard => ({
@@ -57,8 +64,10 @@ describe("/feed with the catalogue filters", () => {
   it("shows only the cards that pass the filters", () => {
     expect(shownCards(render("/feed?brand=mint"))).toEqual(["m1", "m2"]);
     expect(shownCards(render("/feed?maxPrice=1000"))).toEqual(["g1"]);
-    // Without filters: the first two cards of the deck, as before.
-    expect(shownCards(render("/feed"))).toEqual(["g1", "m1"]);
+    // Without filters: two cards of the whole feed on the deck (top + under).
+    const shown = shownCards(render("/feed"));
+    expect(shown).toHaveLength(2);
+    expect(FEED.map((c) => c.id)).toEqual(expect.arrayContaining(shown));
   });
 
   it("has «Фільтри» with the count, aria-expanded and the chips", () => {
@@ -101,8 +110,10 @@ describe("«Повернути фільтри»", () => {
       expect(html).toContain("Повернути фільтри: MINT, Ціна: до 2500 грн");
       expect(html).not.toContain("Скинути фільтр:");
     }
-    // Nothing applied: the whole feed is there.
-    expect(shownCards(render("/feed"))).toEqual(["g1", "m1"]);
+    // Nothing applied: the deck is not limited to MINT under 2500 грн.
+    const shown = shownCards(render("/feed"));
+    expect(shown).toHaveLength(2);
+    expect(shown.some((id) => id?.startsWith("m") !== true)).toBe(true);
   });
 
   it("is not offered when the URL already has filters or nothing is saved", () => {
@@ -228,5 +239,19 @@ describe("the next card while the top card is flipped (no see-through flip)", ()
     const tokens = readFileSync("src/shared/tokens.css", "utf8");
     expect(card).toMatch(/transition: transform var\(--card-flip-duration\)/);
     expect(tokens).toMatch(/--card-flip-duration: \d+ms;/);
+  });
+});
+
+describe("«Повернути попередню» (ADR-0021)", () => {
+  it("is a small button with a label and tooltip, unavailable while nothing was decided", () => {
+    const html = render("/feed");
+    const button = html.match(
+      /<button[^>]*aria-label="Повернути попередню"[^>]*>/,
+    )?.[0];
+    expect(button).toBeDefined();
+    expect(button).toContain('aria-disabled="true"');
+    expect(html).toMatch(
+      /_undoTooltip[^"]*" aria-hidden="true">Повернути попередню</,
+    );
   });
 });

@@ -137,6 +137,16 @@ export function QuestionIcon(props: IconProps) {
   );
 }
 
+/** ↶ A curved arrow back: «Повернути попередню» in the swipe feed. */
+export function UndoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </Icon>
+  );
+}
+
 /** Three sliders: the «Фільтри» button of the catalogue. */
 export function FiltersIcon(props: IconProps) {
   return (

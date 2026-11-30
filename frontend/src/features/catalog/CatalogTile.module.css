@@ -120,6 +120,17 @@
   outline-offset: var(--focus-ring-width);
 }
 
+/* ADR-0020: the collection of a marketplace brand, under the brand, smaller; one line. */
+.collection {
+  margin: 0 var(--space-2);
+  overflow: hidden;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Two lines, then an ellipsis. */
 .name {
   display: -webkit-box;

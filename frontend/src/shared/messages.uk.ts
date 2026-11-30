@@ -292,9 +292,14 @@ export const feedTexts = {
     "Вліво — не сьогодні",
     "Кнопки збоку від картки (на телефоні — під нею) роблять те саме",
     "Натисніть на картку або кнопку «Перевернути» — деталі товару й кнопка «Одразу в кошик»",
+    "Свайпнули випадково? Маленька стрілка між кнопками повертає попередню картку (до 5 карток)",
   ],
   hintKeyboard:
-    "На клавіатурі: ← не сьогодні, → сподобалось, пробіл — перевернути, O — відкрити сайт бренду.",
+    "На клавіатурі: ← не сьогодні, → сподобалось, пробіл — перевернути, O — відкрити сайт бренду, Backspace або Ctrl/Cmd+Z — повернути попередню.",
+  /** «Повернути попередню» (ADR-0021): the small round button between the two big ones. */
+  undo: "Повернути попередню",
+  /** Announced (aria-live) after an undo. */
+  undone: "Картку повернуто",
   /** «На сайт бренду ↗» under the swipe card (BrandSiteButton): the product's page. */
   toBrandSite: "На сайт бренду",
   toBrandSiteLabel: (name: string, brand: string) =>
@@ -365,6 +370,14 @@ export const catalogTexts = {
   backToAll: "Весь одяг",
   brandPageEmpty: "Товарів цього бренду поки немає",
   brandPageTitle: (name: string) => `${name} — FULLA`,
+  /** ADR-0020: «Колекції» of a marketplace brand under its header («Усі · 12», «SIL' · 4»). */
+  collectionsLabel: "Колекції",
+  collectionAll: "Усі",
+  collectionPill: (name: string, count: number) => `${name} · ${count}`,
+  collectionsAll: (count: number) => `Усі колекції (${count})`,
+  collectionsCollapse: "Згорнути",
+  collectionChip: (name: string) => `Колекція: ${name}`,
+  collectionChipLabel: (name: string) => `Скинути фільтр: колекція ${name}`,
   resetAll: "Скинути все",
   /** Sticky button at the bottom of the drawer; closes it. */
   showResults: (count: number) => `Показати ${productsCount(count)}`,

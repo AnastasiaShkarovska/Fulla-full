@@ -1,0 +1,93 @@
+/* ADR-0020: «Колекції» on a brand page with collections (CollectionPills.tsx). Text pills in
+   rows, mobile-first; two rows until «Усі колекції (N)». Only existing tokens. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Same look as «Бренди» and «Усі товари». */
+.title {
+  composes: title from "./CatalogPage.module.css";
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  /* Room for the focus ring, also at the clipped edge. */
+  padding: var(--space-half);
+  list-style: none;
+}
+
+/* Two rows of pills (each --icon-button-size high) and their gap; the rest is clipped and inert. */
+.list[data-collapsed="true"] {
+  max-height: calc(
+    2 * var(--icon-button-size) + var(--space-1) + 2 * var(--space-half)
+  );
+  overflow: hidden;
+}
+
+.list > li {
+  max-width: 100%;
+}
+
+/* A thin black ring and black text on white; green on hover like the filter toggles. */
+.pill {
+  max-width: 100%;
+  height: var(--icon-button-size);
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-black);
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.pill:hover {
+  border-color: var(--color-green);
+  color: var(--color-green);
+}
+
+/* The chosen one: filled, dark background and light text (19:1). */
+.pill[aria-pressed="true"],
+.pill[aria-pressed="true"]:hover {
+  border-color: var(--color-black);
+  background-color: var(--color-black);
+  color: var(--color-white);
+}
+
+.pill:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill {
+    transition: none;
+  }
+}
+
+/* «Усі колекції (N)» / «Згорнути»: like «Усі бренди (N)» of the home page. */
+.more {
+  display: flex;
+  justify-content: center;
+}
+
+.moreButton {
+  composes: secondaryButton from "./CatalogPage.module.css";
+}

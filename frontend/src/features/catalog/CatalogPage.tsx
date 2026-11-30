@@ -22,8 +22,10 @@ import { favoriteList, useProductList } from "../../shared/productLists";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
 import { feedQueryKey } from "../feed/FeedPage";
 import {
+  brandKey,
   brandOptions,
   CATALOG_PAGE_SIZE,
+  collectionOptions,
   categoryOptions,
   sizeOptions,
   sortByStoreIn,
@@ -45,6 +47,7 @@ import { restoreLabel } from "./filterState";
 import { useCatalogFilters } from "./useCatalogFilters";
 import { BrandTiles } from "./BrandTiles";
 import { showBrandTiles } from "./brandGrid";
+import { CollectionPills } from "./CollectionPills";
 import {
   CatalogTile,
   CatalogTileSkeleton,
@@ -116,6 +119,7 @@ export function CatalogPage() {
     toggleCategory,
     toggleNearby,
     toggleSize,
+    selectCollection,
     applyPrice: applyPriceRange,
     resetPrice,
     removeChip,
@@ -135,6 +139,23 @@ export function CatalogPage() {
     [allItems, filterKey, cityKey],
   );
   const place = selectionIn(city);
+  // ADR-0020: the collections of the one chosen brand (a marketplace); [] for other brands.
+  const chosenBrand =
+    filters.brands.length === 1 ? filters.brands[0] : undefined;
+  const collections = useMemo(
+    () =>
+      chosenBrand === undefined ? [] : collectionOptions(allItems, chosenBrand),
+    [allItems, chosenBrand],
+  );
+  /** Cards of the brand page's brand, every collection: «Усі · N» and the header count. */
+  const brandTotal = useMemo(
+    () =>
+      brandView === null
+        ? 0
+        : allItems.filter((item) => brandKey(item.brandName) === brandView)
+            .length,
+    [allItems, brandView],
+  );
   const brandLabel =
     brandView === null
       ? undefined
@@ -258,10 +279,20 @@ export function CatalogPage() {
       {brandView === null ? (
         <HeroBanner />
       ) : (
-        <BrandHeader
-          label={brandLabel}
-          count={feed.isSuccess ? items.length : null}
-        />
+        <>
+          <BrandHeader
+            label={brandLabel}
+            count={feed.isSuccess ? brandTotal : null}
+          />
+          {feed.isSuccess && (
+            <CollectionPills
+              collections={collections}
+              total={brandTotal}
+              selected={filters.collection}
+              onSelect={selectCollection}
+            />
+          )}
+        </>
       )}
 
       {showBrandTiles({
@@ -361,18 +392,26 @@ export function CatalogPage() {
           status={feed.status}
           items={items}
           visible={visible}
-          // The brand page's heading already names its brand: no chip for it.
+          // The brand page's heading already names its brand: no chip for it, only for its
+          // chosen collection (ADR-0020), which ✕ clears.
           chips={
-            feed.isSuccess && brandView === null
-              ? filterChips(filters, options, city)
-              : []
+            !feed.isSuccess
+              ? []
+              : brandView === null
+                ? filterChips(filters, options, city, collections)
+                : filterChips(filters, options, city, collections).filter(
+                    (chip) => chip.id === "collection",
+                  )
           }
           emptyText={brandView === null ? undefined : t.brandPageEmpty}
           favoriteIds={favoriteIds}
           onRetry={() => void feed.refetch()}
           onShowMore={showMore}
           onRemoveChip={removeChip}
-          onResetAll={resetAll}
+          // On a brand page «Скинути…» clears only the collection: the page stays.
+          onResetAll={
+            brandView === null ? resetAll : () => selectCollection(null)
+          }
           onOpenProduct={openProduct}
         />
       </div>

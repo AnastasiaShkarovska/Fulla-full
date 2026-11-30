@@ -31,8 +31,14 @@ class CatalogSyncService {
         this.products = products;
     }
 
+    /** A source whose brands are brands of their own (not a marketplace). */
     UUID registerSource(String code, String baseUrl) {
-        return sources.registerSource(code, baseUrl);
+        return registerSource(code, baseUrl, null);
+    }
+
+    /** {@code marketplaceName}: see {@link CatalogImporter#marketplaceName()} (ADR-0020). */
+    UUID registerSource(String code, String baseUrl, String marketplaceName) {
+        return sources.registerSource(code, baseUrl, marketplaceName);
     }
 
     /** T-18: false when the source already ran within {@code minInterval}. */

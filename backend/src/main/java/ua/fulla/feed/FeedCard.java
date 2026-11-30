@@ -13,6 +13,11 @@ record FeedCard(
         UUID id,
         String name,
         String brandName,
+        /**
+         * ADR-0020: the collection of a marketplace brand (Всі. Свої → «SIL'», …); left out of
+         * the JSON for every other card, never sent as {@code null}.
+         */
+        @JsonInclude(JsonInclude.Include.NON_NULL) String collectionName,
         int priceUah,
         String photoUrl,
         String productUrl,

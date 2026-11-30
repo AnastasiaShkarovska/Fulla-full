@@ -15,11 +15,20 @@ class CatalogSourceRepository {
         this.jdbc = jdbc;
     }
 
-    /** Inserted on first start, not by the migration; an existing row is kept as it is. */
-    UUID registerSource(String code, String baseUrl) {
-        jdbc.sql("INSERT INTO catalog_sources (code, base_url) VALUES (:code, :baseUrl) ON CONFLICT (code) DO NOTHING")
+    /**
+     * Inserted on first start, not by the migration. An existing row keeps its URL and run data;
+     * only {@code marketplace_name} follows the importer (ADR-0020), so a change in code applies
+     * on the next start.
+     */
+    UUID registerSource(String code, String baseUrl, String marketplaceName) {
+        jdbc.sql("""
+                INSERT INTO catalog_sources (code, base_url, marketplace_name)
+                VALUES (:code, :baseUrl, :marketplaceName)
+                ON CONFLICT (code) DO UPDATE SET marketplace_name = EXCLUDED.marketplace_name
+                """)
             .param("code", code)
             .param("baseUrl", baseUrl)
+            .param("marketplaceName", marketplaceName)
             .update();
         return jdbc.sql("SELECT id FROM catalog_sources WHERE code = :code")
             .param("code", code)

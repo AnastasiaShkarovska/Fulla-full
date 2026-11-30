@@ -125,6 +125,12 @@ export function CatalogTileView({
       >
         {card.brandName}
       </Link>
+      {/* ADR-0020: the collection of a marketplace brand, smaller, under it. */}
+      {card.collectionName !== undefined && card.collectionName !== "" && (
+        <p className={styles.collection} title={card.collectionName}>
+          {card.collectionName}
+        </p>
+      )}
       <h3 className={styles.name} title={card.name}>
         {card.name}
       </h3>

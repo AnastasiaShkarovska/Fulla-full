@@ -22,7 +22,8 @@ class BrandListRepository {
             boolean consented,
             UUID logoImageId,
             String logoUrl,
-            boolean singleBrandSource,
+            /** The source site's logo is this brand's: a single-brand source or a marketplace (ADR-0020). */
+            boolean ownsSourceLogo,
             String sourceLogoUrl,
             /** A registered brand: the logo of its own site, found by its site import (ADR-0017). */
             String siteLogoUrl,
@@ -36,16 +37,18 @@ class BrandListRepository {
     }
 
     /**
-     * Registered brands and source brands that have at least one Published card. For a source
-     * brand, {@code single_brand_source} says whether its source has no other brand (One By One,
-     * Cher'17): only then is the source site's logo the brand's logo (not for a marketplace).
+     * Registered brands and source brands that have at least one Published card. A marketplace
+     * source (ADR-0020, Всі. Свої) is one row under its own name, counting the cards of all its
+     * collections. {@code owns_source_logo} says whether the source site's logo is the brand's:
+     * for a marketplace (it is the brand) and for a source with no other brand (One By One,
+     * Cher'17); not for a brand among others in an unmarked multi-brand source.
      */
     List<BrandRow> listWithPublishedCards() {
         return jdbc.sql("""
                 SELECT bp.name, count(*) AS product_count, false AS imported,
                        bp.consent_given_at IS NOT NULL AS consented,
                        bp.logo_image_id, bp.logo_url,
-                       false AS single_brand_source, NULL AS source_logo_url,
+                       false AS owns_source_logo, NULL AS source_logo_url,
                        bi.site_logo_url,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = bp.brand_id), '') AS store_cities
                 FROM products p
@@ -55,14 +58,23 @@ class BrandListRepository {
                 GROUP BY bp.brand_id, bp.name, bp.consent_given_at, bp.logo_image_id, bp.logo_url,
                          bi.site_logo_url
                 UNION ALL
-                SELECT sb.name, count(*), true, false, NULL, NULL,
-                       (SELECT count(*) FROM source_brands other WHERE other.source_id = sb.source_id) = 1,
-                       cs.logo_url, NULL, ''
-                FROM products p
-                JOIN source_brands sb ON sb.id = p.source_brand_id
-                JOIN catalog_sources cs ON cs.id = sb.source_id
-                WHERE p.status = 'published'
-                GROUP BY sb.id, sb.name, sb.source_id, cs.logo_url
+                SELECT owner.name, count(*), true, false, NULL, NULL,
+                       owner.marketplace
+                           OR (SELECT count(*) FROM source_brands other WHERE other.source_id = owner.source_id) = 1,
+                       owner.logo_url, NULL, ''
+                FROM (
+                    -- A marketplace (ADR-0020) is one owner: all its source brands together.
+                    SELECT COALESCE(cs.marketplace_name, sb.name) AS name,
+                           cs.id AS source_id,
+                           CASE WHEN cs.marketplace_name IS NULL THEN sb.id END AS source_brand_id,
+                           cs.marketplace_name IS NOT NULL AS marketplace,
+                           cs.logo_url
+                    FROM products p
+                    JOIN source_brands sb ON sb.id = p.source_brand_id
+                    JOIN catalog_sources cs ON cs.id = sb.source_id
+                    WHERE p.status = 'published'
+                ) owner
+                GROUP BY owner.source_id, owner.source_brand_id, owner.name, owner.marketplace, owner.logo_url
                 """)
             .query(BrandListRepository::mapRow)
             .list();
@@ -76,7 +88,7 @@ class BrandListRepository {
             rs.getBoolean("consented"),
             rs.getObject("logo_image_id", UUID.class),
             rs.getString("logo_url"),
-            rs.getBoolean("single_brand_source"),
+            rs.getBoolean("owns_source_logo"),
             rs.getString("source_logo_url"),
             rs.getString("site_logo_url"),
             rs.getString("store_cities"));

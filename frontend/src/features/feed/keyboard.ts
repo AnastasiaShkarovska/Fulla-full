@@ -1,9 +1,11 @@
 import { withUtm } from "../../shared/links";
 
-export type FeedCommand = "like" | "skip" | "flip" | "open";
+export type FeedCommand = "like" | "skip" | "flip" | "open" | "undo";
 
 /** «O» opens the brand's site; «щ» is the same key on the Ukrainian layout. */
 const OPEN_KEYS = ["o", "O", "щ", "Щ"];
+/** Ctrl/Cmd+Z: «z», or «я» on the Ukrainian layout (the same physical key, KeyZ). */
+const UNDO_LETTERS = ["z", "Z", "я", "Я"];
 
 /** What a key press means on the feed page, or null to let the browser handle it. */
 export function feedCommandForKey(event: {
@@ -17,15 +19,34 @@ export function feedCommandForKey(event: {
   targetEditable?: boolean;
   /** Focus is inside a control that must keep the keys (data-no-swipe: «На сайт бренду»). */
   targetNoSwipe?: boolean;
+  /** KeyboardEvent.code, e.g. "KeyZ": the key whatever the layout. */
+  code?: string;
 }): FeedCommand | null {
+  const tag = event.targetTag?.toUpperCase() ?? "";
+  const typing =
+    event.targetEditable === true ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(tag);
+  // «Повернути попередню» (ADR-0021): Ctrl/Cmd+Z or Backspace, never in a field or on
+  // «На сайт бренду» (there they keep their usual meaning).
+  const undoChord =
+    (event.ctrlKey === true || event.metaKey === true) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    (event.code === "KeyZ" || UNDO_LETTERS.includes(event.key));
+  const backspace =
+    event.key === "Backspace" &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey;
+  if (undoChord || backspace) {
+    return typing || event.targetNoSwipe ? null : "undo";
+  }
   // Shift is allowed only for «O» (Caps / Shift give «O»).
   if (event.altKey || event.ctrlKey || event.metaKey) return null;
   if (event.shiftKey && !OPEN_KEYS.includes(event.key)) return null;
-  const tag = event.targetTag?.toUpperCase() ?? "";
   // Never steal typing from a form field.
-  if (event.targetEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(tag)) {
-    return null;
-  }
+  if (typing) return null;
   // On «На сайт бренду» the keys belong to the link (Enter opens it), never to the swipe.
   if (event.targetNoSwipe) return null;
   if (OPEN_KEYS.includes(event.key)) return "open";

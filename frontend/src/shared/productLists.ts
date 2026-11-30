@@ -21,11 +21,15 @@ export const FAVORITES_STORAGE_KEY = "fulla.favorites.v1";
  */
 export const LEGACY_SWIPE_FAVORITES_STORAGE_KEY = "fulla.swipeFavorites.v1";
 
-/** What a list keeps of a product: only the card fields, never the whole feed card. */
+/**
+ * What a list keeps of a product: only the card fields, never the whole feed card. The
+ * collection (ADR-0020) is optional: items saved before it existed simply have none.
+ */
 export type SavedProduct = Pick<
   PublicCard,
   "id" | "name" | "brandName" | "priceUah" | "photoUrl" | "productUrl"
->;
+> &
+  Pick<FeedCard, "collectionName">;
 
 /** The details of an imported card (api.md §2.2); brand-made cards have none. */
 export type ProductDetails = Pick<
@@ -78,6 +82,21 @@ function isSavedProduct(value: unknown): value is SavedProduct {
   );
 }
 
+/** The stored item with only the known fields; a collection that is not text is dropped. */
+function savedFields(item: SavedProduct): SavedProduct {
+  return {
+    id: item.id,
+    name: item.name,
+    brandName: item.brandName,
+    priceUah: item.priceUah,
+    photoUrl: item.photoUrl,
+    productUrl: item.productUrl,
+    ...(typeof item.collectionName === "string" && item.collectionName !== ""
+      ? { collectionName: item.collectionName }
+      : {}),
+  };
+}
+
 /** Broken JSON, another version or a foreign shape read as an empty list. */
 function parseList(raw: string | null): readonly SavedProduct[] {
   if (raw === null) return EMPTY;
@@ -91,7 +110,9 @@ function parseList(raw: string | null): readonly SavedProduct[] {
       return EMPTY;
     }
     const items = (parsed as { items?: unknown }).items;
-    return Array.isArray(items) ? items.filter(isSavedProduct) : EMPTY;
+    return Array.isArray(items)
+      ? items.filter(isSavedProduct).map(savedFields)
+      : EMPTY;
   } catch {
     return EMPTY;
   }
@@ -147,17 +168,7 @@ export function createProductList(
     add(product) {
       const items = read();
       if (items.some((item) => item.id === product.id)) return items;
-      return write([
-        ...items,
-        {
-          id: product.id,
-          name: product.name,
-          brandName: product.brandName,
-          priceUah: product.priceUah,
-          photoUrl: product.photoUrl,
-          productUrl: product.productUrl,
-        },
-      ]);
+      return write([...items, savedFields(product)]);
     },
     remove(id) {
       const items = read();

@@ -1,4 +1,4 @@
-import type { PublicCard } from "../../api/types";
+import type { FeedCard, PublicCard } from "../../api/types";
 import {
   browserStorage,
   safeGet,
@@ -12,10 +12,12 @@ import {
  */
 export const CART_STORAGE_KEY = "fulla.cart.v1";
 
+/** The collection (ADR-0020) is optional: items added before it existed have none. */
 export type CartItem = Pick<
   PublicCard,
   "id" | "name" | "brandName" | "priceUah" | "photoUrl" | "productUrl"
->;
+> &
+  Pick<FeedCard, "collectionName">;
 
 interface StoredCart {
   version: 1;
@@ -35,6 +37,21 @@ function isCartItem(value: unknown): value is CartItem {
   );
 }
 
+/** Only the known fields; a collection that is not text is dropped. */
+function cartFields(item: CartItem): CartItem {
+  return {
+    id: item.id,
+    name: item.name,
+    brandName: item.brandName,
+    priceUah: item.priceUah,
+    photoUrl: item.photoUrl,
+    productUrl: item.productUrl,
+    ...(typeof item.collectionName === "string" && item.collectionName !== ""
+      ? { collectionName: item.collectionName }
+      : {}),
+  };
+}
+
 /** The saved items, oldest first. Broken or foreign data reads as an empty cart. */
 export function readCart(storage = browserStorage()): CartItem[] {
   const raw = safeGet(storage, CART_STORAGE_KEY);
@@ -49,7 +66,7 @@ export function readCart(storage = browserStorage()): CartItem[] {
       return [];
     }
     const items = (parsed as { items?: unknown }).items;
-    return Array.isArray(items) ? items.filter(isCartItem) : [];
+    return Array.isArray(items) ? items.filter(isCartItem).map(cartFields) : [];
   } catch {
     return [];
   }
@@ -67,15 +84,7 @@ export function addToCart(
 ): CartItem[] {
   const items = readCart(storage);
   if (items.some((item) => item.id === product.id)) return items;
-  const item: CartItem = {
-    id: product.id,
-    name: product.name,
-    brandName: product.brandName,
-    priceUah: product.priceUah,
-    photoUrl: product.photoUrl,
-    productUrl: product.productUrl,
-  };
-  const next = [...items, item];
+  const next = [...items, cartFields(product)];
   writeCart(next, storage);
   return next;
 }

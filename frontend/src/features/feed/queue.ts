@@ -5,8 +5,8 @@
  * already decided is ignored, so a fast double press never skips the next card (US-10 S2).
  * Swipe, buttons and keyboard all dispatch the same actions (BR-11).
  *
- * Not persisted yet: saving progress and «Вподобане» to localStorage is a separate task
- * (features/feed/session.ts in CLAUDE.md §3).
+ * The viewed IDs (and the brand scores) are kept in localStorage by session.ts; «Вподобане» by
+ * shared/productLists.ts. FeedPage draws the order of the swipe queue by brand (brandAffinity.ts).
  */
 import type { CitySelection } from "../../shared/cities";
 import { favoriteAddResult } from "../../shared/productLists";
@@ -23,7 +23,10 @@ export interface FeedProgress {
 }
 
 export type FeedAction =
-  { type: "like"; id: string } | { type: "skip"; id: string };
+  | { type: "like"; id: string }
+  | { type: "skip"; id: string }
+  /** «Повернути попередню» (undo.ts, ADR-0021): the progress as it was before the decision. */
+  | { type: "restore"; progress: FeedProgress };
 
 export const emptyProgress: FeedProgress = { viewedIds: [], favoriteIds: [] };
 
@@ -31,6 +34,7 @@ export function feedReducer(
   state: FeedProgress,
   action: FeedAction,
 ): FeedProgress {
+  if (action.type === "restore") return action.progress;
   if (state.viewedIds.includes(action.id)) return state;
   const viewedIds = [...state.viewedIds, action.id];
   if (action.type === "skip") return { ...state, viewedIds };
@@ -44,7 +48,7 @@ function isDecided(progress: FeedProgress, id: string): boolean {
   return progress.viewedIds.includes(id) || progress.favoriteIds.includes(id);
 }
 
-/** Cards not yet liked or skipped, in feed order (brands mixed round by round by the API). */
+/** Cards not yet liked or skipped, in feed order (brands mixed round by round, shuffle.ts). */
 export function pendingCards<T extends { id: string }>(
   items: readonly T[],
   progress: FeedProgress,

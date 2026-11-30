@@ -58,7 +58,7 @@ Only **In Scope** stories are requirements. Each has a file in `user stories/` w
 |---|---|---|
 | US-04…US-07 | Categories, size, brand selection, feed settings | One shared catalogue; no filter params on `GET /api/feed` |
 | US-11 | Distribution rules for new/small brands | Feed order is `published_at, id` only |
-| US-12 | "Back" to the previous card | Like/skip is final on the device |
+| US-12 | "Back" to the previous card | Like/skip is final on the device — **except** «Повернути попередню» of ADR-0021 (Proposed): undo of the last ≤ 5 decisions, in page memory only (`features/feed/undo.ts`) |
 | US-13…US-15 | Card flip, composition, sizes, size chart | Card = name, brand name, price, photo, product URL — nothing else |
 | US-17 | Remove from «Вподобане» | Favourites are **append-only** (the merge-by-union design depends on it) |
 | US-18 | Compare favourites | — |

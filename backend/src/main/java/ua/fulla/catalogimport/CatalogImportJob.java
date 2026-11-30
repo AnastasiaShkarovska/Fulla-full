@@ -46,7 +46,7 @@ class CatalogImportJob {
 
     RunStatus runSource(CatalogImporter importer) {
         String code = importer.code();
-        UUID sourceId = sync.registerSource(code, importer.baseUrl().toString());
+        UUID sourceId = sync.registerSource(code, importer.baseUrl().toString(), importer.marketplaceName());
         Duration minInterval = properties.minRunInterval();
         if (!sync.claimRun(code, minInterval)) {
             log.info("Import of {} skipped: it already ran in the last {} min", code, minInterval.toMinutes());

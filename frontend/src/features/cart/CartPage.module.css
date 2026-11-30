@@ -99,6 +99,14 @@
   letter-spacing: var(--letter-spacing-wide);
 }
 
+/* ADR-0020: the collection of a marketplace brand, smaller, under the brand. */
+.collection {
+  margin: 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
 .price {
   font-family: var(--font-heading);
   font-weight: var(--font-weight-bold);
