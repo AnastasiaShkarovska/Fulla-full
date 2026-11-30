@@ -24,7 +24,7 @@ import styles from "./HedgehogWardrobePage.module.css";
  */
 export function HedgehogWardrobePage() {
   useDocumentTitle(t.wardrobePageTitle);
-  const { items, save, saveFailed } = useAvatarItems();
+  const { items, update, saveFailed } = useAvatarItems();
   const [message, setMessage] = useState("");
 
   return (
@@ -33,12 +33,15 @@ export function HedgehogWardrobePage() {
       message={message}
       saveFailed={saveFailed}
       onToggle={(id) => {
-        const result = toggle(items, id);
-        save(result.items);
-        setMessage(removedMessage(result.removed) ?? "");
+        // From the newest set, so a second fast click builds on the first one.
+        update((current) => {
+          const result = toggle(current, id);
+          setMessage(removedMessage(result.removed) ?? "");
+          return result.items;
+        });
       }}
       onTakeOffAll={() => {
-        save([]);
+        update(() => []);
         setMessage(w.allTakenOff);
       }}
     />

@@ -1,12 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { apiGet, apiPut } from "../../api/client";
 import type { AvatarItems } from "../../api/types";
 import { useBuyerSession } from "../buyerSession";
+import { createAvatarSaver, type AvatarSaver } from "./avatarSaver";
 import { normalizeItems } from "./wardrobe";
 
 /** Removed with the rest of the account's data by resetForNewSession (login, logout). */
 export const avatarItemsQueryKey = ["buyer", "avatar"] as const;
-const saveKey = ["buyer", "avatar", "save"] as const;
+/** The last set the server confirmed (GET or PUT): shown again when a save fails. */
+const confirmedQueryKey = ["buyer", "avatar", "confirmed"] as const;
 
 export function getAvatarItems(): Promise<AvatarItems> {
   return apiGet<AvatarItems>("/api/me/avatar");
@@ -19,49 +22,75 @@ export function putAvatarItems(itemIds: string[]): Promise<AvatarItems> {
 export interface AvatarItemsState {
   /** What the hedgehog wears now (normalized; empty for a guest and while loading). */
   items: string[];
-  /** Puts the set on at once (optimistic) and saves it; on an error the old set comes back. */
-  save: (items: string[]) => void;
+  /**
+   * Changes the set from the newest one in the cache (not from an older render, so two fast
+   * clicks both count), shows it at once and saves it in the background.
+   */
+  update: (change: (current: string[]) => string[]) => void;
+  /** The last save failed: the page says so; the set shown is re-read from the server. */
   saveFailed: boolean;
 }
 
 /**
  * The worn items of the logged-in buyer (GET /api/me/avatar): one cache for the header, /account
- * and the wardrobe, so every avatar shows the same hedgehog. A guest never asks (no 401).
+ * and the wardrobe, so every avatar shows the same hedgehog. Only this page writes it, so the
+ * cache is never refetched on its own (no older answer over a newer choice). A guest never asks.
  */
 export function useAvatarItems(): AvatarItemsState {
   const queryClient = useQueryClient();
   const { isLoggedIn } = useBuyerSession();
+  const [saveFailed, setSaveFailed] = useState(false);
   const query = useQuery({
     queryKey: avatarItemsQueryKey,
-    queryFn: getAvatarItems,
+    queryFn: async () => {
+      const saved = await getAvatarItems();
+      queryClient.setQueryData(confirmedQueryKey, saved);
+      return saved;
+    },
     enabled: isLoggedIn,
     retry: false,
+    staleTime: Infinity,
   });
-  const mutation = useMutation({
-    mutationKey: saveKey,
-    mutationFn: putAvatarItems,
-    onMutate: async (itemIds) => {
-      await queryClient.cancelQueries({ queryKey: avatarItemsQueryKey });
-      const previous =
-        queryClient.getQueryData<AvatarItems>(avatarItemsQueryKey);
+
+  const saver = useRef<AvatarSaver | null>(null);
+  saver.current ??= createAvatarSaver({
+    put: putAvatarItems,
+    onSaved: (itemIds) => {
+      queryClient.setQueryData<AvatarItems>(confirmedQueryKey, { itemIds });
       queryClient.setQueryData<AvatarItems>(avatarItemsQueryKey, { itemIds });
-      return { previous };
     },
-    onError: (_error, _itemIds, context) => {
-      // Only when no newer save is on its way: that one decides what is worn.
-      if (queryClient.isMutating({ mutationKey: saveKey }) <= 1) {
-        queryClient.setQueryData(avatarItemsQueryKey, context?.previous);
-      }
-    },
-    onSuccess: (saved) => {
-      if (queryClient.isMutating({ mutationKey: saveKey }) <= 1) {
-        queryClient.setQueryData(avatarItemsQueryKey, saved);
-      }
+    onFailed: () => {
+      // Not a silent step back: the page says the save failed, shows the last set the server
+      // confirmed and asks the server again.
+      setSaveFailed(true);
+      queryClient.setQueryData<AvatarItems>(avatarItemsQueryKey, {
+        itemIds:
+          queryClient.getQueryData<AvatarItems>(confirmedQueryKey)?.itemIds ??
+          [],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: avatarItemsQueryKey,
+        exact: true,
+      });
     },
   });
+
   return {
     items: isLoggedIn ? normalizeItems(query.data?.itemIds ?? []) : [],
-    save: (items) => mutation.mutate(normalizeItems(items)),
-    saveFailed: mutation.isError,
+    update: (change) => {
+      const current = normalizeItems(
+        queryClient.getQueryData<AvatarItems>(avatarItemsQueryKey)?.itemIds ??
+          [],
+      );
+      const next = normalizeItems(change(current));
+      setSaveFailed(false);
+      // A GET still on its way must not land over the new set.
+      void queryClient.cancelQueries({ queryKey: avatarItemsQueryKey });
+      queryClient.setQueryData<AvatarItems>(avatarItemsQueryKey, {
+        itemIds: next,
+      });
+      saver.current?.save(next);
+    },
+    saveFailed,
   };
 }

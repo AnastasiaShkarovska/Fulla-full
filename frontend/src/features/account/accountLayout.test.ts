@@ -95,3 +95,25 @@ describe("/account: «Гардероб їжачка» on the avatar", () => {
     expect(ruleBody(accountCss, ".wardrobe:focus-visible")).toMatch(/outline:/);
   });
 });
+
+describe("/account/hedgehog: centred like /account", () => {
+  const wardrobeCss = read("./HedgehogWardrobePage.module.css");
+  const layoutTsx = read("../../shared/Layout.tsx");
+
+  it("uses the same centred page and card as /account", () => {
+    expect(ruleBody(wardrobeCss, ".page")).toMatch(
+      /composes:\s*page from "\.\/AccountPage\.module\.css";/,
+    );
+    expect(ruleBody(wardrobeCss, ".card")).toMatch(
+      /composes:\s*card from "\.\/AccountPage\.module\.css";/,
+    );
+    // nothing of its own that could push the card sideways
+    expect(wardrobeCss).not.toMatch(/\d(vw|vi)\b/);
+    expect(wardrobeCss).not.toMatch(/margin[^;]*:\s*-/);
+    expect(wardrobeCss).not.toMatch(/position:\s*(absolute|fixed)/);
+  });
+
+  it("gets the wide container of /account (its card is wider than the narrow column)", () => {
+    expect(layoutTsx).toMatch(/pathname\.startsWith\("\/account\/"\)/);
+  });
+});

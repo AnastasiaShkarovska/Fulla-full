@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { BuyerAvatar } from "../BuyerAvatar/BuyerAvatar";
 import examples from "./avatarItems.examples.json";
+import { createAvatarSaver } from "./avatarSaver";
 import { getAvatarItems, putAvatarItems } from "./useAvatarItems";
 import {
   avatarAlt,
@@ -158,5 +159,109 @@ describe("saved on the server (GET/PUT /api/me/avatar)", () => {
     await expect(getAvatarItems()).resolves.toEqual({
       itemIds: ["hoodie-bear", "scarf"],
     });
+  });
+});
+
+describe("a sequence of clicks on the cards, saved like on the page", () => {
+  /**
+   * The page's flow without a DOM: each click toggles from the newest set, the saver sends it,
+   * a fake server keeps it; «reload» = a new GET.
+   */
+  function wardrobe() {
+    let server: string[] = [];
+    let shown: string[] = [];
+    const messages: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_path: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          const ids = (JSON.parse(init.body as string) as { itemIds: string[] })
+            .itemIds;
+          if (!isValidSet(ids)) {
+            return Promise.resolve(
+              new Response(
+                JSON.stringify({
+                  error: { code: "VALIDATION_FAILED", message: "x" },
+                }),
+                { status: 400 },
+              ),
+            );
+          }
+          server = ids;
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ itemIds: server }), { status: 200 }),
+        );
+      }),
+    );
+    const saver = createAvatarSaver({
+      put: putAvatarItems,
+      onSaved: () => undefined,
+      onFailed: (error) => {
+        throw error;
+      },
+    });
+    return {
+      click(id: string) {
+        const result = toggle(shown, id);
+        shown = result.items;
+        const message = removedMessage(result.removed);
+        if (message) messages.push(message);
+        saver.save(shown);
+      },
+      takeOffAll() {
+        shown = [];
+        saver.save(shown);
+      },
+      shown: () => shown,
+      messages,
+      saved: async () => {
+        await saver.idle();
+        return (await getAvatarItems()).itemIds;
+      },
+    };
+  }
+
+  it("hat, then scarf → both; scarf again → off, the hat stays", async () => {
+    const page = wardrobe();
+    page.click("beanie-hat");
+    page.click("scarf");
+    expect(page.shown()).toEqual(["scarf", "beanie-hat"]);
+    page.click("scarf");
+    expect(page.shown()).toEqual(["beanie-hat"]);
+    await expect(page.saved()).resolves.toEqual(["beanie-hat"]);
+  });
+
+  it("a hoodie takes the hat off and keeps the scarf; the hat then takes the hoodie off", async () => {
+    const page = wardrobe();
+    page.click("beanie-hat");
+    page.click("scarf");
+    page.click("hoodie-bear");
+    expect(page.shown()).toEqual(["hoodie-bear", "scarf"]);
+    page.click("beanie-hat");
+    expect(page.shown()).toEqual(["scarf", "beanie-hat"]);
+    expect(page.messages).toEqual([
+      "Шапку знято: під капюшон вона не влазить",
+      "Худі знято: під капюшон шапка не влазить",
+    ]);
+    await expect(page.saved()).resolves.toEqual(["scarf", "beanie-hat"]);
+  });
+
+  it("«Зняти все» empties the set on the server too", async () => {
+    const page = wardrobe();
+    page.click("hoodie-frog");
+    page.click("scarf");
+    page.takeOffAll();
+    expect(page.shown()).toEqual([]);
+    await expect(page.saved()).resolves.toEqual([]);
+  });
+
+  it("several items are there after a reload", async () => {
+    const page = wardrobe();
+    page.click("scarf");
+    page.click("hoodie-frog");
+    // «reload»: nothing kept in the page, the GET brings both back
+    await expect(page.saved()).resolves.toEqual(["hoodie-frog", "scarf"]);
+    expect(avatarLayers(await page.saved()).overlays).toHaveLength(1);
   });
 });
