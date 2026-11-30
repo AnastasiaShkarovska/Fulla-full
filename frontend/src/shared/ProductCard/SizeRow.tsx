@@ -1,9 +1,15 @@
-import { useLayoutEffect, useRef, useState, type Ref } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Ref,
+  type SyntheticEvent,
+} from "react";
 import type { ProductSize } from "../../api/types";
 import { productCardTexts as t } from "../messages.uk";
 import {
   lowStockQuantity,
-  sizesInStock,
   stockHint,
   uniqueSizes,
   type StockHint,
@@ -40,17 +46,24 @@ export type SizeRowVariant = "tile" | "card";
 
 interface SizeRowViewProps {
   /**
-   * The circles, in the filter's order: the sizes in stock (sizesInStock) on the tile, every
-   * size (uniqueSizes) on the card, where sold-out ones are grey and struck through.
+   * The circles, every size once in the size order (uniqueSizes): sold-out ones grey and struck
+   * through, on the tile and on the card alike.
    */
   sizes: readonly ProductSize[];
   hint: StockHint | null;
-  /** How many circles fit; the rest becomes «+N». */
+  /** How many circles fit in one line; the rest is behind the «+N» button. */
   visible: number;
   variant: SizeRowVariant;
+  /** «+N» was pressed: every circle is shown, wrapping onto more lines, and «−» folds them. */
+  expanded?: boolean;
+  onToggle?: () => void;
   rowRef?: Ref<HTMLDivElement>;
   measureRef?: Ref<HTMLUListElement>;
+  moreRef?: Ref<HTMLButtonElement>;
 }
+
+/** Keeps a click on «+N» / «−» from flipping the card or opening the product. */
+const stop = (event: SyntheticEvent) => event.stopPropagation();
 
 /** The markup without hooks (the tests read it in node). Use SizeRow. */
 export function SizeRowView({
@@ -58,8 +71,11 @@ export function SizeRowView({
   hint,
   visible,
   variant,
+  expanded = false,
+  onToggle,
   rowRef,
   measureRef,
+  moreRef,
 }: SizeRowViewProps) {
   if (hint?.kind === "none") {
     return (
@@ -69,6 +85,7 @@ export function SizeRowView({
     );
   }
   const hidden = sizes.length - visible;
+  const shown = expanded ? sizes : sizes.slice(0, visible);
   // The label names only the sizes in stock; a sold-out circle says so in its own label.
   const inStock = sizes.filter((size) => size.available);
   // Any red badge: a wider gap, so a badge never covers the next circle.
@@ -79,18 +96,40 @@ export function SizeRowView({
       className={styles.row}
       data-variant={variant}
       data-badges={hasBadges}
+      data-expanded={expanded}
     >
       <div className={styles.group}>
         <ul
           className={styles.list}
           aria-label={t.sizesInStockLabel(inStock.map((size) => size.label))}
         >
-          {sizes.slice(0, visible).map((size) => (
+          {shown.map((size) => (
             <SizeDot key={size.label} size={size} labelled />
           ))}
           {hidden > 0 && (
-            <li className={styles.more} aria-label={t.moreSizesLabel(hidden)}>
-              {t.moreSizes(hidden)}
+            <li className={styles.moreItem}>
+              {/* Not part of the swipe: data-no-swipe keeps the feed's keys off it, the
+                  pointer starts stop here (SizeRow) and the click neither flips the card nor
+                  opens the product. */}
+              <button
+                ref={moreRef}
+                type="button"
+                className={styles.more}
+                aria-expanded={expanded}
+                aria-label={
+                  expanded ? t.lessSizesLabel : t.moreSizesLabel(hidden)
+                }
+                title={expanded ? t.lessSizesLabel : t.moreSizesLabel(hidden)}
+                data-no-swipe=""
+                draggable={false}
+                onPointerDown={stop}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggle?.();
+                }}
+              >
+                {expanded ? t.lessSizes : t.moreSizes(hidden)}
+              </button>
             </li>
           )}
         </ul>
@@ -133,14 +172,16 @@ function SizeDot({ size, labelled }: { size: ProductSize; labelled: boolean }) {
   );
 }
 
+/** What starts a drag of the swipe card: stopped at «+N», like at «На сайт бренду». */
+const DRAG_START_EVENTS = ["pointerdown", "mousedown", "touchstart"] as const;
+
 /**
- * The sizes as circles in the filter's order, in ONE line (the card never grows): what does not
- * fit becomes «+N». The tile shows only the sizes IN STOCK; the card shows every size, sold-out
- * ones grey and struck through (like the back side). A size whose exact count the source states
- * as 1–4 gets its own red badge; there is no count of the sizes left (it is not a count of items).
- * All sold out: a small grey «Немає в наявності». Nothing for cards without sizes
- * (brand-made cards). Only shown, not buttons: the swipe goes through them like through the rest
- * of the text.
+ * Every size as a circle in the size order (XXS … 6XL, then ranges, numbers ascending), on the
+ * tile and on the card alike: sold-out ones grey and struck through, like on the brands' sites.
+ * One line; what does not fit is behind the «+N» button, which shows the rest wrapping onto
+ * more lines, and «−» folds them back. A size whose exact count the source states as 1–4 gets
+ * its own red badge. All sold out: a small grey «Немає в наявності». Nothing for cards without
+ * sizes (brand-made cards). The circles are not buttons: the swipe goes through them.
  */
 export function SizeRow({
   sizes,
@@ -149,12 +190,13 @@ export function SizeRow({
   sizes: readonly ProductSize[] | undefined;
   variant: SizeRowVariant;
 }) {
-  const shown =
-    variant === "card" ? uniqueSizes(sizes ?? []) : sizesInStock(sizes ?? []);
+  const shown = uniqueSizes(sizes ?? []);
   const hint = stockHint(sizes);
   const [visible, setVisible] = useState(shown.length);
+  const [expanded, setExpanded] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLUListElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const key = shown
     .map(
       (size) =>
@@ -167,6 +209,9 @@ export function SizeRow({
     const measure = measureRef.current;
     if (row === null || measure === null) return;
     const update = () => {
+      // Expanded, the row wraps and its width says nothing about one line: keep the count of
+      // the folded row, so «−» gives back exactly the same «+N».
+      if (row.dataset.expanded === "true") return;
       const dots = [...measure.children] as HTMLElement[];
       const more = dots.pop();
       const gap = parseFloat(getComputedStyle(measure).columnGap) || 0;
@@ -177,18 +222,43 @@ export function SizeRow({
         (parseFloat(rowStyle.paddingRight) || 0);
       setVisible(
         fitSizes(
-          dots.map((dot) => dot.getBoundingClientRect().width),
+          // offsetWidth: the layout width, not changed by a transform (the tile's entrance
+          // animation), so a measure during the animation is already right.
+          dots.map((dot) => dot.offsetWidth),
           gap,
           row.clientWidth - padding,
-          more?.getBoundingClientRect().width ?? 0,
+          more?.offsetWidth ?? 0,
         ),
       );
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(row);
-    return () => observer.disconnect();
-  }, [key]);
+    // The web font changes the circles' widths but not the row's: measure again once it is in.
+    let active = true;
+    void document.fonts?.ready.then(() => {
+      if (active) update();
+    });
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [key, expanded]);
+
+  // The swipe card listens to the native pointer starts (motion's drag), before React's own
+  // events: stop them at the button itself, so pressing «+N» never starts a swipe.
+  const hasMore = visible < shown.length;
+  useEffect(() => {
+    const button = moreRef.current;
+    if (button === null) return;
+    const stopNative = (event: Event) => event.stopPropagation();
+    for (const type of DRAG_START_EVENTS)
+      button.addEventListener(type, stopNative);
+    return () => {
+      for (const type of DRAG_START_EVENTS)
+        button.removeEventListener(type, stopNative);
+    };
+  }, [hasMore]);
 
   if (hint === null && shown.length === 0) return null;
   return (
@@ -197,8 +267,11 @@ export function SizeRow({
       hint={hint}
       visible={Math.min(visible, shown.length)}
       variant={variant}
+      expanded={expanded && hasMore}
+      onToggle={() => setExpanded((open) => !open)}
       rowRef={rowRef}
       measureRef={measureRef}
+      moreRef={moreRef}
     />
   );
 }

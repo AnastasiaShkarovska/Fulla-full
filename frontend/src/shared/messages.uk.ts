@@ -211,13 +211,16 @@ export const headerTexts = {
 export const productCardTexts = {
   photoPlaceholder: "Фото недоступне",
   sizes: "Розміри",
-  /** «+3» after the sizes that fit in one line on the front side. */
+  /** «+3» after the sizes that fit in one line: a button that shows the rest. */
   moreSizes: (count: number) => `+${count}`,
   moreSizesLabel: (count: number) =>
-    `Ще ${count} ${pluralUk(count, ["розмір", "розміри", "розмірів"])}`,
+    `Показати ще ${count} ${pluralUk(count, ["розмір", "розміри", "розмірів"])}`,
+  /** The same button once the rest is shown: «−», folds them back into one line. */
+  lessSizes: "−",
+  lessSizesLabel: "Згорнути розміри",
   outOfStock: "Немає в наявності",
-  /** A sold-out size circle on the front side: «M, Немає в наявності». */
-  soldOutSizeLabel: (label: string) => `${label}, Немає в наявності`,
+  /** A sold-out size circle: «M — немає в наявності». */
+  soldOutSizeLabel: (label: string) => `${label} — немає в наявності`,
   /**
    * A size with its red badge (1–4 items left, shared/sizes.ts lowStockQuantity), for screen
    * readers: «M, залишилось 2 шт.». Wording pending the team lead's confirmation.

@@ -22,7 +22,8 @@ import ua.fulla.products.ProductSize;
 /**
  * Schema.org {@code Product} / {@code ProductGroup} in a page's JSON-LD. The helpers are shared
  * by the demo importer (ADR-0014, which adds site-specific HTML sizes) and the generic brand
- * site importer (ADR-0017, {@link #parse}, JSON-LD only).
+ * site importer (ADR-0017, {@link #parse}: JSON-LD, plus the sizes of a Next.js page's data when
+ * the JSON-LD has none, {@link NextDataSizes}).
  */
 final class JsonLdProducts {
 
@@ -89,9 +90,16 @@ final class JsonLdProducts {
         }
         List<ProductSize> sizes = new ArrayList<>();
         sizeMap.forEach((label, available) -> sizes.add(new ProductSize(label, available)));
+        if (sizes.isEmpty()) {
+            // No variants in the JSON-LD (one Offer for the whole product): the page's own data
+            // may still list the sizes with their stock (Gepur, Next.js).
+            sizes.addAll(NextDataSizes.read(doc));
+        }
 
-        boolean available = offers.isEmpty()
+        boolean offerAvailable = offers.isEmpty()
             || offers.stream().anyMatch(o -> isAvailable(text(o.get("availability"))));
+        // The one Offer says «InStock» when any size is: with sizes, in stock = some size is.
+        boolean available = offerAvailable && (sizes.isEmpty() || sizes.stream().anyMatch(ProductSize::available));
         Map<String, String> properties = additionalProperties(product.get("additionalProperty"));
         String color = firstNonBlank(text(product.get("color")), properties.get("колір"));
         String material = firstNonBlank(text(product.get("material")), properties.get("матеріал"));
