@@ -22,10 +22,25 @@ fulla:
     delay-between-requests: 2s   # never below 2 s
     max-products-per-source: 50  # never above 50
     max-requests-per-source: 100 # never above 100
+    # The sources, read one after another in this order. A new single-brand site needs only
+    # code (^[a-z0-9-]+$, ≤ 30 chars, never change it later: cards are keyed by it), an https://
+    # origin and the brand name; type defaults to generic (Shopify /products.json, else
+    # sitemap.xml + JSON-LD Product, prices in UAH only). An invalid entry stops the start.
     sources:
-      vsisvoi: https://vsisvoi.ua
-      onebyone: https://onebyone.ua
-      cher17: https://cher17.com
+      - code: vsisvoi
+        url: https://vsisvoi.ua
+        type: vsisvoi-feed       # marketplace: the brand of each item comes from the feed
+      - code: onebyone
+        url: https://onebyone.ua
+        brand-name: One By One
+        type: one-by-one
+      - code: cher17
+        url: https://cher17.com
+        brand-name: CHER'17
+        type: cher17
+      - code: gunia
+        url: https://guniaproject.com.ua   # the UAH store; guniaproject.com sells in USD
+        brand-name: Gunia Project
   brand-import:
     # Demo mode (ADR-0017, like the ADR-0014 demo import): a brand imports from the website in
     # its profile without proving ownership. Local development only; the fetcher's safety limits

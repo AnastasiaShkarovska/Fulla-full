@@ -33,6 +33,10 @@ import ua.fulla.common.SiteDomain;
  * </ol>
  * Every item's {@code externalId} is the path (+ a non-tracking query) of its product URL, so the
  * same product gets the same ID whichever source found it.
+ *
+ * <p>Also the importer of the single-brand sources of the demo import (ADR-0014): those are
+ * created by {@link #demoSource} with their own {@code catalog_sources.code} and, like One By One
+ * and Cher'17, at most {@link ImportProperties#MAX_PRODUCTS_PER_BRAND} products per run.
  */
 class GenericSiteImporter implements CatalogImporter {
 
@@ -48,20 +52,34 @@ class GenericSiteImporter implements CatalogImporter {
     /** One page of {@code products.json}; a full page means the listing may go on. */
     static final int SHOPIFY_PAGE = 250;
 
+    private final String code;
     private final URI baseUrl;
     private final String feedUrl;
     private final String brandName;
+    /** Upper bound on {@code maxProducts} of {@link #fetch}. */
+    private final int productCap;
 
-    /** @param feedUrl the brand's feed on its own domain, or null */
+    /** A brand's own site (ADR-0017). @param feedUrl the brand's feed on its own domain, or null */
     GenericSiteImporter(URI baseUrl, String feedUrl, String brandName) {
+        this(CODE, baseUrl, feedUrl, brandName, Integer.MAX_VALUE);
+    }
+
+    private GenericSiteImporter(String code, URI baseUrl, String feedUrl, String brandName, int productCap) {
+        this.code = code;
         this.baseUrl = baseUrl;
         this.feedUrl = feedUrl;
         this.brandName = brandName;
+        this.productCap = productCap;
+    }
+
+    /** A single-brand source of the demo import (ADR-0014), configured in {@code fulla.import.sources}. */
+    static GenericSiteImporter demoSource(String code, URI baseUrl, String brandName) {
+        return new GenericSiteImporter(code, baseUrl, null, brandName, ImportProperties.MAX_PRODUCTS_PER_BRAND);
     }
 
     @Override
     public String code() {
-        return CODE;
+        return code;
     }
 
     @Override
@@ -75,7 +93,8 @@ class GenericSiteImporter implements CatalogImporter {
      * of them failed on the network, that error is thrown (the site is unreachable).
      */
     @Override
-    public ImportBatch fetch(PoliteFetcher fetcher, int maxProducts) throws IOException {
+    public ImportBatch fetch(PoliteFetcher fetcher, int requestedMax) throws IOException {
+        int maxProducts = Math.min(requestedMax, productCap);
         IOException lastError = null;
         if (feedUrl != null) {
             try {

@@ -1,12 +1,21 @@
 package ua.fulla.catalogimport;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Duration;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * {@code fulla.import.*} from application-dev.yml (ADR-0014). The hard limits of the ADR are
  * applied on top of whatever is configured: ≥ 2 s between requests, ≤ 50 products and
  * ≤ 100 requests per source per run, ≥ 10 min between two runs of one source (6 h by default).
+ * The sources are a list in the config only, never entered through the API or UI; an invalid
+ * source stops the start (the constructor throws while Spring binds the settings).
  */
 @ConfigurationProperties("fulla.import")
 record ImportProperties(
@@ -15,7 +24,7 @@ record ImportProperties(
         Integer maxProductsPerSource,
         Integer maxRequestsPerSource,
         Duration minRunInterval,
-        Sources sources) {
+        List<Source> sources) {
 
     static final Duration MIN_DELAY = Duration.ofSeconds(2);
     static final int MAX_PRODUCTS = 50;
@@ -31,8 +40,80 @@ record ImportProperties(
      */
     static final int MAX_PRODUCTS_PER_BRAND = 5;
 
-    /** The three fixed sources; never entered through the API or UI. */
-    record Sources(String vsisvoi, String onebyone, String cher17) {}
+    /** {@code catalog_sources.code}: the same rule as the DB {@code CHECK} and column length. */
+    static final Pattern CODE = Pattern.compile("^[a-z0-9-]+$");
+    static final int CODE_MAX = 30;
+
+    ImportProperties {
+        sources = sources == null ? List.of() : List.copyOf(sources);
+        Set<String> codes = new HashSet<>();
+        for (Source source : sources) {
+            if (!codes.add(source.code())) {
+                throw new IllegalArgumentException("fulla.import.sources: code '" + source.code() + "' is used twice");
+            }
+        }
+    }
+
+    /** How a source is read. */
+    enum SourceType {
+        /** One brand's own site: {@link GenericSiteImporter} (Shopify, then sitemap + JSON-LD). The default. */
+        GENERIC,
+        /** The Всі. Свої marketplace feed ({@link VsiSvoiFeedImporter}). */
+        VSISVOI_FEED,
+        /** One By One markup ({@link JsonLdSitemapImporter.Site#ONE_BY_ONE}). */
+        ONE_BY_ONE,
+        /** Cher'17 markup ({@link JsonLdSitemapImporter.Site#CHER17}). */
+        CHER17
+    }
+
+    /**
+     * One entry of {@code fulla.import.sources}. A new single-brand site needs only
+     * {@code code}, {@code url} and {@code brand-name}; {@code type} defaults to {@code generic}.
+     *
+     * @param code      {@code catalog_sources.code}: {@code ^[a-z0-9-]+$}, at most 30 characters
+     * @param url       the site's {@code https://} origin (no user info, path or query)
+     * @param brandName the card brand; required except for the marketplace feed, 2–50 characters
+     */
+    record Source(String code, String url, String brandName, SourceType type) {
+
+        Source {
+            if (code == null || code.length() > CODE_MAX || !CODE.matcher(code).matches()) {
+                throw new IllegalArgumentException(
+                    "fulla.import.sources: code '" + code + "' must match ^[a-z0-9-]+$ (at most 30 characters)");
+            }
+            type = type == null ? SourceType.GENERIC : type;
+            url = origin(code, url);
+            brandName = brandName == null || brandName.isBlank() ? null : brandName.strip();
+            if (brandName == null && type != SourceType.VSISVOI_FEED) {
+                throw new IllegalArgumentException("fulla.import.sources: source '" + code + "' needs a brand-name");
+            }
+            if (brandName != null && (brandName.length() < 2 || brandName.length() > 50)) {
+                throw new IllegalArgumentException(
+                    "fulla.import.sources: brand-name of '" + code + "' must have 2–50 characters");
+            }
+        }
+
+        URI uri() {
+            return URI.create(url);
+        }
+
+        private static String origin(String code, String url) {
+            URI uri;
+            try {
+                uri = url == null ? null : new URI(url.strip());
+            } catch (URISyntaxException e) {
+                uri = null;
+            }
+            boolean onlyOrigin = uri != null && uri.getUserInfo() == null && uri.getQuery() == null
+                && uri.getFragment() == null && (uri.getPath() == null || uri.getPath().isEmpty() || uri.getPath().equals("/"));
+            if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || !onlyOrigin) {
+                throw new IllegalArgumentException(
+                    "fulla.import.sources: url of '" + code + "' must be an https:// origin, got '" + url + "'");
+            }
+            return "https://" + uri.getHost().toLowerCase(Locale.ROOT)
+                + (uri.getPort() == -1 ? "" : ":" + uri.getPort());
+        }
+    }
 
     Duration delay() {
         return delayBetweenRequests == null || delayBetweenRequests.compareTo(MIN_DELAY) < 0

@@ -1,7 +1,7 @@
-# ADR-0014: Demo catalogue import from three brand/shop sites (dev profile only)
+# ADR-0014: Demo catalogue import from configured brand/shop sites (dev profile only)
 
 ## Status
-Proposed — 2026-11-17; revised 2026-11-25 (source site logo URL, see «Images» and ADR-0015). Note 2026-11-25: in profile `dev` the brand site import of ADR-0017 also runs without the ownership check (demo mode, same «local only, never published» rule as here); in `prod`/`ops` that check is always required. Partially overrides A-15 ("the server never fetches brand URLs"), **only** for the local demo (profile `dev`). For every other profile and for the brand-facing product, A-15, ADR-0009 and the Out-of-Scope list (US-23, US-24, US-27…US-30) stay as they are. Needs the team lead's decision: it changes scope, adds a dependency and a second interface besides `ImageStore`.
+Proposed — 2026-11-17; revised 2026-11-25 (source site logo URL, see «Images» and ADR-0015); revised 2026-11-30 (sources are a list in `application-dev.yml`; single-brand sites use the generic importer of ADR-0017; Gunia Project added, see «Addendum 2026-11-30»). Note 2026-11-25: in profile `dev` the brand site import of ADR-0017 also runs without the ownership check (demo mode, same «local only, never published» rule as here); in `prod`/`ops` that check is always required. Partially overrides A-15 ("the server never fetches brand URLs"), **only** for the local demo (profile `dev`). For every other profile and for the brand-facing product, A-15, ADR-0009 and the Out-of-Scope list (US-23, US-24, US-27…US-30) stay as they are. Needs the team lead's decision: it changes scope, adds a dependency and a second interface besides `ImageStore`.
 
 ## Context
 The demo feed needs realistic cards from real Ukrainian brands. Without them it runs on the dev seeder (≥ 4 fake brands, ~30 cards). The research in `parsing-research.md` (17.11.2026, not in git) checked six sites. Three are cheap and predictable to read:
@@ -30,7 +30,7 @@ Constraints: no account and no budget; local laptop demo (ADR-0010); no Docker; 
 ## Decision
 Option 3, with these binding rules:
 
-- **Scope:** exactly three sources (Всі. Свої feed, One By One, Cher'17), configured in `application-dev.yml`, never entered through the API or UI. No endpoint triggers an import.
+- **Scope:** a fixed list of sources in `application-dev.yml` (`fulla.import.sources`), never entered through the API or UI. No endpoint triggers an import. Originally three (Всі. Свої feed, One By One, Cher'17); since 2026-11-30 further single-brand sites are added by config only (see the addendum).
 - **Profile:** the importer beans exist only under `@Profile("dev")` and `fulla.import.enabled=true` (default `false`, so tests and offline starts don't touch the network). `@EnableScheduling` sits on the importer's own config class. No importer code runs in `ops`, `prod` or tests.
 - **Not published:** the demo with imported cards runs on the laptop / same Wi-Fi only. The optional Render + Neon deploy (ADR-0010) and `cloudflared` links are **not** used while imported data is in the DB.
 - **robots.txt:** fetched first in each run; the group for our User-Agent token, else `*`; longest-match `Allow`/`Disallow` with `*` and `$`. A disallowed URL is skipped, never retried another way. If robots.txt can't be read (non-2xx other than 404, or a timeout), the source is skipped for this run.
@@ -44,8 +44,22 @@ Option 3, with these binding rules:
 - **Card ownership:** imported cards belong to a *source brand* (no account, no login, no consent record). Card status still changes **only** in `ua.fulla.products`: the importer calls `ProductService`, never `ProductRepository`. Schema plan: `data-model.md` §5.
 - **Feed:** imported cards are ordinary `PublicCard`s (`api.md`). The extra fields (sizes, colours, material, description) are stored but **not** added to the API or shown, because US-13…US-15 stay Out of Scope until a separate decision.
 
+## Addendum 2026-11-30: more single-brand sources by config only
+- **Config:** `fulla.import.sources` is a list; each entry has `code`, `url`, `brand-name` and an optional `type` (`generic` by default; `vsisvoi-feed`, `one-by-one`, `cher17` keep the three original adapters unchanged). A new single-brand site needs only `code`, `url` and `brand-name`; no Java code.
+- **Validation at start:** `code` must match `^[a-z0-9-]+$` and be ≤ 30 characters (the `catalog_sources` `CHECK` and column); `url` must be an `https://` origin (no user info, path, query or fragment); `brand-name` 2–50 characters, required except for the marketplace feed; a code may appear only once. An invalid entry stops the start of the `dev` backend. Never rename a code: cards are keyed by `(source, external_id)`.
+- **Importer:** a `generic` source is read by `GenericSiteImporter` (ADR-0017): Shopify `/products.json`, else `/sitemap.xml` (+ index) → product pages → JSON-LD `Product`; prices in UAH only. Like One By One and Cher'17 it stores at most 5 products per run (`MAX_PRODUCTS_PER_BRAND`), so one brand doesn't fill the feed. The site logo is read as for the other single-brand sources («Images» above, ADR-0015).
+- **Limits unchanged:** dev only, robots.txt, `https` only, ≥ 2 s between requests, ≤ 50 products and ≤ 100 requests per source and run, ≥ 10 min between runs, no image copies, never published.
+- **Shopify currency:** `/products.json` has no currency and gives the store's base currency. A source is added only after a product page shows `Shopify.currency` / JSON-LD `priceCurrency` = `UAH` with rate 1.0. Brands that sell abroad often run a separate UAH store on a Ukrainian domain.
+- **Sources added:**
+
+| Code | Source | Method | Checked 2026-11-30 |
+|---|---|---|---|
+| `gunia` | **Gunia Project** — `https://guniaproject.com.ua` (Shopify, store `gunia-store-ua`) | `products.json` | robots.txt allows `/products`; UAH, rate 1.0; ~250 products listed, ~70 of them clothing (the rest ceramics, jewellery, décor). `guniaproject.com` is a separate USD store and is **not** used |
+
+- **Rejected on 2026-11-30:** Gepur (`/sitemap.xml` redirects to a 404, products are only in `/xml/sitemap_uk.xml`, which the generic importer doesn't read; all four checked product pages, including the newest, have JSON-LD `availability` OutOfStock, so the cards would stay Draft); Arber (403), Litkovska (EUR), Andre Tan (invalid markup), Voronin (no shop), Kristina Mamedova, Anna October, Sleeper, Ksenia Schnaider; Monosuit (USD), GUDU (EUR), Poustovit (EUR), Chereshnivska (GBP), Yasya Minochkina (EUR), Ruslan Baginskiy (USD, hats).
+
 ## Consequences
-- **Simpler:** the demo shows ~150 real, current cards from 3 sources with no manual work. A-15 still holds for everything brand-facing and for every non-dev profile.
+- **Simpler:** the demo shows real, current cards from the configured sources with no manual work; a new single-brand site is one entry in `application-dev.yml`. A-15 still holds for everything brand-facing and for every non-dev profile.
 - **Harder:** a second interface besides `ImageStore` (`CatalogImporter`, ADR-0001 exception); a new dependency (Jsoup); `products` gets nullable import columns and an exception to T-1/T-2 (imported cards skip consent and the brand-name check). Parsers break when a site changes its markup, so tests run on saved fixtures and never hit the network. Legal exposure (texts, hot-linked photos without the brands' consent) is acceptable only because the demo is local and unpublished.
 - **Postponed:** real import for registered brands (US-23, US-24, US-27…US-30) with consent, per-brand settings and SSRF review; showing sizes, colours or composition on the card (US-13…US-15); image proxy or caching; other sources (Lacoste, Natali Bolgar, Guess).
 
