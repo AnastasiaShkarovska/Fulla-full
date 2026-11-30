@@ -19,7 +19,8 @@ import ua.fulla.feed.BrandListRepository.BrandRow;
  *   <li>a registered brand: only with consent (state CONSENTED, US-22.2) — without it null; the
  *       logo of its profile, else (only with {@code fulla.brands.source-logos}, i.e. dev) the
  *       logo of its own site found by the brand site import (ADR-0017);</li>
- *   <li>an imported brand (ADR-0014): the source site's logo, only for a single-brand source and
+ *   <li>an imported brand (ADR-0014): the source site's logo, only for a single-brand source or a
+ *       marketplace, which is one brand itself (ADR-0020), and
  *       only when {@code fulla.brands.source-logos} is on — set in {@code application-dev.yml}
  *       only, so {@code prod} and {@code ops} always get null.</li>
  * </ul>
@@ -65,7 +66,7 @@ class BrandListService {
     /** The logo this owner may show, as {@code logoDisplayUrl} of the profile does it; or null. */
     String logoUrl(BrandRow row) {
         if (row.imported()) {
-            return sourceLogos && row.singleBrandSource() ? row.sourceLogoUrl() : null;
+            return sourceLogos && row.ownsSourceLogo() ? row.sourceLogoUrl() : null;
         }
         if (!row.consented()) {
             return null;

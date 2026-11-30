@@ -44,6 +44,19 @@ interface ProductCardProps {
 }
 
 /**
+ * ADR-0020: under the brand of a marketplace («ВСІ. СВОЇ»), smaller, its collection
+ * («SIL'»). Nothing for every other card and for saved data without it.
+ */
+export function CollectionLine({ name }: { name: string | undefined }) {
+  if (name === undefined || name === "") return null;
+  return (
+    <p className={styles.collection} title={name}>
+      {name}
+    </p>
+  );
+}
+
+/**
  * The ONE product card renderer (NFR-17): the swipe feed, «Вподобане» and the brand preview.
  * Front: photo + name, brand, price (US-08.2) and one line of the sizes in stock when the
  * data has sizes (the photo stays clear). Back: every detail (sizes, colour, material, description) that the data has. The brand logo is never shown (US-08.2 CL). The card fills its parent;
@@ -104,7 +117,14 @@ export function ProductCard({
   return (
     <article
       className={styles.card}
-      aria-label={`${card.name}, ${card.brandName}, ${formatPrice(card.priceUah)}`}
+      aria-label={[
+        card.name,
+        card.brandName,
+        card.collectionName,
+        formatPrice(card.priceUah),
+      ]
+        .filter((part) => part !== undefined && part !== "")
+        .join(", ")}
     >
       <div className={styles.inner} data-flipped={flipped}>
         <div
@@ -128,6 +148,7 @@ export function ProductCard({
             <p className={styles.brand} title={card.brandName}>
               {card.brandName}
             </p>
+            <CollectionLine name={card.collectionName} />
             <StoreBadge label={storeBadge} />
             <p className={styles.price}>{formatPrice(card.priceUah)}</p>
 
@@ -158,6 +179,7 @@ export function ProductCard({
               <p className={styles.backKicker}>{t.detailsTitle}</p>
               <h2 className={styles.backName}>{card.name}</h2>
               <p className={styles.brand}>{card.brandName}</p>
+              <CollectionLine name={card.collectionName} />
 
               {sizes.length > 0 && (
                 <section className={styles.section}>

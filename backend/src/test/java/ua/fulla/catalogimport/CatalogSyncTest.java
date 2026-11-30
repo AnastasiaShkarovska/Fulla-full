@@ -67,6 +67,37 @@ class CatalogSyncTest {
         sourceId = sync.registerSource(code, "https://" + code + ".example.com");
     }
 
+    // ---------- ADR-0020: marketplace sources ----------
+
+    @Test
+    void marketplaceNameFollowsTheImporterOnEveryStart() {
+        assertThat(marketplaceName(code)).as("a plain source").isNull();
+
+        assertThat(sync.registerSource(code, "https://" + code + ".example.com", "Всі. Свої")).isEqualTo(sourceId);
+        assertThat(marketplaceName(code)).isEqualTo("Всі. Свої");
+
+        sync.registerSource(code, "https://" + code + ".example.com");
+        assertThat(marketplaceName(code)).as("no longer a marketplace").isNull();
+    }
+
+    @Test
+    void vsiSvoiIsAMarketplaceAndTheOtherSourcesAreNot() {
+        assertThat(new VsiSvoiFeedImporter(java.net.URI.create("https://vsisvoi.ua")).marketplaceName())
+            .isEqualTo("Всі. Свої");
+        CatalogImporter plain = new CatalogImporter() {
+            public String code() { return "plain"; }
+            public java.net.URI baseUrl() { return java.net.URI.create("https://plain.example.com"); }
+            public ImportBatch fetch(PoliteFetcher fetcher, int maxProducts) { return null; }
+        };
+        assertThat(plain.marketplaceName()).isNull();
+    }
+
+    private String marketplaceName(String sourceCode) {
+        return jdbc.sql("SELECT marketplace_name FROM catalog_sources WHERE code = :c")
+            .param("c", sourceCode).query((rs, n) -> java.util.Optional.ofNullable(rs.getString(1)))
+            .single().orElse(null);
+    }
+
     // ---------- T-15: upsert ----------
 
     @Test

@@ -13,12 +13,18 @@ export const SIZE_PARAM = "size";
 export const CATEGORY_PARAM = "category";
 /** ?nearby=1: only brands with a shop in the buyer's city / region (shared/cities.ts). */
 export const NEARBY_PARAM = "nearby";
+/**
+ * ?collection=<key>: one collection of the one chosen brand (ADR-0020, «Всі. Свої» → «SIL'»);
+ * the key follows brandKey. Without exactly one ?brand= it is ignored.
+ */
+export const COLLECTION_PARAM = "collection";
 export const FILTER_PARAMS: readonly string[] = [
   CATEGORY_PARAM,
   NEARBY_PARAM,
   MIN_PRICE_PARAM,
   MAX_PRICE_PARAM,
   BRAND_PARAM,
+  COLLECTION_PARAM,
   SIZE_PARAM,
 ];
 

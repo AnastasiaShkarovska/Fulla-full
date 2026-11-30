@@ -16,6 +16,15 @@ interface CatalogImporter {
     URI baseUrl();
 
     /**
+     * ADR-0020: the marketplace's name when the source is a marketplace of brands (its brands
+     * are then collections of this one brand), {@code null} when every brand of the source is a
+     * brand of its own. Stored in {@code catalog_sources.marketplace_name}.
+     */
+    default String marketplaceName() {
+        return null;
+    }
+
+    /**
      * Reads at most {@code maxProducts} products. robots.txt is already loaded into the fetcher.
      * Throws when the source can't be read at all (the run is then {@code failed}).
      */

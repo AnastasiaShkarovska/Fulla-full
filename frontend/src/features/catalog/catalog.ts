@@ -7,6 +7,7 @@ import type { ProductCategory } from "../../api/types";
 import {
   BRAND_PARAM,
   CATEGORY_PARAM,
+  COLLECTION_PARAM,
   MAX_PRICE_PARAM,
   MIN_PRICE_PARAM,
   NEARBY_PARAM,
@@ -48,6 +49,7 @@ export const PRICE_PAGE_STEP = 1_000;
 export {
   BRAND_PARAM,
   CATEGORY_PARAM,
+  COLLECTION_PARAM,
   MAX_PRICE_PARAM,
   MIN_PRICE_PARAM,
   NEARBY_PARAM,
@@ -581,6 +583,78 @@ export function sizeOptions(
     .sort((a, b) => compareSizes(a.key, b.key));
 }
 
+/* ---------- Collections of a marketplace brand (ADR-0020) ---------- */
+
+/** «Всі. Свої» → «SIL'», «Tim Faden»…: one collection with its cards in the brand. */
+export interface CollectionOption {
+  /** collectionKey(name): the value of ?collection=. */
+  key: string;
+  /** The most frequent spelling. */
+  label: string;
+  count: number;
+}
+
+/** The key of a collection: the same rules as brandKey («SIL’» and «sil'» are one). */
+export function collectionKey(name: string): string {
+  return brandKey(name);
+}
+
+/**
+ * The collections of one brand (its key), sorted by name (Ukrainian rules), with their card
+ * counts. [] for a brand without collections — every brand except a marketplace.
+ */
+export function collectionOptions(
+  items: readonly { brandName: string; collectionName?: string }[],
+  brand: string,
+): CollectionOption[] {
+  const found = new Map<
+    string,
+    { count: number; spellings: Map<string, number> }
+  >();
+  for (const item of items) {
+    if (item.collectionName === undefined) continue;
+    if (brandKey(item.brandName) !== brand) continue;
+    const key = collectionKey(item.collectionName);
+    if (key === "") continue;
+    const entry = found.get(key) ?? { count: 0, spellings: new Map() };
+    const spelling = brandSpelling(item.collectionName);
+    entry.count += 1;
+    entry.spellings.set(spelling, (entry.spellings.get(spelling) ?? 0) + 1);
+    found.set(key, entry);
+  }
+  return [...found]
+    .map(([key, entry]) => ({
+      key,
+      label: mostFrequent(entry.spellings),
+      count: entry.count,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, "uk"));
+}
+
+function mostFrequent(spellings: ReadonlyMap<string, number>): string {
+  let label = "";
+  let best = 0;
+  for (const [spelling, count] of spellings) {
+    if (count > best) {
+      label = spelling;
+      best = count;
+    }
+  }
+  return label;
+}
+
+/** A collection pill: ?collection=<key>, or none for «Усі»; the brand and the rest stay. */
+export function withCollection(
+  params: URLSearchParams,
+  key: string | null,
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  next.delete(COLLECTION_PARAM);
+  const collection = key === null ? "" : collectionKey(key);
+  if (collection !== "") next.set(COLLECTION_PARAM, collection);
+  return next;
+}
+
 /* ---------- All filters together ---------- */
 
 /** Every filter of the catalogue; null price sides mean no limit, no brands/sizes means all. */
@@ -596,6 +670,11 @@ export interface CatalogFilters {
   maxPrice: number | null;
   /** Brand keys (brandKey), in URL order, without repeats. */
   brands: readonly string[];
+  /**
+   * ?collection=: one collection of the one chosen brand (ADR-0020), keyed like brands
+   * (collectionKey). Only with exactly one brand; optional in the type (missing = all).
+   */
+  collection?: string;
   /** Size keys (sizeKey), in URL order, without repeats. */
   sizes: readonly string[];
 }
@@ -651,6 +730,11 @@ export function parseFilters(
   const sizes = sizesInUrl(params).filter(
     (key) => knownSizes === null || knownSizes.has(key),
   );
+  // A collection belongs to its brand: kept only while exactly one brand is chosen.
+  const collection =
+    brands.length === 1
+      ? collectionKey(params.get(COLLECTION_PARAM) ?? "")
+      : "";
   return {
     categories: categoriesInUrl(params),
     // Only when on, so filters without it compare equal to the older shape.
@@ -658,6 +742,7 @@ export function parseFilters(
     minPrice: price.min,
     maxPrice: price.max,
     brands,
+    ...(collection !== "" ? { collection } : {}),
     sizes,
   };
 }
@@ -672,6 +757,7 @@ export function filterCatalog<
   T extends {
     priceUah: number;
     brandName: string;
+    collectionName?: string;
     category?: ProductCategory;
     sizes?: readonly { label: string; available: boolean }[];
     brandStoreCities?: readonly string[];
@@ -694,6 +780,12 @@ export function filterCatalog<
     const brands = new Set(filters.brands);
     result = result.filter((item) => brands.has(brandKey(item.brandName)));
   }
+  if (filters.collection !== undefined) {
+    const collection = filters.collection;
+    result = result.filter(
+      (item) => collectionKey(item.collectionName ?? "") === collection,
+    );
+  }
   if (filters.sizes.length > 0) {
     const sizes = new Set(filters.sizes);
     result = result.filter((item) =>
@@ -704,7 +796,8 @@ export function filterCatalog<
 }
 
 /**
- * «Сторінка бренду»: exactly one brand and no other filter. Pass the filters parsed WITHOUT
+ * «Сторінка бренду»: exactly one brand and no other filter (a collection of that brand is part
+ * of the brand page, ADR-0020). Pass the filters parsed WITHOUT
  * known brands, so a brand that is not in the catalogue still shows its empty brand page.
  */
 export function isSingleBrandView(filters: CatalogFilters): boolean {
@@ -724,6 +817,7 @@ export function countActiveFilters(filters: CatalogFilters): number {
     filters.categories.length +
     (filters.nearby === true ? 1 : 0) +
     filters.brands.length +
+    (filters.collection !== undefined ? 1 : 0) +
     filters.sizes.length +
     (hasPriceRange(priceRangeOf(filters)) ? 1 : 0)
   );
@@ -731,12 +825,14 @@ export function countActiveFilters(filters: CatalogFilters): number {
 
 /** Changes whenever any filter does (first page again, scroll, announcement). */
 export function filtersKey(filters: CatalogFilters): string {
-  return `${filters.categories.join("|")}-${filters.nearby === true ? "n" : ""}-${filters.minPrice}-${filters.maxPrice}-${filters.brands.join("|")}-${filters.sizes.join("|")}`;
+  return `${filters.categories.join("|")}-${filters.nearby === true ? "n" : ""}-${filters.minPrice}-${filters.maxPrice}-${filters.brands.join("|")}-${filters.collection ?? ""}-${filters.sizes.join("|")}`;
 }
 
+/** New brands: the collection of the old brand never stays (ADR-0020). */
 function withBrands(params: URLSearchParams, brands: readonly string[]) {
   const next = new URLSearchParams(params);
   next.delete(BRAND_PARAM);
+  next.delete(COLLECTION_PARAM);
   for (const key of brands) next.append(BRAND_PARAM, key);
   return next;
 }
@@ -812,7 +908,10 @@ export function withoutFilters(params: URLSearchParams): URLSearchParams {
   return next;
 }
 
-/** One chip above the grid; `id` is "price", "nearby", "category:<key>", "brand:<key>" or "size:<key>". */
+/**
+ * One chip above the grid; `id` is "price", "nearby", "category:<key>", "brand:<key>",
+ * "collection" or "size:<key>".
+ */
 export interface FilterChip {
   id: string;
   label: string;
@@ -828,6 +927,7 @@ export function filterChips(
   filters: CatalogFilters,
   options: readonly BrandOption[],
   selection: CitySelection = { kind: "all" },
+  collections: readonly CollectionOption[] = [],
 ): FilterChip[] {
   const labels = new Map(options.map((option) => [option.key, option.label]));
   const chips: FilterChip[] = filters.categories.map((key) => ({
@@ -849,6 +949,17 @@ export function filterChips(
       id: `brand:${key}`,
       label,
       removeLabel: t.brandChipLabel(label),
+    });
+  }
+  // Only off the brand page (that page shows the collections as pills instead).
+  if (filters.collection !== undefined) {
+    const key = filters.collection;
+    const label =
+      collections.find((option) => option.key === key)?.label ?? key;
+    chips.push({
+      id: "collection",
+      label: t.collectionChip(label),
+      removeLabel: t.collectionChipLabel(label),
     });
   }
   for (const key of filters.sizes) {
@@ -881,6 +992,7 @@ export function withoutFilter(
     next.delete(NEARBY_PARAM);
     return next;
   }
+  if (chipId === "collection") return withCollection(params, null);
   if (chipId.startsWith("category:")) {
     const category = chipId.slice("category:".length);
     return withCategories(

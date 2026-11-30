@@ -11,6 +11,7 @@ import {
   parseFilters,
   withBrandToggled,
   withCategoryToggled,
+  withCollection,
   withNearbyToggled,
   withSizeToggled,
   withoutFilter,
@@ -121,6 +122,15 @@ export function useCatalogFilters({
     [searchParams, change],
   );
 
+  /**
+   * A collection pill of a brand page (ADR-0020): one collection or, with null, «Усі». A new
+   * history entry like every filter, so «Назад» returns to the previous collection.
+   */
+  const selectCollection = useCallback(
+    (key: string | null) => change(withCollection(searchParams, key), false),
+    [searchParams, change],
+  );
+
   /** «Показати …» of the price group; returns whether the panel stays open. */
   const applyPrice = useCallback(
     (range: PriceRange, isDrawer: boolean): boolean => {
@@ -164,6 +174,7 @@ export function useCatalogFilters({
     toggleCategory,
     toggleNearby,
     toggleSize,
+    selectCollection,
     applyPrice,
     resetPrice,
     removeChip,

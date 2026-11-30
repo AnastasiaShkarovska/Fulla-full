@@ -62,6 +62,9 @@ function CartRow({ item, onRemove }: { item: CartItem; onRemove: () => void }) {
       <div className={styles.info}>
         <p className={styles.name}>{item.name}</p>
         <p className={styles.brand}>{item.brandName}</p>
+        {item.collectionName !== undefined && (
+          <p className={styles.collection}>{item.collectionName}</p>
+        )}
         <p className={styles.price}>{formatPrice(item.priceUah)}</p>
         <div className={styles.buttons}>
           {href !== null && (

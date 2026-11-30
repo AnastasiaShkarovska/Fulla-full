@@ -139,11 +139,13 @@
 /* ---------- Stage: card, side buttons, brand line ---------- */
 .stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* The middle column holds only the small «Повернути попередню»; the big buttons sit in the
+     middle of the wide side columns, so there is room between them and it. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas:
-    "deck deck"
-    "skip like"
-    "brand brand";
+    "deck deck deck"
+    "skip undo like"
+    "brand brand brand";
   align-items: center;
   gap: var(--space-1) var(--space-2);
   width: 100%;
@@ -328,6 +330,73 @@
 .actionText {
   line-height: var(--line-height-tight);
   white-space: nowrap;
+}
+
+/* ---------- «Повернути попередню» (ADR-0021) ---------- */
+/* Small and quiet next to the big buttons (40 px, like «?»), in its own grid cell. */
+.undoWrap {
+  grid-area: undo;
+  position: relative;
+  display: inline-flex;
+  justify-self: center;
+  align-self: center;
+}
+
+.undoButton {
+  width: 40px;
+  min-height: 40px;
+  height: 40px;
+  padding: 0;
+  border-color: var(--color-gray-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-offwhite);
+  color: var(--color-black);
+  font-size: var(--icon-size);
+  text-transform: none;
+  /* A tap here never starts a page zoom or a swipe. */
+  touch-action: manipulation;
+}
+
+.undoButton:hover:not([aria-disabled="true"]) {
+  border-color: var(--color-olive-dark);
+  background-color: var(--color-olive-light);
+  color: var(--color-black);
+}
+
+/* Unavailable (nothing to undo, a card in flight, a panel open): faded, but still focusable. */
+.undoButton[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.undoButton[aria-disabled="true"]:hover {
+  border-color: var(--color-gray-border);
+  background-color: var(--color-offwhite);
+  color: var(--color-black);
+}
+
+/* The same small tooltip as «?», above the button. */
+.undoTooltip {
+  position: absolute;
+  bottom: calc(100% + var(--space-half));
+  left: 50%;
+  z-index: 5;
+  display: none;
+  padding: var(--space-half) var(--space-1);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-black);
+  color: var(--color-offwhite);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.undoButton:hover + .undoTooltip,
+.undoButton:focus-visible + .undoTooltip {
+  display: block;
 }
 
 /* «Одразу в кошик» on the back side of the card. */
@@ -551,7 +620,7 @@
       var(--feed-side-width);
     grid-template-areas:
       "skip deck like"
-      ". brand .";
+      "undo brand .";
     justify-content: center;
     column-gap: var(--space-3);
     width: 100%;

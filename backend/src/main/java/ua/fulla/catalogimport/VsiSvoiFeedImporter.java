@@ -35,6 +35,12 @@ class VsiSvoiFeedImporter implements CatalogImporter {
         return baseUrl;
     }
 
+    /** ADR-0020: «Всі. Свої» is one brand; its {@code g:brand} values are its collections. */
+    @Override
+    public String marketplaceName() {
+        return FALLBACK_BRAND;
+    }
+
     @Override
     public ImportBatch fetch(PoliteFetcher fetcher, int maxProducts) throws IOException {
         List<ImportedItem> items = fetcher.getStream(baseUrl.resolve(FEED_PATH).toString(), FEED_MAX_BYTES,

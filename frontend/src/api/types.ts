@@ -249,6 +249,11 @@ export type FeedCard = PublicCard & {
    * The server always sends it ([] = online only); optional for cards saved before 2026-11-30.
    */
   brandStoreCities?: string[];
+  /**
+   * ADR-0020: the collection of a marketplace brand («Всі. Свої» → «SIL'», «Tim Faden», …).
+   * Only on such cards; left out for every other card (and in data saved before 2026-12-05).
+   */
+  collectionName?: string;
   sizes?: ProductSize[];
   colors?: ProductColor[];
   material?: string;
