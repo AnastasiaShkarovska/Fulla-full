@@ -143,6 +143,22 @@ class CatalogSourceRepository {
             .update();
     }
 
+    /** The last run of a source as text for the dev status table: «2026-12-01 17:38» and its status. */
+    record LastRun(String at, String status) {}
+
+    LastRun lastRun(String code) {
+        return jdbc.sql("""
+                SELECT to_char(last_run_at AT TIME ZONE 'Europe/Kyiv', 'YYYY-MM-DD HH24:MI') AS at,
+                       COALESCE(last_run_status, '—') AS status
+                FROM catalog_sources WHERE code = :code
+                """)
+            .param("code", code)
+            .query((rs, rowNum) -> new LastRun(rs.getString("at") == null ? "—" : rs.getString("at"),
+                rs.getString("status")))
+            .optional()
+            .orElse(new LastRun("—", "—"));
+    }
+
     void finishRun(String code, RunStatus status) {
         jdbc.sql("UPDATE catalog_sources SET last_run_status = :status WHERE code = :code")
             .param("status", status.column())

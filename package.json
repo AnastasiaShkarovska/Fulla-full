@@ -13,6 +13,8 @@
     "size-check": "node scripts/size-check.mjs",
     "import:now": "node scripts/import.mjs now",
     "import:reset": "node scripts/import.mjs reset",
-    "import:full": "node scripts/import.mjs full"
+    "import:full": "node scripts/import.mjs full",
+    "import:continue": "node scripts/import.mjs continue",
+    "import:status": "node scripts/import.mjs status"
   }
 }

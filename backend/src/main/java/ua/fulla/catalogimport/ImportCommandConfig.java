@@ -36,7 +36,11 @@ import ua.fulla.products.ProductService;
  *       whole catalogue is done — the sources side by side (each is its own host), each source's
  *       runs one after another. A run that stops (403/429, an unreachable site) ends that
  *       source; its cursor stays for the next command or {@code npm run dev}. A table of the
- *       Published cards per source at the end.</li>
+ *       Published cards per source at the end;</li>
+ *   <li>{@code continue}: like {@code full}, but each source goes on from its saved cursor
+ *       instead of starting again;</li>
+ *   <li>{@code status}: a table of every source — Published cards, last run, the pass — read from
+ *       the database only, no request to any site.</li>
  * </ul>
  * Every run is the normal one ({@link CatalogImportJob#runSource}): the same budget, robots.txt,
  * ≥ 2 s between requests to a host, and the database gate — a source's runs start at least
@@ -62,8 +66,10 @@ class ImportCommandConfig {
             List<CatalogImporter> importers = job.importers().stream()
                 .filter(importer -> only.isEmpty() || only.contains(importer.code()))
                 .toList();
-            if ("full".equals(chosen)) {
-                runFull(job, sources, products, importers, out);
+            if ("status".equals(chosen)) {
+                printStatus(sources, products, importers, out);
+            } else if ("full".equals(chosen) || "continue".equals(chosen)) {
+                runFull(job, sources, products, importers, out, "full".equals(chosen));
             } else {
                 boolean reset = "reset".equals(chosen);
                 for (CatalogImporter importer : importers) {
@@ -94,14 +100,15 @@ class ImportCommandConfig {
 
     /** {@code full}: reset, then each source's runs until its pass is done; sources side by side. */
     private static void runFull(CatalogImportJob job, CatalogSourceRepository sources, ProductService products,
-            List<CatalogImporter> importers, PrintStream out) throws Exception {
+            List<CatalogImporter> importers, PrintStream out, boolean fromScratch) throws Exception {
         Map<String, String> results = new ConcurrentHashMap<>();
         ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, importers.size()));
         try {
             List<Future<?>> running = new ArrayList<>();
             for (CatalogImporter importer : importers) {
                 running.add(pool.submit(() -> {
-                    results.put(importer.code(), runUntilPassDone(job, sources, products, importer, out));
+                    results.put(importer.code(),
+                        runUntilPassDone(job, sources, products, importer, out, fromScratch));
                     return null;
                 }));
             }
@@ -122,10 +129,12 @@ class ImportCommandConfig {
 
     /** One source of {@code full}: its runs one after another until its pass over the catalogue is done. */
     private static String runUntilPassDone(CatalogImportJob job, CatalogSourceRepository sources,
-            ProductService products, CatalogImporter importer, PrintStream out) {
+            ProductService products, CatalogImporter importer, PrintStream out, boolean fromScratch) {
         String code = importer.code();
         try {
-            reset(sources, products, code, out);
+            if (fromScratch) {
+                reset(sources, products, code, out);
+            }
             sources.makeDue(code);
             int runs = 0;
             while (true) {
@@ -153,6 +162,23 @@ class ImportCommandConfig {
         } catch (RuntimeException e) {
             out.println("[import] " + code + ": помилка — " + e.getMessage());
             return "помилка: " + e.getMessage();
+        }
+    }
+
+    /**
+     * {@code status}: where every source stands, from the database only (no request to any
+     * site): Published cards, the pass (going on with its cursor, or done) and the last run.
+     */
+    private static void printStatus(CatalogSourceRepository sources, ProductService products,
+            List<CatalogImporter> importers, PrintStream out) {
+        out.printf("[import] %-12s %8s  %-16s  %-10s  %s%n", "джерело", "картки", "останній прогін", "статус",
+            "прохід");
+        for (CatalogImporter importer : importers) {
+            String code = importer.code();
+            var run = sources.lastRun(code);
+            int cards = sources.findId(code).map(products::countPublishedImported).orElse(0);
+            out.printf("[import] %-12s %8d  %-16s  %-10s  %s%n", code, cards, run.at(), run.status(),
+                sources.findId(code).isPresent() ? passText(sources, code) : "ще не запускався");
         }
     }
 

@@ -8,14 +8,19 @@
 //                                       its whole catalogue is read (sources side by side; hours
 //                                       for a big one); a table of the cards per source at the end
 //   npm run import:full -- gepur cher17
+//   npm run import:continue             like full, but every source goes on from its saved cursor
+//   npm run import:status               a table: cards per source, last run, the pass (no requests)
 //
 // Each run has the import's own budget (requests, time) and politeness (robots.txt, ≥ 2 s between
 // requests to a host). The rest of a large catalogue comes with the next runs of `npm run dev`.
 import { runBackendTool } from "./backend-tool.mjs";
 
 const [mode, ...sources] = process.argv.slice(2);
-if (mode !== "now" && mode !== "reset" && mode !== "full") {
-  console.error("[import] Використання: node scripts/import.mjs now|reset|full [код джерела …]");
+const MODES = ["now", "reset", "full", "continue", "status"];
+if (!MODES.includes(mode)) {
+  console.error(
+    "[import] Використання: node scripts/import.mjs now|reset|full|continue|status [код джерела …]",
+  );
   process.exit(1);
 }
 const args = [
