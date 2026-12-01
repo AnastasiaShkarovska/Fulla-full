@@ -10,25 +10,19 @@
 }
 
 /* ---------- Banner: the whole block is a link to /feed ---------- */
+/* Real HTML text (h1, subtitle, «Почати свайпати») sits over the photo, see .bannerContent. */
 .banner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
+  display: block;
   width: 100%;
   min-height: calc(var(--banner-min-height) * 0.75);
   margin-inline: auto;
-  /* Room between the edge and the thin frame (::before), and between the frame and the text.
-     Phone: narrow sides (frame 8px in, text 16px in), so the one-line subtitle stays
-     readable; wider from --bp-tablet. --font-size-subtitle in tokens.css relies on these. */
+  /* Room between the edge and the thin frame (::before); the card sits inside the frame. */
   --banner-frame-inset: var(--space-1);
-  padding: calc(var(--space-4) + var(--space-2)) var(--space-2);
   position: relative;
-  /* The swiping card is taller than the banner (110 %): its top and bottom are cut off. */
+  /* The tilted card must not stick out of the banner. */
   overflow: hidden;
-  /* Layers, bottom to top: light background picture, swiping card (.bannerCard), soft
-     light veil (.bannerVeil), thin frame (::before), text. Light gray while loading. */
+  /* Layers, bottom to top: light background picture, swiping card (.bannerCard), thin
+     frame (::before). Light gray while loading. */
   background-color: var(--color-hero-placeholder);
   background-image: url("../../assets/hero/fulla-hero-layer-bg.jpg");
   background-image: image-set(
@@ -37,12 +31,10 @@
   );
   background-position: center;
   background-size: cover;
-  color: var(--color-black);
-  text-align: center;
-  text-decoration: none;
+  cursor: pointer;
 }
 
-/* Thin dark frame around the text, inset from the edge of the banner. */
+/* Thin dark frame, inset from the edge of the banner. */
 .banner::before {
   position: absolute;
   inset: var(--banner-frame-inset);
@@ -52,8 +44,14 @@
   pointer-events: none;
 }
 
-.banner:hover {
-  color: var(--color-black);
+/* Light veil over the photo (and its drawn ✕ / ❤) so the dark text reads; under the text. */
+.banner::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(245, 244, 240, 0.55);
+  content: "";
+  pointer-events: none;
 }
 
 .banner:focus-visible {
@@ -61,11 +59,12 @@
   outline-offset: var(--space-half);
 }
 
-/* ---------- The swiping card behind the text (decorative) ---------- */
-/* 110 % of the banner's height, centred; the image keeps its proportions. */
+/* ---------- The swiping card (its picture carries the banner's text) ---------- */
+/* Fills the inside of the frame. The picture (2:1) is fitted whole (object-fit: contain), so
+   every line of text and the drawn button stay in the frame on a phone and on a desktop. */
 .bannerCard {
   position: absolute;
-  inset: -5% 0;
+  inset: var(--banner-frame-inset);
   z-index: 0;
   display: flex;
   justify-content: center;
@@ -80,9 +79,10 @@
    Only transform is animated, so the browser moves one ready layer on the GPU. */
 .bannerCardImage {
   display: block;
-  width: auto;
+  width: 100%;
   max-width: none;
   height: 100%;
+  object-fit: contain;
   transform-origin: center bottom;
   animation: heroSwipe var(--hero-swipe-duration) infinite;
   will-change: transform;
@@ -121,86 +121,96 @@
   }
 }
 
-/* A soft light glow behind the text, so dark letters stay readable over the card. */
-.bannerVeil {
+/* Reduced motion: the card stands still in the middle. */
+@media (prefers-reduced-motion: reduce) {
+  .bannerCardImage {
+    animation: none;
+  }
+}
+
+/* ---------- Text over the photo: centred both ways, above the photo and the frame ---------- */
+/* Above the light veil (.banner::after, z-index 1) that lies over the photo. */
+.bannerContent {
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: radial-gradient(
-    ellipse 60% 55% at center,
-    var(--color-hero-veil) 0%,
-    transparent 100%
-  );
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(var(--space-1), 2vw, var(--space-2));
+  width: calc(100% - 2 * var(--banner-frame-inset) - 2 * var(--space-2));
+  text-align: center;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
-/* The text sits above every layer. Near-black on the light picture. */
-.bannerTitle,
-.bannerSubtitle,
-.bannerCta {
-  position: relative;
-  z-index: 3;
-}
-
+/* The same wide heavy face as the wordmark (Unbounded 800), two lines. */
 .bannerTitle {
   margin: 0;
-  max-width: 100%;
-  color: var(--color-black);
+  color: var(--color-hero-title);
+  font-family: var(--font-heading);
+  font-size: clamp(1.375rem, 6vw, 3.25rem);
+  font-weight: var(--font-weight-heading);
+  line-height: var(--line-height-heading);
+  letter-spacing: var(--letter-spacing-heading);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
-/* Montserrat Regular, always ONE line: the size follows the viewport (--font-size-subtitle)
-   so the line fits inside the frame from 320 px up. */
+.bannerTitleLine {
+  display: block;
+}
+
 .bannerSubtitle {
-  max-width: 100%;
   margin: 0;
-  color: var(--color-black);
-  font-family: var(--font-subtitle);
-  font-size: var(--font-size-subtitle);
-  font-style: normal;
-  font-weight: var(--font-weight-regular);
-  line-height: var(--line-height-subtitle);
-  white-space: nowrap;
+  color: var(--color-hero-subtitle);
+  font-family: var(--font-body);
+  font-size: clamp(0.875rem, 2.4vw, 1.25rem);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
 }
 
-/* Looks like a button; a real button inside a link would be nested interactive content. */
-.bannerCta {
+/* Looks like a button; the whole banner is the link, so this is a plain span. */
+.bannerButton {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: var(--control-height);
-  margin-top: var(--space-1);
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-black);
-  background-color: var(--color-black);
+  margin-top: clamp(var(--space-half), 1.5vw, var(--space-1));
+  padding: 0 clamp(var(--space-2), 4vw, var(--space-4));
+  border-radius: 0;
+  background-color: var(--color-hero-button);
   color: var(--color-white);
   font-family: var(--font-body);
-  font-size: var(--font-size-xs);
+  font-size: clamp(0.75rem, 1.8vw, 0.9375rem);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-wide);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
+  white-space: nowrap;
+  /* .bannerContent lets clicks through; the button itself must catch :hover. A click on it
+     still lands on the banner link around it. */
+  pointer-events: auto;
 }
 
-/* Black button with white text; on hover the usual dark-olive button hover. */
-.banner:hover .bannerCta {
-  border-color: var(--color-primary-hover);
-  background-color: var(--color-primary-hover);
-  color: var(--color-on-primary);
-}
-
-/* Reduced motion: no swiping card, one static picture of the whole scene instead. */
-@media (prefers-reduced-motion: reduce) {
-  .banner {
-    background-image: url("../../assets/hero/fulla-hero-light.jpg");
-    background-image: image-set(
-      url("../../assets/hero/fulla-hero-light.webp") type("image/webp"),
-      url("../../assets/hero/fulla-hero-light.jpg") type("image/jpeg")
-    );
+/* The button wakes up while the cursor is anywhere over the banner, a bit brighter on the
+   button itself. Only for real pointers, so it never sticks "hovered" after a tap. */
+@media (hover: hover) {
+  .bannerButton {
+    transition:
+      background-color 0.25s ease,
+      transform 0.25s ease,
+      box-shadow 0.25s ease;
   }
 
-  .bannerCard {
-    display: none;
+  .banner:hover .bannerButton {
+    background-color: var(--color-hero-button-active);
+    box-shadow: var(--shadow-hero-button);
+    transform: translateY(-2px);
+  }
+
+  .banner:hover .bannerButton:hover {
+    background-color: var(--color-hero-button-hover);
   }
 }
 
@@ -1075,7 +1085,6 @@
 @media (min-width: 768px) {
   .banner {
     --banner-frame-inset: var(--space-2);
-    padding-inline: calc(var(--space-2) + var(--space-3));
   }
 
   .grid {

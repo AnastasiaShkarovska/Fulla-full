@@ -23,7 +23,7 @@ describe("cardRevealDelay", () => {
 
 describe("effectiveRevealDelay", () => {
   it("uses the element's own delay at the start of the page load", () => {
-    expect(effectiveRevealDelay(revealDelay.bannerCta, 0, 5)).toBe(600);
+    expect(effectiveRevealDelay(revealDelay.toolbar, 0, 5)).toBe(700);
   });
 
   it("keeps one timeline for elements that mount later during the load", () => {

@@ -317,8 +317,10 @@ export const feedTexts = {
 
 /** Catalogue home page (/): banner, filters placeholder and the grid of all products. */
 export const catalogTexts = {
-  bannerTitle: "Свайпай і знаходь своє",
-  bannerSubtitle: "Одяг українських брендів в одній стрічці",
+  /** h1 over the hero photo, one entry per line. */
+  bannerTitleLines: ["Свайпай і", "знаходь своє"],
+  bannerSubtitle: "Одяг українських брендів",
+  /** The button-styled text at the bottom of the banner link. */
   bannerCta: "Почати свайпати",
   title: "Усі товари",
   count: (count: number) => productsCount(count),
