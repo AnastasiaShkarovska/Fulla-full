@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { getBrands, getSearchPage } from "../../api/client";
@@ -13,9 +6,7 @@ import type {
   FeedCard,
   SearchFacets,
   SearchPageResponse,
-  SearchSort,
 } from "../../api/types";
-import { FiltersIcon } from "../../shared/icons";
 import {
   catalogTexts,
   categoryLabels,
@@ -24,6 +15,8 @@ import {
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
+import { headerFilters, useHeaderFilters } from "../../shared/headerFilters";
+import type { ProductSort } from "../../shared/productSort";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import { compareSizes } from "../../shared/sizes";
 import { CATEGORY_KEYS } from "../../shared/categories";
@@ -175,24 +168,20 @@ export function SearchPage() {
     onChange: onFiltersChange,
   });
 
-  const [filtersOpen, setFiltersOpen] = useReducer(
-    (_: boolean, open: boolean) => open,
-    false,
-  );
   const isDrawer = useMediaQuery(DRAWER_QUERY);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  const closeFilters = useCallback(() => {
-    setFiltersOpen(false);
-    toggleRef.current?.focus();
-  }, []);
   const applyPrice = (range: PriceRange) => {
-    if (!applyPriceRange(range, isDrawer)) setFiltersOpen(false);
+    if (!applyPriceRange(range, isDrawer)) headerFilters.close();
   };
   const toggleColor = (color: string) => {
     setParams(withColorToggled(params, color));
     setAnnounce(true);
   };
   const allActive = activeCount + colors.length;
+  // «Фільтри» is in the header (shared/headerFilters.ts) and opens this page's panel.
+  const { open: filtersOpen, close: closeFilters } = useHeaderFilters(
+    PANEL_ID,
+    allActive,
+  );
 
   const chips = [
     ...filterChips(filters, options.brands ?? [], { kind: "all" }, []),
@@ -285,29 +274,13 @@ export function SearchPage() {
       </h1>
 
       <div className={catalogStyles.toolbar}>
-        <button
-          ref={toggleRef}
-          type="button"
-          className={catalogStyles.filtersButton}
-          aria-expanded={filtersOpen}
-          aria-controls={PANEL_ID}
-          onClick={() => setFiltersOpen(!filtersOpen)}
-        >
-          <FiltersIcon />
-          {catalogTexts.filters}
-          {allActive > 0 && (
-            <span className={catalogStyles.filtersBadge} aria-hidden="true">
-              {allActive}
-            </span>
-          )}
-        </button>
         <label className={styles.sort}>
           <span className={styles.sortLabel}>{t.sortLabel}</span>
           <select
             className={styles.sortSelect}
             value={sort}
             onChange={(event) =>
-              setParams(withSort(params, event.target.value as SearchSort))
+              setParams(withSort(params, event.target.value as ProductSort))
             }
           >
             {SORTS.map((value) => (

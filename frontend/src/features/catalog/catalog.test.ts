@@ -22,7 +22,6 @@ import {
   CATALOG_PAGE_SIZE,
   committedRange,
   filterByPriceRange,
-  filterPanelReducer,
   formatPriceRange,
   hasMore,
   initialPriceDraft,
@@ -72,27 +71,6 @@ describe("«Показати ще»", () => {
     expect(hasMore(10, 10)).toBe(false);
     expect(hasMore(24, 24)).toBe(false);
     expect(hasMore(0, 0)).toBe(false);
-  });
-});
-
-describe("filter panel", () => {
-  it("«Фільтри» opens and closes it", () => {
-    const opened = filterPanelReducer(false, { type: "toggle" });
-    expect(opened).toBe(true);
-    expect(filterPanelReducer(opened, { type: "toggle" })).toBe(false);
-  });
-
-  it("the ✕ button and a click on the backdrop close it", () => {
-    expect(filterPanelReducer(true, { type: "close" })).toBe(false);
-    expect(filterPanelReducer(false, { type: "close" })).toBe(false);
-  });
-
-  it("Escape closes it, other keys do not", () => {
-    expect(filterPanelReducer(true, { type: "key", key: "Escape" })).toBe(
-      false,
-    );
-    expect(filterPanelReducer(true, { type: "key", key: "Tab" })).toBe(true);
-    expect(filterPanelReducer(true, { type: "key", key: "Enter" })).toBe(true);
   });
 });
 

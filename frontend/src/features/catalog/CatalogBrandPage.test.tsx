@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { Link, MemoryRouter } from "react-router";
@@ -6,7 +7,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FeedCard } from "../../api/types";
 import { toggleFavorite } from "../../shared/productLists";
 import { feedQueryKey } from "../feed/FeedPage";
-import { CatalogPage } from "./CatalogPage";
+import { BrandHeader, CatalogPage } from "./CatalogPage";
+import { countActiveFilters, parseFilters } from "./catalog";
 import { CatalogTile, CatalogTileView } from "./CatalogTile";
 
 // The heart's action is spied on: a click on the brand name must never reach it.
@@ -104,10 +106,11 @@ describe("brand name on a catalogue tile", () => {
 });
 
 describe("brand page (/?brand=<key>)", () => {
-  it("shows the brand heading, «← Весь одяг», only its products, no banner", () => {
+  it("shows the brand heading, «← Увесь каталог», only its products, no banner", () => {
     const markup = page("/?brand=mint");
-    expect(markup).toMatch(/<a[^>]*href="\/"[^>]*>.*Весь одяг<\/a>/);
-    expect(markup).toContain(">Бренд</p>");
+    expect(markup).toMatch(/<a[^>]*href="\/"[^>]*>.*Увесь каталог<\/a>/);
+    // No «Бренд» caption any more: the name speaks for itself.
+    expect(markup).not.toMatch(/>Бренд</);
     expect(markup).toMatch(/<h1[^>]*>MINT<\/h1>/);
     expect(markup).toContain("2 товари");
     // The brand page keeps the server order (no shuffle).
@@ -122,17 +125,27 @@ describe("brand page (/?brand=<key>)", () => {
   it("with a price added: the ordinary catalogue; the two filters are counted on «Фільтри»", () => {
     const markup = page("/?brand=mint&maxPrice=2000");
     expect(markup).toContain("Почати свайпати");
-    expect(markup).not.toContain("Весь одяг</a>");
+    expect(markup).not.toContain("Увесь каталог</a>");
     // The chips are in the filter panel («Застосовані фільтри»), not on the screen.
     expect(markup).not.toContain("Скинути фільтр:");
-    expect(markup).toMatch(/_filtersBadge[^>]*>2</);
+    // «Фільтри» and its badge are in the header now (shared/headerFilters.ts), not here.
+    expect(markup).not.toContain('aria-controls="catalog-filters"');
+    expect(
+      countActiveFilters(
+        parseFilters(new URLSearchParams("brand=mint&maxPrice=2000")),
+      ),
+    ).toBe(2);
     expect(productNames(markup)).toEqual(["Товар m1"]);
   });
 
   it("with a second brand: the ordinary catalogue, both brands counted on «Фільтри»", () => {
     const markup = page("/?brand=mint&brand=gunia");
     expect(markup).toContain("Почати свайпати");
-    expect(markup).toMatch(/_filtersBadge[^>]*>2</);
+    expect(
+      countActiveFilters(
+        parseFilters(new URLSearchParams("brand=mint&brand=gunia")),
+      ),
+    ).toBe(2);
     // The ordinary catalogue: the order is random per visit, compare the set.
     expect(productNames(markup).sort()).toEqual([
       "Товар g1",
@@ -141,10 +154,10 @@ describe("brand page (/?brand=<key>)", () => {
     ]);
   });
 
-  it("an unknown brand: «Товарів цього бренду поки немає» and «← Весь одяг»", () => {
+  it("an unknown brand: «Товарів цього бренду поки немає» and «← Увесь каталог»", () => {
     const markup = page("/?brand=nobody");
     expect(markup).toContain("Товарів цього бренду поки немає");
-    expect(markup).toMatch(/href="\/"[^>]*>.*Весь одяг<\/a>/);
+    expect(markup).toMatch(/href="\/"[^>]*>.*Увесь каталог<\/a>/);
     expect(productNames(markup)).toEqual([]);
     expect(markup).not.toContain("Почати свайпати");
   });
@@ -154,5 +167,64 @@ describe("brand page (/?brand=<key>)", () => {
     expect(markup).toContain("Почати свайпати");
     expect(markup).toContain("Усі товари");
     expect(productNames(markup)).toHaveLength(4);
+  });
+});
+
+describe("brand page header layout (CSS)", () => {
+  const css = readFileSync(
+    "src/features/catalog/CatalogPage.module.css",
+    "utf8",
+  );
+  const tokens = readFileSync("src/shared/tokens.css", "utf8");
+  const tablet = css.slice(
+    css.indexOf("@media (min-width: 768px)", css.indexOf(".brandHeader")),
+  );
+  const rule = (source: string, selector: string) =>
+    new RegExp(`\\${selector}\\s*\\{([^}]*)\\}`).exec(source)?.[1] ?? "";
+
+  it("link, name and count are siblings: the count is no longer under the name", () => {
+    const markup = renderToString(
+      <MemoryRouter>
+        <BrandHeader label="MINT" count={2} />
+      </MemoryRouter>,
+    );
+    expect(markup).toMatch(
+      /<\/a><h1[^>]*>MINT<\/h1><span[^>]*brandCount[^>]*>2 товари<\/span><\/header>/,
+    );
+  });
+
+  it("from 768px: one row 1fr | auto (capped) | 1fr — link left, name centred, count right of it on the baseline", () => {
+    const header = rule(tablet, ".brandHeader");
+    // fit-content(): the middle column is as wide as the name, like auto, but a long name wraps
+    // at --container-narrow, so the count stays right next to it.
+    expect(header).toMatch(
+      /grid-template-columns:\s*minmax\(0, 1fr\) fit-content\(var\(--container-narrow\)\)\s*minmax\(0, 1fr\);/,
+    );
+    expect(header).toMatch(/align-items: baseline;/);
+    expect(rule(tablet, ".backLink")).toMatch(/grid-column: 1;/);
+    expect(rule(tablet, ".brandTitle")).toMatch(/grid-column: 2;/);
+    const count = rule(tablet, ".brandCount");
+    expect(count).toMatch(/grid-column: 3;/);
+    expect(count).toMatch(/justify-self: start;/);
+  });
+
+  it("phone: one column — the link at the top left, name and count centred under it", () => {
+    const header = rule(css, ".brandHeader");
+    expect(header).toMatch(/grid-template-columns: minmax\(0, 1fr\);/);
+    expect(header).toMatch(/justify-items: center;/);
+    expect(rule(css, ".backLink")).toMatch(/justify-self: start;/);
+  });
+
+  it("the name is one step above h1, the count smaller and muted; only tokens", () => {
+    expect(rule(css, ".brandTitle")).toMatch(
+      /font-size: var\(--font-size-display\);/,
+    );
+    expect(tokens).toMatch(
+      /--font-size-display: clamp\(1\.75rem, 7vw, 3rem\);/,
+    );
+    const count = rule(css, ".brandCount");
+    expect(count).toMatch(/color: var\(--color-text-muted\);/);
+    expect(count).toMatch(/font-size: var\(--font-size-sm\);/);
+    expect(css).not.toMatch(/brandKicker|brandTitleRow/);
   });
 });

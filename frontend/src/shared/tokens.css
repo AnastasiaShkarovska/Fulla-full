@@ -120,6 +120,8 @@
 
   /* Headings h1–h3: fluid, so wide Unbounded words never overflow a 320 px screen. */
   --font-size-h1: clamp(1.5rem, 6.5vw, 2.5rem);
+  /* One step above h1: the brand page's name (catalog BrandHeader). Fluid like h1. */
+  --font-size-display: clamp(1.75rem, 7vw, 3rem);
   --font-size-h2: clamp(1.25rem, 4.8vw, 1.75rem);
   --font-size-h3: clamp(1.0625rem, 3.6vw, 1.25rem);
 

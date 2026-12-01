@@ -69,8 +69,8 @@ export function apiQuery(
   for (const name of PASSED) {
     for (const value of params.getAll(name)) query.append(name, value);
   }
-  const sort = sortOf(params);
-  if (sort !== "relevance") query.set("sort", sort);
+  // Always sent: without it the API would rank by relevance («Вибір FULLA», gone from the site).
+  query.set("sort", sortOf(params));
   query.set("limit", String(limit));
   if (cursor !== null) query.set("cursor", cursor);
   return query;

@@ -214,26 +214,30 @@
   }
 }
 
-/* ---------- Brand page header (instead of the banner): back link, «Бренд», h1 ---------- */
-/* «← Весь одяг» on the left; «Бренд» and the name centred on the page; the count beside the
-   name on the right from --bp-tablet, under it on a phone. */
+/* ---------- Brand page header (instead of the banner): back link, h1, count ---------- */
+/* Phone (mobile-first, ADR-0002): «← Увесь каталог» on its own row at the top left, the name
+   centred under it, the count centred under the name — a long name never runs into either.
+   From --bp-tablet: one row, grid 1fr | auto | 1fr — the link in the left column, the name in
+   the middle one (exactly centred on the page), the count in the right one, close to the name
+   on the name's baseline. The block takes back part of the page's top padding (it stays below
+   the header's own margin, so nothing runs into a sticky header) and sits a little closer to
+   «Колекції» than the page gap. */
 .brandHeader {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-half);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  row-gap: var(--space-half);
+  margin-top: calc(-1 * var(--space-2));
+  margin-bottom: calc(-1 * var(--space-1));
 }
 
-/* One step larger than before (arrow included), a little higher on the page (into the page's
-   top padding) and a little further from the name. */
+/* The tap target keeps its height; the text sits in the middle of it. */
 .backLink {
   display: inline-flex;
-  align-self: flex-start;
+  justify-self: start;
   align-items: center;
   gap: var(--space-half);
   min-height: var(--icon-button-size);
-  margin-top: calc(-1 * var(--space-1));
-  margin-bottom: var(--space-2);
   color: var(--color-olive-dark);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-medium);
@@ -251,34 +255,14 @@
   outline-color: var(--color-olive-dark);
 }
 
-.brandKicker {
-  margin: 0;
-  color: var(--color-gray-text);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-wide);
-  text-align: center;
-  text-transform: uppercase;
-}
-
-/* Phone first: the name centred, the count under it, centred too — a long name never runs
-   into it. */
-.brandTitleRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
-  width: 100%;
-}
-
-/* The heading font (Unbounded) at the fluid h1 size: never overflows 320 px. */
+/* The heading font (Unbounded), one step above h1 (--font-size-display, fluid: never overflows
+   320 px); a long name wraps, centred. */
 .brandTitle {
   margin: 0;
   max-width: 100%;
   color: var(--color-black);
   font-family: var(--font-heading);
-  font-size: var(--font-size-h1);
+  font-size: var(--font-size-display);
   font-weight: var(--font-weight-heading);
   line-height: var(--line-height-heading);
   letter-spacing: var(--letter-spacing-heading);
@@ -286,26 +270,51 @@
   overflow-wrap: anywhere;
 }
 
-/* From --bp-tablet: three columns, the name in the middle one, the count in the right one on the
-   same baseline. The two side columns share the free width equally, so the name stays in the
-   centre of the page; the right one never gets narrower than the count, so a long name wraps
-   before it would run into it. */
+/* «2734 товари»: smaller and muted (5.4:1). */
+.brandCount {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  white-space: nowrap;
+}
+
 @media (min-width: 768px) {
-  .brandTitleRow {
-    grid-template-columns: 1fr minmax(0, auto) 1fr;
+  .brandHeader {
+    /* 1fr | auto | 1fr, the middle one capped: fit-content() sizes to the name like auto, but a
+       long name wraps at --container-narrow, so the count stays right next to it. */
+    grid-template-columns:
+      minmax(0, 1fr) fit-content(var(--container-narrow))
+      minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--space-2);
   }
 
-  .brandTitleRow > .brandTitle {
+  /* The link's box is taller than its text; centred on the row with the name. */
+  .backLink {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .brandTitle {
     grid-column: 2;
+    grid-row: 1;
   }
 
-  .brandTitleRow > .count {
+  /* Pressed to the name (start of the right column), on the name's baseline. */
+  .brandCount {
     grid-column: 3;
-    justify-self: end;
+    grid-row: 1;
+    justify-self: start;
   }
 }
 
-/* ---------- Toolbar: «Фільтри» left, «Усі товари» + count right ---------- */
+/* ---------- Toolbar: «Усі товари» + count («Фільтри» is in the header) ---------- */
+/* A brand page has no row here: no empty gap either. */
+.toolbar:empty {
+  display: none;
+}
+
 .toolbar {
   scroll-margin-top: var(--space-2);
   display: flex;
@@ -315,43 +324,12 @@
   gap: var(--space-2);
 }
 
-.filtersButton,
 .secondaryButton,
 .iconButton {
   border: var(--border-width) solid var(--color-black);
   border-radius: 0;
   background-color: transparent;
   color: var(--color-black);
-}
-
-/* «Фільтри» (on / and /feed): black with white text and icon (19:1); green on hover, on
-   keyboard focus and while the panel is open (white on green 5.4:1), ~150 ms. */
-.filtersButton {
-  padding: 0 var(--space-2);
-  border-color: var(--color-black);
-  background-color: var(--color-black);
-  color: var(--color-white);
-  transition:
-    background-color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.filtersButton svg {
-  font-size: var(--icon-size);
-}
-
-.filtersButton:hover:not(:disabled),
-.filtersButton:focus-visible,
-.filtersButton[aria-expanded="true"] {
-  border-color: var(--color-green);
-  background-color: var(--color-green);
-  color: var(--color-white);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .filtersButton {
-    transition: none;
-  }
 }
 
 .secondaryButton:hover:not(:disabled),
@@ -361,24 +339,6 @@
   color: var(--color-offwhite);
 }
 
-/* Active filters on «Фільтри»: a white circle with a dark count — readable on the black and on
-   the green button (10:1 inside the circle). */
-.filtersBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--filters-badge-size);
-  height: var(--filters-badge-size);
-  padding: 0 var(--space-half);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-white);
-  color: var(--color-olive-dark);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-  line-height: 1;
-}
-
-.filtersButton:focus-visible,
 .secondaryButton:focus-visible,
 .iconButton:focus-visible,
 .groupToggle:focus-visible,
@@ -817,6 +777,51 @@
 }
 
 .size:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* «Інші розміри»: a second list under XS…XXL, a little closer to it than to what follows. */
+.sizeListMore {
+  margin-top: calc(-1 * var(--space-1));
+}
+
+/* Its sizes: the same toggles one step smaller (the card's size dot, the small font). */
+.size.sizeSmall,
+.size.sizeSmall:hover:not(:disabled) {
+  min-width: var(--size-dot-card);
+  min-height: var(--size-dot-card);
+  height: var(--size-dot-card);
+  font-size: var(--font-size-xs);
+}
+
+/* «Інші розміри (14) ▾» / «Згорнути ▴»: small muted text, underlined on hover; not a pill. */
+.sizeMore,
+.sizeMore:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--icon-button-size);
+  margin-top: calc(-1 * var(--space-1));
+  margin-bottom: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-transform: none;
+  gap: var(--space-half);
+}
+
+.sizeMore:hover:not(:disabled) {
+  color: var(--color-black);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+}
+
+.sizeMore:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-olive-dark);
   outline-offset: var(--focus-ring-width);
 }

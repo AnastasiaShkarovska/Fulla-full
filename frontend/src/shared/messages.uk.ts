@@ -162,13 +162,12 @@ export const purchaseNoteTexts = {
 
 /**
  * The product order (shared/productSort.ts): the same labels in the filter panel of the
- * catalogue and the search and in the search's «Сортування» list. «Вибір FULLA» is the
- * default: the catalogue's own order, the search's relevance.
+ * catalogue and the search and in the search's «Сортування» list. «Спочатку дешевші» is the
+ * default.
  */
 export const sortTexts = {
   label: "Сортування",
   options: {
-    relevance: "Вибір FULLA",
     price_asc: "Спочатку дешевші",
     price_desc: "Спочатку дорожчі",
     newest: "Спочатку нові",
@@ -341,8 +340,16 @@ export const productCardTexts = {
   noDetails: "Бренд ще не додав деталей до цього товару.",
   /** The small grey text instead of the circles when every size is sold out. */
   stockNone: "Немає в наявності",
-  /** Under the sizes in the product modal: the stock is a copy from the last import. */
+  /**
+   * On the back of the full card (product modal), only when many sizes are in stock: the stock
+   * is a copy from the last import. With few sizes the card says which ones instead.
+   */
   stockMayChange: "Наявність на сайті бренду може змінитися",
+  /** One size left in stock (shared/sizes.ts fewSizesInStock): «Залишився лише розмір M». */
+  onlySizeLeft: (label: string) => `Залишився лише розмір ${label}`,
+  /** Two sizes left in stock: «Лише 2 розміри в наявності». */
+  fewSizesLeft: (count: number) =>
+    `Лише ${count} ${pluralUk(count, ["розмір", "розміри", "розмірів"])} в наявності`,
   /** The label of the size circles: «Доступні розміри: S, M.» (the sizes in stock). */
   sizesInStockLabel: (labels: readonly string[]) =>
     `Доступні розміри: ${labels.join(", ")}.`,
@@ -461,6 +468,10 @@ export const catalogTexts = {
   sizeChipLabel: (size: string) => `Скинути фільтр: розмір ${size}`,
   sizeListLabel: "Розміри в наявності",
   sizeEmpty: "Розмірів у наявності поки немає",
+  /** Under XS…XXL: the button that shows the other sizes, «Інші розміри (14)». */
+  sizeShowMore: (count: number) => `Інші розміри (${count})`,
+  sizeCollapse: "Згорнути",
+  sizeMoreListLabel: "Інші розміри в наявності",
   /** Next to «Бренд» in the panel: «Бренд · 2». */
   brandSelected: (count: number) => `· ${count}`,
   brandLoading: "Завантаження…",
@@ -484,9 +495,7 @@ export const catalogTexts = {
   brandLogoAlt: (name: string) => `Логотип ${name}`,
   brandTileLabel: (name: string, count: number) =>
     `Бренд ${name}, ${productsCount(count)}`,
-  /** «Сторінка бренду»: the home page with exactly one brand and no other filter. */
-  brandPageKicker: "Бренд",
-  backToAll: "Весь одяг",
+  backToAll: "Увесь каталог",
   brandPageEmpty: "Товарів цього бренду поки немає",
   brandPageTitle: (name: string) => `${name} — FULLA`,
   /** ADR-0020: «Колекції» of a marketplace brand under its header («Усі · 12», «SIL' · 4»). */

@@ -208,3 +208,25 @@ export function lowStockGroups(
     .sort(([a], [b]) => a - b)
     .map(([count, labels]) => ({ count, labels }));
 }
+
+/** With this many sizes in stock or fewer, the card says which are left instead of the general note. */
+export const FEW_SIZES = 2;
+
+/**
+ * Few sizes left in stock (only from availability, never from a count): exactly one →
+ * { kind: "one", label } («Залишився лише розмір M»), two → { kind: "few", count: 2 } («Лише 2
+ * розміри в наявності»). Null when there are more, none in stock, or no sizes at all.
+ */
+export type FewSizes =
+  { kind: "one"; label: string } | { kind: "few"; count: number };
+
+export function fewSizesInStock(
+  sizes: readonly ProductSize[] | undefined,
+): FewSizes | null {
+  const inStock = sizesInStock(sizes ?? []);
+  if (inStock.length === 0 || inStock.length > FEW_SIZES) return null;
+  const only = inStock[0];
+  return inStock.length === 1 && only !== undefined
+    ? { kind: "one", label: only.label }
+    : { kind: "few", count: inStock.length };
+}

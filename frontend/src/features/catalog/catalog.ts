@@ -1081,24 +1081,3 @@ export function withoutFilter(
     brandsInUrl(params).filter((item) => item !== key),
   );
 }
-
-export type FilterPanelAction =
-  | { type: "toggle" }
-  | { type: "close" }
-  /** A key pressed while the panel is open: only Escape closes it. */
-  | { type: "key"; key: string };
-
-/** Open/closed state of the filter panel: «Фільтри» toggles; ✕, Escape and the backdrop close. */
-export function filterPanelReducer(
-  open: boolean,
-  action: FilterPanelAction,
-): boolean {
-  switch (action.type) {
-    case "toggle":
-      return !open;
-    case "close":
-      return false;
-    case "key":
-      return action.key === "Escape" ? false : open;
-  }
-}

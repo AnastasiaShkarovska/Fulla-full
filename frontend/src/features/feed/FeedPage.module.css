@@ -64,12 +64,6 @@
   min-height: 0;
 }
 
-/* The catalogue's «Фільтри» (catalog/CatalogPage.module.css), a little lower to sit with «?». */
-.filtersButton {
-  min-height: 40px;
-  height: 40px;
-}
-
 /* Chips of the active filters and «Повернути фільтри», between «Фільтри» and the card. */
 .filterRow {
   display: flex;

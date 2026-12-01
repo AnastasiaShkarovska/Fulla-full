@@ -316,12 +316,12 @@ describe("/search: the query and the filters live in the URL", () => {
     expect(query.get("product")).toBeNull();
   });
 
-  it("sort and colours are toggled in the URL; relevance is the default", () => {
+  it("sort and colours are toggled in the URL; «Спочатку дешевші» is the default", () => {
     let params = new URLSearchParams("q=сукня");
-    expect(sortOf(params)).toBe("relevance");
+    expect(sortOf(params)).toBe("price_asc");
     params = withSort(params, "newest");
     expect(params.get("sort")).toBe("newest");
-    expect(withSort(params, "relevance").has("sort")).toBe(false);
+    expect(withSort(params, "price_asc").has("sort")).toBe(false);
     params = withColorToggled(params, "Бежевий");
     params = withColorToggled(params, "чорний");
     expect(colorsOf(params)).toEqual(["Бежевий", "чорний"]);

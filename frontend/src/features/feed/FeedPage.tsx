@@ -9,11 +9,11 @@ import {
 } from "react";
 import { Link } from "react-router";
 import { isFeedLoading, useFeed } from "../../shared/feedQuery";
+import { useHeaderFilters } from "../../shared/headerFilters";
 import type { FeedCard } from "../../api/types";
 import { errorMessage } from "../../shared/errors";
 import {
   CloseIcon,
-  FiltersIcon,
   HeartIcon,
   QuestionIcon,
   UndoIcon,
@@ -30,7 +30,6 @@ import {
   collectionOptions,
   filterCatalog,
   filterChips,
-  filterPanelReducer,
   filtersKey,
   priceRangeOf,
   sizeOptions,
@@ -174,8 +173,11 @@ export function FeedPage() {
     remember: true,
     onChange: onFiltersChange,
   });
-  const [filtersOpen, dispatchPanel] = useReducer(filterPanelReducer, false);
-  const filtersRef = useRef<HTMLButtonElement>(null);
+  // «Фільтри» is in the header (shared/headerFilters.ts) and opens this page's drawer.
+  const { open: filtersOpen, close: closeFilterPanel } = useHeaderFilters(
+    PANEL_ID,
+    activeCount,
+  );
 
   /** The card that was just decided and is flying off; the next one is already under it. */
   const [flying, setFlying] = useState<{
@@ -459,10 +461,7 @@ export function FeedPage() {
   }, [canAct]);
 
   /** ✕, Escape, the backdrop or «Показати N товарів»: the focus returns to «Фільтри». */
-  const closeFilters = useCallback(() => {
-    dispatchPanel({ type: "close" });
-    filtersRef.current?.focus();
-  }, []);
+  const closeFilters = closeFilterPanel;
 
   /** «Показати …» of the price group applies and closes the drawer. */
   const applyPrice = useCallback(
@@ -471,18 +470,6 @@ export function FeedPage() {
     },
     [applyPriceRange, closeFilters],
   );
-
-  // Escape closes the drawer wherever the focus is.
-  useEffect(() => {
-    if (!filtersOpen) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      dispatchPanel({ type: "key", key: event.key });
-      filtersRef.current?.focus();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [filtersOpen]);
 
   const loaded = !feed.isPending && !(feed.isError && !isDemo);
   // ADR-0020: a ?collection= of the one chosen brand gets its chip with the collection's name.
@@ -664,28 +651,6 @@ export function FeedPage() {
         <h1 id="feed-title" className={styles.visuallyHidden}>
           {t.title}
         </h1>
-        {/* The catalogue's «Фільтри»: over the card, never on it. */}
-        <button
-          ref={filtersRef}
-          type="button"
-          className={`${catalogStyles.filtersButton} ${styles.filtersButton}`}
-          aria-expanded={filtersOpen}
-          aria-controls={PANEL_ID}
-          onClick={() => dispatchPanel({ type: "toggle" })}
-        >
-          <FiltersIcon />
-          {ct.filters}
-          {activeCount > 0 && (
-            <>
-              <span className={catalogStyles.filtersBadge} aria-hidden="true">
-                {activeCount}
-              </span>
-              <span className={catalogStyles.visuallyHidden}>
-                {`, ${ct.activeFilters(activeCount)}`}
-              </span>
-            </>
-          )}
-        </button>
         <span className={styles.hintWrap}>
           <button
             type="button"

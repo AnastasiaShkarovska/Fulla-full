@@ -17,6 +17,7 @@ import {
   sizesInStock,
   stockHint,
   sizeKey,
+  fewSizesInStock,
   uniqueSizes,
 } from "../sizes";
 import { ProductCard } from "./ProductCard";
@@ -431,7 +432,7 @@ describe("the sizes are everywhere the product is, never with an aggregate count
     expect(hasSizesWithoutCount(html)).toBe(true);
   });
 
-  it("in the modal, a small note that the brand's stock may change; not in the feed or on a card without sizes", () => {
+  it("in the modal, with many sizes in stock, a quiet note on the back only; not with few sizes, in the feed or without sizes", () => {
     const modal = (product: FeedCard) =>
       renderToString(
         <ProductModalView
@@ -443,10 +444,15 @@ describe("the sizes are everywhere the product is, never with an aggregate count
       );
     const note = t.stockMayChange;
     expect(note).toBe("Наявність на сайті бренду може змінитися");
-    // front, under the circles, and back, under the list of sizes
-    expect(modal(fewCard).split(note)).toHaveLength(3);
+    // Many sizes (XS, S, M, L in stock): the note once, on the back under the list of sizes.
+    expect(modal(stockCard).split(note)).toHaveLength(2);
+    // Two sizes in stock: «Лише 2 розміри в наявності» instead.
+    expect(modal(fewCard)).not.toContain(note);
+    expect(modal(fewCard)).toContain("Лише 2 розміри в наявності");
     expect(modal(base)).not.toContain(note);
-    expect(renderToString(<ProductCard card={fewCard} />)).not.toContain(note);
+    expect(renderToString(<ProductCard card={stockCard} />)).not.toContain(
+      note,
+    );
   });
 
   it("on the cards of «Вподобане»", () => {
@@ -903,5 +909,69 @@ describe("one spelling of the sizes everywhere (the filter's)", () => {
 
     expect(sizeKey("2XL\\3XL")).toBe("XXL/3XL");
     expect(sizeKey("ОДИН РОЗМІР")).toBe("One size");
+  });
+});
+
+describe("few sizes left: which ones, from availability only (fewSizesInStock)", () => {
+  it("one size in stock → «Залишився лише розмір M»", () => {
+    const sizes = [size("S", false), size("M"), size("L", false)];
+    expect(fewSizesInStock(sizes)).toEqual({ kind: "one", label: "M" });
+    const html = front(card({ ...base, sizes }));
+    expect(html).toMatch(/_fewSizes[^>]*>Залишився лише розмір M<\/p>/);
+    expect(html).not.toContain(t.stockMayChange);
+  });
+
+  it("two sizes in stock → «Лише 2 розміри в наявності»", () => {
+    const sizes = [size("S"), size("M", false), size("XL")];
+    expect(fewSizesInStock(sizes)).toEqual({ kind: "few", count: 2 });
+    expect(front(card({ ...base, sizes }))).toContain(
+      "Лише 2 розміри в наявності",
+    );
+    expect(t.fewSizesLeft(2)).toBe("Лише 2 розміри в наявності");
+  });
+
+  it("many sizes in stock, none, or no sizes → no such note", () => {
+    expect(fewSizesInStock([size("S"), size("M"), size("L")])).toBeNull();
+    expect(fewSizesInStock([size("S", false), size("M", false)])).toBeNull();
+    expect(fewSizesInStock([])).toBeNull();
+    expect(fewSizesInStock(undefined)).toBeNull();
+    const html = front(
+      card({ ...base, sizes: [size("S"), size("M"), size("L")] }),
+    );
+    expect(html).not.toContain("_fewSizes");
+  });
+
+  it("a size written twice counts once; a stated 0 is not in stock", () => {
+    expect(fewSizesInStock([size("M"), size("m"), counted("L", 0)])).toEqual({
+      kind: "one",
+      label: "M",
+    });
+  });
+
+  it("a known count keeps its badge next to the note; an unknown count never becomes «N шт.»", () => {
+    // Known (the source stated it): the badge «1» and «Залишилось 1 шт.» as before.
+    const known = front(
+      card({ ...base, sizes: [counted("M", 1), size("L", false)] }),
+    );
+    expect(known).toContain("Залишився лише розмір M");
+    expect(known).toMatch(/_badge[^>]*>1<\/span>/);
+    // Unknown (most imported cards): only which size is left, no number anywhere.
+    const unknown = front(
+      card({ ...base, sizes: [size("M"), size("L", false)] }),
+    );
+    expect(unknown).toContain("Залишився лише розмір M");
+    expect(unknown).not.toContain("_badge");
+    expect(unknown).not.toMatch(/\d+ шт\./);
+  });
+
+  it("the note uses the accent colour, small, not red", () => {
+    const css = readFileSync(
+      "src/shared/ProductCard/ProductCard.module.css",
+      "utf8",
+    );
+    const rule = css.match(/\.fewSizes\s*{([^}]*)}/)?.[1] ?? "";
+    expect(rule).toContain("color: var(--color-accent);");
+    expect(rule).toContain("font-size: var(--font-size-xs);");
+    expect(rule).not.toMatch(/danger|background/);
   });
 });

@@ -5,7 +5,13 @@ import type { FeedCard, ProductColor } from "../../api/types";
 import { RotateIcon } from "../icons";
 import { productCardTexts as t } from "../messages.uk";
 import { formatPrice } from "../price";
-import { lowStockGroups, lowStockQuantity, uniqueSizes } from "../sizes";
+import {
+  fewSizesInStock,
+  lowStockGroups,
+  lowStockQuantity,
+  uniqueSizes,
+  type FewSizes,
+} from "../sizes";
 import styles from "./ProductCard.module.css";
 import { SizeRow } from "./SizeRow";
 
@@ -89,6 +95,7 @@ export function ProductCard({
   // (uniqueSizes: a size written twice never shows two counts); the front shows what fits.
   const sizes = uniqueSizes(card.sizes ?? []);
   const lowStock = lowStockGroups(card.sizes ?? []);
+  const few = fewSizesInStock(card.sizes);
   const colors = card.colors ?? [];
   const hasDetails =
     Boolean(card.material) ||
@@ -158,9 +165,9 @@ export function ProductCard({
 
             {/* Only the sizes in one line; colours, material and description are on the back. */}
             <SizeRow sizes={card.sizes} variant="card" />
-            {stockNote && sizes.length > 0 && (
-              <p className={styles.stockNote}>{t.stockMayChange}</p>
-            )}
+            {/* One or two sizes left: which ones, small, in the accent colour (fewSizesInStock).
+                The general «Наявність … може змінитися» is only on the back, with many sizes. */}
+            {few !== null && <FewSizesNote few={few} />}
 
             {flippable && (
               <button
@@ -232,8 +239,12 @@ export function ProductCard({
                       {t.lowStockSummary(lowStock)}
                     </p>
                   )}
-                  {stockNote && (
-                    <p className={styles.stockNote}>{t.stockMayChange}</p>
+                  {few !== null ? (
+                    <FewSizesNote few={few} />
+                  ) : (
+                    stockNote && (
+                      <p className={styles.stockNote}>{t.stockMayChange}</p>
+                    )
                   )}
                 </section>
               )}
@@ -330,5 +341,16 @@ function ColorSwatch({ color }: { color: ProductColor }) {
       <span className={styles.colorSwatch} aria-hidden="true" />
       {color.name}
     </li>
+  );
+}
+
+/** «Залишився лише розмір M» / «Лише 2 розміри в наявності»: from availability only, never a count. */
+function FewSizesNote({ few }: { few: FewSizes }) {
+  return (
+    <p className={styles.fewSizes}>
+      {few.kind === "one"
+        ? t.onlySizeLeft(few.label)
+        : t.fewSizesLeft(few.count)}
+    </p>
   );
 }

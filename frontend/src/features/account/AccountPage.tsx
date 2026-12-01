@@ -55,6 +55,7 @@ export function AccountPage() {
         title={t.logoutConfirmTitle}
         confirmLabel={t.logoutConfirm}
         cancelLabel={t.logoutCancel}
+        cancelTone="gold"
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);

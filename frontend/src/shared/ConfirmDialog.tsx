@@ -10,12 +10,17 @@ type ConfirmDialogProps = {
   title: string;
   confirmLabel: string;
   cancelLabel?: string;
+  /** «gold»: the cancel button in the gold of the buyer's cabinet («Залишитися» on /account). */
+  cancelTone?: "plain" | "gold";
   onConfirm: () => void;
   /** «Скасувати», Esc and a click on the dimmed backdrop. */
   onCancel: () => void;
 };
 
-type ConfirmDialogViewProps = Required<ConfirmDialogProps> & {
+type ConfirmDialogViewProps = Required<
+  Omit<ConfirmDialogProps, "cancelTone">
+> & {
+  cancelTone?: ConfirmDialogProps["cancelTone"];
   titleId: string;
   reduceMotion: boolean;
   dialogRef?: Ref<HTMLDialogElement>;
@@ -31,6 +36,7 @@ export function ConfirmDialogView({
   title,
   confirmLabel,
   cancelLabel,
+  cancelTone = "plain",
   onConfirm,
   onCancel,
   titleId,
@@ -63,7 +69,9 @@ export function ConfirmDialogView({
             <button
               ref={cancelRef}
               type="button"
-              className={styles.cancel}
+              className={
+                cancelTone === "gold" ? styles.cancelGold : styles.cancel
+              }
               onClick={onCancel}
             >
               {cancelLabel}

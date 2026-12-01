@@ -35,15 +35,27 @@
 
 .inner {
   display: grid;
-  grid-template-columns: var(--icon-button-size) minmax(0, 1fr) var(
-      --icon-button-size
-    );
+  /* Equal side columns keep the logo in the middle; each is two buttons wide, so the left one
+     fits the burger and «Фільтри» side by side. */
+  grid-template-columns:
+    calc(2 * var(--icon-button-size) + var(--space-1)) minmax(0, 1fr)
+    calc(2 * var(--icon-button-size) + var(--space-1));
   grid-template-areas:
     "cats logo menu"
     "nav nav nav";
   align-items: center;
   row-gap: var(--space-1);
   padding-block: var(--space-2) var(--space-1);
+}
+
+/* «Категорія одягу» and «Фільтри» side by side in the left cell. */
+.cats {
+  grid-area: cats;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 /* Logo: the FULLA image (hedgehog + FULLA + SWIPING, 1200×533), centred. Its height decides
@@ -359,6 +371,13 @@
   height: var(--header-compact-height);
 }
 
+/* «Фільтри» (the icon) in the bar's left cell; a click on it never folds the bar. */
+.barFilters {
+  grid-column: 1;
+  display: inline-flex;
+  justify-self: start;
+}
+
 /* The hedgehog icon in the middle of the bar. */
 .header .barLogo {
   grid-column: 2;
@@ -450,6 +469,12 @@
   .shell[data-mode="expanded"] .prefsOpen {
     right: auto;
     left: var(--header-gutter);
+  }
+
+  /* The burger now shares the left cell with «Категорія одягу»: no room for «Фільтри» too.
+     It is back in the bar when the header folds. */
+  .shell[data-mode="expanded"] .cats > :not(:first-child) {
+    display: none;
   }
 }
 

@@ -71,13 +71,11 @@ describe("/feed with the catalogue filters", () => {
     expect(FEED.map((c) => c.id)).toEqual(expect.arrayContaining(shown));
   });
 
-  it("has «Фільтри» with the count and aria-expanded; the chips are in the panel, not on the screen", () => {
+  it("«Фільтри» is in the header, not over the card; the chips are in the panel, not on the screen", () => {
     const html = render("/feed?maxPrice=2500&brand=mint");
-    const button = html.match(
-      /<button[^>]*aria-controls="feed-filters"[^>]*>/,
-    )?.[0];
-    expect(button).toContain('aria-expanded="false"');
-    expect(html).toContain("активних фільтрів: 2");
+    // The header's button (shared/headerFilters.ts) opens this page's drawer and shows the count.
+    expect(html).not.toContain('aria-controls="feed-filters"');
+    expect(html).not.toContain("активних фільтрів:");
     // The panel is closed: no chips and no «Скинути все» around the card.
     expect(html).not.toContain('aria-label="Скинути фільтр: бренд MINT"');
     expect(html).not.toContain(">Скинути все<");

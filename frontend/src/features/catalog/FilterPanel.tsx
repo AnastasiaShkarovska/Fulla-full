@@ -105,6 +105,8 @@ export function FilterPanel({
   // «Показати всі» in «Бренд»: on a laptop the column then stops being sticky (CSS, by
   // data-expanded); the panel unmounts on close, so the next opening starts collapsed again.
   const [brandsExpanded, setBrandsExpanded] = useState(false);
+  // «Інші розміри» in «Розмір»: collapsed on every opening, like «Показати всі».
+  const [sizesExpanded, setSizesExpanded] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   // Keyboard users land in the panel when it opens.
@@ -260,6 +262,8 @@ export function FilterPanel({
                 options={sizeOptions}
                 selected={selectedSizes}
                 onToggle={onToggleSize}
+                expanded={sizesExpanded}
+                onToggleExpanded={() => setSizesExpanded((value) => !value)}
               />
             </FilterGroup>
           ) : (

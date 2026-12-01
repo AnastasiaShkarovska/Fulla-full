@@ -188,6 +188,22 @@ describe("the panel's size and look (CSS)", () => {
     );
   });
 
+  it("the button is gold on the black header: text, hover / focus / open, the focus ring", () => {
+    const button = rule(css, ".menu .trigger");
+    expect(button).toMatch(/color: var\(--color-gold\);/);
+    const states =
+      /\.menu \.trigger\[aria-expanded="true"\] \{([^}]*)\}/.exec(css)?.[1] ??
+      "";
+    expect(css).toMatch(
+      /\.menu \.trigger:hover:not\(:disabled\),\s*\.menu \.trigger:focus-visible,\s*\.menu \.trigger\[aria-expanded="true"\] \{/,
+    );
+    expect(states).toMatch(/color: var\(--color-gold-hover\);/);
+    expect(rule(css, ".menu .trigger:focus-visible")).toMatch(
+      /outline: var\(--focus-ring-width\) solid var\(--color-gold\);/,
+    );
+    expect(css).not.toMatch(/--color-header-hover|--color-on-header/);
+  });
+
   it("the heading is for screen readers only from 768px (the button already says it)", () => {
     expect(rule(tablet, ".head")).toMatch(/clip-path: inset\(50%\);/);
   });

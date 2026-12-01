@@ -56,6 +56,7 @@ import {
   type HeaderState,
 } from "./headerState";
 import { CategoryMenu } from "./CategoryMenu/CategoryMenu";
+import { HeaderFiltersButton } from "./HeaderFiltersButton";
 
 const languageOptions: readonly DropdownOption<Language>[] = LANGUAGES.map(
   (code) => ({ value: code, label: code }),
@@ -203,8 +204,12 @@ function HeaderContent({
 
   return (
     <div className={`${styles.container} ${styles.inner}`}>
-      {/* «Одяг»: left, opposite the icons (a burger on a phone). */}
-      <CategoryMenu pathname={pathname} />
+      {/* «Категорія одягу» (a burger on a phone) and, on pages with filters, «Фільтри»: left,
+          opposite the icons. */}
+      <div className={styles.cats}>
+        <CategoryMenu pathname={pathname} />
+        <HeaderFiltersButton />
+      </div>
       <Link
         ref={reveal ? logoRef : undefined}
         to={withFilterParams("/", search)}
@@ -351,6 +356,10 @@ export function CompactBarView({
       }}
     >
       <div className={`${styles.container} ${styles.barInner}`}>
+        {/* Left of the hedgehog, on pages with filters: the small «Фільтри» icon. */}
+        <span className={styles.barFilters}>
+          <HeaderFiltersButton compact />
+        </span>
         <Link
           to={withFilterParams("/", search)}
           className={styles.barLogo}

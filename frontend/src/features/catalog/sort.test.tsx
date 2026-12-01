@@ -10,6 +10,7 @@ import {
   sortProducts,
   withSort,
   SORTS,
+  DEFAULT_SORT,
 } from "../../shared/productSort";
 import { sortOf as searchSortOf } from "../search/searchParams";
 import { feedQueryKey } from "../feed/FeedPage";
@@ -47,13 +48,14 @@ const CATALOGUE = [
 ];
 
 describe("sort values, URL and labels", () => {
-  it("four choices; «Вибір FULLA» is the default and leaves the URL", () => {
-    expect(SORTS).toEqual(["relevance", "price_asc", "price_desc", "newest"]);
-    expect(sortOf(new URLSearchParams(""))).toBe("relevance");
-    expect(sortOf(new URLSearchParams("sort=nonsense"))).toBe("relevance");
+  it("three choices; «Спочатку дешевші» is the default and leaves the URL", () => {
+    expect(SORTS).toEqual(["price_asc", "price_desc", "newest"]);
+    expect(DEFAULT_SORT).toBe("price_asc");
+    expect(sortOf(new URLSearchParams(""))).toBe("price_asc");
+    expect(sortOf(new URLSearchParams("sort=nonsense"))).toBe("price_asc");
     expect(sortOf(new URLSearchParams("sort=newest"))).toBe("newest");
-    const params = new URLSearchParams("brand=mint&sort=price_asc");
-    expect(withSort(params, "relevance").toString()).toBe("brand=mint");
+    const params = new URLSearchParams("brand=mint&sort=newest");
+    expect(withSort(params, "price_asc").toString()).toBe("brand=mint");
     expect(withSort(params, "price_desc").toString()).toBe(
       "brand=mint&sort=price_desc",
     );
@@ -63,13 +65,20 @@ describe("sort values, URL and labels", () => {
     );
   });
 
-  it("the labels: «Вибір FULLA» instead of «За релевантністю», the same in the search's list", () => {
+  it("an old link with «Вибір FULLA» (?sort=relevance) quietly gets the default", () => {
+    expect(sortOf(new URLSearchParams("sort=relevance"))).toBe("price_asc");
+    expect(searchSortOf(new URLSearchParams("sort=relevance"))).toBe(
+      "price_asc",
+    );
+  });
+
+  it("the labels: no «Вибір FULLA»; the same in the search's list", () => {
     expect(sortTexts.options).toEqual({
-      relevance: "Вибір FULLA",
       price_asc: "Спочатку дешевші",
       price_desc: "Спочатку дорожчі",
       newest: "Спочатку нові",
     });
+    expect(JSON.stringify(sortTexts)).not.toContain("Вибір FULLA");
     expect(searchTexts.sorts).toBe(sortTexts.options);
     expect(searchTexts.sortLabel).toBe("Сортування");
   });
@@ -77,7 +86,6 @@ describe("sort values, URL and labels", () => {
   it("sorts the whole list: by price either way, the newest first (unpublished last), stable", () => {
     const ids = (sort: Parameters<typeof sortProducts>[1]) =>
       sortProducts(CATALOGUE, sort).map((item) => item.id);
-    expect(ids("relevance")).toEqual(["a", "b", "c", "d"]);
     expect(ids("price_asc")).toEqual(["b", "d", "a", "c"]);
     expect(ids("price_desc")).toEqual(["c", "a", "b", "d"]);
     expect(ids("newest")).toEqual(["b", "c", "a", "d"]);
@@ -127,13 +135,17 @@ describe("the catalogue sorts the whole set", () => {
       complete: false,
     });
     expect(tileOrder(html)).toEqual([]);
-    // «Вибір FULLA» shows the cards that are in at once.
+    // The default («Спочатку дешевші», no ?sort=) waits the same way.
     const plain = page("/", {
       items: CATALOGUE.slice(0, 2),
       total: 4,
       complete: false,
     });
-    expect(tileOrder(plain)).toHaveLength(2);
+    expect(tileOrder(plain)).toEqual([]);
+    // Once every page is in: the cheapest first.
+    expect(
+      tileOrder(page("/", { items: CATALOGUE, complete: true })).map(priceOf),
+    ).toEqual([900, 900, 2400, 5100]);
   });
 });
 
@@ -160,7 +172,7 @@ describe("the filter panel's «Сортування»", () => {
     announcement: null,
   };
 
-  it("under the price slider: four radio pills, the chosen one checked; the price group opens for it", () => {
+  it("under the price slider: three radio pills, the chosen one checked; the price group opens for it", () => {
     const html = renderToString(
       <FilterPanel
         {...props}
@@ -170,7 +182,7 @@ describe("the filter panel's «Сортування»", () => {
     const radios = [...html.matchAll(/<input[^>]*type="radio"[^>]*>/g)].map(
       (match) => match[0],
     );
-    expect(radios).toHaveLength(4);
+    expect(radios).toHaveLength(3);
     expect(radios.filter((radio) => radio.includes("checked"))).toHaveLength(1);
     expect(radios.find((radio) => radio.includes("checked"))).toContain(
       'value="price_desc"',

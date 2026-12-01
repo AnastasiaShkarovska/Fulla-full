@@ -65,12 +65,13 @@ describe("appendBySeed: later pages never move the tiles already arranged", () =
 describe("the catalogue while the rest of the pages arrive", () => {
   const items = ["a1", "b1", "c1"].map(card);
 
-  it("shows the cards it has, the server's total and a quiet progress line", () => {
+  it("shows the server's total and a quiet progress line; the cards wait for the whole set", () => {
     const html = catalogue({ items, total: 2741, complete: false });
 
     expect(html).toContain("2741 товар");
     expect(html).toMatch(/role="status"[^>]*>Завантажуємо каталог: 3 з 2741…</);
-    expect(html).toContain("Товар a1");
+    // Always sorted now («Спочатку дешевші» by default): never the cheapest of the first page.
+    expect(html).not.toContain("Товар a1");
   });
 
   it("once every page is in: no progress line, the count of the cards", () => {

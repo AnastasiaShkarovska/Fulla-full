@@ -3,17 +3,9 @@ import {
   selectionToString,
   useCitySelection,
 } from "../../shared/cities";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { FeedCard } from "../../api/types";
-import { FiltersIcon } from "../../shared/icons";
 import { catalogTexts as t, categoryLabels } from "../../shared/messages.uk";
 import { CloseIcon } from "../../shared/icons";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
@@ -33,7 +25,6 @@ import {
   newShuffleSeed,
   appendBySeed,
   filterChips,
-  filterPanelReducer,
   hasMore,
   isSingleBrandView,
   nextVisibleCount,
@@ -62,10 +53,14 @@ import {
 import { FilterPanel } from "./FilterPanel";
 import { HeroBanner } from "./HeroBanner";
 import { revealDelay, useReveal } from "../../shared/reveal";
+import {
+  focusHeaderFilters,
+  headerFilters,
+  useHeaderFilters,
+} from "../../shared/headerFilters";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import styles from "./CatalogPage.module.css";
 import {
-  DEFAULT_SORT,
   sortOf,
   sortProducts,
   withSort,
@@ -144,9 +139,10 @@ export function CatalogPage() {
     },
     [setSearchParamsForSort, onFiltersChange],
   );
-  // A chosen order is over the whole catalogue: until every page is in, the grid waits (the
-  // cheapest of the first 120 cards are not the cheapest of all).
-  const sortWaits = sort !== DEFAULT_SORT && loadingMore;
+  // The order (always one now: «Спочатку дешевші» by default) is over the whole catalogue:
+  // until every page is in, the grid waits (the cheapest of the first 120 cards are not the
+  // cheapest of all).
+  const sortWaits = loadingMore;
   // «Сторінка бренду»: exactly one brand, no other filter. It is decided before unknown
   // brands are dropped, so a brand that has no products shows its own empty page.
   const brandView = brandViewKey(searchParamsForView);
@@ -255,9 +251,14 @@ export function CatalogPage() {
     [favorites],
   );
 
-  const [filtersOpen, dispatch] = useReducer(filterPanelReducer, false);
+  // «Фільтри» is in the header now (shared/headerFilters.ts): it opens this page's panel. A
+  // click outside closes it, except inside the product card opened over the page.
+  const { open: filtersOpen, close: closeFilters } = useHeaderFilters(
+    PANEL_ID,
+    activeCount,
+    { closeOnOutside: openCard === null },
+  );
   const isDrawer = useMediaQuery(DRAWER_QUERY);
-  const toggleRef = useRef<HTMLButtonElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   // The toolbar both rises into place (reveal) and is the scroll target after a filter change.
   const revealToolbar = useReveal<HTMLDivElement>(revealDelay.toolbar);
@@ -270,16 +271,11 @@ export function CatalogPage() {
   );
   const catalogRef = useRef<HTMLDivElement>(null);
 
-  const closeFilters = useCallback(() => {
-    dispatch({ type: "close" });
-    toggleRef.current?.focus();
-  }, []);
-
   /** «Показати …» of the price group: the drawer closes, the laptop column stays. */
   const applyPrice = useCallback(
     (range: PriceRange) => {
-      if (!applyPriceRange(range, isDrawer)) dispatch({ type: "close" });
-      toggleRef.current?.focus({ preventScroll: true });
+      if (!applyPriceRange(range, isDrawer)) headerFilters.close();
+      focusHeaderFilters({ preventScroll: true });
     },
     [applyPriceRange, isDrawer],
   );
@@ -293,7 +289,11 @@ export function CatalogPage() {
     ).matches;
     // With the laptop column open, its row goes to the top: the sticky panel then fits the
     // window, «Показати N товарів» included. Otherwise the toolbar with the count does.
-    const target = filtersOpen && !isDrawer ? catalogRef : toolbarRef;
+    // A brand page has no «Усі товари» row: the list itself then.
+    const target =
+      (filtersOpen && !isDrawer) || toolbarRef.current?.childElementCount === 0
+        ? catalogRef
+        : toolbarRef;
     target.current?.scrollIntoView({
       block: "start",
       behavior: reduce ? "auto" : "smooth",
@@ -311,18 +311,6 @@ export function CatalogPage() {
       document.title = previous;
     };
   }, [brandLabel]);
-
-  // Escape closes the panel wherever the focus is.
-  useEffect(() => {
-    if (!filtersOpen) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      dispatch({ type: "key", key: event.key });
-      toggleRef.current?.focus();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [filtersOpen]);
 
   // A new <p> per filter state, so the same count is announced again after another change.
   // While the drawer (a modal dialog) is open, the region lives inside it.
@@ -379,27 +367,6 @@ export function CatalogPage() {
       }) && <BrandTiles options={feed.isPending ? null : options} />}
 
       <div ref={toolbarRefCallback} className={styles.toolbar}>
-        <button
-          ref={toggleRef}
-          type="button"
-          className={styles.filtersButton}
-          aria-expanded={filtersOpen}
-          aria-controls={PANEL_ID}
-          onClick={() => dispatch({ type: "toggle" })}
-        >
-          <FiltersIcon />
-          {t.filters}
-          {activeCount > 0 && (
-            <>
-              <span className={styles.filtersBadge} aria-hidden="true">
-                {activeCount}
-              </span>
-              <span className={styles.visuallyHidden}>
-                {`, ${t.activeFilters(activeCount)}`}
-              </span>
-            </>
-          )}
-        </button>
         {brandView === null && (
           <h2 className={styles.title}>
             {/* One category chosen (the header's «Одяг» menu, ?category=): its name instead of
@@ -529,7 +496,7 @@ interface BrandHeaderProps {
   count: number | null;
 }
 
-/** Top of a brand page: «← Весь одяг», the small «Бренд», the name as h1 and the count. */
+/** Top of a brand page: «← Увесь каталог», the small «Бренд», the name as h1 and the count. */
 export function BrandHeader({ label, count }: BrandHeaderProps) {
   return (
     <header className={styles.brandHeader}>
@@ -540,16 +507,11 @@ export function BrandHeader({ label, count }: BrandHeaderProps) {
       >
         <span aria-hidden="true">←</span> {t.backToAll}
       </Link>
-      {label !== undefined && (
-        <>
-          <p className={styles.brandKicker}>{t.brandPageKicker}</p>
-          <div className={styles.brandTitleRow}>
-            <h1 className={styles.brandTitle}>{label}</h1>
-            {count !== null && (
-              <span className={styles.count}>{t.count(count)}</span>
-            )}
-          </div>
-        </>
+      {/* One row from the tablet width: the link left, the name in the exact middle, the count
+          right of the name (its own column, so it never pushes the name off centre). */}
+      {label !== undefined && <h1 className={styles.brandTitle}>{label}</h1>}
+      {label !== undefined && count !== null && (
+        <span className={styles.brandCount}>{t.count(count)}</span>
       )}
     </header>
   );
