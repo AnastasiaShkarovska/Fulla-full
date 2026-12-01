@@ -41,6 +41,34 @@ function threePages() {
 describe("loadFeed: the feed page by page (api.md §2.2 «Feed pages»)", () => {
   beforeEach(() => getFeedPage.mockReset());
 
+  it("an answer without nextCursor and total (an older server) is the whole feed: one request, complete", async () => {
+    getFeedPage.mockResolvedValue({
+      items: [card("a"), card("b")],
+    } as unknown as FeedPageResponse);
+    const client = new QueryClient();
+    const result = await loadFeed(client);
+
+    expect(getFeedPage).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({
+      items: [card("a"), card("b")],
+      total: 2,
+      complete: true,
+    });
+    expect(isFeedLoading(result)).toBe(false);
+  });
+
+  it("a cursor that brings no new cards ends the reading (no endless requests)", async () => {
+    getFeedPage.mockImplementation(async (cursor) =>
+      cursor === null
+        ? { items: [card("a")], nextCursor: "same", total: 1 }
+        : { items: [card("a")], nextCursor: "same", total: 1 },
+    );
+    const result = await loadFeed(new QueryClient());
+
+    expect(getFeedPage).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ total: 1, complete: true });
+  });
+
   it("follows the cursors to the last page: a small first page, then big ones", async () => {
     threePages();
     const result = await loadFeed(new QueryClient());

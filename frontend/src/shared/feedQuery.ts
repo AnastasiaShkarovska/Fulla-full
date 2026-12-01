@@ -37,6 +37,11 @@ export function mergeById(
  * Reads every page. On the first read each page is put into the cache as it arrives
  * (`complete: false`), so the pages render progressively; a later read (a refetch) keeps the
  * cards on screen and replaces them once, at the end.
+ *
+ * The end is a page without a next cursor — also when the field is missing (a server older
+ * than the feed pages answers `{ items }` only; reading that as "more to come" asked for the
+ * feed again and again and left «Завантажуємо каталог: 130 з 130…» on screen) — or a page that
+ * adds no new card (a cursor that never moves can't loop).
  */
 export async function loadFeed(client: QueryClient): Promise<FeedResponse> {
   const progressive = client.getQueryData(feedQueryKey) === undefined;
@@ -46,10 +51,12 @@ export async function loadFeed(client: QueryClient): Promise<FeedResponse> {
   let first = true;
   do {
     const page = await getFeedPage(cursor, first ? FIRST_PAGE : NEXT_PAGE);
+    const before = items.length;
     first = false;
     items = mergeById(items, page.items);
-    cursor = page.nextCursor;
-    total = page.total;
+    cursor = page.nextCursor ?? null;
+    if (items.length === before) cursor = null;
+    total = typeof page.total === "number" ? page.total : items.length;
     if (progressive && cursor !== null) {
       client.setQueryData<FeedResponse>(feedQueryKey, {
         items,

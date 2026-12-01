@@ -201,6 +201,11 @@ public class ProductService {
         return repository.unpublishImportedNotSyncedSince(sourceId, passStartedAt);
     }
 
+    /** Dev import command (ADR-0014): the source's Published cards now. Read-only. */
+    public int countPublishedImported(UUID sourceId) {
+        return repository.countPublishedImported(sourceId);
+    }
+
     /** Dev size check (ADR-0014): up to {@code count} random Published cards of the source. Read-only. */
     public List<ImportedSample> sampleImported(UUID sourceId, int count) {
         return repository.sampleImported(sourceId, count);

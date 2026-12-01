@@ -4,14 +4,18 @@
 //   npm run import:now -- gepur         only these sources (codes from application-dev.yml)
 //   npm run import:reset                every source starts its walk from scratch, then one run
 //   npm run import:reset -- onebyone
+//   npm run import:full                 every source from scratch, runs one after another until
+//                                       its whole catalogue is read (sources side by side; hours
+//                                       for a big one); a table of the cards per source at the end
+//   npm run import:full -- gepur cher17
 //
 // Each run has the import's own budget (requests, time) and politeness (robots.txt, ≥ 2 s between
 // requests to a host). The rest of a large catalogue comes with the next runs of `npm run dev`.
 import { runBackendTool } from "./backend-tool.mjs";
 
 const [mode, ...sources] = process.argv.slice(2);
-if (mode !== "now" && mode !== "reset") {
-  console.error("[import] Використання: node scripts/import.mjs now|reset [код джерела …]");
+if (mode !== "now" && mode !== "reset" && mode !== "full") {
+  console.error("[import] Використання: node scripts/import.mjs now|reset|full [код джерела …]");
   process.exit(1);
 }
 const args = [

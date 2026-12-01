@@ -507,6 +507,14 @@ class ProductRepository {
             .list();
     }
 
+    /** Dev import command (ADR-0014): how many cards of the source are Published now. Read-only. */
+    int countPublishedImported(UUID sourceId) {
+        return jdbc.sql("SELECT count(*) FROM products WHERE source_id = :sourceId AND status = 'published'")
+            .param("sourceId", sourceId)
+            .query(Integer.class)
+            .single();
+    }
+
     private static List<ProductSize> sizesFromJson(String json) {
         return json == null ? List.of() : List.of(JSON.readValue(json, ProductSize[].class));
     }
