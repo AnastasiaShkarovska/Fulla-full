@@ -146,9 +146,11 @@ export function SizeRowView({
 }
 
 /**
- * One size circle: grey and struck through when sold out; with a red badge of ITS OWN items left
- * when the source states 1–4 (lowStockQuantity). `labelled`: the visible copy names the state
- * for screen readers (the badge itself is hidden from them).
+ * One size circle: grey and struck through when sold out; with a small badge of ITS OWN items
+ * left when the source states 1–2 (lowStockQuantity). Such a circle shows «Залишилось 1 шт.» on
+ * hover and when tapped or focused (it takes focus, and a tap on it never flips the card).
+ * `labelled`: the visible copy names the state for screen readers (the badge itself is hidden
+ * from them).
  */
 function SizeDot({ size, labelled }: { size: ProductSize; labelled: boolean }) {
   const count = lowStockQuantity(size);
@@ -161,12 +163,25 @@ function SizeDot({ size, labelled }: { size: ProductSize; labelled: boolean }) {
       className={styles.dot}
       data-available={size.available}
       aria-label={label}
+      {...(count === null
+        ? {}
+        : {
+            tabIndex: 0,
+            title: t.lowStockNote(count),
+            "data-low-stock": "",
+            "data-no-flip": "",
+          })}
     >
       {size.label}
       {count !== null && (
-        <span className={styles.badge} aria-hidden="true">
-          {count}
-        </span>
+        <>
+          <span className={styles.badge} aria-hidden="true">
+            {count}
+          </span>
+          <span className={styles.tip} aria-hidden="true">
+            {t.lowStockNote(count)}
+          </span>
+        </>
       )}
     </li>
   );

@@ -590,15 +590,15 @@ function dots(html: string) {
   );
 }
 
-describe("lowStockQuantity: the number on a size's own red badge", () => {
+describe("lowStockQuantity: the number on a size's own badge (1–2 items left)", () => {
   it.each([
     [5, null],
-    [4, 4],
-    [3, 3],
+    [4, null],
+    [3, null],
     [2, 2],
     [1, 1],
   ])("quantity %i → badge %s", (quantity, badge) => {
-    expect(LOW_STOCK_QUANTITY).toBe(4);
+    expect(LOW_STOCK_QUANTITY).toBe(2);
     expect(lowStockQuantity(counted("M", quantity))).toBe(badge);
   });
 
@@ -643,11 +643,11 @@ describe("uniqueSizes keeps a count only when it is reliable", () => {
   });
 });
 
-describe("the front side: a red badge on each size with 1–4 items left", () => {
-  it("XS 15 · S 4 · M 2 · L 1 · XL 0: three badges at once, XL struck through", () => {
+describe("the front side: a badge on each size with 1–2 items left", () => {
+  it("XS 15 · S 4 · M 2 · L 1 · XL 0: badges on M and L only, XL struck through", () => {
     expect(dots(front(card(stockCard)))).toEqual([
       { label: "XS", available: true, badge: null, aria: null },
-      { label: "S", available: true, badge: "4", aria: "S, залишилось 4 шт." },
+      { label: "S", available: true, badge: null, aria: null },
       { label: "M", available: true, badge: "2", aria: "M, залишилось 2 шт." },
       { label: "L", available: true, badge: "1", aria: "L, залишилось 1 шт." },
       {
@@ -662,7 +662,7 @@ describe("the front side: a red badge on each size with 1–4 items left", () =>
   it("puts each badge inside its own circle, hidden from screen readers", () => {
     const html = front(card(stockCard));
     expect(html).toMatch(
-      /<li[^>]*_dot[^>]*aria-label="M, залишилось 2 шт."[^>]*>M<span[^>]*_badge[^>]*aria-hidden="true"[^>]*>2<\/span><\/li>/,
+      /<li[^>]*_dot[^>]*aria-label="M, залишилось 2 шт."[^>]*>M<span[^>]*_badge[^>]*aria-hidden="true"[^>]*>2<\/span><span[^>]*_tip[^>]*>Залишилось 2 шт\.<\/span><\/li>/,
     );
     expect(html).toMatch(/data-badges="true"/);
   });
@@ -687,15 +687,31 @@ describe("the front side: a red badge on each size with 1–4 items left", () =>
   });
 
   it("a composite size gets its own badge", () => {
-    const html = front(card({ ...base, sizes: [counted("XS/S", 3)] }));
+    const html = front(card({ ...base, sizes: [counted("XS/S", 2)] }));
     expect(dots(html)).toEqual([
       {
         label: "XS/S",
         available: true,
-        badge: "3",
-        aria: "XS/S, залишилось 3 шт.",
+        badge: "2",
+        aria: "XS/S, залишилось 2 шт.",
       },
     ]);
+  });
+
+  it("a low-stock circle says «Залишилось 1 шт.» on hover, focus and a tap, and a tap never flips the card", () => {
+    const html = front(card(stockCard));
+    const l =
+      html.match(/<li[^>]*aria-label="L, залишилось 1 шт."[^>]*>/)?.[0] ?? "";
+    expect(l).toContain('tabindex="0"');
+    expect(l).toContain('title="Залишилось 1 шт."');
+    expect(l).toContain("data-no-flip");
+    expect(html).toMatch(
+      /_tip[^>]*aria-hidden="true"[^>]*>Залишилось 1 шт\.<\/span>/,
+    );
+    // 3 and more, or an unknown count: a plain circle, nothing to hover.
+    const s4 = html.match(/<li[^>]*>S<\/li>/)?.[0] ?? "";
+    expect(s4).not.toContain("tabindex");
+    expect(s4).not.toContain("title=");
   });
 
   it("never brings back the aggregate count", () => {
@@ -712,7 +728,7 @@ describe("the front side: a red badge on each size with 1–4 items left", () =>
     );
     expect(dots(html).map((dot) => [dot.label, dot.badge])).toEqual([
       ["XS", null],
-      ["S", "4"],
+      ["S", null],
       ["M", "2"],
       ["L", "1"],
       ["XL", null],
@@ -721,23 +737,47 @@ describe("the front side: a red badge on each size with 1–4 items left", () =>
   });
 });
 
-describe("the back side: the same badges, with a note", () => {
-  it("badges and «Залишилось N шт.» for 1–4, «Немає в наявності» for 0, nothing for 15", () => {
+describe("the back side: the same badges and «Залишилось мало: …»", () => {
+  it("badges for 1–2, «Немає в наявності» for 0, nothing for 4 or 15; one line with the low ones", () => {
     const html = back(card(stockCard));
     expect(html).toMatch(/>XS<\/span><\/li>/);
+    expect(html).toMatch(/>S<\/span><\/li>/);
     for (const [label, count] of [
-      ["S", 4],
       ["M", 2],
       ["L", 1],
     ] as const) {
       expect(html).toMatch(
         new RegExp(
-          `>${label}<span[^>]*_backSizeBadge[^>]*aria-hidden="true"[^>]*>${count}</span></span><span[^>]*>Залишилось ${count} шт.</span>`,
+          `>${label}<span[^>]*_backSizeBadge[^>]*aria-hidden="true"[^>]*>${count}</span></span></li>`,
         ),
       );
     }
     expect(html).toMatch(/>XL<\/span><span[^>]*>Немає в наявності<\/span>/);
     expect(html).not.toMatch(/>XL<span[^>]*_backSizeBadge/);
+    expect(html).toContain("Залишилось мало: L — 1 шт.; M — 2 шт.");
+  });
+
+  it("several sizes with the same count: «Залишилось мало: XS, S — по 1 шт.»", () => {
+    const html = back(
+      card({
+        ...base,
+        sizes: [
+          counted("XS", 1),
+          counted("S", 1),
+          counted("M", 1),
+          counted("XXL", 9),
+          size("L"),
+        ],
+      }),
+    );
+    expect(html).toContain("Залишилось мало: XS, S, M — по 1 шт.");
+  });
+
+  it("no counts, or only 3 and more: no «Залишилось мало» line", () => {
+    expect(back(card(fewCard))).not.toContain("Залишилось мало");
+    expect(
+      back(card({ ...base, sizes: [counted("S", 3), counted("M", 12)] })),
+    ).not.toContain("Залишилось мало");
   });
 
   it("lists a size written twice once, without a count", () => {
@@ -761,7 +801,9 @@ describe("badge styles", () => {
     expect(row).toMatch(/\.dot\s*{\s*position: relative;/);
     const badge = row.match(/\.badge\s*{([^}]*)}/)?.[1] ?? "";
     expect(badge).toContain("position: absolute;");
-    expect(badge).toContain("background-color: var(--color-danger);");
+    // The restrained accent (olive), not the warning red.
+    expect(badge).toContain("background-color: var(--color-low-stock);");
+    expect(badge).toContain("color: var(--color-on-low-stock);");
     expect(badge).toContain("min-width: var(--size-count-badge);");
     expect(cardCss).toMatch(/\.backSizePill\s*{\s*position: relative;/);
   });

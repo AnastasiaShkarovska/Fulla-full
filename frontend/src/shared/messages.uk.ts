@@ -309,13 +309,26 @@ export const productCardTexts = {
   /** A sold-out size circle: «M — немає в наявності». */
   soldOutSizeLabel: (label: string) => `${label} — немає в наявності`,
   /**
-   * A size with its red badge (1–4 items left, shared/sizes.ts lowStockQuantity), for screen
-   * readers: «M, залишилось 2 шт.». Wording pending the team lead's confirmation.
+   * A size with its badge (1–2 items left, shared/sizes.ts lowStockQuantity), for screen
+   * readers: «M, залишилось 2 шт.».
    */
   lowStockSizeLabel: (label: string, count: number) =>
     `${label}, залишилось ${count} шт.`,
-  /** The note next to such a size on the back side: «Залишилось 2 шт.». Same pending wording. */
+  /** The hint of such a size on hover and on a tap: «Залишилось 1 шт.». */
   lowStockNote: (count: number) => `Залишилось ${count} шт.`,
+  /**
+   * The back side, under the sizes: «Залишилось мало: XS, S — по 1 шт.» (several sizes with the
+   * same count take «по»), groups joined with «; »: «…; M — 2 шт.».
+   */
+  lowStockSummary: (
+    groups: readonly { count: number; labels: readonly string[] }[],
+  ) =>
+    `Залишилось мало: ${groups
+      .map(
+        ({ count, labels }) =>
+          `${labels.join(", ")} — ${labels.length > 1 ? "по " : ""}${count} шт.`,
+      )
+      .join("; ")}`,
   colors: "Колір",
   material: "Матеріал",
   description: "Опис",

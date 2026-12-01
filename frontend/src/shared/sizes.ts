@@ -160,14 +160,15 @@ export function sizesInStock(sizes: readonly ProductSize[]): ProductSize[] {
 }
 
 /**
- * A size gets the red badge with its number of items left when that number is known and from 1
- * to LOW_STOCK_QUANTITY. Not final: a product decision, kept in this one place.
+ * A size gets the badge with its number of items left when that number is known and from 1 to
+ * LOW_STOCK_QUANTITY («залишилось мало», like on the brands' sites). A product decision
+ * (2026-12-02: 1–2), kept in this one place.
  */
-export const LOW_STOCK_QUANTITY = 4;
+export const LOW_STOCK_QUANTITY = 2;
 
 /**
- * The number on the size's red badge, or null for no badge: only a size in stock whose exact
- * count (from the source, api.md §2.2) is 1…LOW_STOCK_QUANTITY. Unknown counts, 5 or more, and
+ * The number on the size's badge, or null for no badge: only a size in stock whose exact count
+ * (from the source, api.md §2.2) is 1…LOW_STOCK_QUANTITY. Unknown counts, 3 or more, and
  * sold-out sizes (grey and struck through instead) get no badge.
  */
 export function lowStockQuantity(size: ProductSize): number | null {
@@ -186,4 +187,24 @@ export function stockHint(
 ): StockHint | null {
   if (sizes === undefined || sizes.length === 0) return null;
   return sizesInStock(sizes).length === 0 ? { kind: "none" } : null;
+}
+
+/**
+ * The sizes with few items left, grouped by their count (1 first), each group in the size order:
+ * [{ count: 1, labels: ["XS", "S"] }, { count: 2, labels: ["M"] }]. Empty when none.
+ */
+export function lowStockGroups(
+  sizes: readonly ProductSize[],
+): { count: number; labels: string[] }[] {
+  const byCount = new Map<number, string[]>();
+  for (const size of uniqueSizes(sizes)) {
+    const count = lowStockQuantity(size);
+    if (count === null) continue;
+    const labels = byCount.get(count) ?? [];
+    labels.push(size.label);
+    byCount.set(count, labels);
+  }
+  return [...byCount.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([count, labels]) => ({ count, labels }));
 }

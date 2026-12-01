@@ -32,6 +32,8 @@ import ua.fulla.products.ProductSize;
 final class MerchantFeed {
 
     private static final String G_NS = "http://base.google.com/ns/1.0";
+    /** Optional stock counts of a Facebook catalogue feed, see {@link #quantity}. */
+    private static final Set<String> STOCK_FIELDS = Set.of("quantity_to_sell_on_facebook", "inventory", "quantity");
     private static final Pattern MATERIAL_PREFIX = Pattern.compile("(?iu)^\\s*(склад|матеріал)\\s*:\\s*");
 
     /**
@@ -94,7 +96,9 @@ final class MerchantFeed {
                         }
                         if (("item".equals(local) || "entry".equals(local)) && fields == null) {
                             fields = new HashMap<>();
-                        } else if (fields != null && G_NS.equals(reader.getNamespaceURI())) {
+                        } else if (fields != null && (G_NS.equals(reader.getNamespaceURI())
+                                || STOCK_FIELDS.contains(local))) {
+                            // The stock fields of a Facebook feed come with or without «g:».
                             fields.put(local, reader.getElementText());
                         }
                     } else if (event == XMLStreamConstants.END_ELEMENT && fields != null
@@ -174,6 +178,9 @@ final class MerchantFeed {
         private final String groupId;
         private final Map<String, String> first;
         private final Map<String, Boolean> sizes = new LinkedHashMap<>();
+        /** A size's items left, when the feed states it (and the size is listed once); else absent. */
+        private final Map<String, Integer> quantities = new HashMap<>();
+        private final Set<String> sizesSeenTwice = new HashSet<>();
         private final List<ProductColor> colors = new ArrayList<>();
         private boolean anyAvailable;
 
@@ -187,6 +194,16 @@ final class MerchantFeed {
             anyAvailable |= available;
             String size = ImportText.clean(fields.get("size"));
             if (size != null) {
+                if (sizes.containsKey(size)) {
+                    // The same size twice (two colours): its count is unknown.
+                    sizesSeenTwice.add(size);
+                    quantities.remove(size);
+                } else {
+                    Integer quantity = available ? quantity(fields) : null;
+                    if (quantity != null) {
+                        quantities.put(size, quantity);
+                    }
+                }
                 sizes.merge(size, available, Boolean::logicalOr);
             }
             for (ProductColor color : ImportText.colors(fields.get("color"))) {
@@ -230,7 +247,8 @@ final class MerchantFeed {
                 return null;
             }
             List<ProductSize> sizeList = new ArrayList<>();
-            sizes.forEach((label, available) -> sizeList.add(new ProductSize(label, available)));
+            sizes.forEach((label, available) -> sizeList.add(new ProductSize(label, available,
+                available && !sizesSeenTwice.contains(label) ? quantities.get(label) : null)));
             String descriptionHtml = first.get("description");
             return new ImportedItem(
                 groupId,
@@ -247,6 +265,22 @@ final class MerchantFeed {
                 ImportedItem.categories(ImportText.clean(first.get("product_type")),
                     ImportText.clean(first.get("google_product_category"))));
         }
+    }
+
+    /**
+     * Items left from the optional stock fields of a Facebook catalogue feed
+     * ({@code quantity_to_sell_on_facebook}, {@code inventory}) or {@code g:quantity} (ADR-0014,
+     * addendum 2026-12-02 (3)); null when none is a whole number ≥ 0. Google Merchant itself has no
+     * stock count.
+     */
+    static Integer quantity(Map<String, String> fields) {
+        for (String name : List.of("quantity_to_sell_on_facebook", "inventory", "quantity")) { // STOCK_FIELDS, in order
+            String raw = ImportText.clean(fields.get(name));
+            if (raw != null && raw.matches("\\d{1,6}")) {
+                return Integer.parseInt(raw);
+            }
+        }
+        return null;
     }
 
     /** {@link ClothingFilter} on the cleaned name, {@code g:product_type} and {@code g:google_product_category}. */

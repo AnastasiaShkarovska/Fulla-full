@@ -431,6 +431,14 @@
   position: relative;
 }
 
+/* «Залишилось мало: XS, S — по 1 шт.» under the sizes on the back: dark olive (10:1 on white). */
+.lowStock {
+  margin: var(--space-1) 0 0;
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
 .backSizeBadge {
   position: absolute;
   top: calc(var(--size-count-badge) / -3);
@@ -443,8 +451,8 @@
   height: var(--size-count-badge);
   padding: 0 calc(var(--size-count-badge) / 6);
   border-radius: var(--radius-pill);
-  background-color: var(--color-danger);
-  color: var(--color-on-danger);
+  background-color: var(--color-low-stock);
+  color: var(--color-on-low-stock);
   font-size: 0.6875rem;
   font-weight: var(--font-weight-bold);
   line-height: 1;

@@ -51,6 +51,16 @@ class CatalogSyncService {
         sources.finishRun(code, status);
     }
 
+    /** Stock check (ADR-0014 addendum (3)): the next Published cards whose pages to read. */
+    java.util.List<ua.fulla.products.StockCandidate> stockCandidates(UUID sourceId, int limit) {
+        return products.stockCandidates(sourceId, limit);
+    }
+
+    /** Stock check: the card's sizes with the quantities its page states, and the check time. */
+    void saveStock(UUID productId, java.util.List<ua.fulla.products.ProductSize> sizes) {
+        products.saveStock(productId, sizes);
+    }
+
     /** The source site's logo URL ({@code https://} only, never the image itself, ADR-0015). */
     void saveLogo(String code, String logoUrl) {
         sources.saveLogo(code, logoUrl);

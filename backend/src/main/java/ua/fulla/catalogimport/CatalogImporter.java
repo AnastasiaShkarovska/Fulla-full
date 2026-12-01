@@ -32,4 +32,19 @@ interface CatalogImporter {
      * {@code failed} and the cursor stays).
      */
     void crawl(PoliteFetcher fetcher, Crawl crawl) throws IOException;
+
+    /**
+     * Low stock per size from a card's product page (ADR-0014, addendum 2026-12-02 (3)): size label
+     * → the number of items left the page states. {@code null} when this source has no stock on
+     * its pages (the default: the import then reads no product pages for it) or the page is not
+     * a product page; an empty map when the page states no number for any size.
+     */
+    default java.util.Map<String, Integer> stockFromPage(String html) {
+        return null;
+    }
+
+    /** True when {@link #stockFromPage} reads something: the run then checks product pages. */
+    default boolean readsStockPages() {
+        return false;
+    }
 }

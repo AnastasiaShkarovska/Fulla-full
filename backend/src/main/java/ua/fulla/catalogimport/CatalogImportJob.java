@@ -89,9 +89,68 @@ class CatalogImportJob {
         if (status != RunStatus.FAILED && logo != null) {
             sync.saveLogo(importer.code(), logo);
         }
+        if (status != RunStatus.FAILED && importer.readsStockPages()) {
+            checkStock(importer, fetcher, sourceId);
+        }
         sync.finishRun(code, status);
         log.info("Import of {} finished: {} after {} requests", code, status, fetcher.requestsMade());
         return status;
+    }
+
+    /** A product page's size of at most this many bytes, like the sitemap sources' pages. */
+    static final long STOCK_PAGE_MAX_BYTES = 3L * 1024 * 1024;
+
+    /**
+     * Low stock per size (ADR-0014, addendum 2026-12-02 (3)): with the requests and time left in
+     * this run's budget, reads the product pages of the source's Published cards — never checked
+     * first, then the oldest — and stores the number of items left per size the page states
+     * (none = many or unknown). Politeness as for every request (robots.txt, ≥ 2 s per host); a
+     * 403/429 ends the check, never the run. The run's status doesn't change.
+     */
+    private void checkStock(CatalogImporter importer, PoliteFetcher fetcher, java.util.UUID sourceId) {
+        int left = properties.maxRequests() - fetcher.requestsMade();
+        if (left <= 0 || !fetcher.hasRequestBudget()) {
+            return;
+        }
+        int checked = 0;
+        int low = 0;
+        for (ua.fulla.products.StockCandidate card : sync.stockCandidates(sourceId, left)) {
+            if (!fetcher.hasRequestBudget()) {
+                break;
+            }
+            try {
+                String html = fetcher.getText(card.productUrl(), STOCK_PAGE_MAX_BYTES);
+                java.util.Map<String, Integer> stock = html == null ? null : importer.stockFromPage(html);
+                java.util.List<ua.fulla.products.ProductSize> sizes = withStock(card.sizes(), stock);
+                sync.saveStock(card.id(), sizes);
+                checked++;
+                low += (int) sizes.stream().filter(size -> size.quantity() != null).count();
+            } catch (SourceStoppedException e) {
+                log.warn("Stock check of {} stopped: {}", importer.code(), e.getMessage());
+                break;
+            } catch (java.io.IOException | RuntimeException e) {
+                log.info("Stock of {} not read: {}", card.productUrl(), e.getMessage());
+            }
+        }
+        log.info("Stock check of {}: {} product pages, {} sizes with a count", importer.code(), checked, low);
+    }
+
+    /**
+     * The card's sizes with the page's counts: an in-stock size gets the number the page states
+     * (matched by label, any case), else none; sold-out sizes never carry one. A page that
+     * couldn't be read ({@code stock} null) clears the counts: they are not known any more.
+     */
+    static java.util.List<ua.fulla.products.ProductSize> withStock(
+            java.util.List<ua.fulla.products.ProductSize> sizes, java.util.Map<String, Integer> stock) {
+        java.util.Map<String, Integer> byLabel = new java.util.HashMap<>();
+        if (stock != null) {
+            stock.forEach((label, count) -> byLabel.put(label.strip().toLowerCase(java.util.Locale.ROOT), count));
+        }
+        return sizes.stream().map(size -> {
+            Integer count = size.available() ? byLabel.get(size.label().strip().toLowerCase(java.util.Locale.ROOT))
+                : null;
+            return new ua.fulla.products.ProductSize(size.label(), size.available(), count);
+        }).toList();
     }
 
     /** {@code logo-background} of the config entry with this code; light when there is none. */

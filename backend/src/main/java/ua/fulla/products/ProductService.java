@@ -201,6 +201,16 @@ public class ProductService {
         return repository.unpublishImportedNotSyncedSince(sourceId, passStartedAt);
     }
 
+    /** Demo import stock check (ADR-0014 addendum (3)): the next cards whose pages to read. */
+    public List<StockCandidate> stockCandidates(UUID sourceId, int limit) {
+        return repository.stockCandidates(sourceId, limit);
+    }
+
+    /** Demo import stock check: the card's sizes with the quantities its page states. */
+    public void saveStock(UUID productId, List<ProductSize> sizes) {
+        repository.saveStock(productId, sizes);
+    }
+
     /** Dev import command (ADR-0014): the source's Published cards now. Read-only. */
     public int countPublishedImported(UUID sourceId) {
         return repository.countPublishedImported(sourceId);

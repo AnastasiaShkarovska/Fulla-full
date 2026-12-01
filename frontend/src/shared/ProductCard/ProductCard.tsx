@@ -5,7 +5,7 @@ import type { FeedCard, ProductColor } from "../../api/types";
 import { RotateIcon } from "../icons";
 import { productCardTexts as t } from "../messages.uk";
 import { formatPrice } from "../price";
-import { lowStockQuantity, uniqueSizes } from "../sizes";
+import { lowStockGroups, lowStockQuantity, uniqueSizes } from "../sizes";
 import styles from "./ProductCard.module.css";
 import { SizeRow } from "./SizeRow";
 
@@ -88,6 +88,7 @@ export function ProductCard({
   // The back lists every size once, in the filter's order, by the same rules as the front
   // (uniqueSizes: a size written twice never shows two counts); the front shows what fits.
   const sizes = uniqueSizes(card.sizes ?? []);
+  const lowStock = lowStockGroups(card.sizes ?? []);
   const colors = card.colors ?? [];
   const hasDetails =
     Boolean(card.material) ||
@@ -221,15 +222,16 @@ export function ProductCard({
                               {t.outOfStock}
                             </span>
                           )}
-                          {count !== null && (
-                            <span className={styles.backSizeNote}>
-                              {t.lowStockNote(count)}
-                            </span>
-                          )}
                         </li>
                       );
                     })}
                   </ul>
+                  {/* «Залишилось мало: XS, S — по 1 шт.» (lowStockGroups). */}
+                  {lowStock.length > 0 && (
+                    <p className={styles.lowStock}>
+                      {t.lowStockSummary(lowStock)}
+                    </p>
+                  )}
                   {stockNote && (
                     <p className={styles.stockNote}>{t.stockMayChange}</p>
                   )}

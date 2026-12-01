@@ -359,6 +359,10 @@ class ProductRepository {
      * T-15: one statement per imported item. The conflict target only matches rows with a
      * {@code source_id}, so brand cards are never touched. An available item is Published and an
      * existing card keeps its {@code published_at} (feed position); an unavailable one goes to Draft.
+     * Sizes: the source's, except that a card whose stock was read from its page
+     * ({@code stock_checked_at}, ADR-0014 addendum (3)) keeps a size's stored {@code quantity} while
+     * the source still has that size in stock and gives no quantity itself (the feed of Всі. Свої
+     * never does); a size out of stock loses it.
      */
     UUID upsertImported(ImportedCard card) {
         UUID id = jdbc.sql("""
@@ -376,7 +380,22 @@ class ProductRepository {
                     price_uah = EXCLUDED.price_uah,
                     photo_url = EXCLUDED.photo_url,
                     product_url = EXCLUDED.product_url,
-                    sizes = EXCLUDED.sizes,
+                    -- jsonb_exists(x, k) = «x ? k»; the «?» would be read as a JDBC placeholder.
+                    sizes = CASE
+                        WHEN EXCLUDED.sizes IS NULL OR products.stock_checked_at IS NULL
+                            OR products.sizes IS NULL THEN EXCLUDED.sizes
+                        ELSE (SELECT COALESCE(jsonb_agg(
+                                CASE WHEN NOT COALESCE((n.elem ->> 'available')::boolean, false)
+                                          OR jsonb_exists(n.elem, 'quantity') THEN n.elem
+                                     ELSE n.elem || COALESCE((
+                                         SELECT jsonb_build_object('quantity', o.elem -> 'quantity')
+                                         FROM jsonb_array_elements(products.sizes) AS o(elem)
+                                         WHERE lower(btrim(o.elem ->> 'label')) = lower(btrim(n.elem ->> 'label'))
+                                           AND jsonb_exists(o.elem, 'quantity')
+                                         LIMIT 1), '{}'::jsonb)
+                                END ORDER BY n.ord), '[]'::jsonb)
+                              FROM jsonb_array_elements(EXCLUDED.sizes) WITH ORDINALITY AS n(elem, ord))
+                    END,
                     colors = EXCLUDED.colors,
                     material = EXCLUDED.material,
                     description = EXCLUDED.description,
@@ -426,6 +445,36 @@ class ProductRepository {
             .list()
             .forEach(page -> result.put(page.pageUrl(), page));
         return result;
+    }
+
+    /**
+     * Up to {@code limit} Published cards of the source with sizes, for the stock check of their
+     * product pages (ADR-0014 addendum (3)): never checked first, then the oldest check.
+     */
+    List<StockCandidate> stockCandidates(UUID sourceId, int limit) {
+        return jdbc.sql("""
+                SELECT id, product_url, sizes::text AS sizes FROM products
+                WHERE source_id = :sourceId AND status = 'published' AND sizes IS NOT NULL
+                  AND jsonb_array_length(sizes) > 0
+                ORDER BY stock_checked_at NULLS FIRST, id
+                LIMIT :limit
+                """)
+            .param("sourceId", sourceId)
+            .param("limit", Math.max(0, limit))
+            .query((rs, rowNum) -> new StockCandidate(rs.getObject("id", UUID.class), rs.getString("product_url"),
+                sizesFromJson(rs.getString("sizes"))))
+            .list();
+    }
+
+    /** The sizes with the quantities read from the card's page, and the time of the check. */
+    void saveStock(UUID id, List<ProductSize> sizes) {
+        jdbc.sql("""
+                UPDATE products SET sizes = CAST(:sizes AS jsonb), stock_checked_at = now()
+                WHERE id = :id AND source_id IS NOT NULL
+                """)
+            .param("sizes", toJson(sizes))
+            .param("id", id)
+            .update();
     }
 
     /** Dev re-import from scratch: every page of the source is read again on its next pass. */

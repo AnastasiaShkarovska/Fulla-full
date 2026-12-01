@@ -4,7 +4,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Element;
 
 /**
  * Всі. Свої (a marketplace of Ukrainian brands): the Google Merchant XML feed
@@ -87,6 +93,37 @@ class VsiSvoiFeedImporter implements CatalogImporter {
     static List<ImportedItem> parse(InputStream xml, int maxProducts, int maxPerCollection) throws IOException {
         return MerchantFeed.parse(xml, maxProducts, maxPerCollection, false, VsiSvoiFeedImporter::brandName).items();
     }
+    /** «Залишилось 3 шт» / «Залишився 1 шт.» in a size's {@code data-availability}. */
+    private static final Pattern ITEMS_LEFT = Pattern.compile("(?iu)залиш\\p{L}*\\s+(\\d{1,4})\\s*шт");
+
+    /**
+     * The feed has no stock counts; the product page does: each size is a
+     * {@code <label class="js-size-value" data-availability="Залишилось 3 шт"><div class="size">28</div>}.
+     * Sizes «В наявності» (many) state no number and are left out of the map.
+     */
+    @Override
+    public Map<String, Integer> stockFromPage(String html) {
+        var labels = Jsoup.parse(html).select("label.js-size-value");
+        if (labels.isEmpty()) {
+            return null;
+        }
+        Map<String, Integer> left = new LinkedHashMap<>();
+        for (Element label : labels) {
+            Element text = label.selectFirst(".size");
+            String size = ImportText.clean(text == null ? label.text() : text.text());
+            Matcher count = ITEMS_LEFT.matcher(label.attr("data-availability"));
+            if (size != null && count.find()) {
+                left.put(size, Integer.parseInt(count.group(1)));
+            }
+        }
+        return left;
+    }
+
+    @Override
+    public boolean readsStockPages() {
+        return true;
+    }
+
     /**
      * {@code g:brand}, unless it is missing, of the wrong length (2–50) or just the product type
      * (e.g. «Капелюх» for «Жіночі капелюхи»): then the marketplace's own name (data-model.md §5.2).
