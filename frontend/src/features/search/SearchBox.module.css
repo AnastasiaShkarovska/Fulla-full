@@ -172,7 +172,7 @@
 
 .option[aria-selected="true"],
 .option:hover {
-  background: var(--color-gold-tint);
+  background: var(--color-option-active);
 }
 
 .text {

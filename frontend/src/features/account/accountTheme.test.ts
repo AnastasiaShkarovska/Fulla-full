@@ -37,11 +37,15 @@ function contrast(a: string, b: string): number {
 }
 
 describe("buyer's cabinet: warm milky background", () => {
-  it("only while a cabinet page is shown; the other pages keep --color-background", () => {
+  it("only on the cabinets' layout; the other pages keep --color-background", () => {
     expect(token("color-cream")).toBe("#faf6ec");
-    expect(rule(indexCss, "body:has(.layout--account)")).toMatch(
-      /background-color:\s*var\(--color-cream\);/,
-    );
+    const cabinet = rule(indexCss, ".layout--cabinet");
+    expect(cabinet).toMatch(/background-color:\s*var\(--color-cream\);/);
+    // It fills the window on its own, so body needs no cabinet colour.
+    expect(cabinet).toMatch(/min-height:\s*100dvh;/);
+    // Never on body or :root: a client-side navigation away must not keep it.
+    expect(indexCss).not.toMatch(/body:has|:root:has|html:has/);
+    // (shared/cabinetStyles.test.ts: .layout--cabinet is the only rule with it.)
     // The page background of every other page is unchanged.
     expect(indexCss).toMatch(
       /\nbody \{\s*margin: 0;\s*background-color: var\(--color-background\);/,

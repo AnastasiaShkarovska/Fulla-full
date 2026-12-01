@@ -290,9 +290,11 @@ button:disabled {
   --container-width: var(--container-wide);
 }
 
-/* /account and its pages (Layout.tsx): the warm milky background of the buyer's cabinet,
-   over the whole page (body), only while such a page is shown. */
-body:has(.layout--account) {
+/* The two cabinets (Layout.tsx layout--cabinet: /account…, /brand…): the warm milky
+   background on the layout itself — at least a screen tall, so it fills the window — never on
+   body or :root: the class changes with the route, so another page never keeps it. */
+.layout--cabinet {
+  min-height: 100dvh;
   background-color: var(--color-cream);
 }
 

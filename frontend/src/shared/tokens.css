@@ -52,6 +52,13 @@
   /* «Вийти» on hover/focus: a very light gold fill under a deeper gold text and frame —
      5.3:1 on the fill, 6.1:1 on white (WCAG AA for the 14px text). */
   --color-gold-tint: #f7edd3;
+  /* The chosen / hovered line of a list outside the cabinets (search suggestions): a neutral
+     light gray (≈ #f1f1ef), muted text on it ≥ 4.5:1. */
+  --color-option-active: color-mix(
+    in srgb,
+    var(--color-gray-border) 35%,
+    var(--color-white)
+  );
   --color-gold-text-deep: #7a5e00;
   --color-error: #a63d2f;
   --color-success: #4f6b3a;

@@ -1,0 +1,50 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+// The cabinets' look (the milky background, the warm frames, the gold buttons, titles and the
+// gold «Вийти») stays in the cabinets: their tokens are used only by the cabinets' own styles.
+const src = fileURLToPath(new URL("..", import.meta.url));
+
+function cssFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return cssFiles(path);
+    return name.endsWith(".css") ? [path] : [];
+  });
+}
+
+/** Where the cabinet tokens may be used (relative to src). */
+const ALLOWED = new Set([
+  "shared/tokens.css",
+  // `.layout--cabinet` only (Layout.tsx: /account…, /brand…).
+  "index.css",
+  "shared/goldButton.module.css",
+  // `.submitGold`: SubmitButton tone="gold", used only on /account/profile.
+  "shared/auth/AuthForm.module.css",
+]);
+const CABINET_TOKEN = /--color-cream|--color-gold|goldButton\.module\.css/;
+
+describe("cabinet styles stay in the cabinets", () => {
+  it("only the cabinets' own files use the cabinet tokens", () => {
+    const users = cssFiles(src)
+      .filter((file) => CABINET_TOKEN.test(readFileSync(file, "utf8")))
+      .map((file) => relative(src, file).split("\\").join("/"));
+    const outside = users.filter(
+      (file) =>
+        !ALLOWED.has(file) &&
+        !file.startsWith("features/account/") &&
+        !file.startsWith("features/cabinet-"),
+    );
+    expect(outside).toEqual([]);
+  });
+
+  it("index.css uses the milky background only for .layout--cabinet", () => {
+    const index = readFileSync(join(src, "index.css"), "utf8");
+    const uses = [
+      ...index.matchAll(/([^{}]+)\{[^}]*--color-cream[^}]*\}/g),
+    ].map((match) => match[1]!.trim().split("\n").pop()!.trim());
+    expect(uses).toEqual([".layout--cabinet"]);
+  });
+});
