@@ -54,10 +54,13 @@ class FeedTest {
             .andExpect(jsonPath("$.items").isArray())
             .andReturn().getResponse().getContentAsString();
 
-        // PublicCard only: no status, dates, photoImageId, brand ID or logo (US-08.2 CL); the
-        // category (ADR-0019) is guessed from the name when the brand sent none
+        // PublicCard + brandStoreCities + publishedAt (the catalogue's «Спочатку нові»): no status,
+        // createdAt, photoImageId, brand ID or logo (US-08.2 CL); the category (ADR-0019) is
+        // guessed from the name when the brand sent none
         assertThat(card(json, id)).containsOnlyKeys("id", "name", "brandName", "priceUah", "photoUrl", "productUrl",
-                "category", "brandStoreCities")
+                "category", "brandStoreCities", "publishedAt")
+            .hasEntrySatisfying("publishedAt", value -> assertThat(value.toString()).matches(
+                "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"))
             .containsEntry("brandStoreCities", java.util.List.of())
             .containsEntry("category", "dresses")
             .containsEntry("name", "Лляна сукня")

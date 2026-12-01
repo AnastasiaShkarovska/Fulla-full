@@ -21,6 +21,8 @@ import { SizeFilter } from "./SizeFilter";
 import { BrandFilter } from "./BrandFilter";
 import { FilterGroup } from "./FilterGroup";
 import { PriceFilter } from "./PriceFilter";
+import { SortChoice } from "./SortChoice";
+import { DEFAULT_SORT, type ProductSort } from "../../shared/productSort";
 import styles from "./CatalogPage.module.css";
 
 interface FilterPanelProps {
@@ -64,6 +66,11 @@ interface FilterPanelProps {
   announcement: ReactNode;
   /** More groups after the catalogue's own (the search page's «Колір», ADR-0025). */
   extraGroups?: ReactNode;
+  /**
+   * «Сортування» under the price slider (the catalogue and the search; not the swipe feed,
+   * whose order is the deck's). The value is ?sort=, shared with the search's list.
+   */
+  sort?: { value: ProductSort; onChange: (sort: ProductSort) => void } | null;
 }
 
 /**
@@ -94,6 +101,7 @@ export function FilterPanel({
   resultCount,
   announcement,
   extraGroups = null,
+  sort = null,
 }: FilterPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   // «Показати всі» in «Бренд»: on a laptop the column then stops being sticky (CSS, by
@@ -197,7 +205,10 @@ export function FilterPanel({
               id={`${id}-price`}
               title={group}
               summary={formatPriceRange(appliedPrice)}
-              initialOpen={hasPriceRange(appliedPrice)}
+              initialOpen={
+                hasPriceRange(appliedPrice) ||
+                (sort !== null && sort.value !== DEFAULT_SORT)
+              }
             >
               <PriceFilter
                 key={`${appliedPrice.min}-${appliedPrice.max}`}
@@ -206,6 +217,13 @@ export function FilterPanel({
                 onApply={onApplyPrice}
                 onReset={onResetPrice}
               />
+              {sort !== null && (
+                <SortChoice
+                  id={id}
+                  value={sort.value}
+                  onChange={sort.onChange}
+                />
+              )}
             </FilterGroup>
           ) : group === t.brandGroup ? (
             brandOptions !== null && brandOptions.length === 0 ? null : (

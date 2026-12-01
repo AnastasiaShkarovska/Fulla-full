@@ -1,4 +1,4 @@
-import type { SearchSort } from "../../api/types";
+import { SORTS, sortOf, withSort } from "../../shared/productSort";
 
 /**
  * The URL of the page /search (ADR-0025): ?q= plus the catalogue's filter parameters
@@ -6,12 +6,8 @@ import type { SearchSort } from "../../api/types";
  * truth, so a link can be copied and «Назад» works.
  */
 
-export const SORTS: readonly SearchSort[] = [
-  "relevance",
-  "price_asc",
-  "price_desc",
-  "newest",
-];
+// The sort is shared with the catalogue (shared/productSort.ts): the same ?sort= values.
+export { SORTS, sortOf, withSort };
 export const MIN_QUERY = 2;
 export const MAX_QUERY = 100;
 
@@ -31,11 +27,6 @@ export function isSearchable(query: string): boolean {
 /** /search?q=… for a new query: no filters carried over. */
 export function searchUrl(query: string): string {
   return `/search?${new URLSearchParams({ q: cleanQuery(query) }).toString()}`;
-}
-
-export function sortOf(params: URLSearchParams): SearchSort {
-  const sort = params.get("sort");
-  return SORTS.find((s) => s === sort) ?? "relevance";
 }
 
 /** ?color= values, in URL order, each once (compared without case). */
@@ -65,17 +56,6 @@ export function withColorToggled(
     next.append("color", c);
   }
   next.delete("product");
-  return next;
-}
-
-/** The sort chosen; relevance is the default and leaves the URL. */
-export function withSort(
-  params: URLSearchParams,
-  sort: SearchSort,
-): URLSearchParams {
-  const next = new URLSearchParams(params);
-  if (sort === "relevance") next.delete("sort");
-  else next.set("sort", sort);
   return next;
 }
 

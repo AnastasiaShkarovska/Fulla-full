@@ -288,6 +288,11 @@ export type FeedCard = PublicCard & {
   colors?: ProductColor[];
   material?: string;
   description?: string;
+  /**
+   * When the card was (last) published, ISO-8601 UTC (api.md §2.2, 2026-12-01): «Спочатку
+   * нові» in the catalogue. Left out for a card that isn't published.
+   */
+  publishedAt?: string;
 };
 
 /** GET /api/feed?limit=&cursor= (api.md §2.2 «Feed pages»): one page of the feed. */

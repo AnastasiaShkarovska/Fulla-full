@@ -1,6 +1,7 @@
 package ua.fulla.feed;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,7 +32,13 @@ record FeedCard(
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Size> sizes,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Color> colors,
         @JsonInclude(JsonInclude.Include.NON_NULL) String material,
-        @JsonInclude(JsonInclude.Include.NON_NULL) String description) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) String description,
+        /**
+         * 2026-12-01: when the card was (last) published, ISO-8601 UTC — the catalogue's
+         * «Спочатку нові» sorts by it on the client. Left out for a card that isn't published
+         * (GET /api/products?ids= also lists unpublished ones).
+         */
+        @JsonInclude(JsonInclude.Include.NON_NULL) Instant publishedAt) {
 
     /**
      * {@code {"label":"M","available":true}}, in site order; {@code "quantity":2} only when the

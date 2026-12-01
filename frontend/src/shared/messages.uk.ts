@@ -158,6 +158,21 @@ export const purchaseNoteTexts = {
   short: "Покупка — на сайті бренду",
 } as const;
 
+/**
+ * The product order (shared/productSort.ts): the same labels in the filter panel of the
+ * catalogue and the search and in the search's «Сортування» list. «Вибір FULLA» is the
+ * default: the catalogue's own order, the search's relevance.
+ */
+export const sortTexts = {
+  label: "Сортування",
+  options: {
+    relevance: "Вибір FULLA",
+    price_asc: "Спочатку дешевші",
+    price_desc: "Спочатку дорожчі",
+    newest: "Спочатку нові",
+  },
+} as const;
+
 /** «Вподобане» (/favorites): likes from the swipe feed and hearts from the catalogue. */
 export const favoritesTexts = {
   title: "Вподобане",
@@ -213,13 +228,8 @@ export const searchTexts = {
   heading: "Пошук",
   resultsFor: (query: string) => `Результати за запитом «${query}»`,
   found: (count: number) => `Знайдено ${productsCount(count)}`,
-  sortLabel: "Сортування",
-  sorts: {
-    relevance: "За релевантністю",
-    price_asc: "Спочатку дешевші",
-    price_desc: "Спочатку дорожчі",
-    newest: "Спочатку нові",
-  },
+  sortLabel: sortTexts.label,
+  sorts: sortTexts.options,
   colors: "Колір",
   colorLabel: (name: string, count: number) =>
     `${name}, ${productsCount(count)}`,

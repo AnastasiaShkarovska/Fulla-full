@@ -67,7 +67,7 @@ class FeedRepository {
                        p.price_uah,
                        p.photo_image_id, p.photo_url, p.product_url, p.category,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
-                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description
+                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at
                 FROM page
                 JOIN products p ON p.id = page.id
                 LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
@@ -106,7 +106,7 @@ class FeedRepository {
                        p.price_uah,
                        p.photo_image_id, p.photo_url, p.product_url, p.category,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
-                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description
+                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at
                 FROM products p
                 LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
                 LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
@@ -150,6 +150,7 @@ class FeedRepository {
             sizes == null ? null : JSON.readValue(sizes, SIZES),
             colors == null ? null : JSON.readValue(colors, COLORS),
             rs.getString("material"),
-            rs.getString("description"));
+            rs.getString("description"),
+            ua.fulla.common.Timestamps.instant(rs, "published_at"));
     }
 }

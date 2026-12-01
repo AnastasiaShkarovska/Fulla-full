@@ -64,6 +64,13 @@ import { HeroBanner } from "./HeroBanner";
 import { revealDelay, useReveal } from "../../shared/reveal";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import styles from "./CatalogPage.module.css";
+import {
+  DEFAULT_SORT,
+  sortOf,
+  sortProducts,
+  withSort,
+  type ProductSort,
+} from "../../shared/productSort";
 
 const PANEL_ID = "catalog-filters";
 /** Below --bp-desktop (1024px) the filter panel is a drawer over the page. */
@@ -127,7 +134,19 @@ export function CatalogPage() {
     setAnnounce(true);
   }, []);
   // The filters of / and /feed: the same hook, the same URL parameters (useCatalogFilters).
-  const [searchParamsForView] = useSearchParams();
+  const [searchParamsForView, setSearchParamsForSort] = useSearchParams();
+  // «Сортування» (?sort=, the same values as the search): «Вибір FULLA» keeps the order above.
+  const sort = sortOf(searchParamsForView);
+  const changeSort = useCallback(
+    (next: ProductSort) => {
+      setSearchParamsForSort((current) => withSort(current, next));
+      onFiltersChange(false);
+    },
+    [setSearchParamsForSort, onFiltersChange],
+  );
+  // A chosen order is over the whole catalogue: until every page is in, the grid waits (the
+  // cheapest of the first 120 cards are not the cheapest of all).
+  const sortWaits = sort !== DEFAULT_SORT && loadingMore;
   // «Сторінка бренду»: exactly one brand, no other filter. It is decided before unknown
   // brands are dropped, so a brand that has no products shows its own empty page.
   const brandView = brandViewKey(searchParamsForView);
@@ -155,14 +174,21 @@ export function CatalogPage() {
   });
   const items = useMemo(
     () =>
-      sortByStoreIn(
-        // «Сторінка бренду» (also with a collection): the fixed server order, no shuffle.
-        filterCatalog(brandView === null ? shuffled : allItems, filters, city),
-        city,
+      sortProducts(
+        sortByStoreIn(
+          // «Сторінка бренду» (also with a collection): the fixed server order, no shuffle.
+          filterCatalog(
+            brandView === null ? shuffled : allItems,
+            filters,
+            city,
+          ),
+          city,
+        ),
+        sort,
       ),
     // filterKey / cityKey stand for objects that are new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shuffled, allItems, brandView, filterKey, cityKey],
+    [shuffled, allItems, brandView, filterKey, cityKey, sort],
   );
   const place = selectionIn(city);
   // ADR-0020: the collections of the one chosen brand (a marketplace); [] for other brands.
@@ -188,14 +214,19 @@ export function CatalogPage() {
       : options.find((option) => option.key === brandView)?.label;
 
   // «Показати ще» counts within the filtered list; a filter change starts on the first page.
+  // A new sort starts on the first page too.
+  const pagingKey = `${filterKey}|${sort}`;
   const [paging, setPaging] = useState({
-    filterKey,
+    filterKey: pagingKey,
     visible: CATALOG_PAGE_SIZE,
   });
   const visible =
-    paging.filterKey === filterKey ? paging.visible : CATALOG_PAGE_SIZE;
+    paging.filterKey === pagingKey ? paging.visible : CATALOG_PAGE_SIZE;
   const showMore = () =>
-    setPaging({ filterKey, visible: nextVisibleCount(visible, items.length) });
+    setPaging({
+      filterKey: pagingKey,
+      visible: nextVisibleCount(visible, items.length),
+    });
 
   const favorites = useProductList(favoriteList);
   const { limit } = useFavoritesLimit();
@@ -423,14 +454,17 @@ export function CatalogPage() {
             onResetAll={resetAll}
             resultCount={items.length}
             announcement={announceInPanel ? announcement : null}
+            sort={{ value: sort, onChange: changeSort }}
           />
         )}
 
         <CatalogResults
           favoritesLimit={limit}
           badgeFor={(card) => storeBadge(card, city)}
-          status={feed.status}
-          items={items}
+          // With a chosen order, the tiles wait for the whole catalogue (see sortWaits): the
+          // loading tiles and «Завантажуємо каталог…» until every page is in.
+          status={sortWaits ? "pending" : feed.status}
+          items={sortWaits ? NO_ITEMS : items}
           visible={visible}
           // The brand page's heading already names its brand: no chip for it, only for its
           // chosen collection (ADR-0020), which ✕ clears.

@@ -341,6 +341,11 @@ export function SearchPage() {
             activeCount={allActive}
             onResetAll={onResetAll}
             resultCount={total}
+            // The same ?sort= as the «Сортування» list above: one choice, shown in both.
+            sort={{
+              value: sort,
+              onChange: (next) => setParams(withSort(params, next)),
+            }}
             announcement={
               <div className={catalogStyles.visuallyHidden} aria-live="polite">
                 {announce && status === "success" && (

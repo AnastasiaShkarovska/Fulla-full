@@ -1,0 +1,216 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { FeedCard, FeedResponse } from "../../api/types";
+import { searchTexts, sortTexts } from "../../shared/messages.uk";
+import {
+  sortOf,
+  sortProducts,
+  withSort,
+  SORTS,
+} from "../../shared/productSort";
+import { sortOf as searchSortOf } from "../search/searchParams";
+import { feedQueryKey } from "../feed/FeedPage";
+import { CatalogPage } from "./CatalogPage";
+import { FilterPanel } from "./FilterPanel";
+
+// «Сортування» in the filter panel (catalogue and search) and the search's list: one ?sort=.
+
+vi.mock("../../shared/reveal", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../shared/reveal")>()),
+  useReveal: () => () => undefined,
+}));
+
+const card = (
+  id: string,
+  priceUah: number,
+  publishedAt?: string,
+): FeedCard => ({
+  id,
+  name: `Сукня ${id}`,
+  brandName: `Бренд ${id}`,
+  priceUah,
+  photoUrl: "https://img.example/x.jpg",
+  productUrl: "https://brand.example/x",
+  category: "dresses",
+  brandStoreCities: [],
+  ...(publishedAt === undefined ? {} : { publishedAt }),
+});
+
+const CATALOGUE = [
+  card("a", 2400, "2026-11-20T10:00:00Z"),
+  card("b", 900, "2026-11-28T10:00:00Z"),
+  card("c", 5100, "2026-11-25T10:00:00Z"),
+  card("d", 900),
+];
+
+describe("sort values, URL and labels", () => {
+  it("four choices; «Вибір FULLA» is the default and leaves the URL", () => {
+    expect(SORTS).toEqual(["relevance", "price_asc", "price_desc", "newest"]);
+    expect(sortOf(new URLSearchParams(""))).toBe("relevance");
+    expect(sortOf(new URLSearchParams("sort=nonsense"))).toBe("relevance");
+    expect(sortOf(new URLSearchParams("sort=newest"))).toBe("newest");
+    const params = new URLSearchParams("brand=mint&sort=price_asc");
+    expect(withSort(params, "relevance").toString()).toBe("brand=mint");
+    expect(withSort(params, "price_desc").toString()).toBe(
+      "brand=mint&sort=price_desc",
+    );
+    // The search reads the very same parameter.
+    expect(searchSortOf(new URLSearchParams("sort=price_desc"))).toBe(
+      "price_desc",
+    );
+  });
+
+  it("the labels: «Вибір FULLA» instead of «За релевантністю», the same in the search's list", () => {
+    expect(sortTexts.options).toEqual({
+      relevance: "Вибір FULLA",
+      price_asc: "Спочатку дешевші",
+      price_desc: "Спочатку дорожчі",
+      newest: "Спочатку нові",
+    });
+    expect(searchTexts.sorts).toBe(sortTexts.options);
+    expect(searchTexts.sortLabel).toBe("Сортування");
+  });
+
+  it("sorts the whole list: by price either way, the newest first (unpublished last), stable", () => {
+    const ids = (sort: Parameters<typeof sortProducts>[1]) =>
+      sortProducts(CATALOGUE, sort).map((item) => item.id);
+    expect(ids("relevance")).toEqual(["a", "b", "c", "d"]);
+    expect(ids("price_asc")).toEqual(["b", "d", "a", "c"]);
+    expect(ids("price_desc")).toEqual(["c", "a", "b", "d"]);
+    expect(ids("newest")).toEqual(["b", "c", "a", "d"]);
+  });
+});
+
+/** The home page at `url` with the feed in the cache (`complete: false` = pages still coming). */
+function page(url: string, feed: FeedResponse) {
+  const client = new QueryClient();
+  client.setQueryData(feedQueryKey, feed);
+  return renderToString(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[url]}>
+        <CatalogPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const tileOrder = (html: string) =>
+  [...html.matchAll(/data-open-product="([^"]+)"/g)].map((match) => match[1]);
+
+describe("the catalogue sorts the whole set", () => {
+  const priceOf = (id: string | undefined) =>
+    CATALOGUE.find((item) => item.id === id)?.priceUah;
+
+  it("?sort=price_asc / price_desc: the tiles by price (equal prices in any order)", () => {
+    const up = tileOrder(
+      page("/?sort=price_asc", { items: CATALOGUE, complete: true }),
+    ).map(priceOf);
+    expect(up).toEqual([900, 900, 2400, 5100]);
+    const down = tileOrder(
+      page("/?sort=price_desc", { items: CATALOGUE, complete: true }),
+    ).map(priceOf);
+    expect(down).toEqual([5100, 2400, 900, 900]);
+  });
+
+  it("?sort=newest: the newest first", () => {
+    const html = page("/?sort=newest", { items: CATALOGUE, complete: true });
+    expect(tileOrder(html)).toEqual(["b", "c", "a", "d"]);
+  });
+
+  it("with a chosen order and pages still coming, no tiles yet (never «the cheapest of the first page»)", () => {
+    const html = page("/?sort=price_asc", {
+      items: CATALOGUE.slice(0, 2),
+      total: 4,
+      complete: false,
+    });
+    expect(tileOrder(html)).toEqual([]);
+    // «Вибір FULLA» shows the cards that are in at once.
+    const plain = page("/", {
+      items: CATALOGUE.slice(0, 2),
+      total: 4,
+      complete: false,
+    });
+    expect(tileOrder(plain)).toHaveLength(2);
+  });
+});
+
+describe("the filter panel's «Сортування»", () => {
+  const props = {
+    id: "filters",
+    isDrawer: false,
+    onClose: () => undefined,
+    appliedPrice: { min: null, max: null },
+    onApplyPrice: () => undefined,
+    onResetPrice: () => undefined,
+    brandOptions: [],
+    selectedBrands: [],
+    onToggleBrand: () => undefined,
+    categoryOptions: [],
+    selectedCategories: [],
+    onToggleCategory: () => undefined,
+    sizeOptions: [],
+    selectedSizes: [],
+    onToggleSize: () => undefined,
+    activeCount: 0,
+    onResetAll: () => undefined,
+    resultCount: 4,
+    announcement: null,
+  };
+
+  it("under the price slider: four radio pills, the chosen one checked; the price group opens for it", () => {
+    const html = renderToString(
+      <FilterPanel
+        {...props}
+        sort={{ value: "price_desc", onChange: () => undefined }}
+      />,
+    );
+    const radios = [...html.matchAll(/<input[^>]*type="radio"[^>]*>/g)].map(
+      (match) => match[0],
+    );
+    expect(radios).toHaveLength(4);
+    expect(radios.filter((radio) => radio.includes("checked"))).toHaveLength(1);
+    expect(radios.find((radio) => radio.includes("checked"))).toContain(
+      'value="price_desc"',
+    );
+    expect(html).toContain("<legend");
+    // After the price slider (role="slider") inside the open «Ціна» group.
+    expect(html.indexOf('role="slider"')).toBeGreaterThan(-1);
+    expect(html.indexOf('type="radio"')).toBeGreaterThan(
+      html.indexOf('role="slider"'),
+    );
+    for (const label of Object.values(sortTexts.options)) {
+      expect(html).toContain(label);
+    }
+  });
+
+  it("not in the swipe feed's panel (no sort given)", () => {
+    const html = renderToString(<FilterPanel {...props} />);
+    expect(html).not.toContain('type="radio"');
+  });
+});
+
+describe("price group details", () => {
+  const css = readFileSync(
+    decodeURIComponent(
+      new URL("./CatalogPage.module.css", import.meta.url).pathname,
+    ),
+    "utf8",
+  );
+  const rule = (selector: string) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`\\n${escaped}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+  };
+
+  it("«Показати всі ціни» fits one line: normal letter spacing", () => {
+    expect(rule(".applyButton")).toMatch(/letter-spacing:\s*normal;/);
+  });
+
+  it("the focus ring of «Ціна» is drawn outside the row, so it never covers the first letter", () => {
+    expect(rule(".groupToggle:focus-visible")).toMatch(
+      /outline-offset:\s*var\(--focus-ring-width\);/,
+    );
+  });
+});
