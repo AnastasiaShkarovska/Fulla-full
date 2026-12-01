@@ -750,7 +750,6 @@ export function FeedPage() {
           }
           selectedSizes={filters.sizes}
           onToggleSize={toggleSize}
-          activeCount={activeCount}
           onResetAll={resetAll}
           applied={{ chips, onRemove: removeChip }}
           resultCount={resultCount}

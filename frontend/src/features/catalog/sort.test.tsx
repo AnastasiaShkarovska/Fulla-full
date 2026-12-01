@@ -154,8 +154,8 @@ describe("the filter panel's «Сортування»", () => {
     sizeOptions: [],
     selectedSizes: [],
     onToggleSize: () => undefined,
-    activeCount: 0,
     onResetAll: () => undefined,
+    applied: { chips: [], onRemove: () => undefined },
     resultCount: 4,
     announcement: null,
   };

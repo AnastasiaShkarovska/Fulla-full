@@ -184,6 +184,7 @@ describe("the filter panel has no «Категорія одягу» (the header'
   it("not even with a category chosen in the URL", () => {
     const html = renderToString(
       <FilterPanel
+        applied={{ chips: [], onRemove: () => undefined }}
         id="f"
         isDrawer={false}
         onClose={() => {}}
@@ -196,7 +197,6 @@ describe("the filter panel has no «Категорія одягу» (the header'
         sizeOptions={[]}
         selectedSizes={[]}
         onToggleSize={() => {}}
-        activeCount={1}
         onResetAll={() => {}}
         resultCount={3}
         announcement={null}

@@ -49,8 +49,7 @@ interface FilterPanelProps {
    * chosen in the header: the switch is not shown.
    */
   nearby?: { label: string; on: boolean; onToggle: () => void } | null;
-  /** Active filters (each brand + price as one); «Скинути все» shows when above 0. */
-  activeCount: number;
+  /** «Скинути все» of «Застосовані фільтри». */
   onResetAll: () => void;
   /** Products that pass the filters now: the drawer's «Показати N товарів». */
   resultCount: number;
@@ -64,13 +63,15 @@ interface FilterPanelProps {
    */
   sort?: { value: ProductSort; onChange: (sort: ProductSort) => void } | null;
   /**
-   * «Застосовані фільтри» at the top of the panel (the swipe feed, whose screen shows no
-   * chips): its chips, ✕ and «Скинути все». The header's «Скинути все» is then left out.
+   * «Застосовані фільтри» at the top of the panel, on every page with filters (the catalogue,
+   * a brand or category page, the search, the swipe feed — none shows chips on the screen): the
+   * chips with ✕, «Скинути все» under them (it calls `onResetAll`) and a thin line. Nothing
+   * while no filter is applied.
    */
-  applied?: {
+  applied: {
     chips: readonly FilterChip[];
     onRemove: (chipId: string) => void;
-  } | null;
+  };
 }
 
 /**
@@ -93,13 +94,12 @@ export function FilterPanel({
   selectedSizes,
   onToggleSize,
   nearby = null,
-  activeCount,
   onResetAll,
   resultCount,
   announcement,
   extraGroups = null,
   sort = null,
-  applied = null,
+  applied,
 }: FilterPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   // «Показати всі» in «Бренд»: on a laptop the column then stops being sticky (CSS, by
@@ -161,15 +161,6 @@ export function FilterPanel({
           <h2 id={`${id}-title`} className={styles.panelTitle}>
             {t.filters}
           </h2>
-          {activeCount > 0 && applied === null && (
-            <button
-              type="button"
-              className={`${styles.textButton} ${styles.panelReset}`}
-              onClick={onResetAll}
-            >
-              {t.resetAll}
-            </button>
-          )}
           <button
             ref={closeRef}
             type="button"
@@ -180,14 +171,12 @@ export function FilterPanel({
             <CloseIcon />
           </button>
         </div>
-        {applied !== null && (
-          <AppliedFilters
-            id={id}
-            chips={applied.chips}
-            onRemove={applied.onRemove}
-            onResetAll={onResetAll}
-          />
-        )}
+        <AppliedFilters
+          id={id}
+          chips={applied.chips}
+          onRemove={applied.onRemove}
+          onResetAll={onResetAll}
+        />
         {nearby !== null && (
           <div className={styles.nearbyRow}>
             <button

@@ -1023,6 +1023,7 @@ export function filterChips(
     chips.push({
       id: "collection",
       label: t.collectionChip(label),
+      short: label,
       removeLabel: t.collectionChipLabel(label),
     });
   }

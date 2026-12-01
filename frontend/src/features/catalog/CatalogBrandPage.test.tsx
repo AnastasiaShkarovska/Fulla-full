@@ -119,19 +119,20 @@ describe("brand page (/?brand=<key>)", () => {
     expect(markup).not.toContain("Усі товари</h2>");
   });
 
-  it("with a price added: the ordinary catalogue with chips", () => {
+  it("with a price added: the ordinary catalogue; the two filters are counted on «Фільтри»", () => {
     const markup = page("/?brand=mint&maxPrice=2000");
     expect(markup).toContain("Почати свайпати");
     expect(markup).not.toContain("Весь одяг</a>");
-    expect(markup).toContain('aria-label="Скинути фільтр: бренд MINT"');
-    expect(markup).toContain('aria-label="Скинути фільтр: ціна до 2000 грн"');
+    // The chips are in the filter panel («Застосовані фільтри»), not on the screen.
+    expect(markup).not.toContain("Скинути фільтр:");
+    expect(markup).toMatch(/_filtersBadge[^>]*>2</);
     expect(productNames(markup)).toEqual(["Товар m1"]);
   });
 
-  it("with a second brand: the ordinary catalogue with a chip per brand", () => {
+  it("with a second brand: the ordinary catalogue, both brands counted on «Фільтри»", () => {
     const markup = page("/?brand=mint&brand=gunia");
     expect(markup).toContain("Почати свайпати");
-    expect(markup).toContain('aria-label="Скинути фільтр: бренд Gunia"');
+    expect(markup).toMatch(/_filtersBadge[^>]*>2</);
     // The ordinary catalogue: the order is random per visit, compare the set.
     expect(productNames(markup).sort()).toEqual([
       "Товар g1",

@@ -274,7 +274,6 @@ describe("«Застосовані фільтри» at the top of the panel", ()
         sizeOptions={[]}
         selectedSizes={["3XL"]}
         onToggleSize={() => {}}
-        activeCount={2}
         onResetAll={() => {}}
         resultCount={4}
         announcement={null}

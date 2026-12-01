@@ -42,7 +42,7 @@ import {
   type FilterChip,
   type PriceRange,
 } from "./catalog";
-import { FilterChips, RestoreFiltersButton } from "./FilterChips";
+import { RestoreFiltersButton } from "./FilterChips";
 import { restoreLabel } from "./filterState";
 import { useCatalogFilters } from "./useCatalogFilters";
 import { BrandTiles } from "./BrandTiles";
@@ -334,6 +334,19 @@ export function CatalogPage() {
     </div>
   );
   const announceInPanel = filtersOpen && isDrawer;
+  // The active filters, shown in the panel («Застосовані фільтри»), never on the screen. The
+  // brand page's heading already names its brand: no chip for it, only for its chosen
+  // collection (ADR-0020), which ✕ clears.
+  const chips = !feed.isSuccess
+    ? []
+    : brandView === null
+      ? filterChips(filters, options, city, collections)
+      : filterChips(filters, options, city, collections).filter(
+          (chip) => chip.id === "collection",
+        );
+  // On a brand page «Скинути все» clears only the collection: the page stays.
+  const resetAllHere =
+    brandView === null ? resetAll : () => selectCollection(null);
 
   return (
     <div className={styles.page}>
@@ -459,9 +472,9 @@ export function CatalogPage() {
             }
             selectedSizes={filters.sizes}
             onToggleSize={toggleSize}
-            activeCount={activeCount}
-            onResetAll={resetAll}
+            onResetAll={resetAllHere}
             resultCount={items.length}
+            applied={{ chips, onRemove: removeChip }}
             announcement={announceInPanel ? announcement : null}
             sort={{ value: sort, onChange: changeSort }}
           />
@@ -475,26 +488,12 @@ export function CatalogPage() {
           status={sortWaits ? "pending" : feed.status}
           items={sortWaits ? NO_ITEMS : items}
           visible={visible}
-          // The brand page's heading already names its brand: no chip for it, only for its
-          // chosen collection (ADR-0020), which ✕ clears.
-          chips={
-            !feed.isSuccess
-              ? []
-              : brandView === null
-                ? filterChips(filters, options, city, collections)
-                : filterChips(filters, options, city, collections).filter(
-                    (chip) => chip.id === "collection",
-                  )
-          }
+          chips={chips}
           emptyText={brandView === null ? undefined : t.brandPageEmpty}
           favoriteIds={favoriteIds}
           onRetry={() => void feed.refetch()}
           onShowMore={showMore}
-          onRemoveChip={removeChip}
-          // On a brand page «Скинути…» clears only the collection: the page stays.
-          onResetAll={
-            brandView === null ? resetAll : () => selectCollection(null)
-          }
+          onResetAll={resetAllHere}
           onOpenProduct={openProduct}
         />
       </div>
@@ -561,13 +560,14 @@ interface CatalogResultsProps {
   /** Already filtered. */
   items: readonly FeedCard[];
   visible: number;
-  /** Active filters: one chip per brand, one for the price range. */
+  /**
+   * The active filters (their chips are in the filter panel, not here): with some, an empty
+   * result says «Немає одягу за цими фільтрами» with «Скинути все».
+   */
   chips: readonly FilterChip[];
   favoriteIds: ReadonlySet<string>;
   onRetry: () => void;
   onShowMore: () => void;
-  /** ✕ of a chip: removes only that filter. */
-  onRemoveChip: (chipId: string) => void;
   onResetAll: () => void;
   /** Empty result without chips (the brand page): this text instead of «Товарів поки немає». */
   emptyText?: string;
@@ -579,7 +579,7 @@ interface CatalogResultsProps {
   badgeFor?: (card: FeedCard) => string | null;
 }
 
-/** Hook-free list part of the page: filter chips, grid, empty states, «Показати ще». */
+/** Hook-free list part of the page: grid, empty states, «Показати ще» (the chips are in the panel). */
 export function CatalogResults({
   status,
   items,
@@ -588,7 +588,6 @@ export function CatalogResults({
   favoriteIds,
   onRetry,
   onShowMore,
-  onRemoveChip,
   onResetAll,
   emptyText = t.empty,
   onOpenProduct,
@@ -626,14 +625,6 @@ export function CatalogResults({
             {t.retry}
           </button>
         </div>
-      )}
-
-      {status === "success" && (
-        <FilterChips
-          chips={chips}
-          onRemove={onRemoveChip}
-          onResetAll={onResetAll}
-        />
       )}
 
       {status === "success" && items.length === 0 && !filtered && (

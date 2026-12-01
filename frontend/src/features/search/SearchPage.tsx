@@ -334,9 +334,9 @@ export function SearchPage() {
             sizeOptions={options.sizes}
             selectedSizes={filters.sizes}
             onToggleSize={toggleSize}
-            activeCount={allActive}
             onResetAll={onResetAll}
             resultCount={total}
+            applied={{ chips, onRemove: onRemoveChip }}
             // The same ?sort= as the «Сортування» list above: one choice, shown in both.
             sort={{
               value: sort,
@@ -381,7 +381,6 @@ export function SearchPage() {
               emptyText={t.emptyTitle(q)}
               onRetry={() => void results.refetch()}
               onShowMore={() => void fetchNextPage()}
-              onRemoveChip={onRemoveChip}
               onResetAll={onResetAll}
               onOpenProduct={openProduct}
             />

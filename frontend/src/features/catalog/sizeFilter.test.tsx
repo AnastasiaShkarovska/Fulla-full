@@ -246,6 +246,7 @@ describe("the «Розмір» group", () => {
   it("is open with «Розмір · 2» when sizes are chosen, and no longer «Скоро»", () => {
     const markup = renderToString(
       <FilterPanel
+        applied={{ chips: [], onRemove: () => undefined }}
         id="f"
         isDrawer={false}
         onClose={() => {}}
@@ -258,7 +259,6 @@ describe("the «Розмір» group", () => {
         sizeOptions={options}
         selectedSizes={["M", "One size"]}
         onToggleSize={() => {}}
-        activeCount={2}
         onResetAll={() => {}}
         resultCount={3}
         announcement={null}

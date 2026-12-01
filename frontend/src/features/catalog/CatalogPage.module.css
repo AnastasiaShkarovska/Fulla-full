@@ -288,10 +288,11 @@
 
 /* From --bp-tablet: three columns, the name in the middle one, the count in the right one on the
    same baseline. The two side columns share the free width equally, so the name stays in the
-   centre of the page whatever the count's width. */
+   centre of the page; the right one never gets narrower than the count, so a long name wraps
+   before it would run into it. */
 @media (min-width: 768px) {
   .brandTitleRow {
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    grid-template-columns: 1fr minmax(0, auto) 1fr;
   }
 
   .brandTitleRow > .brandTitle {
@@ -381,7 +382,6 @@
 .secondaryButton:focus-visible,
 .iconButton:focus-visible,
 .groupToggle:focus-visible,
-.chip:focus-visible,
 .textButton:focus-visible,
 .applyButton:focus-visible,
 .priceInput:focus-visible {
@@ -469,43 +469,6 @@
   max-width: 100%;
   text-align: left;
   white-space: normal;
-}
-
-/* ---------- Active filter chips above the grid ---------- */
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  margin-bottom: calc(-1 * var(--space-2));
-}
-
-/* «Ціна: до 2500 грн ✕»: dark olive with white text (10:1); the whole chip resets. */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--icon-button-size);
-  padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-olive-dark);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-olive-dark);
-  color: var(--color-white);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: normal;
-  text-transform: none;
-  transition: background-color var(--transition-fast);
-}
-
-.chip svg {
-  font-size: var(--icon-size-sm);
-}
-
-.chip:hover:not(:disabled) {
-  border-color: var(--color-black);
-  background-color: var(--color-black);
-  color: var(--color-white);
 }
 
 .more {
@@ -934,26 +897,6 @@
   border-color: transparent;
   background: none;
   color: var(--color-black);
-}
-
-/* «Скинути все» next to the «Фільтри» heading, pushed towards the ✕; one line. */
-.panelReset {
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-/* A narrow panel (a 320 px phone): heading and ✕ on the first line, «Скинути все» under
-   them, so the heading never breaks into «ФІЛЬ-ТРИ». */
-@container filters (width < 240px) {
-  .panelHeader {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-
-  .panelReset {
-    order: 3;
-    margin-left: calc(-1 * var(--space-1));
-  }
 }
 
 /* «Показати N товарів» stays at the bottom of the panel (every size) while it scrolls. */
