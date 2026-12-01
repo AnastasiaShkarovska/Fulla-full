@@ -421,6 +421,8 @@ export const catalogTexts = {
   /** Panel order of the filter groups. */
   /** The categories are in the header («Одяг», shared/CategoryMenu), not in the panel. */
   filterGroups: ["Розмір", "Ціна", "Бренд"],
+  /** The top block of the filter panel on /feed (features/catalog/AppliedFilters). */
+  appliedFilters: "Застосовані фільтри",
   /** «×» next to the chosen category's name over the grid. */
   categoryReset: (label: string) => `Скинути категорію: ${label}`,
   categoryGroup: "Категорія одягу",

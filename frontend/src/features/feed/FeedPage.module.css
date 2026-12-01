@@ -1,7 +1,7 @@
 /* Swipe feed (US-08.1, US-09, US-10). Colours: the olive palette tokens from tokens.css.
    Phone and tablet: the card, «Не сьогодні» / «Сподобалось» under it, then «На сайт бренду».
    Laptop (--bp-desktop): «Не сьогодні» left of the card, «Сподобалось» right of it, both
-   centred on the card's height; «Фільтри» and «?» above «Сподобалось».
+   centred on the card's height; «Фільтри» and «?» in their own row above, on the right.
    The card is as large as the window allows, so the page fits one screen without scrolling:
    its height = 100dvh − --feed-chrome (everything above and below it), clamped by the
    --swipe-card-* tokens. --feed-chrome is the sum of the named parts below; a breakpoint
@@ -10,7 +10,8 @@
   /* The full buyer header (BuyerHeader .spacer) and its margin-bottom. */
   --feed-header: 136px;
   --feed-header-gap: var(--space-3);
-  /* «Фільтри» / «?» row above the card and the gap under it (0 on a laptop: beside the card). */
+  /* «Фільтри» / «?» row above the card and the gap under it: its own block on every size, so
+     the card starts under it and is never covered by it. */
   --feed-top: calc(40px + var(--space-1));
   /* «Не сьогодні» / «Сподобалось» under the card: circle + caption + paddings (0 on a laptop). */
   --feed-action-size: var(--swipe-action-size-compact);
@@ -632,17 +633,21 @@
   .page {
     --feed-header: 142px;
     --feed-header-gap: var(--space-2);
-    --feed-top: 0px;
     --feed-actions: 0px;
     margin-top: calc(var(--space-2) - var(--space-4));
   }
 
+  /* Its own row above the stage (not over it): as wide as the stage, the buttons on the right,
+     above «Сподобалось». */
   .topBar {
-    position: absolute;
-    top: 0;
-    right: 0;
-    z-index: 3;
-    width: auto;
+    justify-content: flex-end;
+    width: min(
+      100%,
+      calc(
+        var(--swipe-card-max-width) + 2 * var(--feed-side-width) + 2 *
+          var(--space-3)
+      )
+    );
   }
 
   .stage {

@@ -13,6 +13,7 @@ const ONE_SIZE_WORDS = new Set([
   "універсальний",
   "універсальна",
   "єдиний",
+  "одинрозмір",
 ]);
 export const ONE_SIZE = "One size";
 /** Letter sizes in their natural order (2XL = XXL, 3XL = XXXL). */
@@ -47,7 +48,8 @@ export function sizeKey(label: string): string {
   const text = label
     .trim()
     .replace(/\s+/g, " ")
-    .replace(/\s*\/\s*/g, "/");
+    // «2XL\3XL» from a source is «2XL/3XL»: one spelling for the same composite.
+    .replace(/\s*[/\\]\s*/g, "/");
   if (text === "") return "";
   const compact = text.toLocaleLowerCase("uk").replace(/[\s-]/g, "");
   if (ONE_SIZE_WORDS.has(compact)) return ONE_SIZE;
@@ -108,8 +110,8 @@ export type StockHint = { kind: "none" };
 
 /**
  * Every size once (by sizeKey), in the filter's order: the circles on the front of the card,
- * sold-out ones included. A size is in stock when any of its spellings is; it keeps the first
- * spelling in stock, else the first one. Empty labels are dropped.
+ * sold-out ones included, labelled as the filter writes them (3XL, 4XL, XXL, One size). A size
+ * is in stock when any of its spellings is. Empty labels are dropped.
  */
 export function uniqueSizes(sizes: readonly ProductSize[]): ProductSize[] {
   const result: ProductSize[] = [];
@@ -121,11 +123,13 @@ export function uniqueSizes(sizes: readonly ProductSize[]): ProductSize[] {
     const merged = index === undefined ? undefined : result[index];
     if (index === undefined || merged === undefined) {
       indexByKey.set(key, result.length);
+      // Shown as the filter writes it (sizeKey: XXXL → 3XL, 2XL → XXL, «universal» → One size),
+      // so the card and the size filter always agree; the stored data stays as the source wrote it.
       result.push(
         size.quantity === undefined
-          ? { label: size.label, available: isInStock(size) }
+          ? { label: key, available: isInStock(size) }
           : {
-              label: size.label,
+              label: key,
               available: isInStock(size),
               quantity: size.quantity,
             },
@@ -133,10 +137,9 @@ export function uniqueSizes(sizes: readonly ProductSize[]): ProductSize[] {
     } else {
       // The same size written twice (e.g. two colours): in stock when any copy is; its count is
       // unknown, because counts of two copies are never added up or picked.
-      const available = merged.available || isInStock(size);
       result[index] = {
-        label: merged.available || !isInStock(size) ? merged.label : size.label,
-        available,
+        label: key,
+        available: merged.available || isInStock(size),
       };
     }
   }

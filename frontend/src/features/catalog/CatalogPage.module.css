@@ -215,21 +215,27 @@
 }
 
 /* ---------- Brand page header (instead of the banner): back link, «Бренд», h1 ---------- */
+/* «← Весь одяг» on the left; «Бренд» and the name centred on the page; the count beside the
+   name on the right from --bp-tablet, under it on a phone. */
 .brandHeader {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-half);
 }
 
+/* One step larger than before (arrow included), a little higher on the page (into the page's
+   top padding) and a little further from the name. */
 .backLink {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   gap: var(--space-half);
   min-height: var(--icon-button-size);
-  margin-bottom: var(--space-1);
+  margin-top: calc(-1 * var(--space-1));
+  margin-bottom: var(--space-2);
   color: var(--color-olive-dark);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-medium);
   text-decoration: none;
 }
@@ -251,15 +257,19 @@
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-wide);
+  text-align: center;
   text-transform: uppercase;
 }
 
+/* Phone first: the name centred, the count under it, centred too — a long name never runs
+   into it. */
 .brandTitleRow {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
-  max-width: 100%;
+  width: 100%;
 }
 
 /* The heading font (Unbounded) at the fluid h1 size: never overflows 320 px. */
@@ -272,7 +282,26 @@
   font-weight: var(--font-weight-heading);
   line-height: var(--line-height-heading);
   letter-spacing: var(--letter-spacing-heading);
+  text-align: center;
   overflow-wrap: anywhere;
+}
+
+/* From --bp-tablet: three columns, the name in the middle one, the count in the right one on the
+   same baseline. The two side columns share the free width equally, so the name stays in the
+   centre of the page whatever the count's width. */
+@media (min-width: 768px) {
+  .brandTitleRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  }
+
+  .brandTitleRow > .brandTitle {
+    grid-column: 2;
+  }
+
+  .brandTitleRow > .count {
+    grid-column: 3;
+    justify-self: end;
+  }
 }
 
 /* ---------- Toolbar: «Фільтри» left, «Усі товари» + count right ---------- */
@@ -556,6 +585,73 @@
   margin: 0 calc(-1 * var(--space-3)) var(--space-1);
   padding: var(--space-2) var(--space-3) var(--space-1);
   background-color: var(--color-white);
+}
+
+/* «Застосовані фільтри» (AppliedFilters.tsx, the swipe feed's panel): chips, «Скинути все»,
+   then a thin line before the groups. */
+.applied {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-gray-border);
+}
+
+.appliedTitle {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.appliedList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* «× 3XL»: the cross on the left, a light gray fill, square corners; ≥ 40px to tap. Black text
+   on --color-offwhite 18:1; hover: the darker border gray under black text. */
+.appliedChip,
+.appliedChip:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-height: var(--control-height);
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border: none;
+  border-radius: 0;
+  background-color: var(--color-offwhite);
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.appliedChip:hover:not(:disabled) {
+  background-color: var(--color-gray-border);
+}
+
+.appliedChip:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+.appliedIcon {
+  flex: none;
+  font-size: var(--icon-size-sm);
+}
+
+.appliedReset {
+  margin-left: calc(-1 * var(--space-1));
 }
 
 .panelTitle {

@@ -16,6 +16,7 @@ import {
   lowStockQuantity,
   sizesInStock,
   stockHint,
+  sizeKey,
   uniqueSizes,
 } from "../sizes";
 import { ProductCard } from "./ProductCard";
@@ -127,7 +128,8 @@ const COUNT = /class="[^"]*_count[^"]*"[^>]*aria-hidden="true"/;
 describe("the front side: every size as circles, sold-out ones struck through", () => {
   it("shows every size in the filter's order, sold-out ones included", () => {
     const row = circles(front(card(fewCard)));
-    expect(row?.items).toEqual(["s", "M", "L", "XL"]);
+    // Shown as the filter writes them: «s» from the source → «S».
+    expect(row?.items).toEqual(["S", "M", "L", "XL"]);
   });
 
   it("marks sold-out circles for the grey strikethrough and names them for screen readers", () => {
@@ -137,7 +139,7 @@ describe("the front side: every size as circles, sold-out ones struck through", 
         /<ul[^>]*aria-label="Доступні розміри[^"]*"[^>]*>(.*?)<\/ul>/,
       )?.[1] ?? "";
     expect(visible).toMatch(
-      /<li[^>]*data-available="false"[^>]*aria-label="s — немає в наявності"[^>]*>s<\/li>/,
+      /<li[^>]*data-available="false"[^>]*aria-label="S — немає в наявності"[^>]*>S<\/li>/,
     );
     expect(visible).toMatch(
       /<li[^>]*data-available="false"[^>]*aria-label="L — немає в наявності"[^>]*>L<\/li>/,
@@ -263,7 +265,7 @@ describe("«+N» when the circles do not fit in one line", () => {
       />,
     );
     const row = circles(html);
-    expect(row?.items).toEqual(["s", "M", "+2"]);
+    expect(row?.items).toEqual(["S", "M", "+2"]);
     expect(row?.label).toBe("Доступні розміри: M, XL.");
     // the measuring copy carries the same marks, so it measures the same circles
     expect(html).toMatch(
@@ -328,7 +330,7 @@ describe("the back side", () => {
   it("lists every size with «Немає в наявності» for sold-out ones, under a heading", () => {
     const html = back(card(fewCard));
     expect(html).toMatch(/<h3[^>]*>Розміри<\/h3>/);
-    expect(html).toMatch(/>s<\/span><span[^>]*>Немає в наявності<\/span>/);
+    expect(html).toMatch(/>S<\/span><span[^>]*>Немає в наявності<\/span>/);
     expect(html).toMatch(/>L<\/span><span[^>]*>Немає в наявності<\/span>/);
     expect(html).toMatch(/>M<\/span><\/li>/);
   });
@@ -384,7 +386,7 @@ describe("the sizes are everywhere the product is, never with an aggregate count
         <CatalogTile card={fewCard} isFavorite={false} index={0} />
       </MemoryRouter>,
     );
-    expect(circles(html)?.items).toEqual(["s", "M", "L", "XL"]);
+    expect(circles(html)?.items).toEqual(["S", "M", "L", "XL"]);
     expect(html).toMatch(
       /<li[^>]*data-available="false"[^>]*aria-label="L — немає в наявності"[^>]*>L<\/li>/,
     );
@@ -517,22 +519,22 @@ describe("the photo of the card is never cropped (US-08.1 CL, A-14)", () => {
 describe("uniqueSizes (the card's circles) and sizesInStock (the tile's)", () => {
   it("keeps every size once, in the filter's order, with its availability", () => {
     expect(uniqueSizes(fewCard.sizes ?? [])).toEqual([
-      size("s", false),
+      size("S", false),
       size("M"),
       size("L", false),
       size("XL"),
     ]);
   });
 
-  it("a size is in stock when any spelling is; it keeps the first spelling in stock", () => {
+  it("a size is in stock when any spelling is; it is shown as the filter writes it", () => {
     const sizes = [
       size("M", false),
       size("m"),
       size("2XL", false),
       size("XXL", false),
     ];
-    expect(uniqueSizes(sizes)).toEqual([size("m"), size("2XL", false)]);
-    expect(sizesInStock(sizes)).toEqual([size("m")]);
+    expect(uniqueSizes(sizes)).toEqual([size("M"), size("XXL", false)]);
+    expect(sizesInStock(sizes)).toEqual([size("M")]);
   });
 
   it("drops empty labels and returns nothing for no sizes", () => {
@@ -795,7 +797,7 @@ describe("the size order, not the source's order", () => {
       uniqueSizes(labels.map((label) => size(label))).map((s) => s.label),
     ).toEqual([
       "XXS",
-      "xs",
+      "XS",
       "S",
       "M",
       "L",
@@ -843,5 +845,21 @@ describe("the size order, not the source's order", () => {
     }
     expect(html).toMatch(/<li[^>]*data-available="true"[^>]*>L<\/li>/);
     expect(circles(html)?.label).toBe("Доступні розміри: L.");
+  });
+});
+
+describe("one spelling of the sizes everywhere (the filter's)", () => {
+  it("XXXL / XXXXL on the card are 3XL / 4XL like in the filter; 2XL is XXL; «universal» is One size", () => {
+    expect(
+      uniqueSizes([
+        size("XXXL"),
+        size("xxxxl"),
+        size("2XL"),
+        size("universal"),
+      ]).map((s) => s.label),
+    ).toEqual(["XXL", "3XL", "4XL", "One size"]);
+
+    expect(sizeKey("2XL\\3XL")).toBe("XXL/3XL");
+    expect(sizeKey("ОДИН РОЗМІР")).toBe("One size");
   });
 });

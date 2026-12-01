@@ -19,6 +19,8 @@ import { BrandFilter } from "./BrandFilter";
 import { FilterGroup } from "./FilterGroup";
 import { PriceFilter } from "./PriceFilter";
 import { SortChoice } from "./SortChoice";
+import { AppliedFilters } from "./AppliedFilters";
+import type { FilterChip } from "./catalog";
 import { DEFAULT_SORT, type ProductSort } from "../../shared/productSort";
 import styles from "./CatalogPage.module.css";
 
@@ -61,6 +63,14 @@ interface FilterPanelProps {
    * whose order is the deck's). The value is ?sort=, shared with the search's list.
    */
   sort?: { value: ProductSort; onChange: (sort: ProductSort) => void } | null;
+  /**
+   * «Застосовані фільтри» at the top of the panel (the swipe feed, whose screen shows no
+   * chips): its chips, ✕ and «Скинути все». The header's «Скинути все» is then left out.
+   */
+  applied?: {
+    chips: readonly FilterChip[];
+    onRemove: (chipId: string) => void;
+  } | null;
 }
 
 /**
@@ -89,6 +99,7 @@ export function FilterPanel({
   announcement,
   extraGroups = null,
   sort = null,
+  applied = null,
 }: FilterPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   // «Показати всі» in «Бренд»: on a laptop the column then stops being sticky (CSS, by
@@ -150,7 +161,7 @@ export function FilterPanel({
           <h2 id={`${id}-title`} className={styles.panelTitle}>
             {t.filters}
           </h2>
-          {activeCount > 0 && (
+          {activeCount > 0 && applied === null && (
             <button
               type="button"
               className={`${styles.textButton} ${styles.panelReset}`}
@@ -169,6 +180,14 @@ export function FilterPanel({
             <CloseIcon />
           </button>
         </div>
+        {applied !== null && (
+          <AppliedFilters
+            id={id}
+            chips={applied.chips}
+            onRemove={applied.onRemove}
+            onResetAll={onResetAll}
+          />
+        )}
         {nearby !== null && (
           <div className={styles.nearbyRow}>
             <button

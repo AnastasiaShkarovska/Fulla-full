@@ -43,7 +43,7 @@ import {
   selectionToString,
   useCitySelection,
 } from "../../shared/cities";
-import { FilterChips, RestoreFiltersButton } from "../catalog/FilterChips";
+import { RestoreFiltersButton } from "../catalog/FilterChips";
 import { FilterPanel } from "../catalog/FilterPanel";
 import { restoreLabel, withFilters } from "../catalog/filterState";
 import { useCatalogFilters } from "../catalog/useCatalogFilters";
@@ -657,7 +657,8 @@ export function FeedPage() {
     <section
       className={styles.page}
       aria-labelledby="feed-title"
-      data-has-filter-row={chips.length > 0 || (toRestore !== null && loaded)}
+      // Only «Повернути фільтри» takes a row above the card; the chips are in the panel.
+      data-has-filter-row={toRestore !== null && loaded}
     >
       <div className={styles.topBar}>
         <h1 id="feed-title" className={styles.visuallyHidden}>
@@ -702,19 +703,14 @@ export function FeedPage() {
         </span>
       </div>
 
-      {(chips.length > 0 || (toRestore !== null && loaded)) && (
+      {/* The active filters live in the panel («Застосовані фільтри»); the green count on
+          «Фільтри» says they are on. Only the offer to bring remembered ones back stays here. */}
+      {toRestore !== null && loaded && (
         <div className={styles.filterRow}>
-          <FilterChips
-            chips={chips}
-            onRemove={removeChip}
-            onResetAll={resetAll}
+          <RestoreFiltersButton
+            label={restoreLabel(toRestore, allOptions)}
+            onRestore={restore}
           />
-          {toRestore !== null && loaded && (
-            <RestoreFiltersButton
-              label={restoreLabel(toRestore, allOptions)}
-              onRestore={restore}
-            />
-          )}
         </div>
       )}
       {!filtersOpen && announcement}
@@ -756,6 +752,7 @@ export function FeedPage() {
           onToggleSize={toggleSize}
           activeCount={activeCount}
           onResetAll={resetAll}
+          applied={{ chips, onRemove: removeChip }}
           resultCount={resultCount}
           announcement={announcement}
         />

@@ -974,6 +974,11 @@ export function withoutFilters(params: URLSearchParams): URLSearchParams {
 export interface FilterChip {
   id: string;
   label: string;
+  /**
+   * The value alone, for the «Застосовані фільтри» block of the panel («3XL», «0 – 999 грн»);
+   * none when `label` is already just the value (a category, a brand).
+   */
+  short?: string;
   /** aria-label of the chip: what its ✕ resets. */
   removeLabel: string;
 }
@@ -1025,6 +1030,7 @@ export function filterChips(
     chips.push({
       id: `size:${key}`,
       label: t.sizeChip(key),
+      short: key,
       removeLabel: t.sizeChipLabel(key),
     });
   }
@@ -1034,6 +1040,7 @@ export function filterChips(
     chips.push({
       id: "price",
       label: t.priceChip(range),
+      short: range,
       removeLabel: t.priceChipLabel(range),
     });
   }

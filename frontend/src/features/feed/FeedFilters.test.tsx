@@ -7,6 +7,7 @@ import type { FeedCard } from "../../api/types";
 import { BuyerHeaderView } from "../../shared/BuyerHeader";
 import { memoryStorage } from "../../shared/testStorage";
 import { CatalogPage } from "../catalog/CatalogPage";
+import { FilterPanel } from "../catalog/FilterPanel";
 import { SAVED_FILTERS_KEY } from "../catalog/filterState";
 import { FeedPage, feedQueryKey } from "./FeedPage";
 
@@ -70,16 +71,16 @@ describe("/feed with the catalogue filters", () => {
     expect(FEED.map((c) => c.id)).toEqual(expect.arrayContaining(shown));
   });
 
-  it("has «Фільтри» with the count, aria-expanded and the chips", () => {
+  it("has «Фільтри» with the count and aria-expanded; the chips are in the panel, not on the screen", () => {
     const html = render("/feed?maxPrice=2500&brand=mint");
     const button = html.match(
       /<button[^>]*aria-controls="feed-filters"[^>]*>/,
     )?.[0];
     expect(button).toContain('aria-expanded="false"');
     expect(html).toContain("активних фільтрів: 2");
-    expect(html).toContain('aria-label="Скинути фільтр: бренд MINT"');
-    expect(html).toContain('aria-label="Скинути фільтр: ціна до 2500 грн"');
-    expect(html).toContain(">Скинути все<");
+    // The panel is closed: no chips and no «Скинути все» around the card.
+    expect(html).not.toContain('aria-label="Скинути фільтр: бренд MINT"');
+    expect(html).not.toContain(">Скинути все<");
   });
 
   it("shows its own empty state when no unviewed card passes the filters", () => {
@@ -198,7 +199,8 @@ describe("/feed with the size filter", () => {
   it("shows only the unviewed cards that have a chosen size in stock", () => {
     expect(shownCards(renderFeed("/feed?size=M"))).toEqual(["s1", "s3"]);
     expect(shownCards(renderFeed("/feed?size=XS"))).toEqual(["s2"]);
-    expect(renderFeed("/feed?size=M")).toContain(
+    // The chip is in the panel («Застосовані фільтри»), not over the card.
+    expect(renderFeed("/feed?size=M")).not.toContain(
       'aria-label="Скинути фільтр: розмір M"',
     );
   });
@@ -253,5 +255,85 @@ describe("«Повернути попередню» (ADR-0021)", () => {
     expect(html).toMatch(
       /_undoTooltip[^"]*" aria-hidden="true">Повернути попередню</,
     );
+  });
+});
+
+describe("«Застосовані фільтри» at the top of the panel", () => {
+  const panel = (chips: Parameters<typeof FilterPanel>[0]["applied"]) =>
+    renderToString(
+      <FilterPanel
+        id="feed-filters"
+        isDrawer
+        onClose={() => {}}
+        appliedPrice={{ min: 0, max: 999 }}
+        onApplyPrice={() => {}}
+        onResetPrice={() => {}}
+        brandOptions={[]}
+        selectedBrands={[]}
+        onToggleBrand={() => {}}
+        sizeOptions={[]}
+        selectedSizes={["3XL"]}
+        onToggleSize={() => {}}
+        activeCount={2}
+        onResetAll={() => {}}
+        resultCount={4}
+        announcement={null}
+        applied={chips}
+      />,
+    );
+
+  it("chips «× 3XL», «× 0 – 999 грн», «× Сукні» first, then «Скинути все», before the groups", () => {
+    const html = panel({
+      chips: [
+        {
+          id: "category:dresses",
+          label: "Сукні",
+          removeLabel: "Скинути фільтр: Сукні",
+        },
+        {
+          id: "size:3XL",
+          label: "Розмір 3XL",
+          short: "3XL",
+          removeLabel: "Скинути фільтр: розмір 3XL",
+        },
+        {
+          id: "price",
+          label: "Ціна: 0 – 999 грн",
+          short: "0 – 999 грн",
+          removeLabel: "Скинути фільтр: ціна 0 – 999 грн",
+        },
+      ],
+      onRemove: () => {},
+    });
+    expect(html).toContain(">Застосовані фільтри<");
+    // The cross before the value.
+    expect(html).toMatch(
+      /aria-label="Скинути фільтр: розмір 3XL"[^>]*><svg[\s\S]*?<\/svg><span>3XL<\/span>/,
+    );
+    expect(html).toContain("<span>0 – 999 грн</span>");
+    expect(html).toContain("<span>Сукні</span>");
+    const reset = html.indexOf(">Скинути все<");
+    expect(reset).toBeGreaterThan(html.indexOf("<span>Сукні</span>"));
+    // Only one «Скинути все» (not also in the panel's header), and before the groups.
+    expect(html.match(/>Скинути все</g)).toHaveLength(1);
+    expect(reset).toBeLessThan(html.indexOf(">Розмір<"));
+  });
+
+  it("no block without active filters", () => {
+    expect(panel({ chips: [], onRemove: () => {} })).not.toContain(
+      "Застосовані фільтри",
+    );
+  });
+});
+
+describe("«Фільтри» and «?» never cover the card", () => {
+  const css = readFileSync("src/features/feed/FeedPage.module.css", "utf8");
+
+  it("their row is its own block on every size, and the card's height leaves room for it", () => {
+    const desktop = css.slice(css.indexOf("@media (min-width: 1024px)"));
+    const topBar = /\.topBar \{([^}]*)\}/.exec(desktop)?.[1] ?? "";
+    expect(topBar).not.toMatch(/position:\s*absolute/);
+    expect(desktop).not.toMatch(/--feed-top:\s*0px/);
+    expect(css).toMatch(/--feed-top: calc\(40px \+ var\(--space-1\)\);/);
   });
 });

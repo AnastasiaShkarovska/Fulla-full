@@ -538,6 +538,8 @@ describe("all filters together", () => {
       {
         id: "price",
         label: "Ціна: 500 – 2500 грн",
+        // The value alone, for «Застосовані фільтри» in the feed's panel.
+        short: "500 – 2500 грн",
         removeLabel: "Скинути фільтр: ціна 500 – 2500 грн",
       },
     ]);
