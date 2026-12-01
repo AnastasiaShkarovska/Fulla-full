@@ -241,6 +241,8 @@ export const productCardTexts = {
   noDetails: "Бренд ще не додав деталей до цього товару.",
   /** The small grey text instead of the circles when every size is sold out. */
   stockNone: "Немає в наявності",
+  /** Under the sizes in the product modal: the stock is a copy from the last import. */
+  stockMayChange: "Наявність на сайті бренду може змінитися",
   /** The label of the size circles: «Доступні розміри: S, M.» (the sizes in stock). */
   sizesInStockLabel: (labels: readonly string[]) =>
     `Доступні розміри: ${labels.join(", ")}.`,

@@ -416,6 +416,29 @@ class ProductRepository {
             .update();
     }
 
+    /**
+     * Dev size check (ADR-0014): up to {@code count} random Published cards of the source, with
+     * their stored sizes. Read-only.
+     */
+    List<ImportedSample> sampleImported(UUID sourceId, int count) {
+        return jdbc.sql("""
+                SELECT name, product_url, sizes::text AS sizes
+                FROM products
+                WHERE source_id = :sourceId AND status = 'published'
+                ORDER BY random()
+                LIMIT :count
+                """)
+            .param("sourceId", sourceId)
+            .param("count", count)
+            .query((rs, rowNum) -> new ImportedSample(rs.getString("name"), rs.getString("product_url"),
+                sizesFromJson(rs.getString("sizes"))))
+            .list();
+    }
+
+    private static List<ProductSize> sizesFromJson(String json) {
+        return json == null ? List.of() : List.of(JSON.readValue(json, ProductSize[].class));
+    }
+
     /** An empty list is stored as NULL, so the feed simply has no block for it. */
     private static String toJson(List<?> values) {
         return values == null || values.isEmpty() ? null : JSON.writeValueAsString(values);

@@ -1,6 +1,7 @@
 package ua.fulla.catalogimport;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -50,6 +51,14 @@ class CatalogSourceRepository {
             .param("code", code)
             .param("intervalSeconds", minInterval.toSeconds())
             .update() == 1;
+    }
+
+    /** The source's ID, or empty when it has never been registered (no import has started yet). */
+    Optional<UUID> findId(String code) {
+        return jdbc.sql("SELECT id FROM catalog_sources WHERE code = :code")
+            .param("code", code)
+            .query(UUID.class)
+            .optional();
     }
 
     void finishRun(String code, RunStatus status) {

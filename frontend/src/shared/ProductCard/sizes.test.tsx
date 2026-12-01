@@ -429,6 +429,24 @@ describe("the sizes are everywhere the product is, never with an aggregate count
     expect(hasSizesWithoutCount(html)).toBe(true);
   });
 
+  it("in the modal, a small note that the brand's stock may change; not in the feed or on a card without sizes", () => {
+    const modal = (product: FeedCard) =>
+      renderToString(
+        <ProductModalView
+          product={product}
+          onClose={() => {}}
+          titleId="t"
+          reduceMotion
+        />,
+      );
+    const note = t.stockMayChange;
+    expect(note).toBe("Наявність на сайті бренду може змінитися");
+    // front, under the circles, and back, under the list of sizes
+    expect(modal(fewCard).split(note)).toHaveLength(3);
+    expect(modal(base)).not.toContain(note);
+    expect(renderToString(<ProductCard card={fewCard} />)).not.toContain(note);
+  });
+
   it("on the cards of «Вподобане»", () => {
     const html = renderToString(
       SavedProductsView({

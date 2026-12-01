@@ -67,6 +67,24 @@ class CatalogSyncTest {
         sourceId = sync.registerSource(code, "https://" + code + ".example.com");
     }
 
+    // ---------- dev size check: the sample of stored cards ----------
+
+    @Autowired
+    ua.fulla.products.ProductService products;
+
+    @Test
+    void sizeCheckSamplesOnlyPublishedCardsOfTheSourceWithTheirSizes() {
+        ImportedItem jeans = new ImportedItem("047-130-0039", "MINNIM", "Джинси прямі", 4300,
+            "https://cdn.example.com/j.jpg", "https://shop.example.com/jeans", true,
+            List.of(new ProductSize("26", true), new ProductSize("32", false)), List.of(), null, null);
+        sync.apply(sourceId, new ImportBatch(List.of(jeans, item("sold-out", 900, false)), true));
+
+        assertThat(products.sampleImported(sourceId, 5)).containsExactly(new ua.fulla.products.ImportedSample(
+            "Джинси прямі", "https://shop.example.com/jeans",
+            List.of(new ProductSize("26", true), new ProductSize("32", false))));
+        assertThat(products.sampleImported(UUID.randomUUID(), 5)).isEmpty();
+    }
+
     // ---------- ADR-0020: marketplace sources ----------
 
     @Test

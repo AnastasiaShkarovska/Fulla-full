@@ -107,7 +107,7 @@ export function ProductModalView({
               </div>
             )}
             <div className={styles.cardBox}>
-              <ProductCard card={product} titleId={titleId} />
+              <ProductCard card={product} titleId={titleId} stockNote />
             </div>
             {href !== null && (
               <a

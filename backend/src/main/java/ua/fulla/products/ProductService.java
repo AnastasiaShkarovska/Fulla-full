@@ -181,6 +181,11 @@ public class ProductService {
         return repository.upsertImported(card);
     }
 
+    /** Dev size check (ADR-0014): up to {@code count} random Published cards of the source. Read-only. */
+    public List<ImportedSample> sampleImported(UUID sourceId, int count) {
+        return repository.sampleImported(sourceId, count);
+    }
+
     /**
      * Brand site import (ADR-0017): stores one item of the brand's site. An existing card of the
      * same {@code externalId} is updated (hand-edited fields kept, also on a Published card); a new

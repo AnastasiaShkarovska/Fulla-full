@@ -39,6 +39,11 @@ interface ProductCardProps {
   photoOverlay?: ReactNode;
   /** «Магазин у Львові» under the brand (the buyer's city, catalog.ts storeBadge); null = none. */
   storeBadge?: string | null;
+  /**
+   * The product modal: a small «Наявність на сайті бренду може змінитися» next to the sizes
+   * (front and back), since the stock is a copy from the last import.
+   */
+  stockNote?: boolean;
 }
 
 /**
@@ -70,6 +75,7 @@ export function ProductCard({
   titleId,
   photoOverlay,
   storeBadge,
+  stockNote = false,
 }: ProductCardProps) {
   const [ownFlipped, setOwnFlipped] = useState(false);
   const reduceMotion = useReducedMotion() ?? false;
@@ -151,6 +157,9 @@ export function ProductCard({
 
             {/* Only the sizes in one line; colours, material and description are on the back. */}
             <SizeRow sizes={card.sizes} variant="card" />
+            {stockNote && sizes.length > 0 && (
+              <p className={styles.stockNote}>{t.stockMayChange}</p>
+            )}
 
             {flippable && (
               <button
@@ -221,6 +230,9 @@ export function ProductCard({
                       );
                     })}
                   </ul>
+                  {stockNote && (
+                    <p className={styles.stockNote}>{t.stockMayChange}</p>
+                  )}
                 </section>
               )}
               {colors.length > 0 && (

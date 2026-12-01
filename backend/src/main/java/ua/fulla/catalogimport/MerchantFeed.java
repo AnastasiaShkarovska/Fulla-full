@@ -46,9 +46,11 @@ final class MerchantFeed {
     private MerchantFeed() {}
 
     /**
-     * Reads product groups until {@code maxProducts} are collected: clothing only
-     * ({@link ClothingFilter}) and at most {@code maxPerBrand} per {@code g:brand} value. Without
-     * {@code scanAll} the rest of the feed is not read; with it the rest is only scanned for links.
+     * Takes the first {@code maxProducts} product groups: clothing only ({@link ClothingFilter})
+     * and at most {@code maxPerBrand} per {@code g:brand} value. The whole feed is always read:
+     * the items of one product (its sizes) may be anywhere in the file, and every one of them is
+     * merged into its group. {@code scanAll} only decides whether {@code links} lists the groups
+     * beyond the cap as well.
      *
      * @param brandName {@code (g:brand, g:product_type)} → the brand name stored with the item
      */
@@ -81,20 +83,24 @@ final class MerchantFeed {
                     } else if (event == XMLStreamConstants.END_ELEMENT && fields != null
                             && ("item".equals(reader.getLocalName()) || "entry".equals(reader.getLocalName()))) {
                         String groupId = firstNonBlank(fields.get("item_group_id"), fields.get("id"));
-                        if (groupId != null && seenGroups.add(groupId)) {
+                        if (groupId != null && (scanAll || !capReached) && seenGroups.add(groupId)) {
                             String link = ImportText.clean(fields.get("link"));
                             if (link != null) {
                                 links.add(link);
                             }
                         }
-                        if (groupId != null && !skipped.contains(groupId) && !capReached) {
-                            Group group = groups.get(groupId);
-                            if (group == null && groups.size() >= maxProducts) {
+                        Group group = groupId == null ? null : groups.get(groupId);
+                        if (group != null) {
+                            // Another size/colour of a chosen product. Feeds don't keep a product's
+                            // items together (Всі. Свої lists a new size of a model far down the
+                            // file), so they are collected from the whole feed, also after the cap.
+                            group.add(fields);
+                        } else if (groupId != null && !skipped.contains(groupId) && !capReached) {
+                            if (groups.size() >= maxProducts) {
+                                // No new products from here on; the rest is read for the sizes
+                                // of the chosen ones (and, with scanAll, the links).
                                 capReached = true;
-                                if (!scanAll) {
-                                    break;
-                                }
-                            } else if (group == null) {
+                            } else {
                                 // Clothing only; the rest doesn't use up the brand's share.
                                 String brandKey = String.valueOf(ImportText.clean(fields.get("brand")))
                                     .toLowerCase(Locale.ROOT);
@@ -104,10 +110,8 @@ final class MerchantFeed {
                                 } else {
                                     group = new Group(groupId.strip(), fields);
                                     groups.put(groupId, group);
+                                    group.add(fields);
                                 }
-                            }
-                            if (group != null) {
-                                group.add(fields);
                             }
                         }
                         fields = null;
@@ -204,9 +208,12 @@ final class MerchantFeed {
             ImportText.clean(fields.get("google_product_category")));
     }
 
+    /**
+     * {@link Availability}: {@code in_stock}, {@code preorder}, {@code backorder} can be ordered;
+     * {@code out_of_stock} can't. An item without {@code g:availability} counts as in stock.
+     */
     private static boolean isInStock(String availability) {
-        String value = availability == null ? "" : availability.strip().toLowerCase(Locale.ROOT);
-        return value.equals("in_stock") || value.equals("in stock");
+        return Availability.isAvailable(availability);
     }
 
     /**

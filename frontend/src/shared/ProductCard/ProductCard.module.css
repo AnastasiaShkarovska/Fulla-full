@@ -408,6 +408,14 @@
   font-size: var(--font-size-xs);
 }
 
+/* The product modal: «Наявність на сайті бренду може змінитися», small and grey, under the sizes. */
+.stockNote {
+  margin: 4px 0 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+}
+
 /* 1–4 items left in this size: the same red badge as on the front (SizeRow.module.css .badge),
    on the top right corner of its own pill. The list gets room above for the first line, and
    pill and note a gap wider than the badge's 6px overhang, so the badge never covers the note. */
