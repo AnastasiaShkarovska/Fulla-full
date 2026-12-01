@@ -36,9 +36,10 @@ interface CategoryMenuProps {
 }
 
 /**
- * «Одяг» in the buyer header (left, opposite the icons). From --bp-tablet a panel under the
- * header across the window: «ОДЯГ», the quick links «Новинки» and «Всі товари», and the
- * categories that have products, in columns. It opens on mouse hover, on a tap and from the
+ * «Категорія одягу» in the buyer header (left, opposite the icons). From --bp-tablet a low
+ * panel under the header across the whole window, its links inside the page's container: the
+ * quick links «Новинки» and «Всі товари», a thin line, and the categories that have products
+ * in up to six columns. Its heading is for screen readers there (the button already says it). It opens on mouse hover, on a tap and from the
  * keyboard (Enter / Space on the button, then Tab into it); it closes when the mouse leaves,
  * on a click outside, on Esc and when a link is chosen. On a phone the button is a burger and
  * the list fills the screen. A disclosure: the button has aria-expanded / aria-controls and
@@ -126,6 +127,11 @@ interface CategoryListProps {
   onChoose?: () => void;
 }
 
+/** Rows that `count` links need in `columns` columns (at least one). */
+export function menuRows(count: number, columns: number): number {
+  return Math.max(1, Math.ceil(count / columns));
+}
+
 /** The category links (hook-free, for the tests). */
 export function CategoryList({
   categories,
@@ -143,11 +149,13 @@ export function CategoryList({
     <ul
       className={styles.categoryList}
       aria-label={t.categories}
-      // The columns are filled top to bottom: rows for two (tablet) and three (laptop) columns.
+      // The columns are filled top to bottom: the rows for 3 (tablet), 4 (desktop) and
+      // 6 (wide laptop) columns.
       style={
         {
-          "--menu-rows-2": Math.max(1, Math.ceil(categories.length / 2)),
-          "--menu-rows-3": Math.max(1, Math.ceil(categories.length / 3)),
+          "--menu-rows-3": menuRows(categories.length, 3),
+          "--menu-rows-4": menuRows(categories.length, 4),
+          "--menu-rows-6": menuRows(categories.length, 6),
         } as CSSProperties
       }
     >
@@ -207,7 +215,7 @@ export function CategoryMenuView({
         aria-controls={panelId}
         onClick={onToggle}
       >
-        {/* A burger on a phone, the word «Одяг» from the tablet; the word is the name in both. */}
+        {/* A burger on a phone, «Категорія одягу» from the tablet; the words are the name in both. */}
         <span className={styles.burgerIcon} aria-hidden="true">
           {open ? <CloseIcon /> : <BurgerIcon />}
         </span>

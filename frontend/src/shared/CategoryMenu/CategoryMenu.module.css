@@ -1,6 +1,6 @@
-/* «Одяг» in the buyer header (CategoryMenu.tsx). Mobile-first: a burger in the left cell and a
-   list over the whole screen; from --bp-tablet the word «ОДЯГ» in the header's style and a
-   light panel under the header, across the window. The panel is positioned against the
+/* «Категорія одягу» in the buyer header (CategoryMenu.tsx). Mobile-first: a burger in the left
+   cell and a list over the whole screen; from --bp-tablet the words in the header's style and a
+   low cream panel under the header, across the whole window. The panel is positioned against the
    header's fixed shell (the nearest positioned box), so it always starts at its bottom edge.
    Selectors are prefixed with .menu so they win over the global element styles in index.css. */
 
@@ -89,7 +89,7 @@
   margin-bottom: var(--space-2);
 }
 
-/* «ОДЯГ»: small capitals, muted (5.0:1 on the cream). */
+/* «КАТЕГОРІЯ ОДЯГУ» (phone): small capitals, muted (5.0:1 on the cream). */
 .menu .title {
   margin: 0;
   color: var(--color-text-muted);
@@ -192,7 +192,7 @@
   }
 }
 
-/* ---------- --bp-tablet: «ОДЯГ» and a panel under the header ---------- */
+/* ---------- --bp-tablet: «КАТЕГОРІЯ ОДЯГУ» and a low panel under the header ---------- */
 @media (min-width: 768px) {
   .burgerIcon {
     display: none;
@@ -206,37 +206,35 @@
     clip-path: none;
   }
 
-  /* Compact: from the left edge under «Одяг» (the header's side padding), as wide as its
-     content (≈ 720–900px), never past the window's right edge. A thin warm frame and a soft
-     shadow set it off the page. */
+  /* Across the whole window, right under the header: the cream and the shadow edge to edge,
+     the links inside the page's container (.inner). Low: many columns, few rows. */
   .panel {
     position: absolute;
     top: 100%;
-    right: auto;
+    right: 0;
     bottom: auto;
-    left: max(
-      var(--header-gutter, var(--layout-gutter)),
-      env(safe-area-inset-left, 0px)
-    );
-    width: max-content;
-    max-width: min(
-      var(--category-menu-max-width),
-      calc(100% - 2 * var(--header-gutter, var(--layout-gutter)))
-    );
+    left: 0;
     max-height: calc(100dvh - 100%);
-    border: var(--border-width) solid var(--color-cream-border);
-    border-top: none;
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    border-bottom: var(--border-width) solid var(--color-cream-border);
     box-shadow: var(--shadow-lg);
   }
 
+  /* The same column as the page's content (index.css .layout-main of a wide page):
+     --container-wide (--container-xwide from 1440px) plus the layout gutter on each side. */
   .inner {
-    max-width: none;
-    padding: var(--space-2) var(--space-3) var(--space-3);
+    max-width: calc(var(--container-wide) + 2 * var(--layout-gutter));
+    padding: var(--space-2) var(--layout-gutter);
   }
 
-  .menu .close {
-    display: none;
+  /* The button above already says «Категорія одягу»: the heading stays for screen readers
+     only (it names the panel), and the «×» is for the phone's full screen. */
+  .head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* The quick links on the left, a thin vertical line, the categories in columns. */
@@ -259,25 +257,41 @@
     padding-top: 0;
   }
 
-  /* Two columns, filled top to bottom (--menu-rows-2 is set by the component). */
+  /* Columns filled top to bottom; --menu-rows-N (set by the component) = the rows N columns
+     need. Three columns on a tablet. */
   .categoryList {
     display: grid;
     grid-auto-flow: column;
-    grid-template-rows: repeat(var(--menu-rows-2, 7), auto);
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(var(--menu-rows-3, 5), auto);
     column-gap: var(--category-menu-column-gap);
   }
 
-  /* Denser rows with a mouse; still a comfortable target. */
+  /* Dense rows with a mouse; a long name wraps instead of widening its column. */
   .menu .link {
     min-height: var(--category-menu-row-height);
+    padding-block: var(--space-half);
     font-size: var(--font-size-sm);
-    white-space: nowrap;
   }
 }
 
+/* --bp-desktop: four columns. */
 @media (min-width: 1024px) {
-  /* Three columns from the laptop width. */
   .categoryList {
-    grid-template-rows: repeat(var(--menu-rows-3, 5), auto);
+    grid-template-rows: repeat(var(--menu-rows-4, 4), auto);
+  }
+}
+
+/* Wide laptops: up to six columns (two or three rows). */
+@media (min-width: 1280px) {
+  .categoryList {
+    grid-template-rows: repeat(var(--menu-rows-6, 3), auto);
+  }
+}
+
+/* As wide as the wide pages' container from 1440px (index.css .layout--wide). */
+@media (min-width: 1440px) {
+  .inner {
+    max-width: calc(var(--container-xwide) + 2 * var(--layout-gutter));
   }
 }

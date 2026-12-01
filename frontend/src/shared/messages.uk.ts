@@ -276,10 +276,10 @@ export const headerTexts = {
   compactCollapse: "Згорнути меню",
 } as const;
 
-/** «Одяг» in the buyer header (shared/CategoryMenu): the catalogue's categories. */
+/** «Категорія одягу» in the buyer header (shared/CategoryMenu): the catalogue's categories. */
 export const categoryMenuTexts = {
-  trigger: "Одяг",
-  title: "Одяг",
+  trigger: "Категорія одягу",
+  title: "Категорія одягу",
   label: "Категорії одягу",
   quickLinks: "Швидкі посилання",
   newest: "Новинки",
@@ -287,7 +287,7 @@ export const categoryMenuTexts = {
   categories: "Категорії",
   loading: "Завантажуємо категорії…",
   error: "Не вдалося завантажити категорії",
-  close: "Закрити меню «Одяг»",
+  close: "Закрити меню «Категорія одягу»",
 } as const;
 
 /**

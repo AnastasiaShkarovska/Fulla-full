@@ -284,9 +284,8 @@
   /* Underline of the active header icon. */
   --indicator-width: 2px;
   --header-menu-width: 240px;
-  /* «Одяг» panel under the header (shared/CategoryMenu): the quick-links column. */
+  /* «Категорія одягу» panel under the header (shared/CategoryMenu): the quick-links column. */
   --category-menu-quick-width: 9rem;
-  --category-menu-max-width: 900px;
   --category-menu-column-gap: 48px;
   --category-menu-row-height: 36px;
   /* Side padding of the buyer header from --bp-desktop: 32px at 1024, 41 at 1280,

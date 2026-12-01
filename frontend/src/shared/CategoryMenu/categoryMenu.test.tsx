@@ -14,9 +14,10 @@ import {
   CategoryMenuView,
   NEWEST_HREF,
   categoryHref,
+  menuRows,
 } from "./CategoryMenu";
 
-// «Одяг» in the buyer header: the categories of the catalogue, each a shareable URL.
+// «Категорія одягу» in the buyer header: the categories of the catalogue, each a shareable URL.
 
 vi.mock("../reveal", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../reveal")>()),
@@ -41,13 +42,14 @@ const view = (open: boolean, categoryList: ReactNode = null) =>
     </MemoryRouter>,
   );
 
-describe("the «Одяг» button", () => {
-  it("is a disclosure: aria-expanded / aria-controls, the word «Одяг» is its name", () => {
+describe("the «Категорія одягу» button", () => {
+  it("is a disclosure: aria-expanded / aria-controls, «Категорія одягу» is its name", () => {
     const closed = view(false);
     expect(closed).toMatch(
       /<button[^>]*aria-expanded="false"[^>]*aria-controls="[^"]+"/,
     );
-    expect(closed).toContain(">Одяг<");
+    expect(closed).toContain(">Категорія одягу<");
+    expect(closed).not.toContain(">Одяг<");
     // Closed: no panel and no request for the feed (nothing to render it from).
     expect(closed).not.toContain("<nav");
     const open = view(true);
@@ -58,12 +60,13 @@ describe("the «Одяг» button", () => {
     expect(open).toContain(`<nav id="${controls}"`);
   });
 
-  it("the panel: «ОДЯГ», «Новинки» (the newest first) and «Всі товари», then the categories", () => {
+  it("the panel: «Категорія одягу», «Новинки» (the newest first) and «Всі товари», then the categories", () => {
     const html = view(
       true,
       <CategoryList categories={["dresses", "knitwear", "trousers"]} />,
     );
-    expect(html).toMatch(/<h2[^>]*>Одяг<\/h2>/);
+    expect(html).toMatch(/<h2[^>]*>Категорія одягу<\/h2>/);
+    expect(html).toContain('aria-label="Закрити меню «Категорія одягу»"');
     expect(html).toContain(`href="${NEWEST_HREF}"`);
     expect(NEWEST_HREF).toBe("/?sort=newest");
     expect(html).toMatch(/href="\/"[^>]*>Всі товари</);
@@ -134,16 +137,59 @@ describe("the panel's size and look (CSS)", () => {
   const css = read("./CategoryMenu.module.css");
   const tokens = read("../tokens.css");
 
-  it("from 768px: under «Одяг» from the left, as wide as its content, ≤ 900px and inside the window", () => {
-    const tablet = css.slice(css.indexOf("@media (min-width: 768px)"));
-    const panel = /\.panel \{([^}]*)\}/.exec(tablet)?.[1] ?? "";
-    expect(panel).toMatch(/left: max\(\s*var\(--header-gutter/);
-    expect(panel).toMatch(/right: auto;/);
-    expect(panel).toMatch(/width: max-content;/);
-    expect(panel).toMatch(
-      /max-width: min\(\s*var\(--category-menu-max-width\),\s*calc\(100% - 2 \* var\(--header-gutter/,
+  const tablet = css.slice(css.indexOf("@media (min-width: 768px)"));
+  const rule = (source: string, selector: string) =>
+    new RegExp(`\\${selector} \\{([^}]*)\\}`).exec(source)?.[1] ?? "";
+
+  it("from 768px: the background across the whole window, right under the header", () => {
+    const panel = rule(tablet, ".panel");
+    expect(panel).toMatch(/top: 100%;/);
+    expect(panel).toMatch(/right: 0;/);
+    expect(panel).toMatch(/left: 0;/);
+    expect(panel).not.toMatch(/max-content|max-width/);
+    expect(tokens).not.toMatch(/--category-menu-max-width/);
+  });
+
+  it("the links inside the page's container: --container-wide (xwide from 1440px) + the gutter", () => {
+    const inner = rule(tablet, ".inner");
+    expect(inner).toMatch(
+      /max-width: calc\(var\(--container-wide\) \+ 2 \* var\(--layout-gutter\)\);/,
     );
-    expect(tokens).toMatch(/--category-menu-max-width: 900px;/);
+    expect(inner).toMatch(/padding: var\(--space-2\) var\(--layout-gutter\);/);
+    const wide = css.slice(css.indexOf("@media (min-width: 1440px)"));
+    expect(rule(wide, ".inner")).toMatch(
+      /max-width: calc\(var\(--container-xwide\) \+ 2 \* var\(--layout-gutter\)\);/,
+    );
+  });
+
+  it("low: 3 columns on a tablet, 4 from 1024px, up to 6 from 1280px", () => {
+    expect(rule(tablet, ".categoryList")).toMatch(
+      /grid-template-rows: repeat\(var\(--menu-rows-3, 5\), auto\);/,
+    );
+    const desktop = css.slice(css.indexOf("@media (min-width: 1024px)"));
+    expect(rule(desktop, ".categoryList")).toMatch(/--menu-rows-4/);
+    const laptop = css.slice(css.indexOf("@media (min-width: 1280px)"));
+    expect(rule(laptop, ".categoryList")).toMatch(/--menu-rows-6/);
+    // 13 categories: 3 rows on a wide laptop instead of 5.
+    expect(menuRows(13, 6)).toBe(3);
+    expect(menuRows(13, 4)).toBe(4);
+    expect(menuRows(0, 6)).toBe(1);
+    const list = renderToString(
+      <MemoryRouter>
+        <CategoryList categories={["dresses", "skirts", "tops", "shorts"]} />
+      </MemoryRouter>,
+    );
+    expect(list).toContain("--menu-rows-3:2;--menu-rows-4:1;--menu-rows-6:1");
+  });
+
+  it("the quick links stay a column on the left with a thin line", () => {
+    expect(rule(tablet, ".quick")).toMatch(
+      /border-right: var\(--border-width\) solid var\(--color-cream-border\);/,
+    );
+  });
+
+  it("the heading is for screen readers only from 768px (the button already says it)", () => {
+    expect(rule(tablet, ".head")).toMatch(/clip-path: inset\(50%\);/);
   });
 
   it("columns 48px apart, rows 36px with a mouse", () => {
@@ -151,11 +197,10 @@ describe("the panel's size and look (CSS)", () => {
     expect(tokens).toMatch(/--category-menu-row-height: 36px;/);
   });
 
-  it("the cabinet's cream background, a warm frame and a shadow", () => {
+  it("the cabinet's cream background, a warm line at the bottom and a shadow", () => {
     expect(css).toMatch(/background-color: var\(--color-cream\);/);
-    const tablet = css.slice(css.indexOf("@media (min-width: 768px)"));
-    expect(tablet).toMatch(
-      /border: var\(--border-width\) solid var\(--color-cream-border\);/,
+    expect(rule(tablet, ".panel")).toMatch(
+      /border-bottom: var\(--border-width\) solid var\(--color-cream-border\);/,
     );
     expect(tablet).toMatch(/box-shadow: var\(--shadow-lg\);/);
   });
