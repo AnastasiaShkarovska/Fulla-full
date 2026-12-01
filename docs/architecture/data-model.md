@@ -63,6 +63,7 @@ erDiagram
         varchar phone UK "E.164, null if email"
         varchar display_name "required for new rows"
         text_array avatar_items "ADR-0023"
+        smallint birth_year "optional, ADR-0024"
         varchar password_hash
         timestamptz created_at
     }
@@ -181,8 +182,9 @@ The columns and checks of `brand_accounts` (§2.1), and since migration `V202611
 | `display_name` | `varchar(50)` | yes (column) | `CHECK (char_length(btrim(display_name)) BETWEEN 1 AND 50)`; since `V20261128_1200` also `CHECK (display_name IS NOT NULL) NOT VALID` — required for every new or changed row, while accounts created when the name was optional (NULL) are left as they are | ADR-0016 |
 | — | | | `CHECK (email IS NOT NULL OR phone IS NOT NULL)` — at least one way to log in; both are allowed, so a phone can later be added to an email account | ADR-0016 |
 | `avatar_items` | `text[]` | no | `DEFAULT '{}'`; IDs of the items the avatar wears, checked by the service against the static catalogue (`AvatarCatalog`: known IDs, one per slot, `head` ✕ `costume`) before every write; replaced as a whole | ADR-0023 (migration `V20261208_1200`) |
+| `birth_year` | `smallint` | yes | `CONSTRAINT buyer_accounts_birth_year_ck CHECK (birth_year BETWEEN 1920 AND 2100)` — a coarse guard; the service (`@BirthYear`) allows only 1920 … current year − 13. NULL = not given; never asked at registration | ADR-0024 (migration `V20261210_1200`) |
 
-Nothing else about a buyer is stored (NFR-19, amended by ADR-0023): the login, the password hash, the name, the liked product IDs and the IDs of the avatar's items.
+Nothing else about a buyer is stored (NFR-19, amended by ADR-0023 and ADR-0024): the login, the password hash, the name, the liked product IDs, the IDs of the avatar's items and, only if the buyer enters it, the birth year.
 
 ### 2.6. `favorites` (US-02, US-03, US-09)
 

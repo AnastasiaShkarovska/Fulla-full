@@ -569,5 +569,67 @@
       "value": "067-abc",
       "valid": false
     }
-  ]
+  ],
+  "birthYear": {
+    "_comment": "@BirthYear / birthYearSchema (ADR-0024): empty = not given; else an integer from 1920 to currentYear − 13. currentYear is pinned so the examples never age.",
+    "currentYear": 2026,
+    "examples": [
+      {
+        "value": "",
+        "valid": true
+      },
+      {
+        "value": "  ",
+        "valid": true
+      },
+      {
+        "value": "1990",
+        "valid": true
+      },
+      {
+        "value": "1920",
+        "valid": true
+      },
+      {
+        "value": "2013",
+        "valid": true
+      },
+      {
+        "value": " 2001 ",
+        "valid": true
+      },
+      {
+        "value": "1919",
+        "valid": false
+      },
+      {
+        "value": "2014",
+        "valid": false
+      },
+      {
+        "value": "2026",
+        "valid": false
+      },
+      {
+        "value": "0",
+        "valid": false
+      },
+      {
+        "value": "-1990",
+        "valid": false
+      },
+      {
+        "value": "1990.5",
+        "valid": false
+      },
+      {
+        "value": "19x0",
+        "valid": false
+      },
+      {
+        "value": "abc",
+        "valid": false
+      }
+    ]
+  }
 }

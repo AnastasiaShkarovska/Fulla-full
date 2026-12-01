@@ -29,6 +29,7 @@ Short records of decisions that are expensive to reverse. Options and ratings ar
 | [0021](0021-feed-undo.md) | «Повернути попередню»: undo of the last swipe decisions in the feed | Proposed |
 | [0022](0022-dev-demo-brand-fixture.md) | Demo brand «Bevza(demo)» from a committed fixture (dev profile only) | Proposed |
 | [0023](0023-buyer-avatar-wardrobe.md) | «Гардероб їжачка»: items on the buyer's avatar, saved on the server | Proposed |
+| [0024](0024-buyer-birth-year.md) | Optional birth year of a registered buyer, shown as an age | Proposed |
 
 Status flow: **Proposed** → **Accepted** (the team lead marks it after team review) → **Superseded by ADR-NNNN** (never edit an accepted decision; write a new ADR). While an ADR is Proposed, it is revised in place, with a note in its Status line.
 

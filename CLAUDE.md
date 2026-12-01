@@ -308,7 +308,7 @@ Items marked **(proposal)** or Q-xx in the architecture docs are not agreed deci
 10. **MUST NOT replace DB-level guarantees with UI guards or timers** (ADR-0009). Debounce/disabled buttons are UX only.
 11. **MUST NOT use JPA, Docker, H2, Testcontainers** or any technology the ADRs rejected; MUST NOT add abstractions beyond `ImageStore` and `CatalogImporter` (ADR-0014).
 12. **MUST NOT use `any` in `src/shared` or `src/api`**; elsewhere only with a `// TODO(types)` comment and an explicit cast (ADR-0013).
-13. **MUST NOT store anything about anonymous buyers on the server**, and nothing about registered buyers beyond the login (email or phone), name, password hash, liked product IDs and the IDs of the avatar's items (NFR-19, ADR-0016, ADR-0023).
+13. **MUST NOT store anything about anonymous buyers on the server**, and nothing about registered buyers beyond the login (email or phone), name, password hash, liked product IDs, the IDs of the avatar's items and an optional birth year (`buyer_accounts.birth_year`, never asked at registration) (NFR-19, ADR-0016, ADR-0023, ADR-0024).
 14. **MUST NOT skip, disable or weaken tests** to make CI green.
 
 ---

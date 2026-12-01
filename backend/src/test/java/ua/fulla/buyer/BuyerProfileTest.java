@@ -19,6 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import ua.fulla.common.BirthYear;
 
 /** PATCH /api/me/profile and POST /api/me/password (api.md §2.3): the buyer edits own data. */
 @SpringBootTest(properties = "fulla.auth.max-attempts-per-minute=1000")
@@ -30,6 +31,9 @@ class BuyerProfileTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    javax.sql.DataSource dataSource;
 
     // ---------- PATCH /api/me/profile ----------
 
@@ -45,7 +49,8 @@ class BuyerProfileTest {
             .andExpect(jsonPath("$.phone").isEmpty())
             .andExpect(jsonPath("$.id").isString())
             .andExpect(jsonPath("$.createdAt").isString())
-            .andExpect(jsonPath("$.length()").value(5));
+            .andExpect(jsonPath("$.birthYear").isEmpty())
+            .andExpect(jsonPath("$.length()").value(6));
         mvc.perform(get("/api/buyer/me").session(session)).andExpect(jsonPath("$.name").value("Софія Петренко"));
     }
 
@@ -228,7 +233,71 @@ class BuyerProfileTest {
             .andExpect(status().isForbidden());
     }
 
+    // ---------- birth year (ADR-0024) ----------
+
+    @Test
+    void theBirthYearIsSavedWithoutThePasswordAndCanBeCleared() throws Exception {
+        String email = email();
+        MockHttpSession session = register("Олена", email);
+
+        profileWithBirthYear(session, email, "2002")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.birthYear").value(2002));
+        mvc.perform(get("/api/buyer/me").session(session)).andExpect(jsonPath("$.birthYear").value(2002));
+
+        profileWithBirthYear(session, email, "null")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.birthYear").isEmpty());
+
+        profileWithBirthYear(session, email, "2002").andExpect(status().isOk());
+        // An empty value from the form also clears it.
+        profileWithBirthYear(session, email, "\"\"")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.birthYear").isEmpty());
+        mvc.perform(get("/api/buyer/me").session(session)).andExpect(jsonPath("$.birthYear").isEmpty());
+    }
+
+    @Test
+    void aBirthYearOutOfRangeIsRefusedOnItsField() throws Exception {
+        String email = email();
+        MockHttpSession session = register("Андрій", email);
+        int tooYoung = java.time.Year.now(BirthYear.ZONE).getValue() - BirthYear.MIN_AGE + 1;
+
+        for (String year : new String[] {"1919", String.valueOf(tooYoung)}) {
+            profileWithBirthYear(session, email, year)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.birthYear").value("VALIDATION_FAILED"));
+        }
+        // Not a number at all: the JSON can't be read (the form always sends a number or null).
+        profileWithBirthYear(session, email, "\"19x0\"")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        profileWithBirthYear(session, email, String.valueOf(tooYoung - 1)).andExpect(status().isOk());
+    }
+
+    @Test
+    void theDatabaseRefusesAnImpossibleBirthYear() {
+        // The coarse CHECK of the migration (the moving bound is the service's): a year the
+        // validation would never let through still can't be stored.
+        var jdbc = org.springframework.jdbc.core.simple.JdbcClient.create(dataSource);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.sql("""
+                INSERT INTO buyer_accounts (email, password_hash, display_name, birth_year)
+                VALUES (:email, 'x', 'Тест', 1800)
+                """).param("email", email()).update())
+            .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
     // ---------- helpers ----------
+
+    /** PATCH with the name and email unchanged and {@code birthYear} as raw JSON. */
+    private ResultActions profileWithBirthYear(MockHttpSession session, String email, String birthYearJson)
+            throws Exception {
+        return mvc.perform(patch("/api/me/profile").session(session).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Тест\",\"email\":" + json(email) + ",\"phone\":null,\"birthYear\":"
+                + birthYearJson + ",\"currentPassword\":null}"));
+    }
 
     private ResultActions profile(MockHttpSession session, String name, String email, String phone,
             String currentPassword) throws Exception {

@@ -93,6 +93,7 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
       name: buyer.name,
       email: buyer.email ?? "",
       phone: buyer.phone ?? "",
+      birthYear: buyer.birthYear === null ? "" : String(buyer.birthYear),
       currentPassword: "",
     },
   });
@@ -103,7 +104,7 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
     if (!outcome.ok) {
       showErrors(
         outcome.errors,
-        ["name", "email", "phone", "currentPassword"] as const,
+        ["name", "email", "phone", "birthYear", "currentPassword"] as const,
         setError,
       );
       return;
@@ -113,6 +114,7 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
       name: me.name,
       email: me.email ?? "",
       phone: me.phone ?? "",
+      birthYear: me.birthYear === null ? "" : String(me.birthYear),
       currentPassword: "",
     });
     setSaved(true);
@@ -121,6 +123,7 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
   const nameError = errors.name?.message;
   const emailError = errors.email?.message;
   const phoneError = errors.phone?.message;
+  const birthYearError = errors.birthYear?.message;
   const passwordError = errors.currentPassword?.message;
 
   return (
@@ -173,6 +176,27 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
             {...register("phone")}
           />
           <FieldError id="profile-phone-error" message={phoneError} />
+        </div>
+        <div className={auth.field}>
+          <label htmlFor="profile-birth-year">{t.birthYearLabel}</label>
+          {/* type="text" + inputMode="numeric": no spinner and no wheel changes; digits only. */}
+          <input
+            id="profile-birth-year"
+            type="text"
+            inputMode="numeric"
+            autoComplete="bday-year"
+            maxLength={4}
+            aria-invalid={birthYearError ? true : undefined}
+            aria-describedby={describedBy(
+              "profile-birth-year-hint",
+              birthYearError && "profile-birth-year-error",
+            )}
+            {...register("birthYear")}
+          />
+          <p id="profile-birth-year-hint" className={auth.hint}>
+            {t.birthYearHint}
+          </p>
+          <FieldError id="profile-birth-year-error" message={birthYearError} />
         </div>
         <div className={auth.field}>
           <label htmlFor="profile-current-password">{t.currentPassword}</label>

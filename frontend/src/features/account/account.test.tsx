@@ -39,6 +39,7 @@ const buyer: BuyerMe = {
   name: "Софія",
   email: "sofia@mail.com",
   phone: null,
+  birthYear: null,
   createdAt: "2026-11-30T10:00:00Z",
 };
 

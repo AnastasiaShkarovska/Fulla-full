@@ -102,6 +102,8 @@ export interface BuyerMe {
   name: string;
   email: string | null;
   phone: string | null;
+  /** Optional (ADR-0024): the year only; null = not given. Shown on /account as an age. */
+  birthYear: number | null;
   createdAt: string;
 }
 
@@ -155,6 +157,8 @@ export interface BuyerProfileRequest {
   name: string;
   email: string | null;
   phone: string | null;
+  /** 1920 … current year − 13; null clears it (ADR-0024). No password needed. */
+  birthYear: number | null;
   currentPassword: string | null;
 }
 

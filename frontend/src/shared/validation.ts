@@ -200,6 +200,41 @@ export function normalizedContacts(email: string, phone: string) {
   };
 }
 
+/** The optional birth year (ADR-0024): the same rule as @BirthYear on the server. */
+export const BIRTH_YEAR_MIN = 1920;
+export const BIRTH_YEAR_MIN_AGE = 13;
+
+/** The latest birth year allowed in `currentYear` (Kyiv time on the server, local here). */
+export function birthYearMax(currentYear = new Date().getFullYear()): number {
+  return currentYear - BIRTH_YEAR_MIN_AGE;
+}
+
+/** Empty = not given; else whole digits from BIRTH_YEAR_MIN to birthYearMax(currentYear). */
+export function isOptionalBirthYear(
+  value: string,
+  currentYear = new Date().getFullYear(),
+): boolean {
+  const text = value.trim();
+  if (text === "") return true;
+  if (!/^\d+$/.test(text)) return false;
+  const year = Number(text);
+  return year >= BIRTH_YEAR_MIN && year <= birthYearMax(currentYear);
+}
+
+/** The form's text as the API value: empty → null (not given / cleared). */
+export function birthYearValue(value: string): number | null {
+  const text = value.trim();
+  return text === "" ? null : Number(text);
+}
+
+/** The age shown on /account: the current year minus the birth year (no day or month). */
+export function ageFromBirthYear(
+  birthYear: number,
+  currentYear = new Date().getFullYear(),
+): number {
+  return currentYear - birthYear;
+}
+
 /**
  * «Особисті дані» on /account/profile (PATCH /api/me/profile): the name as at registration, an
  * optional email and phone of which one must stay (ADR-0016), and «Поточний пароль», required
@@ -214,6 +249,12 @@ export function buyerProfileSchema(saved: {
       name: personName,
       email: z.string().refine(isOptionalEmail, buyerProfileTexts.emailInvalid),
       phone: z.string().refine(isOptionalPhone, buyerProfileTexts.phoneInvalid),
+      birthYear: z
+        .string()
+        .refine(
+          (value) => isOptionalBirthYear(value),
+          buyerProfileTexts.birthYearInvalid(BIRTH_YEAR_MIN, birthYearMax()),
+        ),
       currentPassword: z.string(),
     })
     .superRefine(({ email, phone, currentPassword }, context) => {

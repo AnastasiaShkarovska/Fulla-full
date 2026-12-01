@@ -159,9 +159,14 @@
   text-align: center;
 }
 
-/* «Особисті дані»: the fields, then «Редагувати». Phone: one column, the button full width
-   under the fields. From --bp-tablet: the fields on the left, the button on the right at
-   their height, --space-1 in from the block's padding (24px from the frame). */
+/* «Особисті дані»: the fields closer to the title than the gap of the other blocks. */
+.personalBlock {
+  gap: var(--space-half);
+}
+
+/* The fields, then «Редагувати». Phone: one column, the button full width under the fields.
+   From --bp-tablet: the fields on the left, the button on the right at their height,
+   --space-3 in from the block's padding (40px from the frame). */
 .personalBody {
   display: flex;
   flex-direction: column;
@@ -181,7 +186,7 @@
 
   .personalBody > .edit {
     width: auto;
-    margin-inline-end: var(--space-1);
+    margin-inline-end: var(--space-3);
   }
 }
 
@@ -204,8 +209,14 @@
   overflow-wrap: anywhere;
 }
 
+/* «Не вказано»: muted (5.4:1 on white) and in italics, so it reads as a hint, not a value. */
+.personal .notSet {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
 /* «Редагувати»: a gold button with a pencil, black text on gold (WCAG AA, also on hover),
-   43px tall, 16px text (~13% larger than the 38px / 14px before). */
+   --account-edit-height tall with --account-edit-font-size text. */
 .edit,
 .edit:hover {
   display: inline-flex;
@@ -213,14 +224,14 @@
   gap: var(--space-half);
   align-items: center;
   justify-content: center;
-  min-width: 43px;
-  min-height: 43px;
+  min-width: var(--account-edit-height);
+  min-height: var(--account-edit-height);
   padding: 0 var(--space-2);
   border: var(--border-width) solid var(--color-gold);
   border-radius: var(--radius-md);
   background-color: var(--color-gold);
   color: var(--color-on-gold);
-  font-size: var(--font-size-md);
+  font-size: var(--account-edit-font-size);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
   transition:

@@ -45,7 +45,8 @@ class BuyerLoginTest {
             .andExpect(jsonPath("$.email").value(email))
             .andExpect(jsonPath("$.phone").isEmpty())
             .andExpect(jsonPath("$.createdAt").isString())
-            .andExpect(jsonPath("$.length()").value(5));
+            .andExpect(jsonPath("$.birthYear").isEmpty())
+            .andExpect(jsonPath("$.length()").value(6));
         mvc.perform(get("/api/session").session(session)).andExpect(jsonPath("$.accountType").value("BUYER"));
     }
 

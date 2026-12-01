@@ -9,6 +9,7 @@ import { errorMessage } from "../../shared/errors";
 import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { useVocativeName } from "../../shared/vocative";
+import { ageFromBirthYear } from "../../shared/validation";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
 import { HangerIcon, PencilIcon } from "../../shared/icons";
 import { favoriteList, useProductList } from "../../shared/productLists";
@@ -120,7 +121,7 @@ export function AccountView({
         </div>
 
         <section
-          className={styles.favorites}
+          className={`${styles.favorites} ${styles.personalBlock}`}
           aria-labelledby="account-personal"
         >
           <h2 id="account-personal" className={styles.favoritesTitle}>
@@ -134,18 +135,18 @@ export function AccountView({
                 <dt>{t.nameLabel}</dt>
                 <dd>{buyer.name}</dd>
               </div>
-              {buyer.email !== null && (
-                <div>
-                  <dt>{t.emailLabel}</dt>
-                  <dd>{buyer.email}</dd>
-                </div>
-              )}
-              {buyer.phone !== null && (
-                <div>
-                  <dt>{t.phoneLabel}</dt>
-                  <dd>{buyer.phone}</dd>
-                </div>
-              )}
+              {/* Every field is shown; an empty one says «Не вказано», so the buyer sees it
+                  can be added. */}
+              <PersonalField label={t.emailLabel} value={buyer.email} />
+              <PersonalField label={t.phoneShortLabel} value={buyer.phone} />
+              <PersonalField
+                label={t.ageLabel}
+                value={
+                  buyer.birthYear === null
+                    ? null
+                    : t.age(ageFromBirthYear(buyer.birthYear))
+                }
+              />
             </dl>
             <Link to="/account/profile" className={styles.edit} title={t.edit}>
               <PencilIcon className={styles.editIcon} />
@@ -190,5 +191,25 @@ export function AccountView({
         )}
       </div>
     </section>
+  );
+}
+
+/** One line of «Особисті дані»: the value, or a muted «Не вказано» when there is none. */
+function PersonalField({
+  label,
+  value,
+}: {
+  label: string;
+  value: string | null;
+}) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      {value === null || value === "" ? (
+        <dd className={styles.notSet}>{t.notSet}</dd>
+      ) : (
+        <dd>{value}</dd>
+      )}
+    </div>
   );
 }

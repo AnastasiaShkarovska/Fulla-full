@@ -33,7 +33,8 @@ class BuyerProfileService {
     }
 
     /**
-     * Saves name, email and phone. Blank email or phone = none, but one of them must stay
+     * Saves name, email, phone and the optional birth year (ADR-0024; null clears it, the range
+     * is checked by {@code @BirthYear} on the request; no password needed). Blank email or phone = none, but one of them must stay
      * (ADR-0016) → {@code 400 VALIDATION_FAILED} on both fields. A changed email or phone needs the
      * current password: missing → {@code 400 VALIDATION_FAILED}, wrong → {@code 401
      * WRONG_PASSWORD}, both on {@code fields.currentPassword}. A taken email or phone →
@@ -41,7 +42,7 @@ class BuyerProfileService {
      * may say which one.
      */
     BuyerAccount updateProfile(UUID buyerId, String rawName, String rawEmail, String rawPhone,
-            String currentPassword) {
+            Integer birthYear, String currentPassword) {
         BuyerAccount account = find(buyerId);
         String name = DisplayName.Validator.normalize(rawName);
         String email = UnicodeText.isBlank(rawEmail) ? null : StrictEmailValidator.normalize(rawEmail);
@@ -58,7 +59,7 @@ class BuyerProfileService {
             requireCurrentPassword(account, currentPassword);
         }
         try {
-            repository.updateProfile(buyerId, name, email, phone);
+            repository.updateProfile(buyerId, name, email, phone, birthYear);
         } catch (DuplicateKeyException e) {
             // By the unique index's name (data-model.md §2.5); the SQL text in the message names both columns.
             String field = String.valueOf(e.getMessage()).contains("buyer_accounts_phone_uk") ? "phone" : "email";

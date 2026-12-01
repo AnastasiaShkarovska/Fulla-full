@@ -525,6 +525,18 @@ export const buyerProfileTexts = {
   nameLabel: "Імʼя",
   emailLabel: "Email",
   phoneLabel: "Номер телефону",
+  /** /account «Особисті дані»: the short labels and the text of an empty field. */
+  phoneShortLabel: "Телефон",
+  ageLabel: "Вік",
+  notSet: "Не вказано",
+  /** «24 роки» (ADR-0024: the age from the birth year). */
+  age: (years: number) =>
+    `${years} ${pluralUk(years, ["рік", "роки", "років"])}`,
+  /** /account/profile: the optional birth year (ADR-0024). */
+  birthYearLabel: "Рік народження",
+  birthYearHint: "Необовʼязково. Зберігаємо лише рік",
+  birthYearInvalid: (min: number, max: number) =>
+    `Вкажіть рік від ${min} до ${max}`,
   edit: "Редагувати",
   editPageTitle: "Профіль — FULLA",
   editTitle: "Редагування профілю",

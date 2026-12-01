@@ -31,6 +31,7 @@ const buyer: BuyerMe = {
   name: "Софія",
   email: "sofia@mail.com",
   phone: null,
+  birthYear: null,
   createdAt: "2026-11-30T10:00:00Z",
 };
 
@@ -73,7 +74,8 @@ describe("/account: «Особисті дані»", () => {
     expect(block).toMatch(/<h2[^>]*>Особисті дані<\/h2>/);
     expect(block).toContain("<dd>Софія</dd>");
     expect(block).toContain("<dd>sofia@mail.com</dd>");
-    expect(block).not.toContain("Номер телефону");
+    // Every field is shown, an empty one as «Не вказано» (birthYear.test.tsx).
+    expect(block).toContain("<dt>Телефон</dt>");
     // The fields right under the title (no row of their own for the button), then
     // «Редагувати» with a pencil and the text, after the fields.
     expect(block).toMatch(
@@ -93,8 +95,7 @@ describe("/account: «Особисті дані»", () => {
 
   it("shows the phone when there is one", () => {
     const html = account({ ...buyer, email: null, phone: "+380671234567" });
-    expect(html).toContain("<dt>Номер телефону</dt><dd>+380671234567</dd>");
-    expect(html).not.toContain("<dt>Email</dt>");
+    expect(html).toContain("<dt>Телефон</dt><dd>+380671234567</dd>");
   });
 
   it("/account/profile is protected like /account (RequireBuyer)", () => {
@@ -168,6 +169,7 @@ describe("/account/profile: validation (the rules of the server)", () => {
     name: "Софія",
     email: "sofia@mail.com",
     phone: "",
+    birthYear: "",
     currentPassword: "",
     ...patch,
   });
@@ -329,6 +331,7 @@ describe("/account/profile: server errors and success", () => {
         name: " Софія П. ",
         email: " ",
         phone: "0671234567",
+        birthYear: " 2002 ",
         currentPassword: "secret-123",
       },
       async (body) => {
@@ -341,6 +344,7 @@ describe("/account/profile: server errors and success", () => {
       name: "Софія П.",
       email: null,
       phone: "0671234567",
+      birthYear: 2002,
       currentPassword: "secret-123",
     });
 
@@ -403,8 +407,8 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`).exec(tokens)?.[1] ?? "";
 
   it("gold tokens with dark text pass WCAG AA (≥ 4.5:1), also on hover", () => {
-    expect(token("color-gold")).toBe("#f2b705");
-    expect(token("color-gold-hover")).toBe("#d9a404");
+    expect(token("color-gold")).toBe("#c9a44c");
+    expect(token("color-gold-hover")).toBe("#b08d3c");
     expect(tokens).toMatch(/--color-on-gold:\s*var\(--color-black\);/);
     const black = token("color-black");
     expect(contrast(black, token("color-gold"))).toBeGreaterThanOrEqual(4.5);
@@ -413,10 +417,12 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     );
   });
 
-  it("gold, ~13% larger than before (43px, 16px text), with a visible focus ring", () => {
+  it("gold, 47px tall with 17px text (~9% larger than 43px / 16px), with a visible focus ring", () => {
     const edit = rule(".edit,\n.edit:hover");
-    expect(edit).toMatch(/min-height:\s*43px;/);
-    expect(edit).toMatch(/font-size:\s*var\(--font-size-md\);/);
+    expect(edit).toMatch(/min-height:\s*var\(--account-edit-height\);/);
+    expect(edit).toMatch(/font-size:\s*var\(--account-edit-font-size\);/);
+    expect(tokens).toMatch(/--account-edit-height:\s*47px;/);
+    expect(tokens).toMatch(/--account-edit-font-size:\s*1\.0625rem;/);
     expect(edit).toMatch(/background-color:\s*var\(--color-gold\);/);
     expect(edit).toMatch(/color:\s*var\(--color-on-gold\);/);
     expect(edit).toMatch(/flex:\s*none;/);
@@ -426,14 +432,16 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     expect(rule(".edit:focus-visible")).toMatch(/outline:/);
   });
 
-  it("phone: the button full width under the fields; tablet+: beside them, 24px from the frame", () => {
+  it("phone: the button full width under the fields; tablet+: beside them, 40px from the frame", () => {
     expect(rule(".personalBody")).toMatch(/flex-direction:\s*column;/);
     expect(rule(".personalBody > .edit")).toMatch(/width:\s*100%;/);
     expect(css).toMatch(
-      /@media \(min-width: 768px\) \{\s*\.personalBody \{\s*flex-direction: row;\s*align-items: center;\s*justify-content: space-between;\s*\}\s*\.personalBody > \.edit \{\s*width: auto;\s*margin-inline-end: var\(--space-1\);/,
+      /@media \(min-width: 768px\) \{\s*\.personalBody \{\s*flex-direction: row;\s*align-items: center;\s*justify-content: space-between;\s*\}\s*\.personalBody > \.edit \{\s*width: auto;\s*margin-inline-end: var\(--space-3\);/,
     );
     // No gap of its own between the title and the fields.
     expect(rule(".personal")).toMatch(/margin:\s*0;/);
+    // The fields closer to the title than in the other blocks.
+    expect(rule(".personalBlock")).toMatch(/gap:\s*var\(--space-half\);/);
   });
 
   it("«Особисті дані» and «Вподобане» share one centred, semibold title style", () => {

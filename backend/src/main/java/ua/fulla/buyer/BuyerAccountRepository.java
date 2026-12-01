@@ -42,7 +42,7 @@ class BuyerAccountRepository {
     }
 
     private static final String SELECT = """
-        SELECT id, email, phone, password_hash, display_name, created_at FROM buyer_accounts
+        SELECT id, email, phone, password_hash, display_name, birth_year, created_at FROM buyer_accounts
         """;
 
     /** The account of a normalized email (T-10). */
@@ -81,18 +81,21 @@ class BuyerAccountRepository {
     }
 
     /**
-     * Name, email and phone of the account (api.md, PATCH /api/me/profile), already normalized; one
-     * of email / phone may be null (the CHECK requires at least one). A taken email or phone fails
-     * on its UNIQUE index with DuplicateKeyException (no check before the update, NFR-04).
+     * Name, email, phone and birth year of the account (api.md, PATCH /api/me/profile), already
+     * normalized; one of email / phone may be null (the CHECK requires at least one), the birth
+     * year may be null (cleared). A taken email or phone fails on its UNIQUE index with
+     * DuplicateKeyException (no check before the update, NFR-04).
      */
-    void updateProfile(UUID id, String displayName, String email, String phone) {
+    void updateProfile(UUID id, String displayName, String email, String phone, Integer birthYear) {
         jdbc.sql("""
-                UPDATE buyer_accounts SET display_name = :displayName, email = :email, phone = :phone
+                UPDATE buyer_accounts SET display_name = :displayName, email = :email, phone = :phone,
+                       birth_year = :birthYear
                 WHERE id = :id
                 """)
             .param("displayName", displayName)
             .param("email", email)
             .param("phone", phone)
+            .param("birthYear", birthYear, java.sql.Types.SMALLINT)
             .param("id", id)
             .update();
     }
@@ -112,6 +115,7 @@ class BuyerAccountRepository {
             rs.getString("phone"),
             rs.getString("password_hash"),
             rs.getString("display_name"),
+            rs.getObject("birth_year", Integer.class),
             Timestamps.instant(rs, "created_at"));
     }
 }
