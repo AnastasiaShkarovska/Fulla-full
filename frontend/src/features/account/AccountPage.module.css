@@ -25,7 +25,8 @@
   gap: var(--space-3);
   min-width: 0;
   padding: var(--auth-card-padding);
-  border: var(--border-width) solid var(--color-border);
+  /* A warm frame: on the milky page a gray one would look cold (also /account/hedgehog). */
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-md);
@@ -150,9 +151,10 @@
 }
 
 /* The titles of «Особисті дані» and «Вподобане»: centred, semibold body font (not the
-   extra-bold display face), one step smaller than before. */
+   extra-bold display face), in the deep gold of «Мій кабінет» (5.0:1 on white). */
 .favoritesTitle {
   margin: 0;
+  color: var(--color-gold-text);
   font-family: var(--font-body);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
@@ -297,8 +299,7 @@
   background-color: var(--color-gold-hover);
 }
 
-.primary:focus-visible,
-.secondary:focus-visible {
+.primary:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
   outline-offset: var(--focus-ring-width);
 }
@@ -307,7 +308,8 @@
   outline-color: var(--color-on-gold);
 }
 
-/* «Вийти»: secondary, outlined. */
+/* «Вийти»: secondary, outlined in black. Hover and keyboard focus: a light gold — a very light
+   gold fill under the deeper gold text and frame (5.3:1); focus also shows a gold ring. */
 .secondary,
 .secondary:hover:not(:disabled) {
   width: 100%;
@@ -316,11 +318,22 @@
   background-color: transparent;
   color: var(--color-black);
   font-size: var(--font-size-sm);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
-.secondary:hover:not(:disabled) {
-  border-color: var(--color-green);
-  color: var(--color-green);
+.secondary:hover:not(:disabled),
+.secondary:focus-visible:not(:disabled) {
+  border-color: var(--color-gold-text-deep);
+  background-color: var(--color-gold-tint);
+  color: var(--color-gold-text-deep);
+}
+
+.secondary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
+  outline-offset: var(--focus-ring-width);
 }
 
 .error {

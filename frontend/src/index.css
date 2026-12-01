@@ -290,6 +290,12 @@ button:disabled {
   --container-width: var(--container-wide);
 }
 
+/* /account and its pages (Layout.tsx): the warm milky background of the buyer's cabinet,
+   over the whole page (body), only while such a page is shown. */
+body:has(.layout--account) {
+  background-color: var(--color-cream);
+}
+
 /* /account and its pages (Layout.tsx): at least one screen tall below the header's place, so
    the page always scrolls past the full header and it folds into the thin bar (headerState.ts)
    even when the cabinet's content is shorter than the window. */

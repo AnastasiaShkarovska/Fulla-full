@@ -44,6 +44,15 @@
   --color-gold-hover: #b08d3c;
   --color-on-gold: var(--color-black);
   --color-gold-text: #8c6b00;
+  /* The buyer's cabinet (/account and its pages): a warm milky page background that goes with
+     the gold (black text on it 18:1, --color-text-muted 5.0:1, --color-gold-text 4.6:1), and a
+     thin warm frame for the white cards on it, instead of the gray one. */
+  --color-cream: #faf6ec;
+  --color-cream-border: #e2d3ad;
+  /* «Вийти» on hover/focus: a very light gold fill under a deeper gold text and frame —
+     5.3:1 on the fill, 6.1:1 on white (WCAG AA for the 14px text). */
+  --color-gold-tint: #f7edd3;
+  --color-gold-text-deep: #7a5e00;
   --color-error: #a63d2f;
   --color-success: #4f6b3a;
 
