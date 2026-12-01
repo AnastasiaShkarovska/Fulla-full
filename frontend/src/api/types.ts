@@ -286,9 +286,24 @@ export type FeedCard = PublicCard & {
   description?: string;
 };
 
-/** GET /api/feed (api.md §2.2). */
+/** GET /api/feed?limit=&cursor= (api.md §2.2 «Feed pages»): one page of the feed. */
+export interface FeedPageResponse {
+  items: FeedCard[];
+  /** The `cursor` of the next page; null on the last one. */
+  nextCursor: string | null;
+  /** All Published cards when the page was read. */
+  total: number;
+}
+
+/**
+ * The whole feed as the client keeps it (the ["feed"] query): every card read so far. While the
+ * pages are still coming, `complete` is false and `total` says how many there will be. Data
+ * without these fields (tests, saved data) counts as complete.
+ */
 export interface FeedResponse {
   items: FeedCard[];
+  total?: number;
+  complete?: boolean;
 }
 
 /**

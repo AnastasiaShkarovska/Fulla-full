@@ -12,15 +12,13 @@ import {
   useState,
 } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { getFeed } from "../../api/client";
 import type { FeedCard } from "../../api/types";
 import { FiltersIcon } from "../../shared/icons";
 import { catalogTexts as t } from "../../shared/messages.uk";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
-import { feedQueryKey } from "../feed/FeedPage";
+import { isFeedLoading, useFeed } from "../../shared/feedQuery";
 import {
   brandKey,
   brandOptions,
@@ -33,7 +31,7 @@ import {
   withSelectedSizes,
   filterCatalog,
   newShuffleSeed,
-  shuffleBySeed,
+  appendBySeed,
   filterChips,
   filterPanelReducer,
   hasMore,
@@ -80,16 +78,30 @@ const NO_ITEMS: readonly FeedCard[] = [];
  * and with the price range.
  */
 export function CatalogPage() {
-  // Same query as the swipe feed: one request, one cache.
-  const feed = useQuery({ queryKey: feedQueryKey, queryFn: getFeed });
+  // Same query as the swipe feed: one cache, read page by page (shared/feedQuery.ts).
+  const feed = useFeed();
   const allItems = feed.data?.items ?? NO_ITEMS;
+  // More pages on their way: «N товарів» says the server's total, a line says how far it is.
+  const loadingMore = isFeedLoading(feed.data);
   // A new order on every visit (reload, coming back to /); fixed while the buyer is here.
+  // Cards of a later page go after the ones already arranged, so the tiles on screen never
+  // move while the rest of the catalogue arrives (state adjusted during render).
   // The brand page keeps the server order (see `items` below).
   const [shuffleSeed] = useState(newShuffleSeed);
-  const shuffled = useMemo(
-    () => shuffleBySeed(allItems, shuffleSeed),
-    [allItems, shuffleSeed],
-  );
+  const [arranged, setArranged] = useState<{
+    source: readonly FeedCard[];
+    items: readonly FeedCard[];
+  }>(() => ({
+    source: allItems,
+    items: appendBySeed([], allItems, shuffleSeed),
+  }));
+  if (arranged.source !== allItems) {
+    setArranged({
+      source: allItems,
+      items: appendBySeed(arranged.items, allItems, shuffleSeed),
+    });
+  }
+  const shuffled = arranged.items;
 
   // The buyer's place (header): shops nearby first, the badge, the «Лише бренди…» switch.
   const city = useCitySelection();
@@ -344,11 +356,23 @@ export function CatalogPage() {
           <h2 className={styles.title}>
             {t.title}
             {feed.isSuccess && (
-              <span className={styles.count}>{t.count(items.length)}</span>
+              <span className={styles.count}>
+                {t.count(
+                  // Before every page is in, only the unfiltered total is known for sure.
+                  loadingMore && activeCount === 0
+                    ? (feed.data?.total ?? items.length)
+                    : items.length,
+                )}
+              </span>
             )}
           </h2>
         )}
       </div>
+      {loadingMore && (
+        <p className={styles.loadingMore} role="status">
+          {t.loadingMore(allItems.length, feed.data?.total ?? allItems.length)}
+        </p>
+      )}
       {!announceInPanel && announcement}
       {toRestore !== null && feed.isSuccess && (
         <RestoreFiltersButton

@@ -35,27 +35,64 @@ class FeedRepository {
      * the marketplace's own name). The rounds still go by source brand, so one collection never
      * fills the feed.
      */
-    List<FeedCard> listPublished() {
-        return jdbc.sql("""
-                SELECT p.id, p.name, COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
+    /** A page of the feed: its cards and the keyset of the last one (null when it is the last page). */
+    record Page(List<FeedCard> items, FeedCursor next) {}
+
+    /**
+     * Up to {@code limit} Published cards after {@code after} (null = from the start), in the
+     * feed order above. The order is computed over the Published cards' IDs only; the details
+     * are joined for the page's cards alone.
+     */
+    Page page(FeedCursor after, int limit) {
+        List<Row> rows = jdbc.sql("""
+                WITH ordered AS (
+                    SELECT p.id,
+                           ROW_NUMBER() OVER (PARTITION BY COALESCE(p.brand_id, p.source_brand_id)
+                                              ORDER BY p.published_at, p.id) AS round,
+                           md5(COALESCE(p.brand_id, p.source_brand_id)::text) AS brand_hash
+                    FROM products p
+                    WHERE p.status = 'published'
+                ), page AS (
+                    SELECT * FROM ordered
+                    WHERE CAST(:afterRound AS bigint) IS NULL
+                       OR (round, brand_hash, id) > (CAST(:afterRound AS bigint), CAST(:afterHash AS text),
+                                                    CAST(:afterId AS uuid))
+                    ORDER BY round, brand_hash, id
+                    LIMIT :limit
+                )
+                SELECT page.round, page.brand_hash,
+                       p.id, p.name, COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
                        CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
                             THEN sb.name END AS collection_name,
                        p.price_uah,
                        p.photo_image_id, p.photo_url, p.product_url, p.category,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
                        p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description
-                FROM products p
+                FROM page
+                JOIN products p ON p.id = page.id
                 LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
                 LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
                 LEFT JOIN catalog_sources cs ON cs.id = p.source_id
-                WHERE p.status = 'published'
-                ORDER BY ROW_NUMBER() OVER (PARTITION BY COALESCE(p.brand_id, p.source_brand_id)
-                                            ORDER BY p.published_at, p.id),
-                         md5(COALESCE(p.brand_id, p.source_brand_id)::text),
-                         p.id
+                ORDER BY page.round, page.brand_hash, page.id
                 """)
-            .query(FeedRepository::mapRow)
+            .param("afterRound", after == null ? null : after.round())
+            .param("afterHash", after == null ? null : after.brandHash())
+            .param("afterId", after == null ? null : after.id())
+            // One more than asked: tells whether another page follows.
+            .param("limit", limit + 1)
+            .query((rs, rowNum) -> new Row(mapRow(rs, rowNum),
+                new FeedCursor(rs.getLong("round"), rs.getString("brand_hash"), rs.getObject("id", UUID.class))))
             .list();
+        boolean more = rows.size() > limit;
+        List<Row> shown = more ? rows.subList(0, limit) : rows;
+        return new Page(shown.stream().map(Row::card).toList(), more ? shown.getLast().cursor() : null);
+    }
+
+    private record Row(FeedCard card, FeedCursor cursor) {}
+
+    /** All Published cards: what {@code total} of a feed page says. */
+    int countPublished() {
+        return jdbc.sql("SELECT count(*) FROM products WHERE status = 'published'").query(Integer.class).single();
     }
 
     /** {@code "lviv,kyiv"} → directory order; an empty text → []. */

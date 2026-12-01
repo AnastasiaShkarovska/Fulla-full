@@ -423,7 +423,7 @@ class BrandSiteImportTest {
             .andExpect(jsonPath("$[-1].notOnSiteSince").isString())
             .andExpect(jsonPath("$[0].notOnSiteSince").doesNotExist());
         // the buyers: not in the feed
-        mvc.perform(get("/api/feed"))
+        mvc.perform(get("/api/feed?limit=1000"))
             .andExpect(jsonPath("$.items[?(@.id == '" + gone + "')]").isEmpty());
         // publishing it is refused, one card or many
         expectError(postAs(brand, "/api/brand/products/" + gone + "/publish"), 409, "PRODUCT_NOT_ON_SITE");

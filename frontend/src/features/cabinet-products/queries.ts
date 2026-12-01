@@ -20,7 +20,7 @@ import {
 import type { BrandCard } from "../../api/types";
 import { brandProfileQueryKey } from "../../shared/brandProfile";
 import { brandsQueryKey } from "../catalog/BrandTiles";
-import { feedQueryKey } from "../feed/FeedPage";
+import { feedQueryKey } from "../../shared/feedQuery";
 import { errorCodeOf } from "../../shared/errors";
 import type { CardFormValues } from "../../shared/validation";
 import { toCreateProductRequest } from "./cardForm";

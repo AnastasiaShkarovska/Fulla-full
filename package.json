@@ -10,6 +10,8 @@
     "typecheck": "npm --workspace frontend run typecheck",
     "lint": "npm --workspace frontend run lint",
     "test": "npm --workspace frontend run test && node scripts/mvnw.mjs -B verify",
-    "size-check": "node scripts/size-check.mjs"
+    "size-check": "node scripts/size-check.mjs",
+    "import:now": "node scripts/import.mjs now",
+    "import:reset": "node scripts/import.mjs reset"
   }
 }

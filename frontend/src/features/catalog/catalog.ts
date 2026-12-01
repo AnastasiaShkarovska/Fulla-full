@@ -54,6 +54,28 @@ function shuffleRank(seed: number, id: string): number {
 }
 
 /**
+ * `previous` order kept (with the cards' fresh data, cards no longer there dropped), the cards
+ * that are new go after it in the order of `shuffleBySeed`: a page of the feed that arrives
+ * later (shared/feedQuery.ts) never moves the tiles already on screen.
+ */
+export function appendBySeed<T extends { id: string }>(
+  previous: readonly { id: string }[],
+  items: readonly T[],
+  seed: number,
+): T[] {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const kept: T[] = [];
+  for (const { id } of previous) {
+    const item = byId.get(id);
+    if (item !== undefined) {
+      kept.push(item);
+      byId.delete(id);
+    }
+  }
+  return [...kept, ...shuffleBySeed([...byId.values()], seed)];
+}
+
+/**
  * The catalogue in a random order fixed by `seed`: the same seed always gives the same order,
  * so «Показати ще», the filters and a refetch on focus never move the tiles already shown
  * (a newly published product just takes its own place). Only the tiles of the catalogue page —

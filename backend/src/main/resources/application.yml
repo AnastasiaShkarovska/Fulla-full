@@ -76,6 +76,12 @@ fulla:
       - mail.ru
 
 server:
+  # The feed may hold thousands of cards (api.md §2.2 «Feed pages»): JSON goes gzipped to every
+  # client that accepts it (and through the Vite proxy in dev).
+  compression:
+    enabled: true
+    mime-types: application/json
+    min-response-size: 2KB
   port: 8080
   servlet:
     session:

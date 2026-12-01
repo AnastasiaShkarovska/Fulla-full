@@ -67,6 +67,113 @@ class CatalogSyncTest {
         sourceId = sync.registerSource(code, "https://" + code + ".example.com");
     }
 
+    // ---------- whole catalogue: passes over several runs (ADR-0014, addendum 2026-12-01) ----------
+
+    @Autowired
+    CatalogSourceRepository sourceRows;
+
+    /** One run: begin (a pass starts if none goes on), let {@code read} fill the crawl, store. */
+    RunStatus run(java.util.function.Consumer<Crawl> read) {
+        Crawl crawl = sync.beginCrawl(code, sourceRows.crawlState(code).orElseThrow());
+        read.accept(crawl);
+        return sync.applyCrawl(code, crawl);
+    }
+
+    static String pageOf(String externalId) {
+        return "https://shop.example.com/" + externalId;
+    }
+
+    @Test
+    void aCompletePassHidesTheCardsItDidNotSeeAndKeepsTheUnchangedOnes() {
+        run(crawl -> {
+            for (String id : List.of("A", "B", "C")) {
+                crawl.store(item(id, 1000, true), pageOf(id), "2026-11-01");
+            }
+            crawl.completePass();
+        });
+        assertThat(card("C").get("source_page_url")).isEqualTo(pageOf("C"));
+        assertThat(card("C").get("source_lastmod")).isEqualTo("2026-11-01");
+
+        // Next pass: A changed, B the same lastmod (no request: only "unchanged"), C gone.
+        run(crawl -> {
+            crawl.store(item("A", 1200, true), pageOf("A"), "2026-11-20");
+            crawl.unchanged(pageOf("B"));
+            crawl.completePass();
+        });
+
+        assertThat(card("A").get("price_uah")).isEqualTo(1200);
+        assertThat(card("A").get("status")).isEqualTo("published");
+        assertThat(card("B").get("status")).as("unchanged on the site").isEqualTo("published");
+        assertThat(card("C").get("status")).as("no longer on the site: hidden, not deleted").isEqualTo("draft");
+        assertThat(sourceRows.crawlState(code).orElseThrow().passInProgress()).isFalse();
+        assertThat(sourceRows.crawlState(code).orElseThrow().passCompletedAt()).isNotNull();
+    }
+
+    @Test
+    void aPassGoesOnFromItsCursorAndHidesNothingBeforeItsEnd() {
+        run(crawl -> {
+            crawl.store(item("A", 1000, true), pageOf("A"), null);
+            crawl.store(item("B", 1000, true), pageOf("B"), null);
+            crawl.completePass();
+        });
+        // Pass 2, run 1: only A so far, the budget ran out.
+        assertThat(run(crawl -> {
+            crawl.store(item("A", 1000, true), pageOf("A"), null);
+            crawl.stopAt("sitemap|" + pageOf("A"));
+        })).isEqualTo(RunStatus.OK);
+        CrawlState middle = sourceRows.crawlState(code).orElseThrow();
+        assertThat(middle.passInProgress()).isTrue();
+        assertThat(middle.cursor()).isEqualTo("sitemap|" + pageOf("A"));
+        assertThat(card("B").get("status")).as("the pass is not over yet").isEqualTo("published");
+
+        // Run 2 gets the cursor and the same pass; it ends without B.
+        run(crawl -> {
+            assertThat(crawl.cursor()).isEqualTo("sitemap|" + pageOf("A"));
+            assertThat(crawl.passStartedAt()).isEqualTo(middle.passStartedAt());
+            assertThat(crawl.known(pageOf("B"))).isNotNull();
+            crawl.completePass();
+        });
+        assertThat(card("B").get("status")).isEqualTo("draft");
+        assertThat(card("A").get("status")).isEqualTo("published");
+    }
+
+    @Test
+    void aPassWithAPageThatFailedHidesNothing() {
+        run(crawl -> {
+            crawl.store(item("A", 1000, true), pageOf("A"), null);
+            crawl.store(item("B", 1000, true), pageOf("B"), null);
+            crawl.completePass();
+        });
+        // Run 1 of the next pass: a page failed (e.g. a timeout) — the pass is no longer clean.
+        assertThat(run(crawl -> {
+            crawl.markIncomplete();
+            crawl.stopAt("sitemap|x");
+        })).isEqualTo(RunStatus.PARTIAL);
+        // Run 2 ends the pass cleanly, but B may only have been missed by the failure.
+        run(crawl -> {
+            crawl.store(item("A", 1000, true), pageOf("A"), null);
+            crawl.completePass();
+        });
+
+        assertThat(card("B").get("status")).isEqualTo("published");
+    }
+
+    @Test
+    void aFeedThatAnswered304HidesNothingAndKeepsItsValidators() {
+        run(crawl -> {
+            crawl.store(item("A", 1000, true), pageOf("A"), null);
+            crawl.listingValidators("W/\"v1\"", "Tue, 01 Dec 2026 05:02:51 GMT");
+            crawl.completePass();
+        });
+        run(crawl -> {
+            assertThat(crawl.listingEtag()).isEqualTo("W/\"v1\"");
+            crawl.listingNotModified();
+            crawl.completePass();
+        });
+
+        assertThat(card("A").get("status")).isEqualTo("published");
+    }
+
     // ---------- dev size check: the sample of stored cards ----------
 
     @Autowired
@@ -105,7 +212,7 @@ class CatalogSyncTest {
         CatalogImporter plain = new CatalogImporter() {
             public String code() { return "plain"; }
             public java.net.URI baseUrl() { return java.net.URI.create("https://plain.example.com"); }
-            public ImportBatch fetch(PoliteFetcher fetcher, int maxProducts) { return null; }
+            public void crawl(PoliteFetcher fetcher, Crawl crawl) { }
         };
         assertThat(plain.marketplaceName()).isNull();
     }
@@ -298,7 +405,7 @@ class CatalogSyncTest {
             new ProductSize("L", true), new ProductSize("XL", true, 0), new ProductSize("XS/S", false))));
         String id = card("A").get("id").toString();
 
-        String json = mvc.perform(get("/api/feed")).andExpect(status().isOk())
+        String json = mvc.perform(get("/api/feed?limit=1000")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
 
         assertThat(feedCard(json, id).get("sizes")).isEqualTo(List.of(
@@ -329,7 +436,7 @@ class CatalogSyncTest {
         sync.apply(sourceId, complete(item));
         String id = card("A").get("id").toString();
 
-        String json = mvc.perform(get("/api/feed")).andExpect(status().isOk())
+        String json = mvc.perform(get("/api/feed?limit=1000")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         Map<String, Object> card = feedCard(json, id);
 
@@ -353,7 +460,7 @@ class CatalogSyncTest {
         sync.apply(sourceId, complete(item("A", 1000, false)));
         String id = card("A").get("id").toString();
 
-        String json = mvc.perform(get("/api/feed")).andReturn().getResponse().getContentAsString();
+        String json = mvc.perform(get("/api/feed?limit=1000")).andReturn().getResponse().getContentAsString();
 
         assertThat(JsonPath.<List<Object>>read(json, "$.items[?(@.id=='" + id + "')]")).isEmpty();
     }
@@ -374,7 +481,7 @@ class CatalogSyncTest {
         jdbc.sql("UPDATE products SET status = 'published', published_at = now() WHERE id = :id")
             .param("id", UUID.fromString(id)).update();
 
-        String json = mvc.perform(get("/api/feed")).andExpect(status().isOk())
+        String json = mvc.perform(get("/api/feed?limit=1000")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
 
         assertThat(feedCard(json, id)).containsOnlyKeys("id", "name", "brandName", "priceUah", "photoUrl", "productUrl",
@@ -481,7 +588,7 @@ class CatalogSyncTest {
     }
 
     List<String> feedIds() throws Exception {
-        String json = mvc.perform(get("/api/feed")).andExpect(status().isOk())
+        String json = mvc.perform(get("/api/feed?limit=1000")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         return JsonPath.read(json, "$.items[*].id");
     }

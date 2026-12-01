@@ -60,20 +60,52 @@ class GuniaSourceTest {
         assertThat(importer.marketplaceName()).as("a single brand").isNull();
     }
 
-    @Test
-    void demoSourceTakesMoreThanFiveProductsUpToTheSourceCap() throws IOException {
-        String products = IntStream.rangeClosed(1, 60).mapToObj(i -> """
+    /** {@code count} shirts, numbered from {@code from}, as one page of products.json. */
+    private static String shirts(int from, int count) {
+        return IntStream.range(from, from + count).mapToObj(i -> """
             {"id": %d, "title": "Сорочка %d", "handle": "shirt-%d", "product_type": "Сорочки",
              "variants": [{"id": %d, "price": "4900.00", "available": true}],
              "images": [{"src": "https://cdn.shopify.com/s/files/shirt-%d.jpg"}]}""".formatted(i, i, i, i, i))
             .collect(Collectors.joining(",", "{\"products\": [", "]}"));
-        web.page(SHOPIFY, "application/json", products);
+    }
 
-        ImportBatch batch = fetch(50); // what the job asks for
+    static final String PAGE = "https://guniaproject.com.ua/products.json?limit=250&page=";
 
-        assertThat(batch.items()).as("the source's cap of 50, not the old 5 per brand")
-            .hasSize(ImportProperties.MAX_PRODUCTS);
-        assertThat(batch.listedIds()).as("all products are still listed").hasSize(60);
+    @Test
+    void wholeShopifyCatalogueIsReadPageByPageWithoutACap() throws IOException {
+        web.page(PAGE + 1, "application/json", shirts(1, 250)).page(PAGE + 2, "application/json", shirts(251, 10));
+        PoliteFetcher fetcher = web.fetcher("guniaproject.com.ua", 100);
+        fetcher.loadRobots();
+        Crawl crawl = Crawl.fresh();
+
+        GenericSiteImporter.demoSource("gunia", HOME, "Gunia Project").crawl(fetcher, crawl);
+
+        assertThat(crawl.read()).as("all 260, not 50").hasSize(260);
+        assertThat(crawl.passComplete()).as("page 2 is not full: the end").isTrue();
+        assertThat(web.requestedUrls()).contains(PAGE + 1, PAGE + 2).doesNotContain(PAGE + 3);
+    }
+
+    @Test
+    void shopifyPassGoesOnAtTheNextPageAfterTheBudget() throws IOException {
+        web.page(PAGE + 1, "application/json", shirts(1, 250)).page(PAGE + 2, "application/json", shirts(251, 10));
+        // robots.txt + page 1: the budget is used up before page 2.
+        PoliteFetcher first = web.fetcher("guniaproject.com.ua", 2);
+        first.loadRobots();
+        Crawl run1 = Crawl.fresh();
+        GenericSiteImporter.demoSource("gunia", HOME, "Gunia Project").crawl(first, run1);
+
+        assertThat(run1.read()).hasSize(250);
+        assertThat(run1.passComplete()).isFalse();
+        assertThat(run1.nextCursor()).isEqualTo("shopify|2");
+
+        PoliteFetcher second = web.fetcher("guniaproject.com.ua", 100);
+        second.loadRobots();
+        Crawl run2 = new Crawl(run1.nextCursor(), null, Map.of(), null, null);
+        GenericSiteImporter.demoSource("gunia", HOME, "Gunia Project").crawl(second, run2);
+
+        assertThat(run2.read()).extracting(read -> read.item().externalId()).hasSize(10).first()
+            .isEqualTo("/products/shirt-251");
+        assertThat(run2.passComplete()).isTrue();
     }
 
     @Test

@@ -354,11 +354,12 @@ class ProductRepository {
         return jdbc.sql("""
                 INSERT INTO products (source_id, source_brand_id, external_id, last_synced_at, name, price_uah,
                                       photo_url, product_url, sizes, colors, material, description, category,
-                                      status, published_at)
+                                      status, published_at, source_page_url, source_lastmod)
                 VALUES (:sourceId, :sourceBrandId, :externalId, now(), :name, :priceUah,
                         :photoUrl, :productUrl, CAST(:sizes AS jsonb), CAST(:colors AS jsonb),
                         CAST(:material AS varchar), CAST(:description AS text), :category,
-                        CAST(:status AS varchar), CASE WHEN CAST(:status AS varchar) = 'published' THEN now() END)
+                        CAST(:status AS varchar), CASE WHEN CAST(:status AS varchar) = 'published' THEN now() END,
+                        CAST(:pageUrl AS text), CAST(:lastmod AS varchar))
                 ON CONFLICT (source_id, external_id) DO UPDATE SET
                     source_brand_id = EXCLUDED.source_brand_id,
                     name = EXCLUDED.name,
@@ -370,6 +371,8 @@ class ProductRepository {
                     material = EXCLUDED.material,
                     description = EXCLUDED.description,
                     category = EXCLUDED.category,
+                    source_page_url = COALESCE(EXCLUDED.source_page_url, products.source_page_url),
+                    source_lastmod = EXCLUDED.source_lastmod,
                     last_synced_at = now(),
                     updated_at = now(),
                     status = EXCLUDED.status,
@@ -390,8 +393,66 @@ class ProductRepository {
             .param("description", card.description())
             .param("category", card.category().key())
             .param("status", card.available() ? "published" : "draft")
+            .param("pageUrl", card.pageUrl())
+            .param("lastmod", card.lastmod())
             .query(UUID.class)
             .single();
+    }
+
+    /**
+     * The pages of the source's cards as the last import saw them: page URL → its
+     * {@code <lastmod>} (may be null) and the time of the last sync.
+     */
+    java.util.Map<String, ImportedPage> importedPages(UUID sourceId) {
+        java.util.Map<String, ImportedPage> result = new java.util.HashMap<>();
+        jdbc.sql("""
+                SELECT source_page_url, source_lastmod, last_synced_at FROM products
+                WHERE source_id = :sourceId AND source_page_url IS NOT NULL
+                """)
+            .param("sourceId", sourceId)
+            .query((rs, rowNum) -> new ImportedPage(rs.getString("source_page_url"), rs.getString("source_lastmod"),
+                Timestamps.instant(rs, "last_synced_at")))
+            .list()
+            .forEach(page -> result.put(page.pageUrl(), page));
+        return result;
+    }
+
+    /** Dev re-import from scratch: every page of the source is read again on its next pass. */
+    int forgetImportedLastmods(UUID sourceId) {
+        return jdbc.sql("UPDATE products SET source_lastmod = NULL WHERE source_id = :sourceId")
+            .param("sourceId", sourceId)
+            .update();
+    }
+
+    /** The cards of these pages are still on the site, unchanged: only their sync time moves. */
+    int touchImported(UUID sourceId, Collection<String> pageUrls) {
+        int touched = 0;
+        List<String> urls = List.copyOf(pageUrls);
+        for (int from = 0; from < urls.size(); from += 500) {
+            touched += jdbc.sql("""
+                    UPDATE products SET last_synced_at = now()
+                    WHERE source_id = :sourceId AND source_page_url IN (:urls)
+                    """)
+                .param("sourceId", sourceId)
+                .param("urls", urls.subList(from, Math.min(from + 500, urls.size())))
+                .update();
+        }
+        return touched;
+    }
+
+    /**
+     * The end of a complete pass over the source's catalogue: its Published cards that were not
+     * synced since the pass started are no longer on the site and go to Draft (nothing deleted).
+     */
+    int unpublishImportedNotSyncedSince(UUID sourceId, java.time.Instant passStartedAt) {
+        return jdbc.sql("""
+                UPDATE products SET status = 'draft', published_at = NULL, updated_at = now()
+                WHERE source_id = :sourceId AND status = 'published'
+                  AND (last_synced_at IS NULL OR last_synced_at < :since)
+                """)
+            .param("sourceId", sourceId)
+            .param("since", java.sql.Timestamp.from(passStartedAt))
+            .update();
     }
 
     /**

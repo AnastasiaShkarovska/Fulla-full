@@ -13,13 +13,21 @@ import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.zip.GZIPInputStream;
 
 /**
  * The only way the server touches a brand's or a source's site (ADR-0014, ADR-0017). One
- * instance per source/brand and run: one request at a time, at least {@code delay} between
- * requests, honest User-Agent, robots.txt respected, a hard cap on requests, body size caps, and
- * a stop on 403/429/bot challenge. No retries.
+ * instance per source/brand and run: honest User-Agent, robots.txt respected, a hard cap on
+ * requests (and, for a demo run, on its time), body size caps, a stop on 403/429/bot challenge,
+ * gzip accepted, conditional requests where the caller has validators. No retries.
+ *
+ * <p>Per host, across every fetcher of the app (the demo import and the brand import alike): one
+ * request at a time (the next one waits until the previous body is read) and at least
+ * {@code delay} from the end of one request to the start of the next.
  *
  * <p>SSRF guards, checked for the first URL <b>and again for every redirect</b> (max 3), before
  * anything is sent: {@code https} only, port 443, no user info, the host must be the allowed
@@ -79,7 +87,22 @@ class PoliteFetcher {
     private RobotsRules robots;
     private int requests;
     private int robotsBlocked;
-    private long lastRequestNanos;
+    /** {@link System#nanoTime} after which no request is sent; 0 = no time budget. */
+    private long deadlineNanos;
+
+    /** One request at a time per host, and when the last one there ended. Shared by all fetchers. */
+    private static final class HostGate {
+        final ReentrantLock lock = new ReentrantLock(true);
+        long lastEndNanos;
+    }
+
+    private static final Map<String, HostGate> GATES = new ConcurrentHashMap<>();
+
+    /**
+     * A conditional or plain GET: the body as read, or {@code notModified} (304) with no body; the
+     * response's validators for the next conditional request.
+     */
+    record Fetched<T>(T body, boolean notModified, String etag, String lastModified) {}
 
     /** A demo source of ADR-0014. */
     PoliteFetcher(HttpClient client, URI baseUrl, Duration delay, int maxRequests) {
@@ -108,8 +131,19 @@ class PoliteFetcher {
         }
     }
 
+    /** The run may last at most {@code budget} from now (ADR-0014 demo runs); returns this. */
+    PoliteFetcher withTimeBudget(Duration budget) {
+        deadlineNanos = System.nanoTime() + Math.max(1, budget.toNanos());
+        return this;
+    }
+
+    /** Requests left and time left. */
     boolean hasRequestBudget() {
-        return requests < maxRequests;
+        return requests < maxRequests && !outOfTime();
+    }
+
+    private boolean outOfTime() {
+        return deadlineNanos != 0 && System.nanoTime() - deadlineNanos >= 0;
     }
 
     int requestsMade() {
@@ -135,18 +169,64 @@ class PoliteFetcher {
         if (robots == null) {
             throw new IllegalStateException("loadRobots() first");
         }
+        Fetched<T> fetched = getConditional(url, maxBytes, null, null, reader);
+        return fetched == null ? null : fetched.body();
+    }
+
+    /**
+     * A GET with {@code If-None-Match: etag} and/or {@code If-Modified-Since: lastModified} (an
+     * HTTP date) when given. Null when robots.txt disallows the URL or it is gone (404/410);
+     * {@code notModified} when the site answered 304.
+     */
+    <T> Fetched<T> getConditional(String url, long maxBytes, String etag, String lastModified, BodyReader<T> reader)
+            throws IOException {
+        if (robots == null) {
+            throw new IllegalStateException("loadRobots() first");
+        }
         URI uri = checkedUri(url);
         if (!robots.isAllowed(pathAndQuery(uri))) {
             robotsBlocked++;
             return null; // skipped, never retried another way
         }
-        return get(uri, maxBytes, true, reader);
+        return get(uri, maxBytes, true, etag, lastModified, reader);
     }
 
     private <T> T get(URI start, long maxBytes, boolean checkRobots, BodyReader<T> reader) throws IOException {
+        Fetched<T> fetched = get(start, maxBytes, checkRobots, null, null, reader);
+        return fetched == null ? null : fetched.body();
+    }
+
+    private <T> Fetched<T> get(URI start, long maxBytes, boolean checkRobots, String etag, String lastModified,
+            BodyReader<T> reader) throws IOException {
         URI uri = checkedUri(start.toString());
         for (int hop = 0; ; hop++) {
-            HttpResponse<InputStream> response = send(uri);
+            HostGate gate = GATES.computeIfAbsent(uri.getHost().toLowerCase(Locale.ROOT), host -> new HostGate());
+            gate.lock.lock();
+            try {
+                Fetched<T> result = exchange(gate, uri, start, hop, maxBytes, checkRobots, etag, lastModified, reader);
+                if (result != REDIRECT) {
+                    return result;
+                }
+            } finally {
+                gate.lastEndNanos = System.nanoTime();
+                gate.lock.unlock();
+            }
+            uri = nextHop;
+        }
+    }
+
+    /** Marker of {@link #exchange}: follow {@link #nextHop}. */
+    @SuppressWarnings("rawtypes")
+    private static final Fetched REDIRECT = new Fetched<>(null, false, null, null);
+    private URI nextHop;
+
+    /** One request and its body, while holding the host's gate. */
+    @SuppressWarnings("unchecked")
+    private <T> Fetched<T> exchange(HostGate gate, URI uri, URI start, int hop, long maxBytes, boolean checkRobots,
+            String etag, String lastModified, BodyReader<T> reader) throws IOException {
+        {
+            waitForTurn(gate);
+            HttpResponse<InputStream> response = send(uri, etag, lastModified);
             int status = response.statusCode();
             if (response.headers().firstValue("cf-mitigated").isPresent()) {
                 close(response);
@@ -164,16 +244,21 @@ class PoliteFetcher {
                 String location = response.headers().firstValue("location")
                     .orElseThrow(() -> new IOException("Redirect without Location from " + response.uri()));
                 // The same SSRF checks (scheme, port, domain, public address) for every hop.
-                uri = checkedUri(response.uri().resolve(location).toString());
-                if (checkRobots && !robots.isAllowed(pathAndQuery(uri))) {
+                URI next = checkedUri(response.uri().resolve(location).toString());
+                if (checkRobots && !robots.isAllowed(pathAndQuery(next))) {
                     robotsBlocked++;
                     return null;
                 }
-                continue;
+                nextHop = next;
+                return REDIRECT;
             }
             if (status == 404 || status == 410) {
                 close(response);
                 return null;
+            }
+            if (status == 304 && (etag != null || lastModified != null)) {
+                close(response);
+                return new Fetched<>(null, true, etag, lastModified);
             }
             if (status < 200 || status > 299) {
                 close(response);
@@ -186,40 +271,54 @@ class PoliteFetcher {
                     throw new IOException("Content-Type '" + type + "' is not allowed on " + uri);
                 }
             }
-            try (InputStream body = new CappedInputStream(response.body(), maxBytes)) {
-                return reader.read(body);
+            String newEtag = response.headers().firstValue("etag").orElse(null);
+            String newLastModified = response.headers().firstValue("last-modified").orElse(null);
+            InputStream raw = response.body();
+            if ("gzip".equalsIgnoreCase(response.headers().firstValue("content-encoding").orElse("").strip())) {
+                raw = new GZIPInputStream(raw);
+            }
+            // The cap counts the bytes after decompression: a small gzip can't hide a huge body.
+            try (InputStream body = new CappedInputStream(raw, maxBytes)) {
+                return new Fetched<>(reader.read(body), false, newEtag, newLastModified);
             }
         }
     }
 
-    private HttpResponse<InputStream> send(URI uri) throws IOException {
+    private HttpResponse<InputStream> send(URI uri, String etag, String lastModified) throws IOException {
         if (requests >= maxRequests) {
             throw new IOException("Request cap of " + maxRequests + " reached");
         }
-        waitForTurn();
+        if (outOfTime()) {
+            throw new IOException("Time budget of the run reached");
+        }
         requests++;
-        HttpRequest request = HttpRequest.newBuilder(uri)
+        HttpRequest.Builder request = HttpRequest.newBuilder(uri)
             .timeout(TIMEOUT)
             .header("User-Agent", policy.userAgent())
-            .GET()
-            .build();
+            .header("Accept-Encoding", "gzip")
+            .GET();
+        if (etag != null) {
+            request.header("If-None-Match", etag);
+        }
+        if (lastModified != null) {
+            request.header("If-Modified-Since", lastModified);
+        }
         try {
-            return client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            return client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
         } catch (HttpTimeoutException e) {
             throw new IOException("Timeout on " + uri, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted", e);
-        } finally {
-            lastRequestNanos = System.nanoTime();
         }
     }
 
-    private void waitForTurn() throws IOException {
-        if (lastRequestNanos == 0) {
+    /** At least {@code delay} since the last request to this host (by any fetcher) ended. */
+    private void waitForTurn(HostGate gate) throws IOException {
+        if (gate.lastEndNanos == 0) {
             return;
         }
-        long waitNanos = delay.toNanos() - (System.nanoTime() - lastRequestNanos);
+        long waitNanos = delay.toNanos() - (System.nanoTime() - gate.lastEndNanos);
         if (waitNanos > 0) {
             try {
                 Thread.sleep(Duration.ofNanos(waitNanos));

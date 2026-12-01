@@ -29,37 +29,28 @@ class SitemapDemoSourcesTest {
             .page(SOLD_OUT_DRESS, "text/html; charset=utf-8", Fixtures.text("gepur-product-sold-out.html"))
             .page(TROUSERS, "text/html; charset=utf-8", Fixtures.text("gepur-product.html"));
 
-        ImportBatch batch = gepur().fetch(fetcher("gepur.com"), 50);
+        List<ImportedItem> items = crawl();
 
-        assertThat(batch.method()).isEqualTo("sitemap");
-        assertThat(batch.items()).hasSize(1);
-        ImportedItem trousers = batch.items().getFirst();
-        assertThat(trousers.externalId()).isEqualTo("/uk/product/bryuki-28433");
+        ImportedItem trousers = items.stream().filter(i -> i.externalId().equals("/uk/product/bryuki-28433"))
+            .findFirst().orElseThrow();
         assertThat(trousers.brandName()).isEqualTo("Gepur");
         assertThat(trousers.name()).isEqualTo("Класичні штани-палаццо");
         assertThat(trousers.priceUah()).isEqualTo(1899);
         assertThat(trousers.photoUrl()).startsWith("https://img.gepur.com/products/30000/28433/");
         assertThat(trousers.available()).isTrue();
-        assertThat(batch.skipped()).as("the sold-out dress doesn't take one of the five slots").isEqualTo(1);
         assertThat(web.requestedUrls()).contains(GEPUR_SITEMAP).doesNotContain("https://gepur.com/sitemap.xml");
     }
 
     @Test
-    void soldOutPagesDontUseUpTheFiveSlots() throws IOException {
-        String[] soldOut = new String[6];
-        for (int i = 0; i < soldOut.length; i++) {
-            soldOut[i] = "https://gepur.com/uk/product/plate-" + (100 + i);
-            web.page(soldOut[i], "text/html", Fixtures.text("gepur-product-sold-out.html")
-                .replace("plate-30246", "plate-" + (100 + i)).replace("\"30246\"", "\"" + (100 + i) + "\""));
-        }
-        List<String> urls = new java.util.ArrayList<>(List.of(soldOut));
-        urls.add(TROUSERS);
-        web.page(GEPUR_SITEMAP, "text/xml", urlset(urls.toArray(String[]::new)))
+    void soldOutPagesAreStoredTooSoTheirCardsGetTheirSizesAndGoToDraft() throws IOException {
+        // The whole catalogue (ADR-0014, addendum 2026-12-01): no slots to save, every page counts.
+        web.page(GEPUR_SITEMAP, "text/xml", urlset(SOLD_OUT_DRESS, TROUSERS))
+            .page(SOLD_OUT_DRESS, "text/html", Fixtures.text("gepur-product-sold-out.html"))
             .page(TROUSERS, "text/html", Fixtures.text("gepur-product.html"));
 
-        ImportBatch batch = gepur().fetch(fetcher("gepur.com"), 50);
-
-        assertThat(batch.items()).extracting(ImportedItem::externalId).containsExactly("/uk/product/bryuki-28433");
+        assertThat(crawl()).extracting(ImportedItem::externalId, ImportedItem::available).containsExactlyInAnyOrder(
+            org.assertj.core.groups.Tuple.tuple("/uk/product/plate-30246", false),
+            org.assertj.core.groups.Tuple.tuple("/uk/product/bryuki-28433", true));
     }
 
     @Test
@@ -75,9 +66,7 @@ class SitemapDemoSourcesTest {
                 .replace("<link rel=\"canonical\" href=\"" + TROUSERS + "\">",
                     "<link rel=\"canonical\" href=\"" + otherPath + "\">"));
 
-        ImportBatch batch = gepur().fetch(fetcher("gepur.com"), 50);
-
-        assertThat(batch.items()).extracting(ImportedItem::externalId).containsExactly("/uk/product/bryuki-28433");
+        assertThat(crawl()).extracting(ImportedItem::externalId).containsExactly("/uk/product/bryuki-28433");
     }
 
     @Test
@@ -113,6 +102,13 @@ class SitemapDemoSourcesTest {
 
     private static GenericSiteImporter gepur() {
         return GenericSiteImporter.demoSource("gepur", GEPUR, "Gepur", "/xml/sitemap_uk.xml");
+    }
+
+    /** One crawl run of the Gepur demo source from the start: the items it read. */
+    private List<ImportedItem> crawl() throws IOException {
+        Crawl crawl = Crawl.fresh();
+        gepur().crawl(fetcher("gepur.com"), crawl);
+        return crawl.read().stream().map(Crawl.Read::item).toList();
     }
 
     private PoliteFetcher fetcher(String domain) throws IOException {

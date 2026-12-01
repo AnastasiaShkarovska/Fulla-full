@@ -11,20 +11,21 @@ fulla:
     # site (ADR-0014, ADR-0015). Only here: prod and ops keep the default false.
     source-logos: true
   import:
-    # Demo catalogue import (ADR-0014, dev only). Runs ~10 s after start, then checks every
-    # 10 min; each source really runs at most once per min-run-interval (1 h here, 6 h by
-    # default, never below 10 min; last run stored in catalog_sources).
+    # Demo catalogue import (ADR-0014, dev only; whole catalogue: addendum 2026-12-01). Runs
+    # ~10 s after start, then checks every 10 min. A source's catalogue is walked over several
+    # runs: each run reads at most max-requests-per-run requests or for max-run-duration, and the
+    # next one goes on where it stopped (cursor in catalog_sources). While a pass goes on, a
+    # source runs every continue-interval; after a whole pass, every min-run-interval, reading
+    # new and changed pages first. Never below 10 min. No cap on products.
     # Set to false to start offline. The demo with imported cards is never published.
     enabled: true
     initial-delay: 10s
     check-interval: 10m
-    min-run-interval: 1h         # never below 10 min
-    delay-between-requests: 2s   # never below 2 s
-    max-products-per-source: 50  # never above 50
-    max-requests-per-source: 100 # never above 100
-    # Всі. Свої only: at most this many products of one collection (g:brand), so one collection
-    # never takes all 50 places. Single-brand sources may fill all 50 (ADR-0014, 2026-12-01).
-    max-products-per-collection: 15
+    continue-interval: 10m       # while a pass goes on; never below 10 min
+    min-run-interval: 1h         # updates after a whole pass; never below 10 min
+    delay-between-requests: 2s   # never below 2 s (and one request at a time per host)
+    max-requests-per-run: 300    # never above 1000
+    max-run-duration: 15m        # never above 30 min
     # The sources, read one after another in this order. A new single-brand site needs only
     # code (^[a-z0-9-]+$, ≤ 30 chars, never change it later: cards are keyed by it), an https://
     # origin and the brand name; type defaults to generic (Shopify /products.json, else

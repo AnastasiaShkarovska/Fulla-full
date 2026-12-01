@@ -11,9 +11,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 
 /**
  * Runs the importers: shortly after start, then every check interval. The database gate (T-18)
- * makes a source actually run at most once per {@code fulla.import.min-run-interval} (6 h by
- * default, never below 10 min), also across restarts. Sources run one
- * after another; an error in one source never stops the others.
+ * makes a source actually run at most once per {@code fulla.import.continue-interval} while its
+ * pass over the catalogue goes on, and once per {@code fulla.import.min-run-interval} (6 h by
+ * default) after it — never more often than every 10 min, also across restarts. Each run has a
+ * budget of requests and time; the next run goes on where it stopped (ADR-0014, addendum
+ * 2026-12-01). Sources run one after another; an error in one source never stops the others.
  */
 class CatalogImportJob {
 
@@ -44,18 +46,25 @@ class CatalogImportJob {
         }
     }
 
+    /** The configured importers, in order (the dev commands pick theirs by code). */
+    List<CatalogImporter> importers() {
+        return importers;
+    }
+
     RunStatus runSource(CatalogImporter importer) {
         String code = importer.code();
         UUID sourceId = sync.registerSource(code, importer.baseUrl().toString(), importer.marketplaceName());
         // Like marketplace_name: follows the config on every start, also when the run is skipped.
         sync.saveLogoBackground(code, logoBackground(code));
-        Duration minInterval = properties.minRunInterval();
+        // While a pass over the catalogue goes on, the next part comes sooner than an update.
+        CrawlState state = sync.crawlState(code).orElseThrow();
+        Duration minInterval = state.passInProgress() ? properties.continueInterval() : properties.minRunInterval();
         if (!sync.claimRun(code, minInterval)) {
             log.info("Import of {} skipped: it already ran in the last {} min", code, minInterval.toMinutes());
             return null;
         }
         PoliteFetcher fetcher = new PoliteFetcher(httpClient, importer.baseUrl(), properties.delay(),
-            properties.maxRequests());
+            properties.maxRequests()).withTimeBudget(properties.maxRunDuration());
         RunStatus status;
         try {
             fetcher.loadRobots();
@@ -70,8 +79,9 @@ class CatalogImportJob {
         String logo = null;
         try {
             logo = readLogo(importer, fetcher);
-            ImportBatch batch = importer.fetch(fetcher, properties.maxProducts());
-            status = sync.apply(sourceId, batch);
+            Crawl crawl = sync.beginCrawl(code, state);
+            importer.crawl(fetcher, crawl);
+            status = sync.applyCrawl(code, crawl);
         } catch (Exception e) {
             log.warn("Import of {} failed: {}", code, e.getMessage());
             status = RunStatus.FAILED;

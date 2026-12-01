@@ -1,6 +1,7 @@
 package ua.fulla.catalogimport;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -61,6 +62,73 @@ class CatalogSyncService {
      */
     void saveLogoBackground(String code, String background) {
         sources.saveLogoBackground(code, background);
+    }
+
+    /** Where the source's walk stands; empty before its first registration. */
+    java.util.Optional<CrawlState> crawlState(String code) {
+        return sources.crawlState(code);
+    }
+
+    /**
+     * The context of one run (ADR-0014, addendum 2026-12-01): a new pass starts when none is going
+     * on; the cards' pages as the database knows them come along. Returns the crawl and the start of
+     * its pass.
+     */
+    Crawl beginCrawl(String code, CrawlState state) {
+        Instant passStartedAt = state.passStartedAt();
+        String cursor = state.cursor();
+        if (passStartedAt == null) {
+            passStartedAt = sources.startPass(code);
+            cursor = null;
+        }
+        return new Crawl(cursor, state.passCompletedAt(), products.importedPages(state.sourceId()),
+            state.listingEtag(), state.listingLastModified()).startedAt(passStartedAt, state.passStartedAt() == null || state.passClean());
+    }
+
+    /**
+     * Stores what one run read: the items (new cards, or new price, sizes and availability), the
+     * pages seen unchanged (their cards stay), the listing's validators, and where the pass
+     * stands. At the end of a complete pass whose every page was read, the source's Published
+     * cards not synced since the pass began are no longer on the site and go to Draft.
+     */
+    RunStatus applyCrawl(String code, Crawl crawl) {
+        UUID sourceId = sources.findId(code).orElseThrow();
+        Map<String, UUID> brandIds = new HashMap<>();
+        Set<String> seen = new LinkedHashSet<>();
+        int stored = 0;
+        for (Crawl.Read read : crawl.read()) {
+            ImportedItem item = read.item();
+            if (!seen.add(item.externalId())) {
+                continue;
+            }
+            try {
+                UUID brandId = brandIds.computeIfAbsent(item.brandName(), name -> sources.sourceBrandId(sourceId, name));
+                products.upsertImported(new ImportedCard(sourceId, brandId, item.externalId(), item.name(),
+                    item.priceUah(), item.photoUrl(), item.productUrl(), item.available(), item.sizes(), item.colors(),
+                    item.material(), item.description(), item.category(), read.pageUrl(), read.lastmod()));
+                stored++;
+            } catch (DataIntegrityViolationException e) {
+                log.warn("Imported item {} rejected by the database: {}", item.externalId(), e.getMostSpecificCause().getMessage());
+                crawl.markIncomplete();
+            }
+        }
+        int unchanged = products.touchImported(sourceId, crawl.unchangedPages());
+        if (crawl.newListingEtag() != null || crawl.newListingLastModified() != null) {
+            sources.saveListingValidators(code, crawl.newListingEtag(), crawl.newListingLastModified());
+        }
+        int hidden = 0;
+        if (crawl.passComplete()) {
+            if (crawl.passClean() && crawl.clean() && !crawl.listingUnchanged()) {
+                hidden = products.unpublishImportedNotSyncedSince(sourceId, crawl.passStartedAt());
+            }
+            sources.completePass(code);
+        } else {
+            sources.saveCursor(code, crawl.nextCursor(), crawl.clean());
+        }
+        log.info("Source {}: {} items stored, {} unchanged, {} gone cards hidden, pass {}{}", code, stored, unchanged,
+            hidden, crawl.passComplete() ? "complete" : "goes on at " + crawl.nextCursor(),
+            crawl.clean() ? "" : " (some pages not read)");
+        return crawl.clean() ? RunStatus.OK : RunStatus.PARTIAL;
     }
 
     /**

@@ -326,6 +326,9 @@ export const catalogTexts = {
   bannerCta: "Почати свайпати",
   title: "Усі товари",
   count: (count: number) => productsCount(count),
+  /** While the rest of the catalogue arrives page by page (shared/feedQuery.ts). */
+  loadingMore: (loaded: number, total: number) =>
+    `Завантажуємо каталог: ${loaded} з ${total}…`,
   filters: "Фільтри",
   filtersClose: "Закрити фільтри",
   /** Panel order of the filter groups. */

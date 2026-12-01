@@ -1,0 +1,24 @@
+// Dev import commands (ADR-0014, profile dev only):
+//
+//   npm run import:now                  every source runs one run now, going on where it stopped
+//   npm run import:now -- gepur         only these sources (codes from application-dev.yml)
+//   npm run import:reset                every source starts its walk from scratch, then one run
+//   npm run import:reset -- onebyone
+//
+// Each run has the import's own budget (requests, time) and politeness (robots.txt, ≥ 2 s between
+// requests to a host). The rest of a large catalogue comes with the next runs of `npm run dev`.
+import { runBackendTool } from "./backend-tool.mjs";
+
+const [mode, ...sources] = process.argv.slice(2);
+if (mode !== "now" && mode !== "reset") {
+  console.error("[import] Використання: node scripts/import.mjs now|reset [код джерела …]");
+  process.exit(1);
+}
+const args = [
+  "--fulla.import.enabled=true",
+  // This process runs its sources itself: its own scheduler must not start a second cycle.
+  "--fulla.import.initial-delay=24h",
+  `--fulla.import-command.mode=${mode}`,
+];
+if (sources.length > 0) args.push(`--fulla.import-command.sources=${sources.join(",")}`);
+process.exit(await runBackendTool("import", "import-command", args));

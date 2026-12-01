@@ -8,8 +8,7 @@ import {
   type Ref,
 } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { getFeed } from "../../api/client";
+import { isFeedLoading, useFeed } from "../../shared/feedQuery";
 import type { FeedCard } from "../../api/types";
 import { errorMessage } from "../../shared/errors";
 import {
@@ -87,7 +86,8 @@ import {
 import { SwipeCard, type SwipeDirection } from "./SwipeCard";
 import styles from "./FeedPage.module.css";
 
-export const feedQueryKey = ["feed"] as const;
+/** The feed query key; kept here for the tests and the cabinet (shared/feedQuery.ts). */
+export { feedQueryKey } from "../../shared/feedQuery";
 
 const PANEL_ID = "feed-filters";
 
@@ -97,7 +97,7 @@ const PANEL_ID = "feed-filters";
  * the queue is the unviewed cards that pass them; progress survives every filter change.
  */
 export function FeedPage() {
-  const feed = useQuery({ queryKey: feedQueryKey, queryFn: getFeed });
+  const feed = useFeed();
   const { items: loadedItems, isDemo } = useMemo(
     () => withDemoFallback(feed.data?.items, feed.isError, import.meta.env.DEV),
     [feed.data, feed.isError],
@@ -529,7 +529,9 @@ export function FeedPage() {
   };
 
   let content;
-  if (feed.isPending) {
+  // No card to show yet, but more pages of the feed are on their way: wait for them rather than
+  // say «all viewed» or «nothing passes the filters» too early (shared/feedQuery.ts).
+  if (feed.isPending || (top === null && isFeedLoading(feed.data))) {
     content = <p className={styles.status}>{t.loading}</p>;
   } else if (feed.isError && !isDemo) {
     content = (

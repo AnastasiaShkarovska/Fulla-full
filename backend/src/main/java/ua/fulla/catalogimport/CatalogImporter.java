@@ -25,8 +25,11 @@ interface CatalogImporter {
     }
 
     /**
-     * Reads at most {@code maxProducts} products. robots.txt is already loaded into the fetcher.
-     * Throws when the source can't be read at all (the run is then {@code failed}).
+     * One run over the source's catalogue (ADR-0014, addendum 2026-12-01): goes on where
+     * {@code crawl.cursor()} says, reads within the fetcher's budget (requests and time) and
+     * reports what it read and where it stopped into {@code crawl}. robots.txt is already loaded
+     * into the fetcher. Throws when the source can't be read at all (the run is then
+     * {@code failed} and the cursor stays).
      */
-    ImportBatch fetch(PoliteFetcher fetcher, int maxProducts) throws IOException;
+    void crawl(PoliteFetcher fetcher, Crawl crawl) throws IOException;
 }

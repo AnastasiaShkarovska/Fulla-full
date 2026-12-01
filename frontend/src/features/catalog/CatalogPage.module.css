@@ -1231,3 +1231,10 @@
     transition: none;
   }
 }
+
+/* The rest of the catalogue is still arriving page by page: a quiet line under the toolbar. */
+.loadingMore {
+  margin: 0 0 var(--space-2);
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+}

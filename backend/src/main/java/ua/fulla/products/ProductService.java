@@ -181,6 +181,26 @@ public class ProductService {
         return repository.upsertImported(card);
     }
 
+    /** Demo import crawl (ADR-0014): page URL → what the last import saw of it, for the source's cards. */
+    public java.util.Map<String, ImportedPage> importedPages(UUID sourceId) {
+        return repository.importedPages(sourceId);
+    }
+
+    /** Dev re-import from scratch (ADR-0014): forget the source's page lastmods, so every page is read again. */
+    public int forgetImportedLastmods(UUID sourceId) {
+        return repository.forgetImportedLastmods(sourceId);
+    }
+
+    /** Demo import crawl: the cards of these pages are unchanged on the site; returns how many. */
+    public int touchImported(UUID sourceId, Collection<String> pageUrls) {
+        return pageUrls.isEmpty() ? 0 : repository.touchImported(sourceId, pageUrls);
+    }
+
+    /** Demo import crawl, end of a complete pass: hides the source's cards not synced since it began. */
+    public int unpublishImportedNotSyncedSince(UUID sourceId, java.time.Instant passStartedAt) {
+        return repository.unpublishImportedNotSyncedSince(sourceId, passStartedAt);
+    }
+
     /** Dev size check (ADR-0014): up to {@code count} random Published cards of the source. Read-only. */
     public List<ImportedSample> sampleImported(UUID sourceId, int count) {
         return repository.sampleImported(sourceId, count);

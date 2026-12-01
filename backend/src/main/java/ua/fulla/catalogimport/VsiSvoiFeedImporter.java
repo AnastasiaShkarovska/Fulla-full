@@ -11,18 +11,23 @@ import java.util.Locale;
  * {@code /facebook-feed.xml}, parsed by the generic {@link MerchantFeed}. Items of one product
  * share {@code g:item_group_id}, which is the card's {@code external_id}; the brand is
  * {@code g:brand} with the marketplace's own name as the fallback. Each {@code g:brand} value is a
- * collection of the marketplace (ADR-0020) and gives at most {@code maxPerCollection} products.
+ * collection of the marketplace (ADR-0020).
+ *
+ * <p>Whole catalogue (ADR-0014, addendum 2026-12-01): every run reads the whole feed in one
+ * request — every clothing product, no cap — so every run is a complete pass. The request is
+ * conditional ({@code If-None-Match} / {@code If-Modified-Since} from the last answer): a 304
+ * means nothing changed, and the run stores and hides nothing.
  */
 class VsiSvoiFeedImporter implements CatalogImporter {
 
     static final String CODE = "vsisvoi";
     static final String FEED_PATH = "/facebook-feed.xml";
     static final String FALLBACK_BRAND = "Всі. Свої";
-    static final long FEED_MAX_BYTES = 30L * 1024 * 1024;
+    /** The feed is ~30 MB (decompressed; it arrives gzipped). */
+    static final long FEED_MAX_BYTES = 120L * 1024 * 1024;
 
     private final String code;
     private final URI baseUrl;
-    private final int maxPerCollection;
 
     VsiSvoiFeedImporter(URI baseUrl) {
         this(CODE, baseUrl);
@@ -30,14 +35,8 @@ class VsiSvoiFeedImporter implements CatalogImporter {
 
     /** @param code {@code catalog_sources.code} from {@code fulla.import.sources} ({@code vsisvoi}) */
     VsiSvoiFeedImporter(String code, URI baseUrl) {
-        this(code, baseUrl, ImportProperties.DEFAULT_PRODUCTS_PER_COLLECTION);
-    }
-
-    /** @param maxPerCollection {@code fulla.import.max-products-per-collection} (clamped by {@link ImportProperties}) */
-    VsiSvoiFeedImporter(String code, URI baseUrl, int maxPerCollection) {
         this.code = code;
         this.baseUrl = baseUrl;
-        this.maxPerCollection = maxPerCollection;
     }
 
     @Override
@@ -57,17 +56,27 @@ class VsiSvoiFeedImporter implements CatalogImporter {
     }
 
     @Override
-    public ImportBatch fetch(PoliteFetcher fetcher, int maxProducts) throws IOException {
-        List<ImportedItem> items = fetcher.getStream(baseUrl.resolve(FEED_PATH).toString(), FEED_MAX_BYTES,
-            body -> parse(body, maxProducts, maxPerCollection));
-        if (items == null) {
+    public void crawl(PoliteFetcher fetcher, Crawl crawl) throws IOException {
+        PoliteFetcher.Fetched<List<ImportedItem>> feed = fetcher.getConditional(
+            baseUrl.resolve(FEED_PATH).toString(), FEED_MAX_BYTES, crawl.listingEtag(), crawl.listingLastModified(),
+            body -> parse(body, Integer.MAX_VALUE));
+        if (feed == null) {
             throw new IOException("Feed is missing or disallowed by robots.txt");
         }
-        return new ImportBatch(items, true);
+        if (feed.notModified()) {
+            crawl.listingNotModified();
+        } else {
+            crawl.listingValidators(feed.etag(), feed.lastModified());
+            for (ImportedItem item : feed.body()) {
+                crawl.store(item, item.productUrl(), null);
+            }
+        }
+        crawl.completePass();
     }
 
+    /** Every clothing product of the feed (at most {@code maxProducts}), no cap per collection. */
     static List<ImportedItem> parse(InputStream xml, int maxProducts) throws IOException {
-        return parse(xml, maxProducts, ImportProperties.DEFAULT_PRODUCTS_PER_COLLECTION);
+        return parse(xml, maxProducts, Integer.MAX_VALUE);
     }
 
     /**
@@ -78,7 +87,6 @@ class VsiSvoiFeedImporter implements CatalogImporter {
     static List<ImportedItem> parse(InputStream xml, int maxProducts, int maxPerCollection) throws IOException {
         return MerchantFeed.parse(xml, maxProducts, maxPerCollection, false, VsiSvoiFeedImporter::brandName).items();
     }
-
     /**
      * {@code g:brand}, unless it is missing, of the wrong length (2–50) or just the product type
      * (e.g. «Капелюх» for «Жіночі капелюхи»): then the marketplace's own name (data-model.md §5.2).

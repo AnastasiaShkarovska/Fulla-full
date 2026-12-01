@@ -39,8 +39,9 @@ import ua.fulla.common.SiteDomain;
  * same product gets the same ID whichever source found it.
  *
  * <p>Also the importer of the single-brand sources of the demo import (ADR-0014): those are
- * created by {@link #demoSource} with their own {@code catalog_sources.code} and, like One By One
- * and Cher'17, up to the source's cap of {@link ImportProperties#MAX_PRODUCTS} products per run.
+ * created by {@link #demoSource} with their own {@code catalog_sources.code} and read whole, over
+ * several runs, by {@link #crawl}: Shopify {@code products.json} page by page, else the sitemap
+ * with {@link SitemapCrawl} (ADR-0014, addendum 2026-12-01).
  */
 class GenericSiteImporter implements CatalogImporter {
 
@@ -61,31 +62,21 @@ class GenericSiteImporter implements CatalogImporter {
     private final URI baseUrl;
     private final String feedUrl;
     private final String brandName;
-    /** Upper bound on {@code maxProducts} of {@link #fetch}. */
-    private final int productCap;
+
     /** The sitemap read in step 3: {@code /sitemap.xml} unless the source config names another path. */
     private final String sitemapPath;
-    /**
-     * A demo source (ADR-0014): in step 3 a sold-out product page is skipped and doesn't use up
-     * one of the few product slots, so the run keeps reading until it finds products in stock
-     * (still within the request cap).
-     */
-    private final boolean demo;
 
     /** A brand's own site (ADR-0017). @param feedUrl the brand's feed on its own domain, or null */
     GenericSiteImporter(URI baseUrl, String feedUrl, String brandName) {
-        this(CODE, baseUrl, feedUrl, brandName, Integer.MAX_VALUE, null, false);
+        this(CODE, baseUrl, feedUrl, brandName, null);
     }
 
-    private GenericSiteImporter(String code, URI baseUrl, String feedUrl, String brandName, int productCap,
-            String sitemapPath, boolean demo) {
+    private GenericSiteImporter(String code, URI baseUrl, String feedUrl, String brandName, String sitemapPath) {
         this.code = code;
         this.baseUrl = baseUrl;
         this.feedUrl = feedUrl;
         this.brandName = brandName;
-        this.productCap = productCap;
         this.sitemapPath = sitemapPath == null ? DEFAULT_SITEMAP : sitemapPath;
-        this.demo = demo;
     }
 
     /** A single-brand source of the demo import (ADR-0014), configured in {@code fulla.import.sources}. */
@@ -98,8 +89,7 @@ class GenericSiteImporter implements CatalogImporter {
      *                    {@link ImportProperties.Source}), or null for {@code /sitemap.xml}
      */
     static GenericSiteImporter demoSource(String code, URI baseUrl, String brandName, String sitemapPath) {
-        return new GenericSiteImporter(code, baseUrl, null, brandName, ImportProperties.MAX_PRODUCTS,
-            sitemapPath, true);
+        return new GenericSiteImporter(code, baseUrl, null, brandName, sitemapPath);
     }
 
     @Override
@@ -117,9 +107,86 @@ class GenericSiteImporter implements CatalogImporter {
      * products. Network errors of one source let the next one try; when no source worked and one
      * of them failed on the network, that error is thrown (the site is unreachable).
      */
+    /** The cursor of a Shopify pass: {@code shopify|<next page>}. */
+    static final String SHOPIFY_CURSOR = "shopify|";
+    /** A demo source may list its products in several child sitemaps: all of them are read. */
+    static final int MAX_DEMO_SITEMAPS = 50;
+
+    /**
+     * The whole catalogue of a demo source (ADR-0014, addendum 2026-12-01). A Shopify shop:
+     * {@code products.json} 250 at a time from the cursor's page, until a page is not full (the
+     * pass is complete) or the budget is used up. Otherwise the sitemap (all its child sitemaps),
+     * walked by {@link SitemapCrawl}.
+     */
     @Override
-    public ImportBatch fetch(PoliteFetcher fetcher, int requestedMax) throws IOException {
-        int maxProducts = Math.min(requestedMax, productCap);
+    public void crawl(PoliteFetcher fetcher, Crawl crawl) throws IOException {
+        String cursor = crawl.cursor();
+        if (cursor == null || cursor.startsWith(SHOPIFY_CURSOR)) {
+            int page = 1;
+            if (cursor != null) {
+                try {
+                    page = Math.max(1, Integer.parseInt(cursor.substring(SHOPIFY_CURSOR.length())));
+                } catch (NumberFormatException e) {
+                    page = 1;
+                }
+            }
+            if (crawlShopify(fetcher, crawl, page)) {
+                return;
+            }
+        }
+        Listing listing = sitemapListing(fetcher, MAX_DEMO_SITEMAPS);
+        if (listing == null) {
+            throw new IOException("Neither products.json nor a sitemap with product pages");
+        }
+        SitemapCrawl.run(fetcher, listing.entries(), listing.complete(), crawl, this::readPage, code);
+    }
+
+    /** False when the site is not a Shopify shop (its first page is not a {@code products.json}). */
+    private boolean crawlShopify(PoliteFetcher fetcher, Crawl crawl, int firstPage) throws IOException {
+        for (int page = firstPage; ; page++) {
+            if (!fetcher.hasRequestBudget()) {
+                crawl.stopAt(SHOPIFY_CURSOR + page);
+                return true;
+            }
+            String json;
+            try {
+                json = fetcher.getText(baseUrl.resolve("/products.json?limit=" + SHOPIFY_PAGE + "&page=" + page).toString(),
+                    JSON_MAX_BYTES);
+            } catch (SourceStoppedException e) {
+                log.warn("{}: the site stopped the run: {}", code, e.getMessage());
+                crawl.markIncomplete();
+                crawl.stopAt(SHOPIFY_CURSOR + page);
+                return true;
+            }
+            ShopifyProducts.Parsed parsed = json == null ? null : ShopifyProducts.parse(json, baseUrl, brandName,
+                Integer.MAX_VALUE);
+            if (parsed == null) {
+                if (page == firstPage && firstPage == 1) {
+                    return false;
+                }
+                crawl.markIncomplete(); // a later page is gone or broken: end the pass, hide nothing
+                crawl.completePass();
+                return true;
+            }
+            for (ImportedItem item : rekey(parsed.items())) {
+                crawl.store(item, item.productUrl(), null);
+            }
+            if (parsed.total() < SHOPIFY_PAGE) {
+                crawl.completePass();
+                return true;
+            }
+        }
+    }
+
+    /** One product page of a demo sitemap source: the JSON-LD product (+ the page's own size data). */
+    private java.util.Optional<SitemapCrawl.Page> readPage(String html, String url) {
+        Document doc = Jsoup.parse(html, url);
+        return JsonLdProducts.parse(doc, url, brandName, externalIdFor(url)).map(item -> new SitemapCrawl.Page(item,
+            JsonLdProducts.canonicalUrl(doc, url), JsonLdProducts.sku(JsonLdProducts.findProduct(doc))));
+    }
+
+    /** One brand import (ADR-0017): at most {@code maxProducts} products, from the first source that has some. */
+    public ImportBatch fetch(PoliteFetcher fetcher, int maxProducts) throws IOException {
         IOException lastError = null;
         if (feedUrl != null) {
             try {
@@ -194,7 +261,15 @@ class GenericSiteImporter implements CatalogImporter {
 
     // ---------- 3. sitemap + JSON-LD ----------
 
-    private ImportBatch fromSitemap(PoliteFetcher fetcher, int maxProducts) throws IOException {
+    /** The product pages of a sitemap (and its child sitemaps) with their lastmods, newest first. */
+    record Listing(List<SitemapCrawl.Entry> entries, boolean complete) {}
+
+    /**
+     * Reads {@code sitemapPath} and, for a sitemap index, up to {@code maxSitemaps} of its child
+     * sitemaps (the product ones when named so). Null when there is no sitemap or it lists no
+     * product page; {@code complete} is false when a child sitemap was left out or not read.
+     */
+    Listing sitemapListing(PoliteFetcher fetcher, int maxSitemaps) throws IOException {
         String xml = fetcher.getText(baseUrl.resolve(sitemapPath).toString(), SITEMAP_MAX_BYTES);
         if (xml == null) {
             return null;
@@ -208,9 +283,9 @@ class GenericSiteImporter implements CatalogImporter {
             List<String> productMaps = children.stream()
                 .filter(u -> u.toLowerCase(Locale.ROOT).contains("product")).toList();
             List<String> toRead = productMaps.isEmpty() ? children : productMaps;
-            if (toRead.size() > MAX_SITEMAPS) {
+            if (toRead.size() > maxSitemaps) {
                 listingComplete = false;
-                toRead = toRead.subList(0, MAX_SITEMAPS);
+                toRead = toRead.subList(0, maxSitemaps);
             }
             for (String child : toRead) {
                 try {
@@ -234,6 +309,17 @@ class GenericSiteImporter implements CatalogImporter {
         if (candidates.isEmpty()) {
             return null;
         }
+        return new Listing(candidates.stream().map(url -> new SitemapCrawl.Entry(url, lastmods.get(url))).toList(),
+            listingComplete);
+    }
+
+    private ImportBatch fromSitemap(PoliteFetcher fetcher, int maxProducts) throws IOException {
+        Listing listing = sitemapListing(fetcher, MAX_SITEMAPS);
+        if (listing == null) {
+            return null;
+        }
+        List<String> candidates = listing.entries().stream().map(SitemapCrawl.Entry::url).toList();
+        boolean listingComplete = listing.complete();
 
         List<ImportedItem> items = new ArrayList<>();
         DuplicateFilter duplicates = new DuplicateFilter();
@@ -256,8 +342,6 @@ class GenericSiteImporter implements CatalogImporter {
                 } else if (!duplicates.firstTime(item.get().externalId(), JsonLdProducts.canonicalUrl(doc, url),
                         JsonLdProducts.sku(JsonLdProducts.findProduct(doc)))) {
                     log.info("Page {} skipped: the same product as an earlier page", url);
-                } else if (demo && !item.get().available()) {
-                    skipped++; // sold out: the few demo slots go to products in stock
                 } else {
                     items.add(item.get());
                 }

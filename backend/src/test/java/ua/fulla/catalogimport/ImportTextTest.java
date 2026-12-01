@@ -55,10 +55,13 @@ class ImportTextTest {
 
     @Test
     void configuredLimitsCannotExceedTheAdr() {
-        var properties = new ImportProperties(true, Duration.ofMillis(100), 500, 1000, null, null, null);
+        var properties = new ImportProperties(true, Duration.ofMillis(100), 5000, Duration.ofHours(2),
+            Duration.ofMinutes(1), Duration.ofMinutes(1), null);
 
         assertThat(properties.delay()).isEqualTo(Duration.ofSeconds(2));
-        assertThat(properties.maxProducts()).isEqualTo(50);
-        assertThat(properties.maxRequests()).isEqualTo(100);
+        assertThat(properties.maxRequests()).isEqualTo(1000);
+        assertThat(properties.maxRunDuration()).isEqualTo(Duration.ofMinutes(30));
+        assertThat(properties.minRunInterval()).isEqualTo(Duration.ofMinutes(10));
+        assertThat(properties.continueInterval()).isEqualTo(Duration.ofMinutes(10));
     }
 }
