@@ -7,6 +7,7 @@ import { handleCancelEvent, lockPageScroll } from "../modalControl";
 import { ProductCard } from "../ProductCard/ProductCard";
 import type { DetailedProduct } from "../productLists";
 import styles from "./ProductModal.module.css";
+import { PurchaseNote } from "../PurchaseNote/PurchaseNote";
 
 interface ProductModalProps {
   /** The product to show; null keeps the modal closed. */
@@ -120,6 +121,7 @@ export function ProductModalView({
                 {t.goToBrandSite}
               </a>
             )}
+            {href !== null && <PurchaseNote variant="short" tone="onDark" />}
           </motion.div>
         )}
       </AnimatePresence>

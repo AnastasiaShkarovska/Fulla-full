@@ -9,6 +9,7 @@ import {
 } from "../../shared/productLists";
 import { withDemoFallback } from "../feed/demoFeed";
 import { SavedProducts } from "../../shared/SavedProducts/SavedProducts";
+import { PurchaseNote } from "../../shared/PurchaseNote/PurchaseNote";
 
 /**
  * «Вподобане» (/favorites): the one list of liked products — likes from the swipe feed and
@@ -44,6 +45,7 @@ export function FavoritesPage() {
       removeLabel={t.removeLabel}
       onRemove={(id) => favoriteList.remove(id)}
       limit={limit}
+      note={<PurchaseNote />}
     />
   );
 }

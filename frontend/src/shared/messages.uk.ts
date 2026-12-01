@@ -149,6 +149,15 @@ export const savedProductsTexts = {
   closeCard: "Закрити картку",
 } as const;
 
+/**
+ * FULLA doesn't sell: a small hint (shared/PurchaseNote) on /account, /favorites and, short,
+ * by «Перейти на сайт бренду» in the full product card.
+ */
+export const purchaseNoteTexts = {
+  full: "FULLA не продає товари. Щоб купити річ, перейдіть на сайт бренду — кнопка «На сайт бренду» в картці товару.",
+  short: "Покупка — на сайті бренду",
+} as const;
+
 /** «Вподобане» (/favorites): likes from the swipe feed and hearts from the catalogue. */
 export const favoritesTexts = {
   title: "Вподобане",

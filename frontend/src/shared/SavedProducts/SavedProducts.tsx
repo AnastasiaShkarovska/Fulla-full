@@ -4,6 +4,7 @@ import {
   useRef,
   type Dispatch,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router";
@@ -40,6 +41,8 @@ interface SavedProductsProps {
   onRemove: (id: string) => void;
   /** «Вподобане»: the limit, shown as «18 з 25» instead of the product count. */
   limit?: number;
+  /** A small line right under the title (/favorites: «FULLA не продає товари…»). */
+  note?: ReactNode;
 }
 
 /** Where the focus goes after the next render. */
@@ -78,6 +81,7 @@ export function SavedProductsView({
   removeLabel,
   onRemove,
   limit,
+  note,
   state,
   dispatch,
   reduceMotion,
@@ -122,6 +126,7 @@ export function SavedProductsView({
           )
         )}
       </h1>
+      {note}
 
       {items.length === 0 ? (
         <div className={styles.empty}>
