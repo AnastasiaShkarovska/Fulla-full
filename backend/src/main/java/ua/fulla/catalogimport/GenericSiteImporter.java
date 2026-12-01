@@ -141,6 +141,18 @@ class GenericSiteImporter implements CatalogImporter {
         SitemapCrawl.run(fetcher, listing.entries(), listing.complete(), crawl, this::readPage, code);
     }
 
+    /**
+     * The path of a {@code products.json} page. The first page has no {@code page} parameter:
+     * Shopify robots.txt files often say {@code Disallow: /*&page=} (Gunia Project does), and
+     * with the parameter even page 1 was refused, so the import fell back to the sitemap's
+     * product pages, which the shop answers with 429. Later pages need it; where robots.txt
+     * forbids them they are skipped (the pass ends with what page 1 gave, hiding nothing).
+     */
+    static String shopifyPage(int page) {
+        String first = "/products.json?limit=" + SHOPIFY_PAGE;
+        return page <= 1 ? first : first + "&page=" + page;
+    }
+
     /** False when the site is not a Shopify shop (its first page is not a {@code products.json}). */
     private boolean crawlShopify(PoliteFetcher fetcher, Crawl crawl, int firstPage) throws IOException {
         for (int page = firstPage; ; page++) {
@@ -150,8 +162,7 @@ class GenericSiteImporter implements CatalogImporter {
             }
             String json;
             try {
-                json = fetcher.getText(baseUrl.resolve("/products.json?limit=" + SHOPIFY_PAGE + "&page=" + page).toString(),
-                    JSON_MAX_BYTES);
+                json = fetcher.getText(baseUrl.resolve(shopifyPage(page)).toString(), JSON_MAX_BYTES);
             } catch (SourceStoppedException e) {
                 log.warn("{}: the site stopped the run: {}", code, e.getMessage());
                 crawl.markIncomplete();
