@@ -40,7 +40,7 @@ import ua.fulla.common.SiteDomain;
  *
  * <p>Also the importer of the single-brand sources of the demo import (ADR-0014): those are
  * created by {@link #demoSource} with their own {@code catalog_sources.code} and, like One By One
- * and Cher'17, at most {@link ImportProperties#MAX_PRODUCTS_PER_BRAND} products per run.
+ * and Cher'17, up to the source's cap of {@link ImportProperties#MAX_PRODUCTS} products per run.
  */
 class GenericSiteImporter implements CatalogImporter {
 
@@ -98,7 +98,7 @@ class GenericSiteImporter implements CatalogImporter {
      *                    {@link ImportProperties.Source}), or null for {@code /sitemap.xml}
      */
     static GenericSiteImporter demoSource(String code, URI baseUrl, String brandName, String sitemapPath) {
-        return new GenericSiteImporter(code, baseUrl, null, brandName, ImportProperties.MAX_PRODUCTS_PER_BRAND,
+        return new GenericSiteImporter(code, baseUrl, null, brandName, ImportProperties.MAX_PRODUCTS,
             sitemapPath, true);
     }
 

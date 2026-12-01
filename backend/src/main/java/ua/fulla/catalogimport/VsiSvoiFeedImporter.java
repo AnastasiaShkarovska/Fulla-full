@@ -10,7 +10,8 @@ import java.util.Locale;
  * Всі. Свої (a marketplace of Ukrainian brands): the Google Merchant XML feed
  * {@code /facebook-feed.xml}, parsed by the generic {@link MerchantFeed}. Items of one product
  * share {@code g:item_group_id}, which is the card's {@code external_id}; the brand is
- * {@code g:brand} with the marketplace's own name as the fallback.
+ * {@code g:brand} with the marketplace's own name as the fallback. Each {@code g:brand} value is a
+ * collection of the marketplace (ADR-0020) and gives at most {@code maxPerCollection} products.
  */
 class VsiSvoiFeedImporter implements CatalogImporter {
 
@@ -21,6 +22,7 @@ class VsiSvoiFeedImporter implements CatalogImporter {
 
     private final String code;
     private final URI baseUrl;
+    private final int maxPerCollection;
 
     VsiSvoiFeedImporter(URI baseUrl) {
         this(CODE, baseUrl);
@@ -28,8 +30,14 @@ class VsiSvoiFeedImporter implements CatalogImporter {
 
     /** @param code {@code catalog_sources.code} from {@code fulla.import.sources} ({@code vsisvoi}) */
     VsiSvoiFeedImporter(String code, URI baseUrl) {
+        this(code, baseUrl, ImportProperties.DEFAULT_PRODUCTS_PER_COLLECTION);
+    }
+
+    /** @param maxPerCollection {@code fulla.import.max-products-per-collection} (clamped by {@link ImportProperties}) */
+    VsiSvoiFeedImporter(String code, URI baseUrl, int maxPerCollection) {
         this.code = code;
         this.baseUrl = baseUrl;
+        this.maxPerCollection = maxPerCollection;
     }
 
     @Override
@@ -51,7 +59,7 @@ class VsiSvoiFeedImporter implements CatalogImporter {
     @Override
     public ImportBatch fetch(PoliteFetcher fetcher, int maxProducts) throws IOException {
         List<ImportedItem> items = fetcher.getStream(baseUrl.resolve(FEED_PATH).toString(), FEED_MAX_BYTES,
-            body -> parse(body, maxProducts));
+            body -> parse(body, maxProducts, maxPerCollection));
         if (items == null) {
             throw new IOException("Feed is missing or disallowed by robots.txt");
         }
@@ -59,16 +67,16 @@ class VsiSvoiFeedImporter implements CatalogImporter {
     }
 
     static List<ImportedItem> parse(InputStream xml, int maxProducts) throws IOException {
-        return parse(xml, maxProducts, ImportProperties.MAX_PRODUCTS_PER_BRAND);
+        return parse(xml, maxProducts, ImportProperties.DEFAULT_PRODUCTS_PER_COLLECTION);
     }
 
     /**
      * Reads products until {@code maxProducts} groups are collected: clothing only and at most
-     * {@code maxPerBrand} per {@code g:brand} value; the rest of the feed is not read
+     * {@code maxPerCollection} per {@code g:brand} value (a collection, ADR-0020)
      * ({@link MerchantFeed}).
      */
-    static List<ImportedItem> parse(InputStream xml, int maxProducts, int maxPerBrand) throws IOException {
-        return MerchantFeed.parse(xml, maxProducts, maxPerBrand, false, VsiSvoiFeedImporter::brandName).items();
+    static List<ImportedItem> parse(InputStream xml, int maxProducts, int maxPerCollection) throws IOException {
+        return MerchantFeed.parse(xml, maxProducts, maxPerCollection, false, VsiSvoiFeedImporter::brandName).items();
     }
 
     /**

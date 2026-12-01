@@ -111,6 +111,9 @@ class ImportPropertiesTest {
             "VsiSvoiFeedImporter", "JsonLdSitemapImporter", "JsonLdSitemapImporter", "GenericSiteImporter",
             "GenericSiteImporter", "JsonLdSitemapImporter", "GenericSiteImporter");
         assertThat(importers.get(0).marketplaceName()).isEqualTo("Всі. Свої");
+        assertThat(properties.maxProducts()).isEqualTo(50);
+        assertThat(properties.maxRequests()).isEqualTo(100);
+        assertThat(properties.maxPerCollection()).as("max-products-per-collection").isEqualTo(15);
         assertThat(importers.subList(1, importers.size())).allSatisfy(i -> assertThat(i.marketplaceName()).isNull());
     }
 

@@ -22,6 +22,9 @@ fulla:
     delay-between-requests: 2s   # never below 2 s
     max-products-per-source: 50  # never above 50
     max-requests-per-source: 100 # never above 100
+    # Всі. Свої only: at most this many products of one collection (g:brand), so one collection
+    # never takes all 50 places. Single-brand sources may fill all 50 (ADR-0014, 2026-12-01).
+    max-products-per-collection: 15
     # The sources, read one after another in this order. A new single-brand site needs only
     # code (^[a-z0-9-]+$, ≤ 30 chars, never change it later: cards are keyed by it), an https://
     # origin and the brand name; type defaults to generic (Shopify /products.json, else

@@ -93,8 +93,9 @@ class JsonLdSitemapImporter implements CatalogImporter {
         if (sitemap == null) {
             throw new IOException("sitemap.xml is missing or disallowed by robots.txt");
         }
-        // The whole source is one brand, so the per-brand cap is the source's cap too.
-        int limit = Math.min(maxProducts, ImportProperties.MAX_PRODUCTS_PER_BRAND);
+        // One brand: it may fill all the source's places (≤ 50, ADR-0014); the request cap
+        // (≤ 100, one per product page) may stop the run earlier.
+        int limit = maxProducts;
         List<ImportedItem> items = new ArrayList<>();
         DuplicateFilter duplicates = new DuplicateFilter();
         boolean complete = true;

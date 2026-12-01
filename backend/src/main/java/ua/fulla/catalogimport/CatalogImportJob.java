@@ -64,15 +64,20 @@ class CatalogImportJob {
             sync.finishRun(code, RunStatus.SKIPPED);
             return RunStatus.SKIPPED;
         }
+        // The logo first: a source with many products may use up the request cap on its pages,
+        // and its brand tile would then never get a logo. Stored only if the run doesn't fail;
+        // a 403/429 on the home page stops the source like on any other page (no product fetch).
+        String logo = null;
         try {
+            logo = readLogo(importer, fetcher);
             ImportBatch batch = importer.fetch(fetcher, properties.maxProducts());
             status = sync.apply(sourceId, batch);
         } catch (Exception e) {
             log.warn("Import of {} failed: {}", code, e.getMessage());
             status = RunStatus.FAILED;
         }
-        if (status != RunStatus.FAILED) {
-            updateLogo(importer, fetcher);
+        if (status != RunStatus.FAILED && logo != null) {
+            sync.saveLogo(importer.code(), logo);
         }
         sync.finishRun(code, status);
         log.info("Import of {} finished: {} after {} requests", code, status, fetcher.requestsMade());
@@ -87,21 +92,22 @@ class CatalogImportJob {
     }
 
     /**
-     * After the products, if the request cap allows: one more polite request for the home page,
-     * whose logo URL is stored for the brand tile (ADR-0015). Never copies the image; an error
-     * here doesn't change the run's status, and a page without a logo keeps the last one found.
+     * One polite request for the home page, whose logo URL is stored for the brand tile
+     * (ADR-0015). Never copies the image; an error here doesn't change the run's status, and a
+     * page without a logo (null) keeps the last one found. A {@link SourceStoppedException}
+     * (403, 429, bot challenge) is not swallowed: it stops the whole run of the source.
      */
-    private void updateLogo(CatalogImporter importer, PoliteFetcher fetcher) {
+    private String readLogo(CatalogImporter importer, PoliteFetcher fetcher) {
         if (!fetcher.hasRequestBudget()) {
-            return;
+            return null;
         }
         try {
-            String logo = SiteLogo.fetch(fetcher, importer.baseUrl());
-            if (logo != null) {
-                sync.saveLogo(importer.code(), logo);
-            }
+            return SiteLogo.fetch(fetcher, importer.baseUrl());
+        } catch (SourceStoppedException e) {
+            throw e;
         } catch (IOException | RuntimeException e) {
             log.warn("Logo of {} not read: {}", importer.code(), e.getMessage());
+            return null;
         }
     }
 }

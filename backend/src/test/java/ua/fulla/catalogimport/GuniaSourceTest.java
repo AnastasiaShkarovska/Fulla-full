@@ -61,8 +61,8 @@ class GuniaSourceTest {
     }
 
     @Test
-    void demoSourceTakesAtMostFiveProductsLikeTheOtherSingleBrandSources() throws IOException {
-        String products = IntStream.rangeClosed(1, 8).mapToObj(i -> """
+    void demoSourceTakesMoreThanFiveProductsUpToTheSourceCap() throws IOException {
+        String products = IntStream.rangeClosed(1, 60).mapToObj(i -> """
             {"id": %d, "title": "Сорочка %d", "handle": "shirt-%d", "product_type": "Сорочки",
              "variants": [{"id": %d, "price": "4900.00", "available": true}],
              "images": [{"src": "https://cdn.shopify.com/s/files/shirt-%d.jpg"}]}""".formatted(i, i, i, i, i))
@@ -71,8 +71,9 @@ class GuniaSourceTest {
 
         ImportBatch batch = fetch(50); // what the job asks for
 
-        assertThat(batch.items()).hasSize(ImportProperties.MAX_PRODUCTS_PER_BRAND);
-        assertThat(batch.listedIds()).as("all products are still listed").hasSize(8);
+        assertThat(batch.items()).as("the source's cap of 50, not the old 5 per brand")
+            .hasSize(ImportProperties.MAX_PRODUCTS);
+        assertThat(batch.listedIds()).as("all products are still listed").hasSize(60);
     }
 
     @Test
