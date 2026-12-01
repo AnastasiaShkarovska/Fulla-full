@@ -290,6 +290,14 @@ button:disabled {
   --container-width: var(--container-wide);
 }
 
+/* The two cabinets (Layout.tsx layout--cabinet: /account…, /brand…): the warm milky
+   background on the layout itself — at least a screen tall, so it fills the window — never on
+   body or :root: the class changes with the route, so another page never keeps it. */
+.layout--cabinet {
+  min-height: 100dvh;
+  background-color: var(--color-cream);
+}
+
 /* /account and its pages (Layout.tsx): at least one screen tall below the header's place, so
    the page always scrolls past the full header and it folds into the thin bar (headerState.ts)
    even when the cabinet's content is shorter than the window. */

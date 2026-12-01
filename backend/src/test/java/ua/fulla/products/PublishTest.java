@@ -300,7 +300,7 @@ class PublishTest {
             .andExpect(jsonPath("$.status").value("DRAFT"));
         publish(brand, id).andExpect(status().isOk());
 
-        String feed = mvc.perform(get("/api/feed")).andReturn().getResponse().getContentAsString();
+        String feed = mvc.perform(get("/api/feed?limit=1000")).andReturn().getResponse().getContentAsString();
         List<Integer> prices = JsonPath.read(feed, "$.items[?(@.id == '" + id + "')].priceUah");
         assertThat(prices).containsExactly(1999);
     }
@@ -407,7 +407,7 @@ class PublishTest {
     }
 
     private List<String> feedIds() throws Exception {
-        String json = mvc.perform(get("/api/feed")).andExpect(status().isOk())
+        String json = mvc.perform(get("/api/feed?limit=1000")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         return JsonPath.read(json, "$.items[*].id");
     }

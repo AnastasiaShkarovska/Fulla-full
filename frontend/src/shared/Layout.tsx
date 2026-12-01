@@ -18,7 +18,7 @@ export function Layout() {
   // ADR-0002: the cabinet (/brand/...) is desktop-first and gets the wide container,
   // buyer pages stay in the narrow one. Widths are tokens in tokens.css.
   const { pathname } = useLocation();
-  const isCabinet = pathname === "/brand" || pathname.startsWith("/brand/");
+  const isCabinet = isBrandCabinetPath(pathname);
   // The catalogue home page, the feed (buttons beside the card) and the «Вподобане» grid need the room on a laptop;
   // the pages themselves keep their content narrow where needed.
   const isWide =
@@ -26,6 +26,8 @@ export function Layout() {
     pathname === "/" ||
     pathname === "/feed" ||
     pathname === "/favorites" ||
+    // Search results: the catalogue's grid, so the catalogue's width.
+    pathname === "/search" ||
     // The auth card is up to 880px wide (--auth-card-width): more than the narrow column.
     pathname === "/login" ||
     pathname === "/register" ||
@@ -95,16 +97,27 @@ export function isAccountPath(pathname: string): boolean {
   return pathname === "/account" || pathname.startsWith("/account/");
 }
 
+/** The brand cabinet: /brand and every page inside it (/brand/profile, /brand/products …). */
+export function isBrandCabinetPath(pathname: string): boolean {
+  return pathname === "/brand" || pathname.startsWith("/brand/");
+}
+
 /**
- * The layout's classes. `layout--account` gives the cabinet pages at least a screen of height
- * (index.css), so they can always scroll past the full header and it folds into the bar and
- * back like on the home page; their own content is often shorter than a laptop screen.
+ * The layout's classes:
+ * - `layout--account` gives the buyer's cabinet at least a screen of height (index.css), so
+ *   they can always scroll past the full header and it folds into the bar and back like on the
+ *   home page; their own content is often shorter than a laptop screen;
+ * - `layout--cabinet` (both cabinets, the buyer's and the brand's): the warm milky background,
+ *   on this element only — never on body or :root, so it can't stay behind on another page
+ *   after a client-side navigation (the class goes with the route).
  */
 export function layoutClassName(pathname: string, isWide: boolean): string {
   return [
     "layout",
     isWide && "layout--wide",
     isAccountPath(pathname) && "layout--account",
+    (isAccountPath(pathname) || isBrandCabinetPath(pathname)) &&
+      "layout--cabinet",
   ]
     .filter(Boolean)
     .join(" ");

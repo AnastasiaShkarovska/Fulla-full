@@ -223,6 +223,52 @@ function FeedField({
   );
 }
 
+/** The order of the skip reasons in the report. */
+const SKIP_REASONS = [
+  "notClothing",
+  "soldOut",
+  "notUah",
+  "noPhoto",
+  "other",
+] as const;
+
+/**
+ * «У фіді N товарів, імпортовано M», the new and changed cards, and why the rest were not
+ * imported, one line per reason that happened (ADR-0017, addendum 2026-12-02).
+ */
+export function ImportReport({ status }: { status: ImportStatus }) {
+  const reasons = SKIP_REASONS.filter((reason) => status.skippedBy[reason] > 0);
+  return (
+    <>
+      {status.method !== null && (
+        <p className={styles.small}>{t.format[status.method]}</p>
+      )}
+      <p className={styles.summary}>
+        {t.report(
+          status.method === "FEED" || status.method === "YML",
+          status.total,
+          status.imported,
+        )}
+      </p>
+      <p className={styles.small}>
+        {t.changes(status.created, status.updated)}
+      </p>
+      {reasons.length > 0 && (
+        <>
+          <p className={styles.small}>{t.skippedTitle}</p>
+          <ul className={styles.reasons}>
+            {reasons.map((reason) => (
+              <li key={reason}>
+                {t.skippedReasons[reason](status.skippedBy[reason])}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
 /** Progress while running; the summary or the error after (role="status", aria-live). */
 function ImportProgress({ status }: { status: ImportStatus | null }) {
   const running = isRunning(status);
@@ -236,7 +282,7 @@ function ImportProgress({ status }: { status: ImportStatus | null }) {
       )}
       {status?.status === "DONE" && (
         <>
-          <p className={styles.summary}>{t.summary(status)}</p>
+          <ImportReport status={status} />
           {status.hidden > 0 && (
             <p className={styles.small}>{t.hidden(status.hidden)}</p>
           )}

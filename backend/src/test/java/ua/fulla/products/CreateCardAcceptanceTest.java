@@ -117,7 +117,7 @@ class CreateCardAcceptanceTest {
     }
 
     private List<String> feedIds() throws Exception {
-        String json = mvc.perform(get("/api/feed")).andExpect(status().isOk())
+        String json = mvc.perform(get("/api/feed?limit=1000")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         return JsonPath.read(json, "$.items[*].id");
     }

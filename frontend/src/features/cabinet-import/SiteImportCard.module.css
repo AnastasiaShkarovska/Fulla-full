@@ -33,6 +33,14 @@
   display: none;
 }
 
+/* «Не імпортовано:» — one line per reason. */
+.reasons {
+  margin: 0;
+  padding-left: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .error {
   margin: 0;
   color: var(--color-error);

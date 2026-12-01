@@ -90,6 +90,8 @@ export const messages: Record<ErrorCode, string> = {
     "Файл robots.txt вашого сайту забороняє FULLA-bot читати сторінки товарів",
   NO_PRODUCTS_FOUND:
     "На сайті не знайдено одягу: немає товарного фіду, Shopify-каталогу чи розмітки товарів. Додайте посилання на товарний фід",
+  FEED_FORMAT_UNSUPPORTED:
+    "Формат вашого фіду не підтримується. Потрібен XML-фід для Google Merchant / Facebook (з полями g:id, g:title, g:price) або для Rozetka / Prom (YML). CSV поки не підтримується",
   IMPORT_TOO_FREQUENT: "Імпорт можна запускати не частіше ніж раз на 10 хвилин",
   IMPORT_FAILED: "Імпорт перервався. Спробуйте запустити його ще раз",
   PRODUCT_NOT_ON_SITE: "Цього товару більше немає на сайті бренду",
@@ -149,6 +151,29 @@ export const savedProductsTexts = {
   closeCard: "Закрити картку",
 } as const;
 
+/**
+ * FULLA doesn't sell: a small hint (shared/PurchaseNote) on /account, /favorites and, short,
+ * by «Перейти на сайт бренду» in the full product card.
+ */
+export const purchaseNoteTexts = {
+  full: "FULLA не продає товари. Щоб купити річ, перейдіть на сайт бренду — кнопка «На сайт бренду» в картці товару.",
+  short: "Покупка — на сайті бренду",
+} as const;
+
+/**
+ * The product order (shared/productSort.ts): the same labels in the filter panel of the
+ * catalogue and the search and in the search's «Сортування» list. «Спочатку дешевші» is the
+ * default.
+ */
+export const sortTexts = {
+  label: "Сортування",
+  options: {
+    price_asc: "Спочатку дешевші",
+    price_desc: "Спочатку дорожчі",
+    newest: "Спочатку нові",
+  },
+} as const;
+
 /** «Вподобане» (/favorites): likes from the swipe feed and hearts from the catalogue. */
 export const favoritesTexts = {
   title: "Вподобане",
@@ -178,6 +203,53 @@ export const favoritesLimitTexts = {
 } as const;
 
 /** Texts of the buyer header (BuyerHeader.tsx). */
+/** The product search (ADR-0025): the box in the header and the page /search. */
+export const searchTexts = {
+  /** The header's magnifier button. */
+  open: "Пошук",
+  close: "Закрити пошук",
+  dialogLabel: "Пошук товарів",
+  placeholder: "Пошук: бренд, річ, колір…",
+  inputLabel: "Що шукаєте?",
+  clear: "Очистити",
+  suggestionsLabel: "Підказки пошуку",
+  brands: "Бренди",
+  categories: "Категорії",
+  products: "Товари",
+  recent: "Нещодавні запити",
+  removeRecent: (query: string) => `Видалити «${query}» з нещодавніх`,
+  showAll: "Показати всі результати",
+  showAllFor: (query: string) => `Показати всі результати за «${query}»`,
+  tooShort: "Введіть щонайменше 2 символи",
+  noSuggestions: "Нічого не знайшли — натисніть Enter, щоб шукати всюди",
+  loading: "Шукаємо…",
+  brandCount: (count: number) => productsCount(count),
+  /** The page /search. */
+  pageTitle: (query: string) => `«${query}» — пошук FULLA`,
+  heading: "Пошук",
+  resultsFor: (query: string) => `Результати за запитом «${query}»`,
+  found: (count: number) => `Знайдено ${productsCount(count)}`,
+  sortLabel: sortTexts.label,
+  sorts: sortTexts.options,
+  colors: "Колір",
+  colorLabel: (name: string, count: number) =>
+    `${name}, ${productsCount(count)}`,
+  colorChipLabel: (name: string) => `Скинути фільтр: ${name}`,
+  emptyTitle: (query: string) => `Нічого не знайдено за запитом «${query}»`,
+  emptyHints: [
+    "Перевірте написання",
+    "Спробуйте ширший запит або інше слово",
+    "Приберіть частину фільтрів",
+  ],
+  popularBrands: "Популярні бренди",
+  popularCategories: "Популярні категорії",
+  noQuery: "Введіть запит у поле пошуку вгорі",
+  loadMore: "Показати ще",
+  loadingMore: "Завантажуємо ще…",
+  error: "Не вдалося виконати пошук. Спробуйте ще раз.",
+  retry: "Спробувати ще раз",
+} as const;
+
 export const headerTexts = {
   logoLabel: "FULLA — на головну",
   navLabel: "Навігація покупця",
@@ -203,6 +275,20 @@ export const headerTexts = {
   compactCollapse: "Згорнути меню",
 } as const;
 
+/** «Категорія одягу» in the buyer header (shared/CategoryMenu): the catalogue's categories. */
+export const categoryMenuTexts = {
+  trigger: "Категорія одягу",
+  title: "Категорія одягу",
+  label: "Категорії одягу",
+  quickLinks: "Швидкі посилання",
+  newest: "Новинки",
+  all: "Всі товари",
+  categories: "Категорії",
+  loading: "Завантажуємо категорії…",
+  error: "Не вдалося завантажити категорії",
+  close: "Закрити меню «Категорія одягу»",
+} as const;
+
 /**
  * The swipe card (shared/ProductCard): feed, «Вподобане», brand preview.
  * The stories call the buttons «Подобається» / «Пропустити» (US-08.1, US-09, US-10);
@@ -222,13 +308,26 @@ export const productCardTexts = {
   /** A sold-out size circle: «M — немає в наявності». */
   soldOutSizeLabel: (label: string) => `${label} — немає в наявності`,
   /**
-   * A size with its red badge (1–4 items left, shared/sizes.ts lowStockQuantity), for screen
-   * readers: «M, залишилось 2 шт.». Wording pending the team lead's confirmation.
+   * A size with its badge (1–2 items left, shared/sizes.ts lowStockQuantity), for screen
+   * readers: «M, залишилось 2 шт.».
    */
   lowStockSizeLabel: (label: string, count: number) =>
     `${label}, залишилось ${count} шт.`,
-  /** The note next to such a size on the back side: «Залишилось 2 шт.». Same pending wording. */
+  /** The hint of such a size on hover and on a tap: «Залишилось 1 шт.». */
   lowStockNote: (count: number) => `Залишилось ${count} шт.`,
+  /**
+   * The back side, under the sizes: «Залишилось мало: XS, S — по 1 шт.» (several sizes with the
+   * same count take «по»), groups joined with «; »: «…; M — 2 шт.».
+   */
+  lowStockSummary: (
+    groups: readonly { count: number; labels: readonly string[] }[],
+  ) =>
+    `Залишилось мало: ${groups
+      .map(
+        ({ count, labels }) =>
+          `${labels.join(", ")} — ${labels.length > 1 ? "по " : ""}${count} шт.`,
+      )
+      .join("; ")}`,
   colors: "Колір",
   material: "Матеріал",
   description: "Опис",
@@ -241,6 +340,16 @@ export const productCardTexts = {
   noDetails: "Бренд ще не додав деталей до цього товару.",
   /** The small grey text instead of the circles when every size is sold out. */
   stockNone: "Немає в наявності",
+  /**
+   * On the back of the full card (product modal), only when many sizes are in stock: the stock
+   * is a copy from the last import. With few sizes the card says which ones instead.
+   */
+  stockMayChange: "Наявність на сайті бренду може змінитися",
+  /** One size left in stock (shared/sizes.ts fewSizesInStock): «Залишився лише розмір M». */
+  onlySizeLeft: (label: string) => `Залишився лише розмір ${label}`,
+  /** Two sizes left in stock: «Лише 2 розміри в наявності». */
+  fewSizesLeft: (count: number) =>
+    `Лише ${count} ${pluralUk(count, ["розмір", "розміри", "розмірів"])} в наявності`,
   /** The label of the size circles: «Доступні розміри: S, M.» (the sizes in stock). */
   sizesInStockLabel: (labels: readonly string[]) =>
     `Доступні розміри: ${labels.join(", ")}.`,
@@ -324,10 +433,18 @@ export const catalogTexts = {
   bannerCta: "Почати свайпати",
   title: "Усі товари",
   count: (count: number) => productsCount(count),
+  /** While the rest of the catalogue arrives page by page (shared/feedQuery.ts). */
+  loadingMore: (loaded: number, total: number) =>
+    `Завантажуємо каталог: ${loaded} з ${total}…`,
   filters: "Фільтри",
   filtersClose: "Закрити фільтри",
   /** Panel order of the filter groups. */
-  filterGroups: ["Категорія одягу", "Розмір", "Ціна", "Бренд"],
+  /** The categories are in the header («Одяг», shared/CategoryMenu), not in the panel. */
+  filterGroups: ["Розмір", "Ціна", "Бренд"],
+  /** The top block of the filter panel on /feed (features/catalog/AppliedFilters). */
+  appliedFilters: "Застосовані фільтри",
+  /** «×» next to the chosen category's name over the grid. */
+  categoryReset: (label: string) => `Скинути категорію: ${label}`,
   categoryGroup: "Категорія одягу",
   /** A category pill's accessible name: «Сукні, 5 товарів». */
   categoryLabel: (label: string, count: number) =>
@@ -351,6 +468,10 @@ export const catalogTexts = {
   sizeChipLabel: (size: string) => `Скинути фільтр: розмір ${size}`,
   sizeListLabel: "Розміри в наявності",
   sizeEmpty: "Розмірів у наявності поки немає",
+  /** Under XS…XXL: the button that shows the other sizes, «Інші розміри (14)». */
+  sizeShowMore: (count: number) => `Інші розміри (${count})`,
+  sizeCollapse: "Згорнути",
+  sizeMoreListLabel: "Інші розміри в наявності",
   /** Next to «Бренд» in the panel: «Бренд · 2». */
   brandSelected: (count: number) => `· ${count}`,
   brandLoading: "Завантаження…",
@@ -374,9 +495,7 @@ export const catalogTexts = {
   brandLogoAlt: (name: string) => `Логотип ${name}`,
   brandTileLabel: (name: string, count: number) =>
     `Бренд ${name}, ${productsCount(count)}`,
-  /** «Сторінка бренду»: the home page with exactly one brand and no other filter. */
-  brandPageKicker: "Бренд",
-  backToAll: "Весь одяг",
+  backToAll: "Увесь каталог",
   brandPageEmpty: "Товарів цього бренду поки немає",
   brandPageTitle: (name: string) => `${name} — FULLA`,
   /** ADR-0020: «Колекції» of a marketplace brand under its header («Усі · 12», «SIL' · 4»). */
@@ -520,6 +639,18 @@ export const buyerProfileTexts = {
   nameLabel: "Імʼя",
   emailLabel: "Email",
   phoneLabel: "Номер телефону",
+  /** /account «Особисті дані»: the short labels and the text of an empty field. */
+  phoneShortLabel: "Телефон",
+  ageLabel: "Вік",
+  notSet: "Не вказано",
+  /** «24 роки» (ADR-0024: the age from the birth year). */
+  age: (years: number) =>
+    `${years} ${pluralUk(years, ["рік", "роки", "років"])}`,
+  /** /account/profile: the optional birth year (ADR-0024). */
+  birthYearLabel: "Рік народження",
+  birthYearHint: "Необовʼязково. Зберігаємо лише рік",
+  birthYearInvalid: (min: number, max: number) =>
+    `Вкажіть рік від ${min} до ${max}`,
   edit: "Редагувати",
   editPageTitle: "Профіль — FULLA",
   editTitle: "Редагування профілю",
@@ -739,15 +870,30 @@ export const siteImportTexts = {
   importStarting: "Запускаємо імпорт…",
   running:
     "Імпорт триває: читаємо товари з вашого сайту. Сторінкою можна користуватися далі.",
-  summary: (s: {
-    found: number;
-    created: number;
-    updated: number;
-    skipped: number;
-  }) =>
-    `Знайдено ${s.found}, додано ${s.created} як чернетки, оновлено ${s.updated}, пропущено ${s.skipped} (не одяг або немає в наявності)`,
   hidden: (count: number) =>
     `Знято з публікації ${count} (розпродано або зникли з сайту)`,
+  /** The honest report (ADR-0017, 2026-12-02): how much of the feed (or the site) is in FULLA. */
+  /** The listing the last import read (ImportStatus.method). */
+  format: {
+    FEED: "Формат: Google Merchant / Facebook (XML)",
+    YML: "Формат: YML (Rozetka/Prom)",
+    SHOPIFY: "Формат: Shopify-каталог",
+    SITEMAP: "Формат: сторінки сайту",
+  },
+  report: (fromFeed: boolean, total: number, imported: number) =>
+    fromFeed
+      ? `У фіді ${productsCount(total)}, імпортовано ${imported}`
+      : `На сайті знайдено ${productsCount(total)}, імпортовано ${imported}`,
+  changes: (created: number, updated: number) =>
+    `Нових чернеток: ${created}, оновлено: ${updated}`,
+  skippedTitle: "Не імпортовано:",
+  skippedReasons: {
+    notClothing: (n: number) => `не одяг (сумки, взуття, прикраси…) — ${n}`,
+    soldOut: (n: number) => `нові товари, яких немає в наявності — ${n}`,
+    notUah: (n: number) => `ціна не в гривнях — ${n}`,
+    noPhoto: (n: number) => `без фото за посиланням https:// — ${n}`,
+    other: (n: number) => `інше (немає назви, ціни чи посилання) — ${n}`,
+  },
   failed: "Імпорт не вдався",
   viewDrafts: "Переглянути чернетки",
   autoRefresh:
@@ -767,7 +913,7 @@ export const siteImportTexts = {
   syncAgainAt: (time: string) => `Оновити знову можна о ${time}`,
   feedLabel: "Посилання на товарний фід (необов'язково)",
   feedHint:
-    "Товарний фід — це XML-файл з усіма товарами для Google Merchant або Facebook. Він дає найточніші дані. Де взяти: Horoshop — «Маркетинг → Експорт → Google Merchant»; Prom — «Налаштування → Експорт товарів → XML для Google»; Shopify — застосунок Google & YouTube (або залиште поле порожнім: Shopify-каталог ми знайдемо самі). Посилання має бути на домені вашого сайту.",
+    "Товарний фід — це XML-файл з усіма товарами. Підходить фід для Google Merchant / Facebook або для Rozetka / Prom (YML) — формат ми визначимо самі. Він дає найточніші дані. Де взяти: Horoshop — «Маркетинг → Експорт» (Google Merchant або Rozetka); Prom — «Налаштування → Експорт товарів» (XML для Google або YML); KeyCRM та інші CRM — експорт товарів для Rozetka / Prom (YML); Shopify — застосунок Google & YouTube (або залиште поле порожнім: Shopify-каталог ми знайдемо самі). Посилання має бути на домені вашого сайту.",
   feedInvalid: (domain: string) =>
     `Вкажіть посилання https:// на домені ${domain}`,
   saveFeed: "Зберегти посилання на фід",
@@ -800,6 +946,10 @@ export const brandProductsTexts = {
   select: (name: string) => `Вибрати «${name}»`,
   publishSelected: (count: number) => `Опублікувати вибрані (${count})`,
   publishAll: (count: number) => `Опублікувати всі чернетки (${count})`,
+  /** The question before «Опублікувати всі чернетки» (2026-12-02). */
+  publishAllQuestion: (count: number) =>
+    `Опублікувати всі чернетки (${count})? Покупці одразу побачать їх у стрічці й каталозі.`,
+  publishAllConfirm: "Опублікувати",
   /** Published → Draft (US-31 CL), one card or the selected ones; both ask first. */
   unpublish: "Зняти з публікації",
   unpublishSelected: (count: number) => `Зняти вибрані з публікації (${count})`,

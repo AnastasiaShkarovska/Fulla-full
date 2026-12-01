@@ -108,7 +108,7 @@ class MarketplaceBrandTest {
     }
 
     private String feedJson() throws Exception {
-        return mvc.perform(get("/api/feed")).andExpect(status().isOk())
+        return mvc.perform(get("/api/feed?limit=1000")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
     }
 

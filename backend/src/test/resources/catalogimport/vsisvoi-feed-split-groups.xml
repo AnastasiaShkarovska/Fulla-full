@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Trimmed copy of https://vsisvoi.ua/facebook-feed.xml (01.12.2026), descriptions cut. As in the real feed, the
+     items of one product are not kept together: «Джинси прямі MINNIM» 047-130-0039 has 26, 28, 30 at items
+     1031–1033 of 19 374 and its size 32 (id 543849) at item 2402; the green BASIC top 233-848-0015 gets its XL far
+     down too. The real feed lists only in_stock items; the brands of the top and the jacket and the linen dress with
+     the other statuses are made up. -->
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+<channel>
+<title>Vsisvoi</title>
+<link>https://vsisvoi.ua</link>
+	<item>
+		<g:id>475477</g:id>
+		<g:title>Джинси прямі MINNIM Розмір 30 047-130-0039</g:title>
+		<g:item_group_id>047-130-0039</g:item_group_id>
+		<g:google_product_category>Товари для жінок &gt; Одяг &gt; Штани та шорти &gt; Джинси</g:google_product_category>
+		<g:product_type>Жіночі джинси</g:product_type>
+		<g:link>https://vsisvoi.ua/store/sinij-tmp-068-115-489858</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/047-130-0039/gallery/a.jpg</g:image_link>
+		<g:availability>in_stock</g:availability>
+		<g:price>4300 UAH</g:price>
+		<g:brand>MINNIM</g:brand>
+		<g:color>синій</g:color>
+		<g:size>30</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+	<item>
+		<g:id>475478</g:id>
+		<g:title>Джинси прямі MINNIM Розмір 28 047-130-0039</g:title>
+		<g:item_group_id>047-130-0039</g:item_group_id>
+		<g:google_product_category>Товари для жінок &gt; Одяг &gt; Штани та шорти &gt; Джинси</g:google_product_category>
+		<g:product_type>Жіночі джинси</g:product_type>
+		<g:link>https://vsisvoi.ua/store/sinij-tmp-068-115-489858</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/047-130-0039/gallery/a.jpg</g:image_link>
+		<g:availability>in_stock</g:availability>
+		<g:price>4300 UAH</g:price>
+		<g:brand>MINNIM</g:brand>
+		<g:color>синій</g:color>
+		<g:size>28</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+	<item>
+		<g:id>475479</g:id>
+		<g:title>Джинси прямі MINNIM Розмір 26 047-130-0039</g:title>
+		<g:item_group_id>047-130-0039</g:item_group_id>
+		<g:google_product_category>Товари для жінок &gt; Одяг &gt; Штани та шорти &gt; Джинси</g:google_product_category>
+		<g:product_type>Жіночі джинси</g:product_type>
+		<g:link>https://vsisvoi.ua/store/sinij-tmp-068-115-489858</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/047-130-0039/gallery/a.jpg</g:image_link>
+		<g:availability>in_stock</g:availability>
+		<g:price>4300 UAH</g:price>
+		<g:brand>MINNIM</g:brand>
+		<g:color>синій</g:color>
+		<g:size>26</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+	<item>
+		<g:id>500101</g:id>
+		<g:title>Топ BASIC смарагдовий Smart Ass Розмір S 233-848-0015</g:title>
+		<g:item_group_id>233-848-0015</g:item_group_id>
+		<g:google_product_category>Товари для жінок &gt; Одяг &gt; Топи</g:google_product_category>
+		<g:product_type>Жіночі топи</g:product_type>
+		<g:link>https://vsisvoi.ua/store/233-848-0015-mint</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/233-848-0015/gallery/a.jpg</g:image_link>
+		<g:availability>in_stock</g:availability>
+		<g:price>1200 UAH</g:price>
+		<g:brand>Smart Ass</g:brand>
+		<g:color>зелений</g:color>
+		<g:size>S</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+	<item>
+		<g:id>500102</g:id>
+		<g:title>Топ BASIC смарагдовий Smart Ass Розмір M 233-848-0015</g:title>
+		<g:item_group_id>233-848-0015</g:item_group_id>
+		<g:google_product_category>Товари для жінок &gt; Одяг &gt; Топи</g:google_product_category>
+		<g:product_type>Жіночі топи</g:product_type>
+		<g:link>https://vsisvoi.ua/store/233-848-0015-mint</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/233-848-0015/gallery/a.jpg</g:image_link>
+		<g:availability>in_stock</g:availability>
+		<g:price>1200 UAH</g:price>
+		<g:brand>Smart Ass</g:brand>
+		<g:color>зелений</g:color>
+		<g:size>M</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+	<item>
+		<g:id>500103</g:id>
+		<g:title>Топ BASIC смарагдовий Smart Ass Розмір L 233-848-0015</g:title>
+		<g:item_group_id>233-848-0015</g:item_group_id>
+		<g:google_product_category>Товари для жінок &gt; Одяг &gt; Топи</g:google_product_category>
+		<g:product_type>Жіночі топи</g:product_type>
+		<g:link>https://vsisvoi.ua/store/233-848-0015-mint</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/233-848-0015/gallery/a.jpg</g:image_link>
+		<g:availability>in_stock</g:availability>
+		<g:price>1200 UAH</g:price>
+		<g:brand>Smart Ass</g:brand>
+		<g:color>зелений</g:color>
+		<g:size>L</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+	<item>
+		<g:id>600201</g:id>
+		<g:title>Сукня лляна Ftica Розмір S 100-200-0009</g:title>
+		<g:item_group_id>100-200-0009</g:item_group_id>
+		<g:google_product_category>Товари для жінок &gt; Одяг &gt; Сукні</g:google_product_category>
+		<g:product_type>Жіночі сукні</g:product_type>
+		<g:link>https://vsisvoi.ua/store/sukna-lljana-100-200-0009</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/100-200-0009/gallery/a.jpg</g:image_link>
+		<g:availability>out_of_stock</g:availability>
+		<g:price>2500 UAH</g:price>
+		<g:brand>Ftica</g:brand>
+		<g:color>бежевий</g:color>
+		<g:size>S</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+	<item>
+		<g:id>600202</g:id>
+		<g:title>Сукня лляна Ftica Розмір M 100-200-0009</g:title>
+		<g:item_group_id>100-200-0009</g:item_group_id>
+		<g:google_product_category>Товари для жінок &gt; Одяг &gt; Сукні</g:google_product_category>
+		<g:product_type>Жіночі сукні</g:product_type>
+		<g:link>https://vsisvoi.ua/store/sukna-lljana-100-200-0009</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/100-200-0009/gallery/a.jpg</g:image_link>
+		<g:availability>preorder</g:availability>
+		<g:price>2500 UAH</g:price>
+		<g:brand>Ftica</g:brand>
+		<g:color>бежевий</g:color>
+		<g:size>M</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+	<item>
+		<g:id>700301</g:id>
+		<g:title>Куртка Barricade Розмір L 500-100-0001</g:title>
+		<g:item_group_id>500-100-0001</g:item_group_id>
+		<g:google_product_category>Товари для чоловіків &gt; Одяг &gt; Куртки</g:google_product_category>
+		<g:product_type>Чоловічі куртки</g:product_type>
+		<g:link>https://vsisvoi.ua/store/kurtka-500-100-0001</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/500-100-0001/gallery/a.jpg</g:image_link>
+		<g:availability>in_stock</g:availability>
+		<g:price>5000 UAH</g:price>
+		<g:brand>Barricade</g:brand>
+		<g:color>чорний</g:color>
+		<g:size>L</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+	<item>
+		<g:id>543849</g:id>
+		<g:title>Джинси прямі MINNIM Розмір 32 047-130-0039</g:title>
+		<g:item_group_id>047-130-0039</g:item_group_id>
+		<g:google_product_category>Товари для жінок &gt; Одяг &gt; Штани та шорти &gt; Джинси</g:google_product_category>
+		<g:product_type>Жіночі джинси</g:product_type>
+		<g:link>https://vsisvoi.ua/store/sinij-tmp-068-115-489858</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/047-130-0039/gallery/a.jpg</g:image_link>
+		<g:availability>in_stock</g:availability>
+		<g:price>4300 UAH</g:price>
+		<g:brand>MINNIM</g:brand>
+		<g:color>синій</g:color>
+		<g:size>32</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+	<item>
+		<g:id>500104</g:id>
+		<g:title>Топ BASIC смарагдовий Smart Ass Розмір XL 233-848-0015</g:title>
+		<g:item_group_id>233-848-0015</g:item_group_id>
+		<g:google_product_category>Товари для жінок &gt; Одяг &gt; Топи</g:google_product_category>
+		<g:product_type>Жіночі топи</g:product_type>
+		<g:link>https://vsisvoi.ua/store/233-848-0015-mint</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/233-848-0015/gallery/a.jpg</g:image_link>
+		<g:availability>in_stock</g:availability>
+		<g:price>1200 UAH</g:price>
+		<g:brand>Smart Ass</g:brand>
+		<g:color>зелений</g:color>
+		<g:size>XL</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+	<item>
+		<g:id>600203</g:id>
+		<g:title>Сукня лляна Ftica Розмір L 100-200-0009</g:title>
+		<g:item_group_id>100-200-0009</g:item_group_id>
+		<g:google_product_category>Товари для жінок &gt; Одяг &gt; Сукні</g:google_product_category>
+		<g:product_type>Жіночі сукні</g:product_type>
+		<g:link>https://vsisvoi.ua/store/sukna-lljana-100-200-0009</g:link>
+		<g:image_link>https://media2.vsisvoi.ua/uploads/catalog/products/2022/12/01/100-200-0009/gallery/a.jpg</g:image_link>
+		<g:availability>backorder</g:availability>
+		<g:price>2500 UAH</g:price>
+		<g:brand>Ftica</g:brand>
+		<g:color>бежевий</g:color>
+		<g:size>L</g:size>
+		<g:material>Склад: 100% Бавовна</g:material>
+	</item>
+</channel>
+</rss>

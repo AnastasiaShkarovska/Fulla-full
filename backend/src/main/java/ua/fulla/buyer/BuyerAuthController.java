@@ -57,8 +57,14 @@ class BuyerAuthController {
         }
     }
 
-    /** GET /api/buyer/me. */
-    record MeResponse(UUID id, String name, String email, String phone, Instant createdAt) {}
+    /** GET /api/buyer/me (and the answer of PATCH /api/me/profile). */
+    record MeResponse(UUID id, String name, String email, String phone, Integer birthYear, Instant createdAt) {
+
+        static MeResponse of(BuyerAccount buyer) {
+            return new MeResponse(buyer.id(), buyer.displayName(), buyer.email(), buyer.phone(), buyer.birthYear(),
+                buyer.createdAt());
+        }
+    }
 
     private final BuyerAuthService service;
     private final SessionLogin sessionLogin;
@@ -104,6 +110,6 @@ class BuyerAuthController {
     @GetMapping("/api/buyer/me")
     MeResponse me(@AuthenticationPrincipal SessionAccount principal) {
         BuyerAccount buyer = service.me(principal.accountId());
-        return new MeResponse(buyer.id(), buyer.displayName(), buyer.email(), buyer.phone(), buyer.createdAt());
+        return MeResponse.of(buyer);
     }
 }

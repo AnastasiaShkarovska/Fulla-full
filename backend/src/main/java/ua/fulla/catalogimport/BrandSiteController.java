@@ -31,11 +31,20 @@ class BrandSiteController {
             int updated,
             int skipped,
             int hidden,
+            /** Products the listing (the feed) names in all (2026-12-02). */
+            int total,
+            /** Of them, in FULLA now: new, changed or unchanged cards. */
+            int imported,
+            /** Why the rest were not imported. */
+            SkippedBy skippedBy,
             String errorCode,
             /** False only in demo mode (profile dev): the client then shows no verification step. */
             boolean verificationRequired,
             /** {@code !verificationRequired}. */
             boolean demoMode) {}
+
+    /** The reasons of {@code total − imported} (ADR-0017, addendum 2026-12-02). */
+    record SkippedBy(int notClothing, int soldOut, int notUah, int noPhoto, int other) {}
 
     private final BrandSiteService sites;
     private final BrandImportService imports;
@@ -80,6 +89,10 @@ class BrandSiteController {
             state.updated(),
             state.skipped(),
             state.hidden(),
+            state.counts().total(),
+            state.counts().imported(),
+            new SkippedBy(state.counts().skips().notClothing(), state.counts().skips().soldOut(),
+                state.counts().skips().notUah(), state.counts().skips().noPhoto(), state.counts().skips().other()),
             state.errorCode(),
             imports.verificationRequired(),
             !imports.verificationRequired());

@@ -159,6 +159,10 @@ class BrandImportService {
             fetcher.loadRobots();
             batch = new GenericSiteImporter(fetcher.baseUrl(), profile.feedUrl(), profile.name())
                 .fetch(fetcher, properties.productCap());
+        } catch (UnsupportedFeedException e) {
+            log.info("Brand import of {}: feed format not supported: {}", brandId, e.getMessage());
+            fail(brandId, "feed", BrandImportState.Counts.NONE, ErrorCode.FEED_FORMAT_UNSUPPORTED);
+            return;
         } catch (SourceStoppedException | IOException e) {
             log.info("Brand import of {}: site unreachable: {}", brandId, e.getMessage());
             fail(brandId, null, BrandImportState.Counts.NONE, ErrorCode.SITE_UNREACHABLE);
@@ -189,6 +193,9 @@ class BrandImportService {
         List<String> soldOut = new ArrayList<>();
         int created = 0;
         int updated = 0;
+        int unchanged = 0;
+        int newSoldOut = 0;
+        int refused = 0;
         int skipped = batch.skipped();
         for (ImportedItem item : batch.items()) {
             if (!seen.add(item.externalId())) {
@@ -201,8 +208,16 @@ class BrandImportService {
             switch (products.storeBrandImported(card, item.available())) {
                 case CREATED -> created++;
                 case UPDATED -> updated++;
-                case UNCHANGED -> { }
-                case NOT_CREATED -> skipped++;
+                case UNCHANGED -> unchanged++;
+                case NOT_CREATED -> {
+                    skipped++;
+                    // A new item is not added while sold out; anything else (no brand name) is «other».
+                    if (item.available()) {
+                        refused++;
+                    } else {
+                        newSoldOut++;
+                    }
+                }
             }
             if (!item.available()) {
                 soldOut.add(item.externalId());
@@ -214,7 +229,26 @@ class BrandImportService {
             hidden += products.markMissingBrandImported(brandId, batch.listedIds());
         }
         int found = batch.items().size() + batch.skipped();
-        return new BrandImportState.Counts(found, created, updated, skipped, hidden);
+        return new BrandImportState.Counts(found, created, updated, skipped, hidden,
+            report(batch, newSoldOut, refused).total(), created + updated + unchanged,
+            report(batch, newSoldOut, refused).skips());
+    }
+
+    private record Report(int total, BrandImportState.Skips skips) {}
+
+    /**
+     * «У фіді N товарів, імпортовано M» and why the rest were not (ADR-0017, addendum
+     * 2026-12-02). For a feed the feed's own counts; a shop or sitemap listing has no reasons
+     * for its skipped products beyond sold out, so they count as «other».
+     */
+    private static Report report(ImportBatch batch, int newSoldOut, int refused) {
+        MerchantFeed.Report feed = batch.report();
+        if (feed != null) {
+            return new Report(feed.total(), new BrandImportState.Skips(feed.notClothing(), newSoldOut,
+                feed.notUah(), feed.noPhoto(), feed.other() + feed.overCap() + refused));
+        }
+        return new Report(batch.items().size() + batch.skipped(),
+            new BrandImportState.Skips(0, newSoldOut, 0, 0, batch.skipped() + refused));
     }
 
     /** The site's logo URL from its home page (SiteLogo, like the demo import); null on any trouble. */

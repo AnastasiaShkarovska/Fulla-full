@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -33,7 +34,6 @@ final class JsonLdProducts {
         .enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
         .build();
 
-    private static final Set<String> NOT_AVAILABLE = Set.of("outofstock", "soldout", "discontinued");
     private static final Set<String> PRODUCT_TYPES = Set.of("Product", "ProductGroup");
 
     private JsonLdProducts() {}
@@ -95,9 +95,16 @@ final class JsonLdProducts {
             // may still list the sizes with their stock (Gepur, Next.js).
             sizes.addAll(NextDataSizes.read(doc));
         }
-
         boolean offerAvailable = offers.isEmpty()
             || offers.stream().anyMatch(o -> isAvailable(text(o.get("availability"))));
+        if (sizes.isEmpty()) {
+            // A WooCommerce product without variations (Mamakazala) only names its sizes in the
+            // «Розмір» attribute: each one has the product's own stock.
+            for (String label : wooSizeAttribute(doc)) {
+                sizes.add(new ProductSize(label, offerAvailable));
+            }
+        }
+
         // The one Offer says «InStock» when any size is: with sizes, in stock = some size is.
         boolean available = offerAvailable && (sizes.isEmpty() || sizes.stream().anyMatch(ProductSize::available));
         Map<String, String> properties = additionalProperties(product.get("additionalProperty"));
@@ -120,6 +127,25 @@ final class JsonLdProducts {
     }
 
     // ---------- shared helpers ----------
+
+    /**
+     * The sizes of WooCommerce's attribute table ({@code <tr class="…--attribute_pa_size">
+     * <td><p>L, M, S, XL</p></td>}), in the page's order, each once; empty without one.
+     */
+    static List<String> wooSizeAttribute(Document doc) {
+        Element cell = doc.selectFirst("tr[class*=attribute_pa_size] td, tr[class*=attribute_pa_rozmir] td");
+        if (cell == null) {
+            return List.of();
+        }
+        Set<String> labels = new LinkedHashSet<>();
+        for (String part : cell.text().split("[,;|]")) {
+            String label = ImportText.clean(part);
+            if (label != null && label.length() <= 20) {
+                labels.add(label);
+            }
+        }
+        return List.copyOf(labels);
+    }
 
     /**
      * The page's canonical URL when it is an {@code https} URL of the page's own host, else the
@@ -270,12 +296,9 @@ final class JsonLdProducts {
         return ImportText.clean(url);
     }
 
+    /** {@link Availability#isAvailable}: one reading of the stock status for every source. */
     static boolean isAvailable(String availability) {
-        if (availability == null) {
-            return true;
-        }
-        String value = availability.substring(availability.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
-        return !NOT_AVAILABLE.contains(value);
+        return Availability.isAvailable(availability);
     }
 
     /**

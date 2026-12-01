@@ -203,8 +203,9 @@ describe("brand page: the «Колекції» block", () => {
     expect(markup).toContain("Товар s1");
     expect(markup).toContain("Товар s2");
     expect(markup).not.toContain("Товар t1");
-    // The chip above the grid stays too; the brand itself has no chip on its own page.
-    expect(markup).toMatch(
+    // No chip row above the grid (the chips are in the filter panel); the brand itself has no
+    // chip on its own page.
+    expect(markup).not.toMatch(
       /<button[^>]*aria-label="Скинути фільтр: колекція SIL&#x27;"[^>]*>Колекція: SIL&#x27;/,
     );
     expect(markup).not.toContain("Скинути фільтр: бренд");

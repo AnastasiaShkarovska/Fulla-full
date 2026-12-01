@@ -32,6 +32,8 @@ import ua.fulla.products.ProductSize;
 final class MerchantFeed {
 
     private static final String G_NS = "http://base.google.com/ns/1.0";
+    /** Optional stock counts of a Facebook catalogue feed, see {@link #quantity}. */
+    private static final Set<String> STOCK_FIELDS = Set.of("quantity_to_sell_on_facebook", "inventory", "quantity");
     private static final Pattern MATERIAL_PREFIX = Pattern.compile("(?iu)^\\s*(склад|матеріал)\\s*:\\s*");
 
     /**
@@ -40,15 +42,27 @@ final class MerchantFeed {
      *                cap when {@code scanAll}); used to tell which products the site still lists
      * @param skipped product groups that were not imported: not clothing, over the per-brand cap,
      *                not in UAH, or without a valid name, price, photo or link
+     * @param report  the counts behind {@code skipped}, and the products the feed names in all
      */
-    record Parsed(List<ImportedItem> items, Set<String> links, int skipped) {}
+    record Parsed(List<ImportedItem> items, Set<String> links, int skipped, Report report) {}
+
+    /**
+     * What the feed held (ADR-0017, addendum 2026-12-02): {@code total} product groups, and of the
+     * ones not imported: not clothing, over the cap (the per-brand share or {@code maxProducts}),
+     * a price not in UAH, no {@code https} photo, anything else invalid (no name, price or link, an
+     * ID too long). {@code root}: the XML root element ({@code rss}, {@code feed}, or e.g.
+     * {@code yml_catalog} for an unsupported Rozetka/Prom feed); null when the file had none.
+     */
+    record Report(int total, int notClothing, int overCap, int notUah, int noPhoto, int other, String root) {}
 
     private MerchantFeed() {}
 
     /**
-     * Reads product groups until {@code maxProducts} are collected: clothing only
-     * ({@link ClothingFilter}) and at most {@code maxPerBrand} per {@code g:brand} value. Without
-     * {@code scanAll} the rest of the feed is not read; with it the rest is only scanned for links.
+     * Takes the first {@code maxProducts} product groups: clothing only ({@link ClothingFilter})
+     * and at most {@code maxPerBrand} per {@code g:brand} value. The whole feed is always read:
+     * the items of one product (its sizes) may be anywhere in the file, and every one of them is
+     * merged into its group. {@code scanAll} only decides whether {@code links} lists the groups
+     * beyond the cap as well.
      *
      * @param brandName {@code (g:brand, g:product_type)} → the brand name stored with the item
      */
@@ -64,6 +78,10 @@ final class MerchantFeed {
         Set<String> skipped = new HashSet<>();
         Set<String> links = new LinkedHashSet<>();
         Set<String> seenGroups = new HashSet<>();
+        Set<String> allGroups = new HashSet<>();
+        int notClothing = 0;
+        int overCap = 0;
+        String root = null;
         boolean capReached = false;
         try {
             XMLStreamReader reader = factory.createXMLStreamReader(xml);
@@ -73,42 +91,56 @@ final class MerchantFeed {
                     int event = reader.next();
                     if (event == XMLStreamConstants.START_ELEMENT) {
                         String local = reader.getLocalName();
+                        if (root == null) {
+                            root = local;
+                        }
                         if (("item".equals(local) || "entry".equals(local)) && fields == null) {
                             fields = new HashMap<>();
-                        } else if (fields != null && G_NS.equals(reader.getNamespaceURI())) {
+                        } else if (fields != null && (G_NS.equals(reader.getNamespaceURI())
+                                || STOCK_FIELDS.contains(local))) {
+                            // The stock fields of a Facebook feed come with or without «g:».
                             fields.put(local, reader.getElementText());
                         }
                     } else if (event == XMLStreamConstants.END_ELEMENT && fields != null
                             && ("item".equals(reader.getLocalName()) || "entry".equals(reader.getLocalName()))) {
                         String groupId = firstNonBlank(fields.get("item_group_id"), fields.get("id"));
-                        if (groupId != null && seenGroups.add(groupId)) {
+                        boolean newGroup = groupId != null && allGroups.add(groupId);
+                        if (groupId != null && (scanAll || !capReached) && seenGroups.add(groupId)) {
                             String link = ImportText.clean(fields.get("link"));
                             if (link != null) {
                                 links.add(link);
                             }
                         }
-                        if (groupId != null && !skipped.contains(groupId) && !capReached) {
-                            Group group = groups.get(groupId);
-                            if (group == null && groups.size() >= maxProducts) {
+                        Group group = groupId == null ? null : groups.get(groupId);
+                        if (group != null) {
+                            // Another size/colour of a chosen product. Feeds don't keep a product's
+                            // items together (Всі. Свої lists a new size of a model far down the
+                            // file), so they are collected from the whole feed, also after the cap.
+                            group.add(fields);
+                        } else if (groupId != null && !skipped.contains(groupId) && !capReached) {
+                            if (groups.size() >= maxProducts) {
+                                // No new products from here on; the rest is read for the sizes
+                                // of the chosen ones (and, with scanAll, the links).
                                 capReached = true;
-                                if (!scanAll) {
-                                    break;
-                                }
-                            } else if (group == null) {
+                                overCap++;
+                            } else {
                                 // Clothing only; the rest doesn't use up the brand's share.
                                 String brandKey = String.valueOf(ImportText.clean(fields.get("brand")))
                                     .toLowerCase(Locale.ROOT);
-                                if (!isClothing(fields, groupId)
-                                        || perBrand.merge(brandKey, 1, Integer::sum) > maxPerBrand) {
+                                if (!isClothing(fields, groupId)) {
                                     skipped.add(groupId);
+                                    notClothing++;
+                                } else if (perBrand.merge(brandKey, 1, Integer::sum) > maxPerBrand) {
+                                    skipped.add(groupId);
+                                    overCap++;
                                 } else {
                                     group = new Group(groupId.strip(), fields);
                                     groups.put(groupId, group);
+                                    group.add(fields);
                                 }
                             }
-                            if (group != null) {
-                                group.add(fields);
-                            }
+                        } else if (newGroup && capReached) {
+                            overCap++;
                         }
                         fields = null;
                     }
@@ -121,16 +153,24 @@ final class MerchantFeed {
         }
 
         List<ImportedItem> items = new ArrayList<>();
-        int invalid = 0;
+        int notUah = 0;
+        int noPhoto = 0;
+        int other = 0;
         for (Group group : groups.values()) {
             ImportedItem item = group.toItem(brandName);
             if (item != null) {
                 items.add(item);
-            } else {
-                invalid++;
+                continue;
+            }
+            switch (group.rejection()) {
+                case NOT_UAH -> notUah++;
+                case NO_PHOTO -> noPhoto++;
+                default -> other++;
             }
         }
-        return new Parsed(items, links, skipped.size() + invalid);
+        int invalid = notUah + noPhoto + other;
+        return new Parsed(items, links, skipped.size() + invalid,
+            new Report(allGroups.size(), notClothing, overCap, notUah, noPhoto, other, root));
     }
 
     /** All feed items of one product (one per size/colour). The first one gives name, photo and link. */
@@ -138,6 +178,9 @@ final class MerchantFeed {
         private final String groupId;
         private final Map<String, String> first;
         private final Map<String, Boolean> sizes = new LinkedHashMap<>();
+        /** A size's items left, when the feed states it (and the size is listed once); else absent. */
+        private final Map<String, Integer> quantities = new HashMap<>();
+        private final Set<String> sizesSeenTwice = new HashSet<>();
         private final List<ProductColor> colors = new ArrayList<>();
         private boolean anyAvailable;
 
@@ -151,6 +194,16 @@ final class MerchantFeed {
             anyAvailable |= available;
             String size = ImportText.clean(fields.get("size"));
             if (size != null) {
+                if (sizes.containsKey(size)) {
+                    // The same size twice (two colours): its count is unknown.
+                    sizesSeenTwice.add(size);
+                    quantities.remove(size);
+                } else {
+                    Integer quantity = available ? quantity(fields) : null;
+                    if (quantity != null) {
+                        quantities.put(size, quantity);
+                    }
+                }
                 sizes.merge(size, available, Boolean::logicalOr);
             }
             for (ProductColor color : ImportText.colors(fields.get("color"))) {
@@ -159,6 +212,23 @@ final class MerchantFeed {
                     colors.add(color);
                 }
             }
+        }
+
+        enum Rejection { NOT_UAH, NO_PHOTO, OTHER }
+
+        /** Why {@link #toItem} gave null: the same checks, in its order. */
+        Rejection rejection() {
+            if (groupId.length() > ImportText.EXTERNAL_ID_MAX) {
+                return Rejection.OTHER;
+            }
+            String rawPrice = firstNonBlank(first.get("sale_price"), first.get("price"));
+            if (rawPrice != null && !ImportText.isUahPrice(rawPrice)) {
+                return Rejection.NOT_UAH;
+            }
+            if (!ImportText.isHttps(ImportText.clean(first.get("image_link")))) {
+                return Rejection.NO_PHOTO;
+            }
+            return Rejection.OTHER;
         }
 
         /** Null when the item can't be a valid card (no name, price outside 1…1 000 000 or not UAH, no https photo). */
@@ -177,7 +247,8 @@ final class MerchantFeed {
                 return null;
             }
             List<ProductSize> sizeList = new ArrayList<>();
-            sizes.forEach((label, available) -> sizeList.add(new ProductSize(label, available)));
+            sizes.forEach((label, available) -> sizeList.add(new ProductSize(label, available,
+                available && !sizesSeenTwice.contains(label) ? quantities.get(label) : null)));
             String descriptionHtml = first.get("description");
             return new ImportedItem(
                 groupId,
@@ -196,6 +267,22 @@ final class MerchantFeed {
         }
     }
 
+    /**
+     * Items left from the optional stock fields of a Facebook catalogue feed
+     * ({@code quantity_to_sell_on_facebook}, {@code inventory}) or {@code g:quantity} (ADR-0014,
+     * addendum 2026-12-02 (3)); null when none is a whole number ≥ 0. Google Merchant itself has no
+     * stock count.
+     */
+    static Integer quantity(Map<String, String> fields) {
+        for (String name : List.of("quantity_to_sell_on_facebook", "inventory", "quantity")) { // STOCK_FIELDS, in order
+            String raw = ImportText.clean(fields.get(name));
+            if (raw != null && raw.matches("\\d{1,6}")) {
+                return Integer.parseInt(raw);
+            }
+        }
+        return null;
+    }
+
     /** {@link ClothingFilter} on the cleaned name, {@code g:product_type} and {@code g:google_product_category}. */
     private static boolean isClothing(Map<String, String> fields, String groupId) {
         return ClothingFilter.isClothing(
@@ -204,9 +291,12 @@ final class MerchantFeed {
             ImportText.clean(fields.get("google_product_category")));
     }
 
+    /**
+     * {@link Availability}: {@code in_stock}, {@code preorder}, {@code backorder} can be ordered;
+     * {@code out_of_stock} can't. An item without {@code g:availability} counts as in stock.
+     */
     private static boolean isInStock(String availability) {
-        String value = availability == null ? "" : availability.strip().toLowerCase(Locale.ROOT);
-        return value.equals("in_stock") || value.equals("in stock");
+        return Availability.isAvailable(availability);
     }
 
     /**

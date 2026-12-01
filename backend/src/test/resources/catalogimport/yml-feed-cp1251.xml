@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<!-- The same kind of feed in windows-1251, as many Ukrainian shops still export it. -->
+<yml_catalog date="2026-12-02 10:00">
+  <shop>
+    <currencies><currency id="UAH" rate="1"/></currencies>
+    <categories>
+      <category id="10">Жіночий одяг</category>
+      <category id="11" parentId="10">Светри та кардигани</category>
+    </categories>
+    <offers>
+      <offer id="201" available="true">
+        <url>https://brand.example/product/svetr-201</url>
+        <price>3150</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>11</categoryId>
+        <picture>https://cdn.brand.example/svetr-201.jpg</picture>
+        <name_ua>Светр в'язаний з горловиною «Їжачок»</name_ua>
+        <description_ua>Тепла ґудзикова модель, є розмір S–L.</description_ua>
+        <param name="Размер">S</param>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>

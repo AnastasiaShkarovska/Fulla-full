@@ -5,6 +5,12 @@
   gap: var(--space-3);
 }
 
+/* On the milky page of the buyer's cabinet the cards get the warm frame of /account (the auth
+   pages keep the gray one). */
+.cards > section {
+  border-color: var(--color-cream-border);
+}
+
 .sectionTitle {
   margin: 0;
   font-size: var(--font-size-lg);

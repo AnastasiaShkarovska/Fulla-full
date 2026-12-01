@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import type { FeedCard, ProductCategory } from "../../api/types";
+import { MemoryRouter } from "react-router";
+import type { FeedCard } from "../../api/types";
 import { BrandFilterView } from "./BrandFilter";
 import { CatalogResults } from "./CatalogPage";
 import { FilterGroupView } from "./FilterGroup";
-import { FilterChips } from "./FilterChips";
+import { AppliedFilters } from "./AppliedFilters";
 import { FilterPanel } from "./FilterPanel";
 import { PriceFilterView } from "./PriceFilter";
 import {
@@ -15,19 +16,18 @@ import {
   initialPriceDraft,
   NO_FILTERS,
   NO_PRICE_RANGE,
-  categoryOptions,
   type BrandOption,
-  type CategoryOption,
   type CatalogFilters,
   type SizeOption,
   type PriceDraft,
   type PriceRange,
+  type FilterChip,
 } from "./catalog";
 
 type AnyProps = Record<string, unknown> & { children?: ReactNode };
 
 /** Hook-free components whose output the tests look into (called as plain functions). */
-const HOOK_FREE = new Set<unknown>([FilterChips]);
+const HOOK_FREE = new Set<unknown>([AppliedFilters]);
 
 /** All elements of a tree returned by a hook-free component, depth first. */
 function elements(node: ReactNode): ReactElement<AnyProps>[] {
@@ -68,12 +68,6 @@ const BRANDS: BrandOption[] = brandOptions([
   { brandName: "Barricade" },
 ]);
 
-const CATEGORIES: CategoryOption[] = categoryOptions([
-  { category: "dresses" },
-  { category: "skirts" },
-  { category: "dresses" },
-]);
-
 /** Collapsed brand list without a search query. */
 const LIST_STATE = {
   expanded: false,
@@ -89,9 +83,7 @@ function panel(
     selected?: string[];
     sizes?: readonly SizeOption[] | null;
     selectedSizes?: string[];
-    categories?: readonly CategoryOption[] | null;
-    selectedCategories?: ProductCategory[];
-    activeCount?: number;
+    chips?: readonly FilterChip[];
     isDrawer?: boolean;
   } = {},
 ) {
@@ -106,18 +98,13 @@ function panel(
       brandOptions={extra.brands === undefined ? BRANDS : extra.brands}
       selectedBrands={extra.selected ?? []}
       onToggleBrand={() => {}}
-      categoryOptions={
-        extra.categories === undefined ? CATEGORIES : extra.categories
-      }
-      selectedCategories={extra.selectedCategories ?? []}
-      onToggleCategory={() => {}}
       sizeOptions={extra.sizes === undefined ? [] : extra.sizes}
       selectedSizes={extra.selectedSizes ?? []}
       onToggleSize={() => {}}
-      activeCount={extra.activeCount ?? 0}
       onResetAll={() => {}}
       resultCount={12}
       announcement={null}
+      applied={{ chips: extra.chips ?? [], onRemove: () => {} }}
     />,
   );
 }
@@ -147,7 +134,6 @@ const card = (id: string, priceUah: number): FeedCard =>
   }) as FeedCard;
 
 function results(items: FeedCard[], filters: CatalogFilters) {
-  const onRemoveChip = vi.fn();
   const onResetAll = vi.fn();
   const props = {
     status: "success" as const,
@@ -157,10 +143,24 @@ function results(items: FeedCard[], filters: CatalogFilters) {
     favoriteIds: new Set<string>(),
     onRetry: vi.fn(),
     onShowMore: vi.fn(),
-    onRemoveChip,
     onResetAll,
   };
-  return { tree: CatalogResults(props), props, onRemoveChip, onResetAll };
+  return { tree: CatalogResults(props), props, onResetAll };
+}
+
+/** «Застосовані фільтри» of the panel for these filters (the chips are never on the screen). */
+function applied(filters: CatalogFilters) {
+  const onRemoveChip = vi.fn();
+  const onResetAll = vi.fn();
+  const tree = (
+    <AppliedFilters
+      id="f"
+      chips={filterChips(filters, BRANDS)}
+      onRemove={onRemoveChip}
+      onResetAll={onResetAll}
+    />
+  );
+  return { tree, markup: renderToString(tree), onRemoveChip, onResetAll };
 }
 
 const price = (min: number | null, max: number | null): CatalogFilters => ({
@@ -170,21 +170,22 @@ const price = (min: number | null, max: number | null): CatalogFilters => ({
 });
 
 describe("filter panel groups", () => {
-  it("has «Категорія одягу», «Розмір», «Ціна», «Бренд» and no «Колір»", () => {
+  it("has «Розмір», «Ціна», «Бренд»; no «Категорія одягу» (it is the header's «Одяг») and no «Колір»", () => {
     const markup = panel(NO_PRICE_RANGE);
-    for (const group of ["Категорія одягу", "Розмір", "Ціна", "Бренд"]) {
+    for (const group of ["Розмір", "Ціна", "Бренд"]) {
       expect(markup).toContain(group);
     }
+    expect(markup).not.toContain("Категорія одягу");
     expect(markup).not.toContain("Колір");
   });
 
   it("all groups, «Ціна» included, are collapsed with «+» by default", () => {
     const markup = panel(NO_PRICE_RANGE);
-    expect(markup.match(/aria-expanded="false"/g)).toHaveLength(4);
+    expect(markup.match(/aria-expanded="false"/g)).toHaveLength(3);
     expect(markup).not.toContain('aria-expanded="true"');
     expect(markup).not.toContain("Скоро");
     expect(markup).not.toContain('role="slider"');
-    expect(markup.match(/>\+</g)).toHaveLength(4);
+    expect(markup.match(/>\+</g)).toHaveLength(3);
   });
 
   it("«Ціна» opens expanded when a price filter is applied", () => {
@@ -360,7 +361,7 @@ describe("price group: fields, slider, «Показати …»", () => {
   });
 });
 
-describe("catalogue results with filters", () => {
+describe("applied filters: in the panel, never on the screen", () => {
   function chips(tree: ReactNode) {
     return elements(tree).filter(
       (element) =>
@@ -369,10 +370,10 @@ describe("catalogue results with filters", () => {
     );
   }
 
-  it("price chip «Ціна: 500 – 2500 грн»; its ✕ removes the price only", () => {
-    const { tree, onRemoveChip } = results([card("a", 900)], price(500, 2500));
+  it("price chip «× 500 – 2500 грн»; its ✕ removes the price only", () => {
+    const { tree, onRemoveChip } = applied(price(500, 2500));
     const [chip] = chips(tree);
-    expect(text(chip)).toBe("Ціна: 500 – 2500 грн");
+    expect(text(chip)).toBe("500 – 2500 грн");
     expect(chip?.props["aria-label"]).toBe(
       "Скинути фільтр: ціна 500 – 2500 грн",
     );
@@ -381,22 +382,15 @@ describe("catalogue results with filters", () => {
   });
 
   it("price chip for one side: «від 500 грн» / «до 2500 грн»", () => {
-    expect(text(chips(results([], price(500, null)).tree)[0])).toBe(
-      "Ціна: від 500 грн",
-    );
-    expect(text(chips(results([], price(null, 2500)).tree)[0])).toBe(
-      "Ціна: до 2500 грн",
-    );
+    expect(text(chips(applied(price(500, null)).tree)[0])).toBe("від 500 грн");
+    expect(text(chips(applied(price(null, 2500)).tree)[0])).toBe("до 2500 грн");
   });
 
-  it("a chip per brand; ✕ removes only that brand; «Скинути все» with 2+", () => {
+  it("a chip per brand; ✕ removes only that brand; «Скинути все» under the chips", () => {
     const filters = { ...price(null, 2000), brands: ["gunia", "barricade"] };
-    const { tree, onRemoveChip, onResetAll } = results(
-      [card("a", 900)],
-      filters,
-    );
+    const { tree, onRemoveChip, onResetAll } = applied(filters);
     const all = chips(tree);
-    expect(all.map(text)).toEqual(["Gunia", "Barricade", "Ціна: до 2000 грн"]);
+    expect(all.map(text)).toEqual(["Gunia", "Barricade", "до 2000 грн"]);
     (all[1]?.props.onClick as () => void)();
     expect(onRemoveChip).toHaveBeenCalledWith("brand:barricade");
     expect(onRemoveChip).toHaveBeenCalledTimes(1);
@@ -404,17 +398,30 @@ describe("catalogue results with filters", () => {
     expect(onResetAll).toHaveBeenCalled();
   });
 
-  it("one active filter: a chip, no «Скинути все»", () => {
-    const { tree } = results([card("a", 900)], {
-      ...NO_FILTERS,
-      brands: ["gunia"],
-    });
+  it("one active filter: its chip and «Скинути все», under «Застосовані фільтри»", () => {
+    const { tree, markup } = applied({ ...NO_FILTERS, brands: ["gunia"] });
     expect(chips(tree)).toHaveLength(1);
-    expect(() => buttonByText(tree, "Скинути все")).toThrow();
+    expect(markup).toContain("Застосовані фільтри");
+    expect(() => buttonByText(tree, "Скинути все")).not.toThrow();
   });
 
-  it("no chips without filters", () => {
-    expect(chips(results([card("a", 900)], NO_FILTERS).tree)).toHaveLength(0);
+  it("no block without filters", () => {
+    expect(applied(NO_FILTERS).markup).toBe("");
+  });
+
+  it("the results never show the chips themselves", () => {
+    const { props } = results([card("a", 900)], {
+      ...price(null, 2000),
+      brands: ["gunia"],
+    });
+    const markup = renderToString(
+      <MemoryRouter>
+        <CatalogResults {...props} />
+      </MemoryRouter>,
+    );
+    expect(markup).toContain("Товар a");
+    expect(markup).not.toContain("Скинути фільтр:");
+    expect(markup).not.toContain("Gunia");
   });
 
   it("nothing passes: «Немає одягу за цими фільтрами» and «Скинути все»", () => {
@@ -611,9 +618,17 @@ describe("brand group", () => {
 });
 
 describe("panel header and footer", () => {
-  it("«Скинути все» next to «Фільтри» only when something is active", () => {
+  it("«Застосовані фільтри» with «Скинути все» at the top only when something is active", () => {
     expect(panel(NO_PRICE_RANGE)).not.toContain("Скинути все");
-    expect(panel(NO_PRICE_RANGE, { activeCount: 1 })).toContain("Скинути все");
+    expect(panel(NO_PRICE_RANGE)).not.toContain("Застосовані фільтри");
+    const withChip = panel(NO_PRICE_RANGE, {
+      chips: filterChips({ ...NO_FILTERS, brands: ["gunia"] }, BRANDS),
+    });
+    expect(withChip).toContain("Застосовані фільтри");
+    expect(withChip).toContain("Скинути все");
+    expect(withChip.indexOf("Застосовані фільтри")).toBeLessThan(
+      withChip.indexOf("Ціна"),
+    );
   });
 
   it("«Показати 12 товарів» at the bottom on every size (drawer and column)", () => {

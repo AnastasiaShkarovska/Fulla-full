@@ -9,6 +9,12 @@
     "build": "npm --workspace frontend run build && node scripts/mvnw.mjs -B package -DskipTests",
     "typecheck": "npm --workspace frontend run typecheck",
     "lint": "npm --workspace frontend run lint",
-    "test": "npm --workspace frontend run test && node scripts/mvnw.mjs -B verify"
+    "test": "npm --workspace frontend run test && node scripts/mvnw.mjs -B verify",
+    "size-check": "node scripts/size-check.mjs",
+    "import:now": "node scripts/import.mjs now",
+    "import:reset": "node scripts/import.mjs reset",
+    "import:full": "node scripts/import.mjs full",
+    "import:continue": "node scripts/import.mjs continue",
+    "import:status": "node scripts/import.mjs status"
   }
 }

@@ -63,6 +63,7 @@ erDiagram
         varchar phone UK "E.164, null if email"
         varchar display_name "required for new rows"
         text_array avatar_items "ADR-0023"
+        smallint birth_year "optional, ADR-0024"
         varchar password_hash
         timestamptz created_at
     }
@@ -181,8 +182,9 @@ The columns and checks of `brand_accounts` (§2.1), and since migration `V202611
 | `display_name` | `varchar(50)` | yes (column) | `CHECK (char_length(btrim(display_name)) BETWEEN 1 AND 50)`; since `V20261128_1200` also `CHECK (display_name IS NOT NULL) NOT VALID` — required for every new or changed row, while accounts created when the name was optional (NULL) are left as they are | ADR-0016 |
 | — | | | `CHECK (email IS NOT NULL OR phone IS NOT NULL)` — at least one way to log in; both are allowed, so a phone can later be added to an email account | ADR-0016 |
 | `avatar_items` | `text[]` | no | `DEFAULT '{}'`; IDs of the items the avatar wears, checked by the service against the static catalogue (`AvatarCatalog`: known IDs, one per slot, `head` ✕ `costume`) before every write; replaced as a whole | ADR-0023 (migration `V20261208_1200`) |
+| `birth_year` | `smallint` | yes | `CONSTRAINT buyer_accounts_birth_year_ck CHECK (birth_year BETWEEN 1920 AND 2100)` — a coarse guard; the service (`@BirthYear`) allows only current year − 100 … current year − 14 (ADR-0024 addendum (2)), always inside the CHECK. NULL = not given; never asked at registration | ADR-0024 (migration `V20261210_1200`) |
 
-Nothing else about a buyer is stored (NFR-19, amended by ADR-0023): the login, the password hash, the name, the liked product IDs and the IDs of the avatar's items.
+Nothing else about a buyer is stored (NFR-19, amended by ADR-0023 and ADR-0024): the login, the password hash, the name, the liked product IDs, the IDs of the avatar's items and, only if the buyer enters it, the birth year.
 
 ### 2.6. `favorites` (US-02, US-03, US-09)
 
@@ -225,9 +227,42 @@ The buyer's chosen place (all of Ukraine, a region or a city) is **not** stored 
 | `favorites` | `(buyer_id, product_id)` | PK | No duplicates, `ON CONFLICT DO NOTHING`; `GET /api/me/favorites` by prefix |
 | `products` | `(published_at, id) WHERE status = 'published'` | partial B-tree | `GET /api/feed` order (ADR-0009) |
 | `products` | `(brand_id, created_at DESC)` | B-tree | Cabinet product list (US-25.1 S1, US-21.1 S1) |
+| `products` | `search_vector` | GIN | Product search, full text (ADR-0025, migration `V20261211_1200`) |
+| `products` | `search_text gin_trgm_ops` | GIN (pg_trgm) | Product search, misspelt words by trigram word similarity (ADR-0025) |
 | `images` | `uploaded_by` | B-tree | Ownership check when a card/profile references an image (Q-03) |
 
 `GET /api/products?ids=…` uses the PK. At demo scale (A-20) nothing else is needed.
+
+---
+
+### 3.3. Search columns of `products` (ADR-0025, 2026-12-01)
+
+Extensions `pg_trgm` and `unaccent` (PostgreSQL contrib; in the embedded Postgres and in Neon). Two derived columns, never shown to anyone:
+
+| Column | Type | Null | Content |
+|---|---|---|---|
+| `search_vector` | `tsvector` | yes | `'simple'` config over normalised words (`common/SearchText`): weight **A** the name and its Latin transliteration skeleton, **B** the category's names and synonyms (`SearchSynonyms.CATEGORY_WORDS`), **C** colour names and material, **D** the description (first 3 000 characters) |
+| `search_text` | `text` | yes | Normalised name + skeleton + category words + colours + material, for pg_trgm word similarity |
+
+Written by `ProductRepository` after every statement that may change name, category, colours, material or description (create/edit draft, both brand-import statements, the demo-import upsert) — no trigger. Filled for existing rows by the Java migration `V20261211_1210`. The brand and collection names are not copied (INV-03): the search matches them at query time.
+
+### 3.4. Report columns of `brand_imports` (ADR-0017, addendum 2026-12-02)
+
+Migration `V20261212_1200` (confirmed by the product owner before it) adds to `brand_imports` (the per-brand import state of `V20261129_1200`), all `integer NOT NULL DEFAULT 0`, `CHECK (… >= 0)` (`brand_imports_report_counts`), reset to 0 when a run starts and written when it ends:
+
+| Column | Meaning |
+|---|---|
+| `total_count` | Products the listing names (the feed: every product group, clothing or not) |
+| `imported_count` | Of them, in FULLA now: new, changed or unchanged cards |
+| `skipped_not_clothing` | Not clothing (bags, shoes, jewellery, underwear …) |
+| `skipped_sold_out` | New but not in stock: never added |
+| `skipped_not_uah` | Price not in UAH |
+| `skipped_no_photo` | No `https://` photo |
+| `skipped_other` | Anything else: no name, price or link, an ID too long, a database refusal |
+
+Migration `V20261213_1200` (ADR-0017 addendum (2), confirmed by the product owner before it) widens `brand_imports_method` to `CHECK (method IS NULL OR method IN ('feed', 'yml', 'shopify', 'sitemap'))`: `yml` = the brand's feed was a Rozetka / Prom YML. No new column.
+
+The old counts (`found_count`, `created_count`, `updated_count`, `skipped_count`, `hidden_count`) stay as they were. `error_code` may also be `FEED_FORMAT_UNSUPPORTED` (no schema change).
 
 ---
 
@@ -296,6 +331,7 @@ One row for One By One ("One By One") and one for Cher'17 ("CHER'17"). Всі. �
 | `source_brand_id` | `uuid` | yes | FK `(source_brand_id, source_id)` → `source_brands(id, source_id)` (the brand must belong to the same source) | Importer |
 | `external_id` | `varchar(100)` | yes | `UNIQUE (source_id, external_id)` | Importer: Всі. Свої `g:item_group_id`; One By One / Cher'17 canonical product URL path |
 | `last_synced_at` | `timestamptz` | yes | — | Importer, every successful upsert |
+| `stock_checked_at` | `timestamptz` | yes | — | Since `V20261214_1200` (ADR-0014 addendum (3)): when the demo import last read the items left per size from the card's product page (Всі. Свої). NULL = never: the card's `sizes[].quantity` then follows its source exactly; set = a quantity the feed doesn't state is kept while the size is in stock (T-15). Not in the API |
 | `sizes` | `jsonb` | yes | `CHECK (sizes IS NULL OR jsonb_typeof(sizes) = 'array')`; shape `[{"label":"M","available":true}]`, in site order; optional `"quantity": n` (integer ≥ 0, 2026-11-26) only when the source states the exact number of items left in that size — absent = unknown, never stored as `null` or guessed; `0` implies `available: false`; an unavailable size never keeps a positive count; a label repeated on the page gets no count. No migration: rows without the key read as unknown (`ProductSize`) | Importer (Всі. Свої: one feed item per size; others: HTML via Jsoup) |
 | `colors` | `jsonb` | yes | `CHECK (colors IS NULL OR jsonb_typeof(colors) = 'array')`; shape `[{"name":"бежевий","hex":"#D9C4A5"}]`; `hex` is `null` when the name isn't in the importer's fixed name → hex table | Importer |
 | `material` | `varchar(500)` | yes | plain text, e.g. «Віскоза 95%, Еластан 5%» | Importer |

@@ -33,6 +33,7 @@ export type ErrorCode =
   | "SITE_UNREACHABLE"
   | "SITE_ROBOTS_DISALLOWED"
   | "NO_PRODUCTS_FOUND"
+  | "FEED_FORMAT_UNSUPPORTED"
   | "IMPORT_TOO_FREQUENT"
   | "IMPORT_FAILED"
   | "PRODUCT_NOT_ON_SITE"
@@ -102,6 +103,8 @@ export interface BuyerMe {
   name: string;
   email: string | null;
   phone: string | null;
+  /** Optional (ADR-0024): the year only; null = not given. Shown on /account as an age. */
+  birthYear: number | null;
   createdAt: string;
 }
 
@@ -155,6 +158,8 @@ export interface BuyerProfileRequest {
   name: string;
   email: string | null;
   phone: string | null;
+  /** 1920 … current year − 13; null clears it (ADR-0024). No password needed. */
+  birthYear: number | null;
   currentPassword: string | null;
 }
 
@@ -284,11 +289,69 @@ export type FeedCard = PublicCard & {
   colors?: ProductColor[];
   material?: string;
   description?: string;
+  /**
+   * When the card was (last) published, ISO-8601 UTC (api.md §2.2, 2026-12-01): «Спочатку
+   * нові» in the catalogue. Left out for a card that isn't published.
+   */
+  publishedAt?: string;
 };
 
-/** GET /api/feed (api.md §2.2). */
+/** GET /api/feed?limit=&cursor= (api.md §2.2 «Feed pages»): one page of the feed. */
+export interface FeedPageResponse {
+  items: FeedCard[];
+  /** The `cursor` of the next page; null on the last one. */
+  nextCursor: string | null;
+  /** All Published cards when the page was read. */
+  total: number;
+}
+
+/** `sort` of GET /api/search (api.md §2.2 «Search», ADR-0025). */
+export type SearchSort = "relevance" | "price_asc" | "price_desc" | "newest";
+
+/** What the filter panel offers for a search: over every match, before the filters. */
+export interface SearchFacets {
+  /** `key` = brandKey (the ?brand= value), `label` = the most frequent spelling. */
+  brands: { key: string; label: string; count: number }[];
+  categories: { key: ProductCategory; count: number }[];
+  /** `key` = sizeKey of a size in stock. */
+  sizes: { key: string; count: number }[];
+  colors: { name: string; hex: string | null; count: number }[];
+  price: { min: number; max: number } | null;
+}
+
+/** GET /api/search: a page of matching Published cards, in the feed's card format. */
+export interface SearchPageResponse {
+  items: FeedCard[];
+  nextCursor: string | null;
+  /** Cards that match the query and the filters. */
+  total: number;
+  facets: SearchFacets;
+}
+
+/** GET /api/search/suggest: what the search box offers while the buyer types. */
+export interface SearchSuggestions {
+  /** ≤ 3; `collection` is set for a collection of a marketplace brand (ADR-0020). */
+  brands: {
+    key: string;
+    name: string;
+    collection: string | null;
+    productCount: number;
+  }[];
+  /** ≤ 3, most matches first. */
+  categories: { key: ProductCategory; count: number }[];
+  /** ≤ 5, best first. */
+  products: FeedCard[];
+}
+
+/**
+ * The whole feed as the client keeps it (the ["feed"] query): every card read so far. While the
+ * pages are still coming, `complete` is false and `total` says how many there will be. Data
+ * without these fields (tests, saved data) counts as complete.
+ */
 export interface FeedResponse {
   items: FeedCard[];
+  total?: number;
+  complete?: boolean;
 }
 
 /**
@@ -357,9 +420,19 @@ export interface SiteVerifyResponse {
 }
 
 /** GET /api/brand/import/status and POST /api/brand/import (ADR-0017, api.md §2.1). */
+/** The reasons of `total − imported` of an import (api.md ImportStatus, ADR-0017). */
+export interface ImportSkippedBy {
+  notClothing: number;
+  soldOut: number;
+  notUah: number;
+  noPhoto: number;
+  other: number;
+}
+
 export interface ImportStatus {
   status: "IDLE" | "RUNNING" | "DONE" | "FAILED";
-  method: "FEED" | "SHOPIFY" | "SITEMAP" | null;
+  /** YML (2026-12-02): a Rozetka / Prom YML feed (ADR-0017, addendum (2)). */
+  method: "FEED" | "YML" | "SHOPIFY" | "SITEMAP" | null;
   startedAt: string | null;
   finishedAt: string | null;
   lastSuccessAt: string | null;
@@ -372,6 +445,12 @@ export interface ImportStatus {
   updated: number;
   skipped: number;
   hidden: number;
+  /** Products the listing (the brand's feed) names in all (2026-12-02). */
+  total: number;
+  /** Of them, in FULLA now: new, changed or unchanged cards. */
+  imported: number;
+  /** Why the rest were not imported. */
+  skippedBy: ImportSkippedBy;
   errorCode: ErrorCode | null;
   /** False only in demo mode (profile dev): no ownership check, no verification step. */
   verificationRequired: boolean;

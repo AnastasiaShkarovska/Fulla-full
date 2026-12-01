@@ -3,39 +3,28 @@ import {
   selectionToString,
   useCitySelection,
 } from "../../shared/cities";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { getFeed } from "../../api/client";
 import type { FeedCard } from "../../api/types";
-import { FiltersIcon } from "../../shared/icons";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t, categoryLabels } from "../../shared/messages.uk";
+import { CloseIcon } from "../../shared/icons";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
-import { feedQueryKey } from "../feed/FeedPage";
+import { isFeedLoading, useFeed } from "../../shared/feedQuery";
 import {
   brandKey,
   brandOptions,
   CATALOG_PAGE_SIZE,
   collectionOptions,
-  categoryOptions,
   sizeOptions,
   sortByStoreIn,
   storeBadge,
   withSelectedSizes,
   filterCatalog,
   newShuffleSeed,
-  shuffleBySeed,
+  appendBySeed,
   filterChips,
-  filterPanelReducer,
   hasMore,
   isSingleBrandView,
   nextVisibleCount,
@@ -44,7 +33,7 @@ import {
   type FilterChip,
   type PriceRange,
 } from "./catalog";
-import { FilterChips, RestoreFiltersButton } from "./FilterChips";
+import { RestoreFiltersButton } from "./FilterChips";
 import { restoreLabel } from "./filterState";
 import { useCatalogFilters } from "./useCatalogFilters";
 import { BrandTiles } from "./BrandTiles";
@@ -64,8 +53,19 @@ import {
 import { FilterPanel } from "./FilterPanel";
 import { HeroBanner } from "./HeroBanner";
 import { revealDelay, useReveal } from "../../shared/reveal";
+import {
+  focusHeaderFilters,
+  headerFilters,
+  useHeaderFilters,
+} from "../../shared/headerFilters";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import styles from "./CatalogPage.module.css";
+import {
+  sortOf,
+  sortProducts,
+  withSort,
+  type ProductSort,
+} from "../../shared/productSort";
 
 const PANEL_ID = "catalog-filters";
 /** Below --bp-desktop (1024px) the filter panel is a drawer over the page. */
@@ -80,16 +80,30 @@ const NO_ITEMS: readonly FeedCard[] = [];
  * and with the price range.
  */
 export function CatalogPage() {
-  // Same query as the swipe feed: one request, one cache.
-  const feed = useQuery({ queryKey: feedQueryKey, queryFn: getFeed });
+  // Same query as the swipe feed: one cache, read page by page (shared/feedQuery.ts).
+  const feed = useFeed();
   const allItems = feed.data?.items ?? NO_ITEMS;
+  // More pages on their way: «N товарів» says the server's total, a line says how far it is.
+  const loadingMore = isFeedLoading(feed.data);
   // A new order on every visit (reload, coming back to /); fixed while the buyer is here.
+  // Cards of a later page go after the ones already arranged, so the tiles on screen never
+  // move while the rest of the catalogue arrives (state adjusted during render).
   // The brand page keeps the server order (see `items` below).
   const [shuffleSeed] = useState(newShuffleSeed);
-  const shuffled = useMemo(
-    () => shuffleBySeed(allItems, shuffleSeed),
-    [allItems, shuffleSeed],
-  );
+  const [arranged, setArranged] = useState<{
+    source: readonly FeedCard[];
+    items: readonly FeedCard[];
+  }>(() => ({
+    source: allItems,
+    items: appendBySeed([], allItems, shuffleSeed),
+  }));
+  if (arranged.source !== allItems) {
+    setArranged({
+      source: allItems,
+      items: appendBySeed(arranged.items, allItems, shuffleSeed),
+    });
+  }
+  const shuffled = arranged.items;
 
   // The buyer's place (header): shops nearby first, the badge, the «Лише бренди…» switch.
   const city = useCitySelection();
@@ -115,7 +129,20 @@ export function CatalogPage() {
     setAnnounce(true);
   }, []);
   // The filters of / and /feed: the same hook, the same URL parameters (useCatalogFilters).
-  const [searchParamsForView] = useSearchParams();
+  const [searchParamsForView, setSearchParamsForSort] = useSearchParams();
+  // «Сортування» (?sort=, the same values as the search): «Вибір FULLA» keeps the order above.
+  const sort = sortOf(searchParamsForView);
+  const changeSort = useCallback(
+    (next: ProductSort) => {
+      setSearchParamsForSort((current) => withSort(current, next));
+      onFiltersChange(false);
+    },
+    [setSearchParamsForSort, onFiltersChange],
+  );
+  // The order (always one now: «Спочатку дешевші» by default) is over the whole catalogue:
+  // until every page is in, the grid waits (the cheapest of the first 120 cards are not the
+  // cheapest of all).
+  const sortWaits = loadingMore;
   // «Сторінка бренду»: exactly one brand, no other filter. It is decided before unknown
   // brands are dropped, so a brand that has no products shows its own empty page.
   const brandView = brandViewKey(searchParamsForView);
@@ -143,16 +170,27 @@ export function CatalogPage() {
   });
   const items = useMemo(
     () =>
-      sortByStoreIn(
-        // «Сторінка бренду» (also with a collection): the fixed server order, no shuffle.
-        filterCatalog(brandView === null ? shuffled : allItems, filters, city),
-        city,
+      sortProducts(
+        sortByStoreIn(
+          // «Сторінка бренду» (also with a collection): the fixed server order, no shuffle.
+          filterCatalog(
+            brandView === null ? shuffled : allItems,
+            filters,
+            city,
+          ),
+          city,
+        ),
+        sort,
       ),
     // filterKey / cityKey stand for objects that are new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shuffled, allItems, brandView, filterKey, cityKey],
+    [shuffled, allItems, brandView, filterKey, cityKey, sort],
   );
   const place = selectionIn(city);
+  const chosenCategory =
+    brandView === null && filters.categories.length === 1
+      ? (filters.categories[0] ?? null)
+      : null;
   // ADR-0020: the collections of the one chosen brand (a marketplace); [] for other brands.
   const chosenBrand =
     filters.brands.length === 1 ? filters.brands[0] : undefined;
@@ -176,14 +214,19 @@ export function CatalogPage() {
       : options.find((option) => option.key === brandView)?.label;
 
   // «Показати ще» counts within the filtered list; a filter change starts on the first page.
+  // A new sort starts on the first page too.
+  const pagingKey = `${filterKey}|${sort}`;
   const [paging, setPaging] = useState({
-    filterKey,
+    filterKey: pagingKey,
     visible: CATALOG_PAGE_SIZE,
   });
   const visible =
-    paging.filterKey === filterKey ? paging.visible : CATALOG_PAGE_SIZE;
+    paging.filterKey === pagingKey ? paging.visible : CATALOG_PAGE_SIZE;
   const showMore = () =>
-    setPaging({ filterKey, visible: nextVisibleCount(visible, items.length) });
+    setPaging({
+      filterKey: pagingKey,
+      visible: nextVisibleCount(visible, items.length),
+    });
 
   const favorites = useProductList(favoriteList);
   const { limit } = useFavoritesLimit();
@@ -208,9 +251,14 @@ export function CatalogPage() {
     [favorites],
   );
 
-  const [filtersOpen, dispatch] = useReducer(filterPanelReducer, false);
+  // «Фільтри» is in the header now (shared/headerFilters.ts): it opens this page's panel. A
+  // click outside closes it, except inside the product card opened over the page.
+  const { open: filtersOpen, close: closeFilters } = useHeaderFilters(
+    PANEL_ID,
+    activeCount,
+    { closeOnOutside: openCard === null },
+  );
   const isDrawer = useMediaQuery(DRAWER_QUERY);
-  const toggleRef = useRef<HTMLButtonElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   // The toolbar both rises into place (reveal) and is the scroll target after a filter change.
   const revealToolbar = useReveal<HTMLDivElement>(revealDelay.toolbar);
@@ -223,16 +271,11 @@ export function CatalogPage() {
   );
   const catalogRef = useRef<HTMLDivElement>(null);
 
-  const closeFilters = useCallback(() => {
-    dispatch({ type: "close" });
-    toggleRef.current?.focus();
-  }, []);
-
   /** «Показати …» of the price group: the drawer closes, the laptop column stays. */
   const applyPrice = useCallback(
     (range: PriceRange) => {
-      if (!applyPriceRange(range, isDrawer)) dispatch({ type: "close" });
-      toggleRef.current?.focus({ preventScroll: true });
+      if (!applyPriceRange(range, isDrawer)) headerFilters.close();
+      focusHeaderFilters({ preventScroll: true });
     },
     [applyPriceRange, isDrawer],
   );
@@ -246,7 +289,11 @@ export function CatalogPage() {
     ).matches;
     // With the laptop column open, its row goes to the top: the sticky panel then fits the
     // window, «Показати N товарів» included. Otherwise the toolbar with the count does.
-    const target = filtersOpen && !isDrawer ? catalogRef : toolbarRef;
+    // A brand page has no «Усі товари» row: the list itself then.
+    const target =
+      (filtersOpen && !isDrawer) || toolbarRef.current?.childElementCount === 0
+        ? catalogRef
+        : toolbarRef;
     target.current?.scrollIntoView({
       block: "start",
       behavior: reduce ? "auto" : "smooth",
@@ -265,18 +312,6 @@ export function CatalogPage() {
     };
   }, [brandLabel]);
 
-  // Escape closes the panel wherever the focus is.
-  useEffect(() => {
-    if (!filtersOpen) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      dispatch({ type: "key", key: event.key });
-      toggleRef.current?.focus();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [filtersOpen]);
-
   // A new <p> per filter state, so the same count is announced again after another change.
   // While the drawer (a modal dialog) is open, the region lives inside it.
   const announcement = (
@@ -287,6 +322,19 @@ export function CatalogPage() {
     </div>
   );
   const announceInPanel = filtersOpen && isDrawer;
+  // The active filters, shown in the panel («Застосовані фільтри»), never on the screen. The
+  // brand page's heading already names its brand: no chip for it, only for its chosen
+  // collection (ADR-0020), which ✕ clears.
+  const chips = !feed.isSuccess
+    ? []
+    : brandView === null
+      ? filterChips(filters, options, city, collections)
+      : filterChips(filters, options, city, collections).filter(
+          (chip) => chip.id === "collection",
+        );
+  // On a brand page «Скинути все» clears only the collection: the page stays.
+  const resetAllHere =
+    brandView === null ? resetAll : () => selectCollection(null);
 
   return (
     <div className={styles.page}>
@@ -319,36 +367,40 @@ export function CatalogPage() {
       }) && <BrandTiles options={feed.isPending ? null : options} />}
 
       <div ref={toolbarRefCallback} className={styles.toolbar}>
-        <button
-          ref={toggleRef}
-          type="button"
-          className={styles.filtersButton}
-          aria-expanded={filtersOpen}
-          aria-controls={PANEL_ID}
-          onClick={() => dispatch({ type: "toggle" })}
-        >
-          <FiltersIcon />
-          {t.filters}
-          {activeCount > 0 && (
-            <>
-              <span className={styles.filtersBadge} aria-hidden="true">
-                {activeCount}
-              </span>
-              <span className={styles.visuallyHidden}>
-                {`, ${t.activeFilters(activeCount)}`}
-              </span>
-            </>
-          )}
-        </button>
         {brandView === null && (
           <h2 className={styles.title}>
-            {t.title}
+            {/* One category chosen (the header's «Одяг» menu, ?category=): its name instead of
+                «Усі товари», with «×» that clears it. */}
+            {chosenCategory === null ? t.title : categoryLabels[chosenCategory]}
+            {chosenCategory !== null && (
+              <button
+                type="button"
+                className={styles.titleReset}
+                aria-label={t.categoryReset(categoryLabels[chosenCategory])}
+                title={t.categoryReset(categoryLabels[chosenCategory])}
+                onClick={() => toggleCategory(chosenCategory)}
+              >
+                <CloseIcon />
+              </button>
+            )}
             {feed.isSuccess && (
-              <span className={styles.count}>{t.count(items.length)}</span>
+              <span className={styles.count}>
+                {t.count(
+                  // Before every page is in, only the unfiltered total is known for sure.
+                  loadingMore && activeCount === 0
+                    ? (feed.data?.total ?? items.length)
+                    : items.length,
+                )}
+              </span>
             )}
           </h2>
         )}
       </div>
+      {loadingMore && (
+        <p className={styles.loadingMore} role="status">
+          {t.loadingMore(allItems.length, feed.data?.total ?? allItems.length)}
+        </p>
+      )}
       {!announceInPanel && announcement}
       {toRestore !== null && feed.isSuccess && (
         <RestoreFiltersButton
@@ -373,14 +425,6 @@ export function CatalogPage() {
             brandOptions={feed.isPending ? null : options}
             selectedBrands={filters.brands}
             onToggleBrand={toggleBrand}
-            // Only categories with published products, in the order of the fixed list.
-            categoryOptions={
-              feed.isPending
-                ? null
-                : categoryOptions(allItems, filters.categories)
-            }
-            selectedCategories={filters.categories}
-            onToggleCategory={toggleCategory}
             nearby={
               place === null
                 ? null
@@ -395,39 +439,28 @@ export function CatalogPage() {
             }
             selectedSizes={filters.sizes}
             onToggleSize={toggleSize}
-            activeCount={activeCount}
-            onResetAll={resetAll}
+            onResetAll={resetAllHere}
             resultCount={items.length}
+            applied={{ chips, onRemove: removeChip }}
             announcement={announceInPanel ? announcement : null}
+            sort={{ value: sort, onChange: changeSort }}
           />
         )}
 
         <CatalogResults
           favoritesLimit={limit}
           badgeFor={(card) => storeBadge(card, city)}
-          status={feed.status}
-          items={items}
+          // With a chosen order, the tiles wait for the whole catalogue (see sortWaits): the
+          // loading tiles and «Завантажуємо каталог…» until every page is in.
+          status={sortWaits ? "pending" : feed.status}
+          items={sortWaits ? NO_ITEMS : items}
           visible={visible}
-          // The brand page's heading already names its brand: no chip for it, only for its
-          // chosen collection (ADR-0020), which ✕ clears.
-          chips={
-            !feed.isSuccess
-              ? []
-              : brandView === null
-                ? filterChips(filters, options, city, collections)
-                : filterChips(filters, options, city, collections).filter(
-                    (chip) => chip.id === "collection",
-                  )
-          }
+          chips={chips}
           emptyText={brandView === null ? undefined : t.brandPageEmpty}
           favoriteIds={favoriteIds}
           onRetry={() => void feed.refetch()}
           onShowMore={showMore}
-          onRemoveChip={removeChip}
-          // On a brand page «Скинути…» clears only the collection: the page stays.
-          onResetAll={
-            brandView === null ? resetAll : () => selectCollection(null)
-          }
+          onResetAll={resetAllHere}
           onOpenProduct={openProduct}
         />
       </div>
@@ -463,7 +496,7 @@ interface BrandHeaderProps {
   count: number | null;
 }
 
-/** Top of a brand page: «← Весь одяг», the small «Бренд», the name as h1 and the count. */
+/** Top of a brand page: «← Увесь каталог», the small «Бренд», the name as h1 and the count. */
 export function BrandHeader({ label, count }: BrandHeaderProps) {
   return (
     <header className={styles.brandHeader}>
@@ -474,16 +507,11 @@ export function BrandHeader({ label, count }: BrandHeaderProps) {
       >
         <span aria-hidden="true">←</span> {t.backToAll}
       </Link>
-      {label !== undefined && (
-        <>
-          <p className={styles.brandKicker}>{t.brandPageKicker}</p>
-          <div className={styles.brandTitleRow}>
-            <h1 className={styles.brandTitle}>{label}</h1>
-            {count !== null && (
-              <span className={styles.count}>{t.count(count)}</span>
-            )}
-          </div>
-        </>
+      {/* One row from the tablet width: the link left, the name in the exact middle, the count
+          right of the name (its own column, so it never pushes the name off centre). */}
+      {label !== undefined && <h1 className={styles.brandTitle}>{label}</h1>}
+      {label !== undefined && count !== null && (
+        <span className={styles.brandCount}>{t.count(count)}</span>
       )}
     </header>
   );
@@ -494,13 +522,14 @@ interface CatalogResultsProps {
   /** Already filtered. */
   items: readonly FeedCard[];
   visible: number;
-  /** Active filters: one chip per brand, one for the price range. */
+  /**
+   * The active filters (their chips are in the filter panel, not here): with some, an empty
+   * result says «Немає одягу за цими фільтрами» with «Скинути все».
+   */
   chips: readonly FilterChip[];
   favoriteIds: ReadonlySet<string>;
   onRetry: () => void;
   onShowMore: () => void;
-  /** ✕ of a chip: removes only that filter. */
-  onRemoveChip: (chipId: string) => void;
   onResetAll: () => void;
   /** Empty result without chips (the brand page): this text instead of «Товарів поки немає». */
   emptyText?: string;
@@ -512,7 +541,7 @@ interface CatalogResultsProps {
   badgeFor?: (card: FeedCard) => string | null;
 }
 
-/** Hook-free list part of the page: filter chips, grid, empty states, «Показати ще». */
+/** Hook-free list part of the page: grid, empty states, «Показати ще» (the chips are in the panel). */
 export function CatalogResults({
   status,
   items,
@@ -521,7 +550,6 @@ export function CatalogResults({
   favoriteIds,
   onRetry,
   onShowMore,
-  onRemoveChip,
   onResetAll,
   emptyText = t.empty,
   onOpenProduct,
@@ -559,14 +587,6 @@ export function CatalogResults({
             {t.retry}
           </button>
         </div>
-      )}
-
-      {status === "success" && (
-        <FilterChips
-          chips={chips}
-          onRemove={onRemoveChip}
-          onResetAll={onResetAll}
-        />
       )}
 
       {status === "success" && items.length === 0 && !filtered && (

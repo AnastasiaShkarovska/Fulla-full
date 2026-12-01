@@ -201,6 +201,67 @@ export function normalizedContacts(email: string, phone: string) {
 }
 
 /**
+ * The optional birth year (ADR-0024, addendum 2026-12-01): the same rule as @BirthYear on the
+ * server — from the current year − 100 to the current year − 14, or empty.
+ */
+export const BIRTH_YEAR_MAX_AGE = 100;
+export const BIRTH_YEAR_MIN_AGE = 14;
+
+/** The earliest birth year allowed in `currentYear` (Kyiv time on the server, local here). */
+export function birthYearMin(currentYear = new Date().getFullYear()): number {
+  return currentYear - BIRTH_YEAR_MAX_AGE;
+}
+
+/** The latest birth year allowed in `currentYear`. */
+export function birthYearMax(currentYear = new Date().getFullYear()): number {
+  return currentYear - BIRTH_YEAR_MIN_AGE;
+}
+
+/** Empty = not given; else whole digits from birthYearMin to birthYearMax of `currentYear`. */
+export function isOptionalBirthYear(
+  value: string,
+  currentYear = new Date().getFullYear(),
+): boolean {
+  const text = value.trim();
+  if (text === "") return true;
+  if (!/^\d+$/.test(text)) return false;
+  const year = Number(text);
+  return year >= birthYearMin(currentYear) && year <= birthYearMax(currentYear);
+}
+
+/** The form's text as the API value: empty → null (not given / cleared). */
+export function birthYearValue(value: string): number | null {
+  const text = value.trim();
+  return text === "" ? null : Number(text);
+}
+
+/**
+ * The birth year of the account as something to show, or null: anything that is not a whole
+ * year in the past — missing (an older server without the field: undefined), null, NaN, a
+ * string — is «Не вказано», never «NaN років». Years saved under an older, wider rule still
+ * show.
+ */
+export function knownBirthYear(
+  value: unknown,
+  currentYear = new Date().getFullYear(),
+): number | null {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    value > currentYear - 150 &&
+    value <= currentYear
+    ? value
+    : null;
+}
+
+/** The age shown on /account: the current year minus the birth year (no day or month). */
+export function ageFromBirthYear(
+  birthYear: number,
+  currentYear = new Date().getFullYear(),
+): number {
+  return currentYear - birthYear;
+}
+
+/**
  * «Особисті дані» on /account/profile (PATCH /api/me/profile): the name as at registration, an
  * optional email and phone of which one must stay (ADR-0016), and «Поточний пароль», required
  * only when the email or the phone differs from `saved` (the account as it is now).
@@ -214,6 +275,12 @@ export function buyerProfileSchema(saved: {
       name: personName,
       email: z.string().refine(isOptionalEmail, buyerProfileTexts.emailInvalid),
       phone: z.string().refine(isOptionalPhone, buyerProfileTexts.phoneInvalid),
+      birthYear: z
+        .string()
+        .refine(
+          (value) => isOptionalBirthYear(value),
+          buyerProfileTexts.birthYearInvalid(birthYearMin(), birthYearMax()),
+        ),
       currentPassword: z.string(),
     })
     .superRefine(({ email, phone, currentPassword }, context) => {

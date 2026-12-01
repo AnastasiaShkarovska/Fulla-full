@@ -220,6 +220,8 @@ describe("the «Розмір» group", () => {
         options={options}
         selected={["M"]}
         onToggle={() => {}}
+        expanded
+        onToggleExpanded={() => {}}
       />,
     );
     const button = (label: string) =>
@@ -234,7 +236,14 @@ describe("the «Розмір» group", () => {
 
   it("a click toggles that size, inside a fieldset named «Розмір»", () => {
     const onToggle = vi.fn();
-    const tree = SizeFilter({ id: "f-size", options, selected: [], onToggle });
+    const tree = SizeFilter({
+      id: "f-size",
+      options,
+      selected: [],
+      onToggle,
+      expanded: true,
+      onToggleExpanded: () => {},
+    });
     const all = elements(tree);
     expect(all[0]?.type).toBe("fieldset");
     expect(all.find((e) => e.type === "legend")?.props.children).toBe("Розмір");
@@ -246,6 +255,7 @@ describe("the «Розмір» group", () => {
   it("is open with «Розмір · 2» when sizes are chosen, and no longer «Скоро»", () => {
     const markup = renderToString(
       <FilterPanel
+        applied={{ chips: [], onRemove: () => undefined }}
         id="f"
         isDrawer={false}
         onClose={() => {}}
@@ -255,13 +265,9 @@ describe("the «Розмір» group", () => {
         brandOptions={[]}
         selectedBrands={[]}
         onToggleBrand={() => {}}
-        categoryOptions={[]}
-        selectedCategories={[]}
-        onToggleCategory={() => {}}
         sizeOptions={options}
         selectedSizes={["M", "One size"]}
         onToggleSize={() => {}}
-        activeCount={2}
         onResetAll={() => {}}
         resultCount={3}
         announcement={null}
@@ -273,7 +279,144 @@ describe("the «Розмір» group", () => {
   });
 });
 
-describe("«Фільтри» button look (CatalogPage.module.css)", () => {
+describe("«Розмір»: XS…XXL always, the rest under «Інші розміри»", () => {
+  const opt = (key: string, count = 3) => ({ key, label: key, count });
+  // In size order, as sizeOptions gives them.
+  const options = [
+    opt("XXS"),
+    opt("XS"),
+    opt("S"),
+    opt("M"),
+    opt("L"),
+    opt("XL"),
+    opt("XXL"),
+    opt("3XL"),
+    opt("XS/S"),
+    opt("S/M", 438),
+    opt("One size"),
+  ];
+  const render = (
+    selected: string[] = [],
+    expanded = false,
+    list: typeof options = options,
+  ) =>
+    renderToString(
+      <SizeFilter
+        id="f-size"
+        options={list}
+        selected={selected}
+        onToggle={() => {}}
+        expanded={expanded}
+        onToggleExpanded={() => {}}
+      />,
+    );
+  const labels = (markup: string) =>
+    [
+      ...markup.matchAll(/<button[^>]*aria-pressed[^>]*>([^<]*)<\/button>/g),
+    ].map((match) => match[1]);
+
+  it("shows XS, S, M, L, XL, XXL in that order, always", () => {
+    expect(labels(render())).toEqual(["XS", "S", "M", "L", "XL", "XXL"]);
+    expect(labels(render([], true)).slice(0, 6)).toEqual([
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+    ]);
+  });
+
+  it("hides the other sizes behind «Інші розміри (5) ▾» until the click", () => {
+    const closed = render();
+    expect(closed).not.toContain(">S/M</button>");
+    expect(closed).not.toContain('id="f-size-more"');
+    expect(closed).toMatch(
+      /<button[^>]*aria-expanded="false"[^>]*aria-controls="f-size-more"[^>]*>Інші розміри \(5\)/,
+    );
+
+    const open = render([], true);
+    expect(labels(open).slice(6)).toEqual([
+      "XXS",
+      "3XL",
+      "XS/S",
+      "S/M",
+      "One size",
+    ]);
+    expect(open).toMatch(/aria-expanded="true"[^>]*>Згорнути/);
+    // The same tooltip and name as before.
+    expect(open).toContain('title="Розмір S/M, 438 товарів"');
+    // One step smaller than the base sizes.
+    expect(open).toMatch(/class="[^"]*_sizeSmall[^"]*"[^>]*>S\/M</);
+    expect(open).not.toMatch(/class="[^"]*_sizeSmall[^"]*"[^>]*>M</);
+  });
+
+  it("the button toggles through the panel's state", () => {
+    const onToggleExpanded = vi.fn();
+    const tree = SizeFilter({
+      id: "f-size",
+      options,
+      selected: [],
+      onToggle: () => {},
+      expanded: false,
+      onToggleExpanded,
+    });
+    const more = elements(tree).find(
+      (e) => e.type === "button" && e.props["aria-controls"] === "f-size-more",
+    );
+    (more?.props.onClick as () => void)();
+    expect(onToggleExpanded).toHaveBeenCalledOnce();
+  });
+
+  it("a chosen other size keeps the block open, so it never disappears", () => {
+    const markup = render(["S/M"], false);
+    expect(markup).toContain('id="f-size-more"');
+    expect(markup).toMatch(/aria-pressed="true"[^>]*>S\/M<\/button>/);
+    // Nothing to collapse while a size there is chosen.
+    expect(markup).not.toContain("Згорнути");
+    expect(markup).not.toContain("Інші розміри (");
+  });
+
+  it("without other sizes there is no button", () => {
+    const markup = render([], false, options.slice(1, 7));
+    expect(labels(markup)).toEqual(["XS", "S", "M", "L", "XL", "XXL"]);
+    expect(markup).not.toContain("Інші розміри");
+    expect(markup).not.toContain("aria-expanded");
+  });
+
+  it("only other sizes: the button alone, the base list is not rendered empty", () => {
+    const markup = render([], false, [opt("42"), opt("44")]);
+    expect(markup).not.toContain('id="f-size-list"');
+    expect(markup).toContain("Інші розміри (2)");
+  });
+
+  it("the panel counts every chosen size, the other ones too", () => {
+    const markup = renderToString(
+      <FilterPanel
+        applied={{ chips: [], onRemove: () => undefined }}
+        id="f"
+        isDrawer={false}
+        onClose={() => {}}
+        appliedPrice={{ min: null, max: null }}
+        onApplyPrice={() => {}}
+        onResetPrice={() => {}}
+        brandOptions={[]}
+        selectedBrands={[]}
+        onToggleBrand={() => {}}
+        sizeOptions={options}
+        selectedSizes={["M", "XL", "S/M", "One size"]}
+        onToggleSize={() => {}}
+        onResetAll={() => {}}
+        resultCount={3}
+        announcement={null}
+      />,
+    );
+    expect(markup).toMatch(/Розмір<span[^>]*>· 4<\/span>/);
+    expect(markup).toContain('id="f-size-more"');
+  });
+});
+
+describe("filter panel look (CatalogPage.module.css)", () => {
   // Vitest does not load CSS: the rules are read as text, from the file the app uses.
   const css = readFileSync(
     "src/features/catalog/CatalogPage.module.css",
@@ -284,17 +427,9 @@ describe("«Фільтри» button look (CatalogPage.module.css)", () => {
     return start < 0 ? "" : css.slice(start, css.indexOf("}", start));
   };
 
-  it("is black by default, with a short colour transition", () => {
-    const base = rule(".filtersButton");
-    expect(base).toContain("background-color: var(--color-black)");
-    expect(base).toContain("transition:");
-  });
-
-  it("turns green on hover and on keyboard focus", () => {
-    const hover = rule(
-      '.filtersButton:hover:not(:disabled),\n.filtersButton:focus-visible,\n.filtersButton[aria-expanded="true"]',
-    );
-    expect(hover).toContain("background-color: var(--color-green)");
+  it("«Фільтри» is no longer a page button: its look is the header's", () => {
+    expect(rule(".filtersButton")).toBe("");
+    expect(css).not.toContain(".filtersBadge");
   });
 
   it("group titles and «+/−» turn green on hover", () => {

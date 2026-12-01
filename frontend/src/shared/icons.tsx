@@ -37,6 +37,16 @@ export function HeartIcon(props: IconProps) {
   );
 }
 
+/** A magnifier: the product search (ADR-0025). */
+export function SearchIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </Icon>
+  );
+}
+
 /** A card with arrows to both sides: the swipe mechanic. */
 export function SwipeIcon(props: IconProps) {
   return (
@@ -154,6 +164,17 @@ export function UndoIcon(props: IconProps) {
     <Icon {...props}>
       <path d="M9 14 4 9l5-5" />
       <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </Icon>
+  );
+}
+
+/** ⓘ A small «i» in a circle: the hint that FULLA doesn't sell (shared/PurchaseNote). */
+export function InfoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5" />
+      <path d="M12 7.5h.01" />
     </Icon>
   );
 }

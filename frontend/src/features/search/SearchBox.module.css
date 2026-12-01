@@ -1,0 +1,237 @@
+/* The header's search box (ADR-0025): a panel under the top of the page on a laptop and
+   tablet, the whole screen on a phone. */
+
+.openButton {
+  cursor: pointer;
+}
+
+.openIcon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-search);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 35%);
+}
+
+.dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, var(--search-panel-width));
+  max-height: calc(100dvh - 2 * var(--space-3));
+  margin-top: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+/* Phone: the whole screen. */
+@media (max-width: 767px) {
+  .dialog {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    margin-top: 0;
+    border-radius: 0;
+  }
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.fieldIcon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--color-text-muted);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height);
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-md);
+}
+
+.input:focus {
+  outline: none;
+}
+
+.input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.bar:focus-within {
+  box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0
+    var(--color-primary);
+}
+
+.clear,
+.close,
+.remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.clear:hover,
+.close:hover,
+.remove:hover,
+.clear:focus-visible,
+.close:focus-visible {
+  color: var(--color-text);
+}
+
+.smallIcon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  vertical-align: middle;
+}
+
+.closeIcon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.hint {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.list {
+  flex: 1;
+  margin: 0;
+  padding: 0 0 var(--space-1);
+  list-style: none;
+  overflow-y: auto;
+}
+
+.group {
+  padding-top: var(--space-1);
+}
+
+.groupTitle {
+  margin: 0;
+  padding: var(--space-half) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.groupList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  padding: var(--space-half) var(--space-2);
+  cursor: pointer;
+}
+
+.option[aria-selected="true"],
+.option:hover {
+  background: var(--color-option-active);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.count,
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.count {
+  margin-left: var(--space-1);
+}
+
+.product {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.thumb {
+  flex: none;
+  width: var(--search-thumb-size);
+  height: var(--search-thumb-size);
+  border-radius: var(--radius-sm);
+  background: var(--color-offwhite);
+  object-fit: cover;
+}
+
+.productText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.productName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.price {
+  flex: none;
+  font-weight: var(--font-weight-semibold);
+}
+
+.all {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.mark {
+  background: none;
+  color: inherit;
+  font-weight: var(--font-weight-bold);
+}

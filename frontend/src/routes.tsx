@@ -11,6 +11,7 @@ import { RouteError } from "./shared/RouteError";
 import { CatalogPage } from "./features/catalog/CatalogPage";
 import { FeedPage } from "./features/feed/FeedPage";
 import { FavoritesPage } from "./features/favorites/FavoritesPage";
+import { SearchPage } from "./features/search/SearchPage";
 import { BuyerRegisterPage } from "./features/buyer-auth/BuyerRegisterPage";
 import { LoginPage } from "./features/buyer-auth/LoginPage";
 import { ForgotPasswordPage } from "./features/buyer-auth/ForgotPasswordPage";
@@ -39,6 +40,7 @@ export const routes: RouteObject[] = [
           // Old addresses that moved (legacyRoutes.ts).
           ...legacyRoutes,
           { path: "/favorites", element: <FavoritesPage /> },
+          { path: "/search", element: <SearchPage /> },
           { path: "/register", element: <BuyerRegisterPage /> },
           { path: "/login", element: <LoginPage /> },
           {

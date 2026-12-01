@@ -47,17 +47,20 @@ class FeedTest {
         String id = publish(brand, createCard(brand, "Лляна сукня"));
 
         // no session, no CSRF token, no cookie: an anonymous buyer (BR-03, NFR-01)
-        String json = mvc.perform(get("/api/feed"))
+        String json = mvc.perform(get("/api/feed?limit=1000"))
             .andExpect(status().isOk())
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$.length()").value(3))
             .andExpect(jsonPath("$.items").isArray())
             .andReturn().getResponse().getContentAsString();
 
-        // PublicCard only: no status, dates, photoImageId, brand ID or logo (US-08.2 CL); the
-        // category (ADR-0019) is guessed from the name when the brand sent none
+        // PublicCard + brandStoreCities + publishedAt (the catalogue's «Спочатку нові»): no status,
+        // createdAt, photoImageId, brand ID or logo (US-08.2 CL); the category (ADR-0019) is
+        // guessed from the name when the brand sent none
         assertThat(card(json, id)).containsOnlyKeys("id", "name", "brandName", "priceUah", "photoUrl", "productUrl",
-                "category", "brandStoreCities")
+                "category", "brandStoreCities", "publishedAt")
+            .hasEntrySatisfying("publishedAt", value -> assertThat(value.toString()).matches(
+                "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"))
             .containsEntry("brandStoreCities", java.util.List.of())
             .containsEntry("category", "dresses")
             .containsEntry("name", "Лляна сукня")
@@ -129,10 +132,72 @@ class FeedTest {
         assertThat(feedIds()).as("deterministic between requests").isEqualTo(ids);
     }
 
+    // ---------- pages (api.md §2.2 «Feed pages») ----------
+
+    @Test
+    void pagesFollowEachOtherWithTheCursorAndTogetherGiveTheWholeFeedOnce() throws Exception {
+        MockHttpSession brand = brand("Lileya");
+        for (int i = 0; i < 3; i++) {
+            publish(brand, createCard(brand, "Сукня " + i));
+        }
+        List<String> all = feedIds();
+        int total = JsonPath.read(feedJson(), "$.total");
+        assertThat(total).isEqualTo(all.size());
+
+        List<String> paged = new java.util.ArrayList<>();
+        String cursor = null;
+        int pages = 0;
+        do {
+            String json = mvc.perform(get("/api/feed").param("limit", "2")
+                    .param("cursor", cursor == null ? "" : cursor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(total))
+                .andReturn().getResponse().getContentAsString();
+            List<String> ids = JsonPath.read(json, "$.items[*].id");
+            assertThat(ids).hasSizeLessThanOrEqualTo(2);
+            paged.addAll(ids);
+            cursor = JsonPath.read(json, "$.nextCursor");
+            pages++;
+        } while (cursor != null && pages < 10_000);
+
+        assertThat(paged).as("the same order as one big page, every card once").isEqualTo(all);
+    }
+
+    @Test
+    void theLastPageHasNoNextCursor() throws Exception {
+        MockHttpSession brand = brand("Lileya");
+        publish(brand, createCard(brand, "Сукня"));
+
+        mvc.perform(get("/api/feed?limit=1000"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.nextCursor").isEmpty());
+        mvc.perform(get("/api/feed?limit=1"))
+            .andExpect(jsonPath("$.items.length()").value(1));
+    }
+
+    @Test
+    void aBadLimitOrCursorIsAValidationError() throws Exception {
+        for (String query : List.of("limit=0", "limit=1001", "limit=abc", "cursor=not-ours",
+                "cursor=" + java.util.Base64.getUrlEncoder().encodeToString("1:x:y".getBytes()))) {
+            mvc.perform(get("/api/feed?" + query))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        }
+    }
+
+    @Test
+    void jsonCompressionIsOn() {
+        // MockMvc does not run the servlet container's compression; the setting is checked instead.
+        assertThat(compressionEnabled).isTrue();
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${server.compression.enabled:false}")
+    boolean compressionEnabled;
+
     // ---------- helpers ----------
 
     private String feedJson() throws Exception {
-        return mvc.perform(get("/api/feed")).andExpect(status().isOk())
+        return mvc.perform(get("/api/feed?limit=1000")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
     }
 

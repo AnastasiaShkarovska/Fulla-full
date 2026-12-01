@@ -6,6 +6,7 @@ import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.sql.DataSource;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -13,9 +14,14 @@ import org.springframework.context.annotation.Profile;
 /**
  * Profile dev: an embedded Postgres with data kept in backend/.data/pg (ADR-0004).
  * Delete backend/.data to reset the database.
+ *
+ * <p>{@code fulla.dev-db.attach=true} (only {@code npm run size-check} sets it, while
+ * {@code npm run dev} already runs): no second Postgres on the same data directory; Spring's own
+ * datasource from {@code spring.datasource.*} connects to the running one instead.
  */
 @Configuration
 @Profile("dev")
+@ConditionalOnProperty(name = "fulla.dev-db.attach", havingValue = "false", matchIfMissing = true)
 public class DevDatabaseConfig {
 
     /**

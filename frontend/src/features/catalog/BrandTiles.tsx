@@ -267,7 +267,7 @@ export function BrandTileView({
         className={styles.tile}
         style={monogramStyle(option.key) as CSSProperties}
         aria-label={t.brandTileLabel(option.label, option.count)}
-        // The brand page starts at its top, like «← Весь одяг».
+        // The brand page starts at its top, like «← Увесь каталог».
         onClick={() => window.scrollTo({ top: 0 })}
       >
         {logoUrl !== null ? (

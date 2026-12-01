@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -61,6 +62,34 @@ function fakeDialog(): ModalElement & {
 }
 
 describe("ConfirmDialog", () => {
+  it("«Залишитися» can be the cabinet's gold button; plain by default", () => {
+    const cancelClass = (cancelTone?: "plain" | "gold") =>
+      elements(
+        ConfirmDialogView({
+          open: true,
+          title: "Ви точно хочете вийти з профілю?",
+          confirmLabel: "Вийти",
+          cancelLabel: "Залишитися",
+          cancelTone,
+          onConfirm: () => {},
+          onCancel: () => {},
+          titleId: "t",
+          reduceMotion: true,
+        }),
+      ).find((e) => e.type === "button" && e.props.children === "Залишитися")
+        ?.props.className;
+    expect(cancelClass("gold")).toMatch(/cancelGold/);
+    expect(cancelClass()).toMatch(/cancel/);
+    expect(cancelClass()).not.toMatch(/cancelGold/);
+    const css = readFileSync(
+      new URL("./ConfirmDialog.module.css", import.meta.url),
+      "utf8",
+    );
+    expect(css).toMatch(
+      /\.cancelGold \{\s*composes: gold from "\.\/goldButton\.module\.css";/,
+    );
+  });
+
   it("is a labelled alert dialog on the native <dialog>", () => {
     const html = renderToString(
       <ConfirmDialog

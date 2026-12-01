@@ -9,7 +9,9 @@ import type {
   BrandSummary,
   CreateProductRequest,
   ErrorCode,
-  FeedResponse,
+  FeedPageResponse,
+  SearchPageResponse,
+  SearchSuggestions,
   ImageUploadResponse,
 } from "./types";
 
@@ -123,9 +125,28 @@ export function apiUpload<T>(path: string, form: FormData): Promise<T> {
   return request<T>("POST", path, form);
 }
 
-/** Published cards, oldest first; an empty list is valid (api.md §2.2). */
-export function getFeed(): Promise<FeedResponse> {
-  return apiGet<FeedResponse>("/api/feed");
+/** One page of the Published cards in the feed order (api.md §2.2 «Feed pages»). */
+export function getFeedPage(
+  cursor: string | null,
+  limit: number,
+): Promise<FeedPageResponse> {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (cursor !== null) query.set("cursor", cursor);
+  return apiGet<FeedPageResponse>(`/api/feed?${query.toString()}`);
+}
+
+/** A page of search results (api.md §2.2 «Search»); `query` holds q, filters, sort, cursor. */
+export function getSearchPage(
+  query: URLSearchParams,
+): Promise<SearchPageResponse> {
+  return apiGet<SearchPageResponse>(`/api/search?${query.toString()}`);
+}
+
+/** Suggestions while typing: ≤ 3 brands, ≤ 3 categories, ≤ 5 products (api.md §2.2). */
+export function getSearchSuggestions(q: string): Promise<SearchSuggestions> {
+  return apiGet<SearchSuggestions>(
+    `/api/search/suggest?${new URLSearchParams({ q }).toString()}`,
+  );
 }
 
 /** Brands of the catalogue with their logos (api.md §2.2, ADR-0015). */

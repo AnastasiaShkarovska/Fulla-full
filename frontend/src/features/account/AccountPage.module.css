@@ -7,13 +7,26 @@
   margin: var(--auth-page-offset) auto 0;
 }
 
+/* /account only (not /account/hedgehog or the other pages): the card starts right under the
+   black header, with a small gap (16px) on every screen instead of the empty band of
+   --auth-page-offset + the header's own margin. The header's margin is dropped only while
+   this page is shown (:has), so the other pages keep their spacing. */
+.accountHome {
+  margin-top: var(--space-2);
+}
+
+:global(.layout):has(.accountHome) > header {
+  margin-bottom: 0;
+}
+
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
   padding: var(--auth-card-padding);
-  border: var(--border-width) solid var(--color-border);
+  /* A warm frame: on the milky page a gray one would look cold (also /account/hedgehog). */
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-md);
@@ -46,7 +59,8 @@
   width: var(--wardrobe-hit-size);
   height: var(--wardrobe-hit-size);
   border-radius: 50%;
-  color: var(--color-olive-dark);
+  /* Dark lines (black, 2.25px) with a light contour: they stand out on the beige and the spikes. */
+  color: var(--color-text);
   text-decoration: none;
 }
 
@@ -57,17 +71,17 @@
 
 .wardrobeIcon {
   font-size: var(--wardrobe-icon-size);
-  stroke-width: 2;
+  stroke-width: 2.25;
   filter: drop-shadow(0 0 1px var(--color-white))
-    drop-shadow(0 0 1px var(--color-white));
+    drop-shadow(0 0 1.5px var(--color-white));
   transition: transform var(--transition-fast);
 }
 
-/* Hover and focus: the icon darkens (olive-dark → black) and grows a little. */
+/* Hover and focus: the icon grows a little and turns olive-dark. */
 .wardrobe:hover .wardrobeIcon,
 .wardrobe:focus-visible .wardrobeIcon {
-  color: var(--color-text);
-  transform: scale(1.1);
+  color: var(--color-olive-dark);
+  transform: scale(1.12);
 }
 
 .hero {
@@ -84,7 +98,8 @@
    breakpoint. */
 .pageHeading {
   margin: 0 0 var(--space-1);
-  color: var(--color-black);
+  /* Deep gold of the gold palette: 5.0:1 on the white card (WCAG AA). */
+  color: var(--color-gold-text);
   font-size: var(--font-size-lg);
   letter-spacing: var(--letter-spacing-wide);
   text-align: center;
@@ -135,17 +150,55 @@
   border-radius: var(--radius-md);
 }
 
+/* The titles of «Особисті дані» and «Вподобане»: centred, semibold body font (not the
+   extra-bold display face), in the deep gold of «Мій кабінет» (5.0:1 on white). */
 .favoritesTitle {
   margin: 0;
+  color: var(--color-gold-text);
+  font-family: var(--font-body);
   font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
 }
 
-/* «Особисті дані»: label above value, muted label, long emails wrap. */
+/* «Особисті дані»: the fields closer to the title than the gap of the other blocks. */
+.personalBlock {
+  gap: var(--space-half);
+}
+
+/* The fields, then «Редагувати». Phone: one column, the button full width under the fields.
+   From --bp-tablet: the fields on the left, the button on the right at their height,
+   --space-3 in from the block's padding (40px from the frame). */
+.personalBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.personalBody > .edit {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .personalBody {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .personalBody > .edit {
+    width: auto;
+    margin-inline-end: var(--space-3);
+  }
+}
+
+/* Label above value, muted label, long emails wrap. */
 .personal {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  margin: 0 0 var(--space-1);
+  min-width: 0;
+  margin: 0;
 }
 
 .personal dt {
@@ -158,66 +211,25 @@
   overflow-wrap: anywhere;
 }
 
-/* A block's title row: «Особисті дані» on the left, «Редагувати» on the right, also on a phone.
-   The title never breaks inside a word; where the row is too narrow for title + text (phones
-   below ~390px), the button keeps only its pencil (the text stays its accessible name). */
-.blockHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-half);
-  container-type: inline-size;
+/* «Не вказано»: muted (5.4:1 on white) and in italics, so it reads as a hint, not a value. */
+.personal .notSet {
+  color: var(--color-text-muted);
+  font-style: italic;
 }
 
-.blockHeader > h2 {
-  overflow-wrap: normal;
-  hyphens: manual;
-  white-space: nowrap;
-}
-
-/* «Редагувати»: a small gold button with a pencil; dark text on gold (6.9:1, hover 4.9:1). */
-.edit,
-.edit:hover {
+/* «Редагувати»: the cabinet's gold button (shared/goldButton.module.css) with a pencil,
+   --account-edit-height tall with --account-edit-font-size text. */
+.edit {
+  composes: gold from "../../shared/goldButton.module.css";
   display: inline-flex;
   flex: none;
   gap: var(--space-half);
   align-items: center;
   justify-content: center;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0 6px;
-  border: var(--border-width) solid var(--color-gold);
-  border-radius: var(--radius-md);
-  background-color: var(--color-gold);
-  color: var(--color-on-gold);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  text-decoration: none;
-  transition:
-    background-color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-/* Too narrow for the title and the text side by side: only the pencil, the text is still read. */
-@container (max-width: 279px) {
-  .editText {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-.edit:hover {
-  border-color: var(--color-gold-hover);
-  background-color: var(--color-gold-hover);
-}
-
-.edit:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-on-gold);
-  outline-offset: var(--focus-ring-width);
+  min-width: var(--account-edit-height);
+  min-height: var(--account-edit-height);
+  padding: 0 var(--space-2);
+  font-size: var(--account-edit-font-size);
 }
 
 .editIcon {
@@ -251,13 +263,26 @@
   background-color: var(--color-auth-accent-hover);
 }
 
-.primary:focus-visible,
-.secondary:focus-visible {
+/* «Перейти у вподобане»: the cabinet's gold button (shared/goldButton.module.css), as tall
+   and wide as the main buttons. */
+.goldLink {
+  composes: gold from "../../shared/goldButton.module.css";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--auth-control-height);
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.primary:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
   outline-offset: var(--focus-ring-width);
 }
 
-/* «Вийти»: secondary, outlined. */
+/* «Вийти»: secondary, outlined in black. Hover and keyboard focus: a light gold — a very light
+   gold fill under the deeper gold text and frame (5.3:1); focus also shows a gold ring. */
 .secondary,
 .secondary:hover:not(:disabled) {
   width: 100%;
@@ -266,11 +291,22 @@
   background-color: transparent;
   color: var(--color-black);
   font-size: var(--font-size-sm);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
-.secondary:hover:not(:disabled) {
-  border-color: var(--color-green);
-  color: var(--color-green);
+.secondary:hover:not(:disabled),
+.secondary:focus-visible:not(:disabled) {
+  border-color: var(--color-gold-text-deep);
+  background-color: var(--color-gold-tint);
+  color: var(--color-gold-text-deep);
+}
+
+.secondary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
+  outline-offset: var(--focus-ring-width);
 }
 
 .error {

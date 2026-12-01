@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A shop that sells in dollars (and one item in hryvnias): only the hryvnia item comes in. -->
+<yml_catalog date="2026-12-02 10:00">
+  <shop>
+    <currencies>
+      <currency id="USD" rate="1"/>
+      <currency id="UAH" rate="0.024"/>
+    </currencies>
+    <categories><category id="1">Сукні</category></categories>
+    <offers>
+      <offer id="401" available="true">
+        <url>https://brand.example/product/dress-401</url>
+        <price>120</price>
+        <currencyId>USD</currencyId>
+        <categoryId>1</categoryId>
+        <picture>https://cdn.brand.example/dress-401.jpg</picture>
+        <name>Сукня вечірня</name>
+      </offer>
+      <offer id="402" available="true">
+        <url>https://brand.example/product/dress-402</url>
+        <price>4900</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>1</categoryId>
+        <picture>https://cdn.brand.example/dress-402.jpg</picture>
+        <name>Сукня денна</name>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>

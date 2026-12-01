@@ -1,6 +1,9 @@
 # Local development and the laptop demo (profile `dev`, ADR-0010).
 
 fulla:
+  search:
+    # Every browser comes through the Vite proxy as 127.0.0.1 (like auth below).
+    max-requests-per-minute: 1000
   auth:
     # Every browser reaches Spring through the Vite proxy (or the cloudflared tunnel), so all
     # visitors arrive from 127.0.0.1 and would share the limit of 10. Without the dev profile
@@ -11,17 +14,21 @@ fulla:
     # site (ADR-0014, ADR-0015). Only here: prod and ops keep the default false.
     source-logos: true
   import:
-    # Demo catalogue import (ADR-0014, dev only). Runs ~10 s after start, then checks every
-    # 10 min; each source really runs at most once per min-run-interval (1 h here, 6 h by
-    # default, never below 10 min; last run stored in catalog_sources).
+    # Demo catalogue import (ADR-0014, dev only; whole catalogue: addendum 2026-12-01). Runs
+    # ~10 s after start, then checks every 10 min. A source's catalogue is walked over several
+    # runs: each run reads at most max-requests-per-run requests or for max-run-duration, and the
+    # next one goes on where it stopped (cursor in catalog_sources). While a pass goes on, a
+    # source runs every continue-interval; after a whole pass, every min-run-interval, reading
+    # new and changed pages first. Never below 10 min. No cap on products.
     # Set to false to start offline. The demo with imported cards is never published.
     enabled: true
     initial-delay: 10s
     check-interval: 10m
-    min-run-interval: 1h         # never below 10 min
-    delay-between-requests: 2s   # never below 2 s
-    max-products-per-source: 50  # never above 50
-    max-requests-per-source: 100 # never above 100
+    continue-interval: 10m       # while a pass goes on; never below 10 min
+    min-run-interval: 1h         # updates after a whole pass; never below 10 min
+    delay-between-requests: 2s   # never below 2 s (and one request at a time per host)
+    max-requests-per-run: 300    # never above 1000
+    max-run-duration: 15m        # never above 30 min
     # The sources, read one after another in this order. A new single-brand site needs only
     # code (^[a-z0-9-]+$, ≤ 30 chars, never change it later: cards are keyed by it), an https://
     # origin and the brand name; type defaults to generic (Shopify /products.json, else

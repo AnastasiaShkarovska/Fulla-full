@@ -88,10 +88,13 @@ class AndreTanSourceTest {
         PoliteFetcher fetcher = web.fetcher("andretan.ua", 100);
         fetcher.loadRobots();
 
-        ImportBatch batch = ANDRE_TAN.fetch(fetcher, 50);
+        Crawl crawl = Crawl.fresh();
+        ANDRE_TAN.crawl(fetcher, crawl);
 
-        assertThat(batch.items()).extracting(ImportedItem::externalId).containsExactly("/products/palto-43058_3");
-        assertThat(batch.complete()).isTrue();
+        // The walk goes in URL order, so the first page of the model (_2) is the one kept.
+        assertThat(crawl.read()).extracting(read -> read.item().externalId()).containsExactly("/products/palto-43058_2");
+        assertThat(crawl.passComplete()).isTrue();
+        assertThat(crawl.clean()).isTrue();
     }
 
     @Test

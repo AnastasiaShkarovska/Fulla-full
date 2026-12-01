@@ -33,6 +33,7 @@ import {
 import logoPng from "../assets/brand/fulla-logo.png";
 import hedgehogPng from "../assets/brand/fulla-hedgehog-icon.png";
 import { BuyerAvatar } from "./BuyerAvatar/BuyerAvatar";
+import { SearchButton } from "../features/search/SearchBox";
 import {
   saveCitySelection,
   useCitySelection,
@@ -54,6 +55,8 @@ import {
   type HeaderMode,
   type HeaderState,
 } from "./headerState";
+import { CategoryMenu } from "./CategoryMenu/CategoryMenu";
+import { HeaderFiltersButton } from "./HeaderFiltersButton";
 
 const languageOptions: readonly DropdownOption<Language>[] = LANGUAGES.map(
   (code) => ({ value: code, label: code }),
@@ -201,6 +204,12 @@ function HeaderContent({
 
   return (
     <div className={`${styles.container} ${styles.inner}`}>
+      {/* «Категорія одягу» (a burger on a phone) and, on pages with filters, «Фільтри»: left,
+          opposite the icons. */}
+      <div className={styles.cats}>
+        <CategoryMenu pathname={pathname} />
+        <HeaderFiltersButton />
+      </div>
       <Link
         ref={reveal ? logoRef : undefined}
         to={withFilterParams("/", search)}
@@ -270,7 +279,7 @@ function HeaderContent({
       </div>
 
       <nav className={styles.nav} aria-label={t.navLabel}>
-        {/* One group, left to right: Свайпати, Вподобане, Профіль. */}
+        {/* One group, left to right: Свайпати, Пошук, Вподобане, Профіль. */}
         <ul
           ref={reveal ? iconsRef : undefined}
           className={`${styles.group} ${styles.groupShop}`}
@@ -283,6 +292,7 @@ function HeaderContent({
           >
             <SwipeIcon className={styles.icon} />
           </IconLink>
+          <SearchButton className={styles.iconLink} />
           <IconLink
             to="/favorites"
             label={t.favorites}
@@ -346,6 +356,10 @@ export function CompactBarView({
       }}
     >
       <div className={`${styles.container} ${styles.barInner}`}>
+        {/* Left of the hedgehog, on pages with filters: the small «Фільтри» icon. */}
+        <span className={styles.barFilters}>
+          <HeaderFiltersButton compact />
+        </span>
         <Link
           to={withFilterParams("/", search)}
           className={styles.barLogo}

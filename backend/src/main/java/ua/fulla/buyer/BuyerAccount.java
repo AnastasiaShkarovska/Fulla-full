@@ -3,9 +3,12 @@ package ua.fulla.buyer;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A row of {@code buyer_accounts} (data-model.md §2.5): exactly one of email / phone is set. */
+/**
+ * A row of {@code buyer_accounts} (data-model.md §2.5): at least one of email / phone is set;
+ * {@code birthYear} is optional (ADR-0024).
+ */
 record BuyerAccount(UUID id, String email, String phone, String passwordHash, String displayName,
-        Instant createdAt) {
+        Integer birthYear, Instant createdAt) {
 
     /** The login the buyer uses: the email or the phone. */
     String login() {

@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
-import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import type { ProductCategory } from "../../api/types";
 import { withFilterParams } from "../../shared/filterLinks";
@@ -15,19 +14,9 @@ import {
   withCategoryToggled,
   withoutFilter,
   withoutFilters,
-  type CategoryOption,
 } from "./catalog";
-import { CategoryFilter } from "./CategoryFilter";
 import { FilterPanel } from "./FilterPanel";
 import { filterParams } from "./filterState";
-
-type AnyProps = Record<string, unknown> & { children?: ReactNode };
-
-function elements(node: ReactNode): ReactElement<AnyProps>[] {
-  if (Array.isArray(node)) return node.flatMap(elements);
-  if (!isValidElement<AnyProps>(node)) return [];
-  return [node, ...elements(node.props.children)];
-}
 
 const card = (
   id: string,
@@ -191,47 +180,11 @@ describe("categoryOptions", () => {
   });
 });
 
-describe("«Категорія одягу» group", () => {
-  const options: CategoryOption[] = categoryOptions(CARDS);
-
-  it("pills are toggles in a fieldset named «Категорія одягу»: «Сукні (2)»", () => {
-    const onToggle = vi.fn();
-    const tree = CategoryFilter({
-      id: "f-category",
-      options,
-      selected: ["dresses"],
-      onToggle,
-    });
-    const all = elements(tree);
-    expect(all[0]?.type).toBe("fieldset");
-    expect(all.find((e) => e.type === "legend")?.props.children).toBe(
-      "Категорія одягу",
-    );
-    const buttons = all.filter((e) => e.type === "button");
-    expect(buttons).toHaveLength(4);
-    expect(buttons.map((b) => b.props["aria-pressed"])).toEqual([
-      false,
-      true,
-      false,
-      false,
-    ]);
-    expect(buttons[1]?.props["aria-label"]).toBe("Сукні, 2 товари");
-    (buttons[2]?.props.onClick as () => void)();
-    expect(onToggle).toHaveBeenCalledWith("skirts");
-
-    // React separates the text nodes with <!-- -->.
-    const html = renderToString(tree).replaceAll("<!-- -->", "");
-    expect(html).toMatch(
-      /aria-pressed="true"[^>]*>Сукні <span[^>]*>\(2\)<\/span>/,
-    );
-  });
-
-  function panel(
-    categories: readonly CategoryOption[] | null,
-    selected: ProductCategory[] = [],
-  ) {
-    return renderToString(
+describe("the filter panel has no «Категорія одягу» (the header's «Одяг» menu has the categories)", () => {
+  it("not even with a category chosen in the URL", () => {
+    const html = renderToString(
       <FilterPanel
+        applied={{ chips: [], onRemove: () => undefined }}
         id="f"
         isDrawer={false}
         onClose={() => {}}
@@ -241,33 +194,15 @@ describe("«Категорія одягу» group", () => {
         brandOptions={[]}
         selectedBrands={[]}
         onToggleBrand={() => {}}
-        categoryOptions={categories}
-        selectedCategories={selected}
-        onToggleCategory={() => {}}
         sizeOptions={[]}
         selectedSizes={[]}
         onToggleSize={() => {}}
-        activeCount={selected.length}
         onResetAll={() => {}}
         resultCount={3}
         announcement={null}
       />,
     );
-  }
-
-  it("is collapsed with «+» and no longer «Скоро»", () => {
-    const html = panel(options);
-    expect(html).toMatch(/id="f-category-button"[^>]*aria-expanded="false"/);
-    expect(html).not.toContain("Скоро");
-  });
-
-  it("is open with «Категорія одягу · 2» when categories are chosen", () => {
-    const html = panel(options, ["dresses", "skirts"]);
-    expect(html).toMatch(/Категорія одягу<span[^>]*>· 2<\/span>/);
-    expect(html).toMatch(/id="f-category-button"[^>]*aria-expanded="true"/);
-  });
-
-  it("is hidden when no category has products", () => {
-    expect(panel([])).not.toContain("Категорія одягу");
+    expect(html).not.toContain("Категорія одягу");
+    expect(html).not.toContain('id="f-category-button"');
   });
 });

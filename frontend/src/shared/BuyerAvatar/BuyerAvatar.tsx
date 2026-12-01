@@ -13,7 +13,7 @@ interface BuyerAvatarProps {
 /**
  * The buyer's avatar: the hedgehog (PNG, 512×512, transparent) on a round beige background,
  * with the worn items. A costume replaces the hedgehog's picture; overlays (hat, scarf) are
- * drawn over it at the place the catalogue gives in % of the canvas, so any size works. The
+ * drawn over it with the fit the catalogue gives in % of the canvas, so any size works. The
  * alt says what is worn; the overlays themselves are decorative.
  */
 export function BuyerAvatar({
@@ -32,7 +32,7 @@ export function BuyerAvatar({
         alt={decorative ? "" : avatarAlt(items)}
         decoding="async"
       />
-      {overlays.map(({ item, frame }) => (
+      {overlays.map(({ item, fit }) => (
         <img
           key={item.id}
           className={styles.overlay}
@@ -41,11 +41,11 @@ export function BuyerAvatar({
           data-item={item.id}
           decoding="async"
           style={{
-            left: `${frame.left}%`,
-            top: `${frame.top}%`,
-            width: `${frame.width}%`,
+            left: `${fit.x}%`,
+            top: `${fit.y}%`,
+            width: `${fit.scale}%`,
             transform:
-              frame.rotate === 0 ? undefined : `rotate(${frame.rotate}deg)`,
+              fit.rotate === 0 ? undefined : `rotate(${fit.rotate}deg)`,
           }}
         />
       ))}

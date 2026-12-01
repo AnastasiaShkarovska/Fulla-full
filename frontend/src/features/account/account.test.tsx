@@ -39,6 +39,7 @@ const buyer: BuyerMe = {
   name: "Софія",
   email: "sofia@mail.com",
   phone: null,
+  birthYear: null,
   createdAt: "2026-11-30T10:00:00Z",
 };
 
@@ -130,6 +131,25 @@ describe("/account", () => {
     expect(buyerRouteDecision({ isPending: false, isLoggedIn: true })).toBe(
       "show",
     );
+  });
+
+  it("the greeting uses the name in the vocative when the page has it", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <AccountView
+          buyer={buyer}
+          greetingName="Софіє"
+          favoritesCount={0}
+          skipped={0}
+          busy={false}
+          error={null}
+          onLogout={noop}
+        />
+      </MemoryRouter>,
+    );
+    expect(html).toMatch(/<h2[^>]*>Привіт, Софіє!<\/h2>/);
+    // «Особисті дані» still shows the name as entered.
+    expect(html).toContain("<dd>Софія</dd>");
   });
 
   it("greets the buyer under the big hedgehog, with «Вподобане» N з 100 and «Вийти»", () => {
@@ -285,7 +305,7 @@ describe("/account: clearly the buyer's cabinet", () => {
     expect(buyerProfileTexts).not.toHaveProperty("buyerProfileCaption");
   });
 
-  it("«Мій кабінет» is centred, on one line, and larger from the tablet breakpoint", () => {
+  it("«Мій кабінет» is centred, deep gold, on one line, and larger from the tablet breakpoint", () => {
     const css = readFileSync(
       decodeURIComponent(
         new URL("./AccountPage.module.css", import.meta.url).pathname,
@@ -295,6 +315,7 @@ describe("/account: clearly the buyer's cabinet", () => {
     const heading = /\n\.pageHeading\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(heading).toMatch(/text-align:\s*center;/);
     expect(heading).toMatch(/white-space:\s*nowrap;/);
+    expect(heading).toMatch(/color:\s*var\(--color-gold-text\);/);
     expect(heading).toMatch(/font-size:\s*var\(--font-size-lg\);/);
     expect(css).toMatch(
       /@media \(min-width: 768px\) \{\s*\.pageHeading \{\s*font-size: var\(--font-size-xl\);/,

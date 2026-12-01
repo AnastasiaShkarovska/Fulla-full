@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sold out: available="false", or a stock of 0 with available="true". -->
+<yml_catalog date="2026-12-02 10:00">
+  <shop>
+    <currencies><currency id="UAH" rate="1"/></currencies>
+    <categories><category id="1">Футболки</category></categories>
+    <offers>
+      <offer id="501" available="false">
+        <url>https://brand.example/product/tee-501</url>
+        <price>700</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>1</categoryId>
+        <picture>https://cdn.brand.example/tee-501.jpg</picture>
+        <name>Футболка біла</name>
+      </offer>
+      <offer id="502" available="true">
+        <url>https://brand.example/product/tee-502</url>
+        <price>700</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>1</categoryId>
+        <picture>https://cdn.brand.example/tee-502.jpg</picture>
+        <name>Футболка чорна</name>
+        <stock_quantity>0</stock_quantity>
+      </offer>
+      <offer id="503" available="true">
+        <url>https://brand.example/product/tee-503</url>
+        <price>750</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>1</categoryId>
+        <picture>https://cdn.brand.example/tee-503.jpg</picture>
+        <name>Футболка сіра</name>
+        <stock_quantity>5</stock_quantity>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>

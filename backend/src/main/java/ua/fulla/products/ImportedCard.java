@@ -22,4 +22,17 @@ public record ImportedCard(
         String material,
         String description,
         /** ADR-0019: guessed by CategoryClassifier from the source's data and the name. */
-        ProductCategory category) {}
+        ProductCategory category,
+        /** The page the item was read from (sitemap URL or product URL); null when unknown. */
+        String pageUrl,
+        /** That page's {@code <lastmod>} / {@code updated_at} as the site gave it, or null. */
+        String lastmod) {
+
+    /** A card without crawl data (one-shot imports and tests). */
+    public ImportedCard(UUID sourceId, UUID sourceBrandId, String externalId, String name, int priceUah,
+            String photoUrl, String productUrl, boolean available, List<ProductSize> sizes,
+            List<ProductColor> colors, String material, String description, ProductCategory category) {
+        this(sourceId, sourceBrandId, externalId, name, priceUah, photoUrl, productUrl, available, sizes, colors,
+            material, description, category, null, null);
+    }
+}

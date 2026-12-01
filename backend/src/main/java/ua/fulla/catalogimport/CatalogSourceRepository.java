@@ -1,9 +1,12 @@
 package ua.fulla.catalogimport;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import ua.fulla.common.Timestamps;
 
 /** SQL for {@code catalog_sources} and {@code source_brands} (data-model.md §5.1, §5.2). */
 @Repository
@@ -50,6 +53,110 @@ class CatalogSourceRepository {
             .param("code", code)
             .param("intervalSeconds", minInterval.toSeconds())
             .update() == 1;
+    }
+
+    /** The source's ID, or empty when it has never been registered (no import has started yet). */
+    Optional<UUID> findId(String code) {
+        return jdbc.sql("SELECT id FROM catalog_sources WHERE code = :code")
+            .param("code", code)
+            .query(UUID.class)
+            .optional();
+    }
+
+    /**
+     * Where the source's walk over its catalogue stands (ADR-0014, addendum 2026-12-01). Empty for
+     * a source that was never registered.
+     */
+    Optional<CrawlState> crawlState(String code) {
+        return jdbc.sql("""
+                SELECT id, crawl_cursor, crawl_pass_started_at, crawl_pass_completed_at, crawl_pass_clean,
+                       listing_etag, listing_last_modified
+                FROM catalog_sources WHERE code = :code
+                """)
+            .param("code", code)
+            .query((rs, rowNum) -> new CrawlState(rs.getObject("id", UUID.class), rs.getString("crawl_cursor"),
+                Timestamps.instant(rs, "crawl_pass_started_at"), Timestamps.instant(rs, "crawl_pass_completed_at"),
+                rs.getBoolean("crawl_pass_clean"), rs.getString("listing_etag"), rs.getString("listing_last_modified")))
+            .optional();
+    }
+
+    /** A new pass from the start of the catalogue; returns its start time (the database clock). */
+    Instant startPass(String code) {
+        return jdbc.sql("""
+                UPDATE catalog_sources SET crawl_pass_started_at = now(), crawl_cursor = NULL, crawl_pass_clean = true
+                WHERE code = :code
+                RETURNING crawl_pass_started_at
+                """)
+            .param("code", code)
+            .query((rs, rowNum) -> Timestamps.instant(rs, "crawl_pass_started_at"))
+            .single();
+    }
+
+    /** The pass goes on next run from {@code cursor}; once a page failed it stays not clean. */
+    void saveCursor(String code, String cursor, boolean clean) {
+        jdbc.sql("""
+                UPDATE catalog_sources SET crawl_cursor = :cursor, crawl_pass_clean = crawl_pass_clean AND :clean
+                WHERE code = :code
+                """)
+            .param("cursor", cursor)
+            .param("clean", clean)
+            .param("code", code)
+            .update();
+    }
+
+    /** The whole catalogue was walked: the next run starts a new pass (and reads changes first). */
+    void completePass(String code) {
+        jdbc.sql("""
+                UPDATE catalog_sources SET crawl_cursor = NULL, crawl_pass_started_at = NULL,
+                       crawl_pass_completed_at = now(), crawl_pass_clean = true
+                WHERE code = :code
+                """)
+            .param("code", code)
+            .update();
+    }
+
+    /** The listing's {@code ETag} / {@code Last-Modified} for the next conditional request. */
+    void saveListingValidators(String code, String etag, String lastModified) {
+        jdbc.sql("UPDATE catalog_sources SET listing_etag = :etag, listing_last_modified = :lastModified WHERE code = :code")
+            .param("etag", etag == null || etag.length() > 300 ? null : etag)
+            .param("lastModified", lastModified == null || lastModified.length() > 100 ? null : lastModified)
+            .param("code", code)
+            .update();
+    }
+
+    /** Dev only, {@code npm run import:reset}: the source's walk starts again from scratch. */
+    void resetCrawl(String code) {
+        jdbc.sql("""
+                UPDATE catalog_sources SET crawl_cursor = NULL, crawl_pass_started_at = NULL,
+                       crawl_pass_completed_at = NULL, crawl_pass_clean = true, listing_etag = NULL,
+                       listing_last_modified = NULL, last_run_at = NULL
+                WHERE code = :code
+                """)
+            .param("code", code)
+            .update();
+    }
+
+    /** Dev only, {@code npm run import:now}: the source is due at once (its walk is kept). */
+    void makeDue(String code) {
+        jdbc.sql("UPDATE catalog_sources SET last_run_at = NULL WHERE code = :code")
+            .param("code", code)
+            .update();
+    }
+
+    /** The last run of a source as text for the dev status table: «2026-12-01 17:38» and its status. */
+    record LastRun(String at, String status) {}
+
+    LastRun lastRun(String code) {
+        return jdbc.sql("""
+                SELECT to_char(last_run_at AT TIME ZONE 'Europe/Kyiv', 'YYYY-MM-DD HH24:MI') AS at,
+                       COALESCE(last_run_status, '—') AS status
+                FROM catalog_sources WHERE code = :code
+                """)
+            .param("code", code)
+            .query((rs, rowNum) -> new LastRun(rs.getString("at") == null ? "—" : rs.getString("at"),
+                rs.getString("status")))
+            .optional()
+            .orElse(new LastRun("—", "—"));
     }
 
     void finishRun(String code, RunStatus status) {

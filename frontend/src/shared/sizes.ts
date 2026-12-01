@@ -13,6 +13,7 @@ const ONE_SIZE_WORDS = new Set([
   "універсальний",
   "універсальна",
   "єдиний",
+  "одинрозмір",
 ]);
 export const ONE_SIZE = "One size";
 /** Letter sizes in their natural order (2XL = XXL, 3XL = XXXL). */
@@ -47,7 +48,8 @@ export function sizeKey(label: string): string {
   const text = label
     .trim()
     .replace(/\s+/g, " ")
-    .replace(/\s*\/\s*/g, "/");
+    // «2XL\3XL» from a source is «2XL/3XL»: one spelling for the same composite.
+    .replace(/\s*[/\\]\s*/g, "/");
   if (text === "") return "";
   const compact = text.toLocaleLowerCase("uk").replace(/[\s-]/g, "");
   if (ONE_SIZE_WORDS.has(compact)) return ONE_SIZE;
@@ -108,8 +110,8 @@ export type StockHint = { kind: "none" };
 
 /**
  * Every size once (by sizeKey), in the filter's order: the circles on the front of the card,
- * sold-out ones included. A size is in stock when any of its spellings is; it keeps the first
- * spelling in stock, else the first one. Empty labels are dropped.
+ * sold-out ones included, labelled as the filter writes them (3XL, 4XL, XXL, One size). A size
+ * is in stock when any of its spellings is. Empty labels are dropped.
  */
 export function uniqueSizes(sizes: readonly ProductSize[]): ProductSize[] {
   const result: ProductSize[] = [];
@@ -121,11 +123,13 @@ export function uniqueSizes(sizes: readonly ProductSize[]): ProductSize[] {
     const merged = index === undefined ? undefined : result[index];
     if (index === undefined || merged === undefined) {
       indexByKey.set(key, result.length);
+      // Shown as the filter writes it (sizeKey: XXXL → 3XL, 2XL → XXL, «universal» → One size),
+      // so the card and the size filter always agree; the stored data stays as the source wrote it.
       result.push(
         size.quantity === undefined
-          ? { label: size.label, available: isInStock(size) }
+          ? { label: key, available: isInStock(size) }
           : {
-              label: size.label,
+              label: key,
               available: isInStock(size),
               quantity: size.quantity,
             },
@@ -133,10 +137,9 @@ export function uniqueSizes(sizes: readonly ProductSize[]): ProductSize[] {
     } else {
       // The same size written twice (e.g. two colours): in stock when any copy is; its count is
       // unknown, because counts of two copies are never added up or picked.
-      const available = merged.available || isInStock(size);
       result[index] = {
-        label: merged.available || !isInStock(size) ? merged.label : size.label,
-        available,
+        label: key,
+        available: merged.available || isInStock(size),
       };
     }
   }
@@ -157,14 +160,15 @@ export function sizesInStock(sizes: readonly ProductSize[]): ProductSize[] {
 }
 
 /**
- * A size gets the red badge with its number of items left when that number is known and from 1
- * to LOW_STOCK_QUANTITY. Not final: a product decision, kept in this one place.
+ * A size gets the badge with its number of items left when that number is known and from 1 to
+ * LOW_STOCK_QUANTITY («залишилось мало», like on the brands' sites). A product decision
+ * (2026-12-02: 1–2), kept in this one place.
  */
-export const LOW_STOCK_QUANTITY = 4;
+export const LOW_STOCK_QUANTITY = 2;
 
 /**
- * The number on the size's red badge, or null for no badge: only a size in stock whose exact
- * count (from the source, api.md §2.2) is 1…LOW_STOCK_QUANTITY. Unknown counts, 5 or more, and
+ * The number on the size's badge, or null for no badge: only a size in stock whose exact count
+ * (from the source, api.md §2.2) is 1…LOW_STOCK_QUANTITY. Unknown counts, 3 or more, and
  * sold-out sizes (grey and struck through instead) get no badge.
  */
 export function lowStockQuantity(size: ProductSize): number | null {
@@ -183,4 +187,46 @@ export function stockHint(
 ): StockHint | null {
   if (sizes === undefined || sizes.length === 0) return null;
   return sizesInStock(sizes).length === 0 ? { kind: "none" } : null;
+}
+
+/**
+ * The sizes with few items left, grouped by their count (1 first), each group in the size order:
+ * [{ count: 1, labels: ["XS", "S"] }, { count: 2, labels: ["M"] }]. Empty when none.
+ */
+export function lowStockGroups(
+  sizes: readonly ProductSize[],
+): { count: number; labels: string[] }[] {
+  const byCount = new Map<number, string[]>();
+  for (const size of uniqueSizes(sizes)) {
+    const count = lowStockQuantity(size);
+    if (count === null) continue;
+    const labels = byCount.get(count) ?? [];
+    labels.push(size.label);
+    byCount.set(count, labels);
+  }
+  return [...byCount.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([count, labels]) => ({ count, labels }));
+}
+
+/** With this many sizes in stock or fewer, the card says which are left instead of the general note. */
+export const FEW_SIZES = 2;
+
+/**
+ * Few sizes left in stock (only from availability, never from a count): exactly one →
+ * { kind: "one", label } («Залишився лише розмір M»), two → { kind: "few", count: 2 } («Лише 2
+ * розміри в наявності»). Null when there are more, none in stock, or no sizes at all.
+ */
+export type FewSizes =
+  { kind: "one"; label: string } | { kind: "few"; count: number };
+
+export function fewSizesInStock(
+  sizes: readonly ProductSize[] | undefined,
+): FewSizes | null {
+  const inStock = sizesInStock(sizes ?? []);
+  if (inStock.length === 0 || inStock.length > FEW_SIZES) return null;
+  const only = inStock[0];
+  return inStock.length === 1 && only !== undefined
+    ? { kind: "one", label: only.label }
+    : { kind: "few", count: inStock.length };
 }

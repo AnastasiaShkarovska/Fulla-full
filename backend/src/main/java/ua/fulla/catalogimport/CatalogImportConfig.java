@@ -33,10 +33,10 @@ class CatalogImportConfig {
 
     /** One importer per entry of {@code fulla.import.sources}, in the configured order. */
     static List<CatalogImporter> importers(ImportProperties properties) {
-        return properties.sources().stream().map(CatalogImportConfig::importer).toList();
+        return properties.sources().stream().map(source -> importer(source, properties)).toList();
     }
 
-    private static CatalogImporter importer(ImportProperties.Source source) {
+    private static CatalogImporter importer(ImportProperties.Source source, ImportProperties properties) {
         return switch (source.type()) {
             case GENERIC -> GenericSiteImporter.demoSource(source.code(), source.uri(), source.brandName(),
                 source.sitemapPath());

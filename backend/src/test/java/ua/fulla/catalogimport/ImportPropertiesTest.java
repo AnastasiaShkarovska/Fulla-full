@@ -111,6 +111,10 @@ class ImportPropertiesTest {
             "VsiSvoiFeedImporter", "JsonLdSitemapImporter", "JsonLdSitemapImporter", "GenericSiteImporter",
             "GenericSiteImporter", "JsonLdSitemapImporter", "GenericSiteImporter");
         assertThat(importers.get(0).marketplaceName()).isEqualTo("Всі. Свої");
+        assertThat(properties.maxRequests()).as("max-requests-per-run").isEqualTo(300);
+        assertThat(properties.maxRunDuration()).isEqualTo(Duration.ofMinutes(15));
+        assertThat(properties.continueInterval()).isEqualTo(Duration.ofMinutes(10));
+        assertThat(properties.minRunInterval()).isEqualTo(Duration.ofHours(1));
         assertThat(importers.subList(1, importers.size())).allSatisfy(i -> assertThat(i.marketplaceName()).isNull());
     }
 

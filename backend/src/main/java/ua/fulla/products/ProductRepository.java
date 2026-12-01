@@ -60,7 +60,8 @@ class ProductRepository {
             .param("category", category.key())
             .param("manual", manual)
             .query(UUID.class)
-            .optional();
+            .optional()
+            .map(this::indexed);
     }
 
     Optional<ProductCard> findOwn(UUID id, UUID brandId) {
@@ -109,7 +110,7 @@ class ProductRepository {
      * Returns 1 or 0.
      */
     int updateDraft(UUID id, UUID brandId, ProductDraft draft) {
-        return jdbc.sql("""
+        int updated = jdbc.sql("""
                 UPDATE products p SET
                     name = :name,
                     price_uah = :priceUah,
@@ -141,6 +142,10 @@ class ProductRepository {
             .param("productUrl", draft.productUrl())
             .param("category", draft.category() == null ? null : draft.category().key())
             .update();
+        if (updated == 1) {
+            indexed(id);
+        }
+        return updated;
     }
 
     /**
@@ -189,7 +194,7 @@ class ProductRepository {
      * Empty when the brand has no such card; otherwise whether any stored value changed.
      */
     Optional<Boolean> updateBrandImported(BrandImportedCard card) {
-        return jdbc.sql("""
+        Optional<Boolean> changed = jdbc.sql("""
                 UPDATE products p SET
                     name = CASE WHEN 'name' = ANY(old.edited_fields) THEN old.name ELSE :name END,
                     price_uah = CASE WHEN 'price_uah' = ANY(old.edited_fields) THEN old.price_uah ELSE :priceUah END,
@@ -231,6 +236,10 @@ class ProductRepository {
             .param("category", card.category().key())
             .query(Boolean.class)
             .optional();
+        if (changed.isPresent()) {
+            findIdsByExternalIds(card.brandId(), List.of(card.externalId())).forEach(this::indexed);
+        }
+        return changed;
     }
 
     /**
@@ -262,7 +271,8 @@ class ProductRepository {
             .param("description", card.description())
             .param("category", card.category().key())
             .query(UUID.class)
-            .optional();
+            .optional()
+            .map(this::indexed);
     }
 
     /** IDs of the brand's own cards with these external IDs (ADR-0022, dev demo seed). */
@@ -349,27 +359,49 @@ class ProductRepository {
      * T-15: one statement per imported item. The conflict target only matches rows with a
      * {@code source_id}, so brand cards are never touched. An available item is Published and an
      * existing card keeps its {@code published_at} (feed position); an unavailable one goes to Draft.
+     * Sizes: the source's, except that a card whose stock was read from its page
+     * ({@code stock_checked_at}, ADR-0014 addendum (3)) keeps a size's stored {@code quantity} while
+     * the source still has that size in stock and gives no quantity itself (the feed of Всі. Свої
+     * never does); a size out of stock loses it.
      */
     UUID upsertImported(ImportedCard card) {
-        return jdbc.sql("""
+        UUID id = jdbc.sql("""
                 INSERT INTO products (source_id, source_brand_id, external_id, last_synced_at, name, price_uah,
                                       photo_url, product_url, sizes, colors, material, description, category,
-                                      status, published_at)
+                                      status, published_at, source_page_url, source_lastmod)
                 VALUES (:sourceId, :sourceBrandId, :externalId, now(), :name, :priceUah,
                         :photoUrl, :productUrl, CAST(:sizes AS jsonb), CAST(:colors AS jsonb),
                         CAST(:material AS varchar), CAST(:description AS text), :category,
-                        CAST(:status AS varchar), CASE WHEN CAST(:status AS varchar) = 'published' THEN now() END)
+                        CAST(:status AS varchar), CASE WHEN CAST(:status AS varchar) = 'published' THEN now() END,
+                        CAST(:pageUrl AS text), CAST(:lastmod AS varchar))
                 ON CONFLICT (source_id, external_id) DO UPDATE SET
                     source_brand_id = EXCLUDED.source_brand_id,
                     name = EXCLUDED.name,
                     price_uah = EXCLUDED.price_uah,
                     photo_url = EXCLUDED.photo_url,
                     product_url = EXCLUDED.product_url,
-                    sizes = EXCLUDED.sizes,
+                    -- jsonb_exists(x, k) = «x ? k»; the «?» would be read as a JDBC placeholder.
+                    sizes = CASE
+                        WHEN EXCLUDED.sizes IS NULL OR products.stock_checked_at IS NULL
+                            OR products.sizes IS NULL THEN EXCLUDED.sizes
+                        ELSE (SELECT COALESCE(jsonb_agg(
+                                CASE WHEN NOT COALESCE((n.elem ->> 'available')::boolean, false)
+                                          OR jsonb_exists(n.elem, 'quantity') THEN n.elem
+                                     ELSE n.elem || COALESCE((
+                                         SELECT jsonb_build_object('quantity', o.elem -> 'quantity')
+                                         FROM jsonb_array_elements(products.sizes) AS o(elem)
+                                         WHERE lower(btrim(o.elem ->> 'label')) = lower(btrim(n.elem ->> 'label'))
+                                           AND jsonb_exists(o.elem, 'quantity')
+                                         LIMIT 1), '{}'::jsonb)
+                                END ORDER BY n.ord), '[]'::jsonb)
+                              FROM jsonb_array_elements(EXCLUDED.sizes) WITH ORDINALITY AS n(elem, ord))
+                    END,
                     colors = EXCLUDED.colors,
                     material = EXCLUDED.material,
                     description = EXCLUDED.description,
                     category = EXCLUDED.category,
+                    source_page_url = COALESCE(EXCLUDED.source_page_url, products.source_page_url),
+                    source_lastmod = EXCLUDED.source_lastmod,
                     last_synced_at = now(),
                     updated_at = now(),
                     status = EXCLUDED.status,
@@ -390,8 +422,97 @@ class ProductRepository {
             .param("description", card.description())
             .param("category", card.category().key())
             .param("status", card.available() ? "published" : "draft")
+            .param("pageUrl", card.pageUrl())
+            .param("lastmod", card.lastmod())
             .query(UUID.class)
             .single();
+        return indexed(id);
+    }
+
+    /**
+     * The pages of the source's cards as the last import saw them: page URL → its
+     * {@code <lastmod>} (may be null) and the time of the last sync.
+     */
+    java.util.Map<String, ImportedPage> importedPages(UUID sourceId) {
+        java.util.Map<String, ImportedPage> result = new java.util.HashMap<>();
+        jdbc.sql("""
+                SELECT source_page_url, source_lastmod, last_synced_at FROM products
+                WHERE source_id = :sourceId AND source_page_url IS NOT NULL
+                """)
+            .param("sourceId", sourceId)
+            .query((rs, rowNum) -> new ImportedPage(rs.getString("source_page_url"), rs.getString("source_lastmod"),
+                Timestamps.instant(rs, "last_synced_at")))
+            .list()
+            .forEach(page -> result.put(page.pageUrl(), page));
+        return result;
+    }
+
+    /**
+     * Up to {@code limit} Published cards of the source with sizes, for the stock check of their
+     * product pages (ADR-0014 addendum (3)): never checked first, then the oldest check.
+     */
+    List<StockCandidate> stockCandidates(UUID sourceId, int limit) {
+        return jdbc.sql("""
+                SELECT id, product_url, sizes::text AS sizes FROM products
+                WHERE source_id = :sourceId AND status = 'published' AND sizes IS NOT NULL
+                  AND jsonb_array_length(sizes) > 0
+                ORDER BY stock_checked_at NULLS FIRST, id
+                LIMIT :limit
+                """)
+            .param("sourceId", sourceId)
+            .param("limit", Math.max(0, limit))
+            .query((rs, rowNum) -> new StockCandidate(rs.getObject("id", UUID.class), rs.getString("product_url"),
+                sizesFromJson(rs.getString("sizes"))))
+            .list();
+    }
+
+    /** The sizes with the quantities read from the card's page, and the time of the check. */
+    void saveStock(UUID id, List<ProductSize> sizes) {
+        jdbc.sql("""
+                UPDATE products SET sizes = CAST(:sizes AS jsonb), stock_checked_at = now()
+                WHERE id = :id AND source_id IS NOT NULL
+                """)
+            .param("sizes", toJson(sizes))
+            .param("id", id)
+            .update();
+    }
+
+    /** Dev re-import from scratch: every page of the source is read again on its next pass. */
+    int forgetImportedLastmods(UUID sourceId) {
+        return jdbc.sql("UPDATE products SET source_lastmod = NULL WHERE source_id = :sourceId")
+            .param("sourceId", sourceId)
+            .update();
+    }
+
+    /** The cards of these pages are still on the site, unchanged: only their sync time moves. */
+    int touchImported(UUID sourceId, Collection<String> pageUrls) {
+        int touched = 0;
+        List<String> urls = List.copyOf(pageUrls);
+        for (int from = 0; from < urls.size(); from += 500) {
+            touched += jdbc.sql("""
+                    UPDATE products SET last_synced_at = now()
+                    WHERE source_id = :sourceId AND source_page_url IN (:urls)
+                    """)
+                .param("sourceId", sourceId)
+                .param("urls", urls.subList(from, Math.min(from + 500, urls.size())))
+                .update();
+        }
+        return touched;
+    }
+
+    /**
+     * The end of a complete pass over the source's catalogue: its Published cards that were not
+     * synced since the pass started are no longer on the site and go to Draft (nothing deleted).
+     */
+    int unpublishImportedNotSyncedSince(UUID sourceId, java.time.Instant passStartedAt) {
+        return jdbc.sql("""
+                UPDATE products SET status = 'draft', published_at = NULL, updated_at = now()
+                WHERE source_id = :sourceId AND status = 'published'
+                  AND (last_synced_at IS NULL OR last_synced_at < :since)
+                """)
+            .param("sourceId", sourceId)
+            .param("since", java.sql.Timestamp.from(passStartedAt))
+            .update();
     }
 
     /**
@@ -414,6 +535,54 @@ class ProductRepository {
             .param("sourceId", sourceId)
             .param("seen", List.copyOf(seenExternalIds))
             .update();
+    }
+
+    /**
+     * Dev size check (ADR-0014): up to {@code count} random Published cards of the source, with
+     * their stored sizes. Read-only.
+     */
+    List<ImportedSample> sampleImported(UUID sourceId, int count) {
+        return jdbc.sql("""
+                SELECT name, product_url, sizes::text AS sizes
+                FROM products
+                WHERE source_id = :sourceId AND status = 'published'
+                ORDER BY random()
+                LIMIT :count
+                """)
+            .param("sourceId", sourceId)
+            .param("count", count)
+            .query((rs, rowNum) -> new ImportedSample(rs.getString("name"), rs.getString("product_url"),
+                sizesFromJson(rs.getString("sizes"))))
+            .list();
+    }
+
+    /** Dev import command (ADR-0014): how many cards of the source are Published now. Read-only. */
+    int countPublishedImported(UUID sourceId) {
+        return jdbc.sql("SELECT count(*) FROM products WHERE source_id = :sourceId AND status = 'published'")
+            .param("sourceId", sourceId)
+            .query(Integer.class)
+            .single();
+    }
+
+    private static List<ProductSize> sizesFromJson(String json) {
+        return json == null ? List.of() : List.of(JSON.readValue(json, ProductSize[].class));
+    }
+
+    /**
+     * Writes the card's search columns from its stored name, category, colours, material and
+     * description (ADR-0025): called after every statement that may change them, in this class
+     * only (no trigger). Returns the ID.
+     */
+    UUID indexed(UUID id) {
+        jdbc.sql(ProductSearchIndex.SELECT_SQL + " WHERE id = ?")
+            .param(id)
+            .query((rs, rowNum) -> ProductSearchIndex.document(rs.getString("name"), rs.getString("category"),
+                rs.getString("colors"), rs.getString("material"), rs.getString("description")))
+            .optional()
+            .ifPresent(doc -> jdbc.sql(ProductSearchIndex.UPDATE_SQL)
+                .param(doc.a()).param(doc.b()).param(doc.c()).param(doc.d()).param(doc.text()).param(id)
+                .update());
+        return id;
     }
 
     /** An empty list is stored as NULL, so the feed simply has no block for it. */

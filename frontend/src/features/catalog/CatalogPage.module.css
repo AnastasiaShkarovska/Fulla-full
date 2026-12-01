@@ -214,22 +214,32 @@
   }
 }
 
-/* ---------- Brand page header (instead of the banner): back link, «Бренд», h1 ---------- */
+/* ---------- Brand page header (instead of the banner): back link, h1, count ---------- */
+/* Phone (mobile-first, ADR-0002): «← Увесь каталог» on its own row at the top left, the name
+   centred under it, the count centred under the name — a long name never runs into either.
+   From --bp-tablet: one row, grid 1fr | auto | 1fr — the link in the left column, the name in
+   the middle one (exactly centred on the page), the count in the right one, close to the name
+   on the name's baseline. The block takes back part of the page's top padding (it stays below
+   the header's own margin, so nothing runs into a sticky header) and sits a little closer to
+   «Колекції» than the page gap. */
 .brandHeader {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-half);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  row-gap: var(--space-half);
+  margin-top: calc(-1 * var(--space-2));
+  margin-bottom: calc(-1 * var(--space-1));
 }
 
+/* The tap target keeps its height; the text sits in the middle of it. */
 .backLink {
   display: inline-flex;
+  justify-self: start;
   align-items: center;
   gap: var(--space-half);
   min-height: var(--icon-button-size);
-  margin-bottom: var(--space-1);
   color: var(--color-olive-dark);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-medium);
   text-decoration: none;
 }
@@ -245,37 +255,66 @@
   outline-color: var(--color-olive-dark);
 }
 
-.brandKicker {
-  margin: 0;
-  color: var(--color-gray-text);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-wide);
-  text-transform: uppercase;
-}
-
-.brandTitleRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
-  max-width: 100%;
-}
-
-/* The heading font (Unbounded) at the fluid h1 size: never overflows 320 px. */
+/* The heading font (Unbounded), one step above h1 (--font-size-display, fluid: never overflows
+   320 px); a long name wraps, centred. */
 .brandTitle {
   margin: 0;
   max-width: 100%;
   color: var(--color-black);
   font-family: var(--font-heading);
-  font-size: var(--font-size-h1);
+  font-size: var(--font-size-display);
   font-weight: var(--font-weight-heading);
   line-height: var(--line-height-heading);
   letter-spacing: var(--letter-spacing-heading);
+  text-align: center;
   overflow-wrap: anywhere;
 }
 
-/* ---------- Toolbar: «Фільтри» left, «Усі товари» + count right ---------- */
+/* «2734 товари»: smaller and muted (5.4:1). */
+.brandCount {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .brandHeader {
+    /* 1fr | auto | 1fr, the middle one capped: fit-content() sizes to the name like auto, but a
+       long name wraps at --container-narrow, so the count stays right next to it. */
+    grid-template-columns:
+      minmax(0, 1fr) fit-content(var(--container-narrow))
+      minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--space-2);
+  }
+
+  /* The link's box is taller than its text; centred on the row with the name. */
+  .backLink {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .brandTitle {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  /* Pressed to the name (start of the right column), on the name's baseline. */
+  .brandCount {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: start;
+  }
+}
+
+/* ---------- Toolbar: «Усі товари» + count («Фільтри» is in the header) ---------- */
+/* A brand page has no row here: no empty gap either. */
+.toolbar:empty {
+  display: none;
+}
+
 .toolbar {
   scroll-margin-top: var(--space-2);
   display: flex;
@@ -285,43 +324,12 @@
   gap: var(--space-2);
 }
 
-.filtersButton,
 .secondaryButton,
 .iconButton {
   border: var(--border-width) solid var(--color-black);
   border-radius: 0;
   background-color: transparent;
   color: var(--color-black);
-}
-
-/* «Фільтри» (on / and /feed): black with white text and icon (19:1); green on hover, on
-   keyboard focus and while the panel is open (white on green 5.4:1), ~150 ms. */
-.filtersButton {
-  padding: 0 var(--space-2);
-  border-color: var(--color-black);
-  background-color: var(--color-black);
-  color: var(--color-white);
-  transition:
-    background-color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.filtersButton svg {
-  font-size: var(--icon-size);
-}
-
-.filtersButton:hover:not(:disabled),
-.filtersButton:focus-visible,
-.filtersButton[aria-expanded="true"] {
-  border-color: var(--color-green);
-  background-color: var(--color-green);
-  color: var(--color-white);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .filtersButton {
-    transition: none;
-  }
 }
 
 .secondaryButton:hover:not(:disabled),
@@ -331,28 +339,9 @@
   color: var(--color-offwhite);
 }
 
-/* Active filters on «Фільтри»: a white circle with a dark count — readable on the black and on
-   the green button (10:1 inside the circle). */
-.filtersBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--filters-badge-size);
-  height: var(--filters-badge-size);
-  padding: 0 var(--space-half);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-white);
-  color: var(--color-olive-dark);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-  line-height: 1;
-}
-
-.filtersButton:focus-visible,
 .secondaryButton:focus-visible,
 .iconButton:focus-visible,
 .groupToggle:focus-visible,
-.chip:focus-visible,
 .textButton:focus-visible,
 .applyButton:focus-visible,
 .priceInput:focus-visible {
@@ -369,6 +358,34 @@
   font-size: var(--font-size-lg);
   letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
+}
+
+/* «×» next to a chosen category's name in the title: the size of the text, ≥ 44px to tap. */
+.title .titleReset,
+.title .titleReset:hover:not(:disabled) {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: 0;
+  padding: 0;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-black);
+  font-size: var(--icon-size);
+}
+
+.title .titleReset:hover:not(:disabled) {
+  border-color: var(--color-gray-border);
+  color: var(--color-green);
+}
+
+.title .titleReset:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .count {
@@ -412,43 +429,6 @@
   max-width: 100%;
   text-align: left;
   white-space: normal;
-}
-
-/* ---------- Active filter chips above the grid ---------- */
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  margin-bottom: calc(-1 * var(--space-2));
-}
-
-/* «Ціна: до 2500 грн ✕»: dark olive with white text (10:1); the whole chip resets. */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--icon-button-size);
-  padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-olive-dark);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-olive-dark);
-  color: var(--color-white);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: normal;
-  text-transform: none;
-  transition: background-color var(--transition-fast);
-}
-
-.chip svg {
-  font-size: var(--icon-size-sm);
-}
-
-.chip:hover:not(:disabled) {
-  border-color: var(--color-black);
-  background-color: var(--color-black);
-  color: var(--color-white);
 }
 
 .more {
@@ -530,6 +510,73 @@
   background-color: var(--color-white);
 }
 
+/* «Застосовані фільтри» (AppliedFilters.tsx, the swipe feed's panel): chips, «Скинути все»,
+   then a thin line before the groups. */
+.applied {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-gray-border);
+}
+
+.appliedTitle {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.appliedList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* «× 3XL»: the cross on the left, a light gray fill, square corners; ≥ 40px to tap. Black text
+   on --color-offwhite 18:1; hover: the darker border gray under black text. */
+.appliedChip,
+.appliedChip:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-height: var(--control-height);
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border: none;
+  border-radius: 0;
+  background-color: var(--color-offwhite);
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.appliedChip:hover:not(:disabled) {
+  background-color: var(--color-gray-border);
+}
+
+.appliedChip:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+.appliedIcon {
+  flex: none;
+  font-size: var(--icon-size-sm);
+}
+
+.appliedReset {
+  margin-left: calc(-1 * var(--space-1));
+}
+
 .panelTitle {
   margin: 0;
   white-space: nowrap;
@@ -578,7 +625,9 @@
 /* Overrides the global black hover of buttons: the row stays white, only the icon darkens. */
 /* Focus ring drawn inside the row, so the panel's edge or an animating group never clips it. */
 .groupToggle:focus-visible {
-  outline-offset: calc(-1 * var(--focus-ring-width));
+  /* Outside the row (the panel's side padding has room): drawn inside, the ring ran over the
+     first letter of «Ціна». */
+  outline-offset: var(--focus-ring-width);
 }
 
 /* Group headings are black; on hover the title and «+/−» turn green (5.4:1 on white). */
@@ -586,6 +635,87 @@
   border-color: transparent;
   background: none;
   color: var(--color-green);
+}
+
+/* ---------- «Сортування» under the price slider: pills like the sizes, one chosen ---------- */
+.sortFieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  border: 0;
+}
+
+.sortLegend {
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.sortOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.sortOption {
+  position: relative;
+  display: inline-flex;
+}
+
+/* The native radio stays (arrow keys, screen readers) but is invisible over its pill. */
+.sortRadio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* The size toggles' look: black ring and text (19:1), green on hover (5.4:1), green fill and
+   white text when chosen (5.4:1); ≥ 44px tall. */
+.sortPill {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--icon-button-size);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-black);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-white);
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.sortOption:hover .sortPill {
+  border-color: var(--color-green);
+  color: var(--color-green);
+}
+
+.sortRadio:checked + .sortPill,
+.sortOption:hover .sortRadio:checked + .sortPill {
+  border-color: var(--color-green);
+  background-color: var(--color-green);
+  color: var(--color-white);
+}
+
+.sortRadio:focus-visible + .sortPill {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sortPill {
+    transition: none;
+  }
 }
 
 /* ---------- «Розмір»: round toggles, a pill for long sizes ---------- */
@@ -647,6 +777,51 @@
 }
 
 .size:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* «Інші розміри»: a second list under XS…XXL, a little closer to it than to what follows. */
+.sizeListMore {
+  margin-top: calc(-1 * var(--space-1));
+}
+
+/* Its sizes: the same toggles one step smaller (the card's size dot, the small font). */
+.size.sizeSmall,
+.size.sizeSmall:hover:not(:disabled) {
+  min-width: var(--size-dot-card);
+  min-height: var(--size-dot-card);
+  height: var(--size-dot-card);
+  font-size: var(--font-size-xs);
+}
+
+/* «Інші розміри (14) ▾» / «Згорнути ▴»: small muted text, underlined on hover; not a pill. */
+.sizeMore,
+.sizeMore:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--icon-button-size);
+  margin-top: calc(-1 * var(--space-1));
+  margin-bottom: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-transform: none;
+  gap: var(--space-half);
+}
+
+.sizeMore:hover:not(:disabled) {
+  color: var(--color-black);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+}
+
+.sizeMore:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-olive-dark);
   outline-offset: var(--focus-ring-width);
 }
@@ -727,26 +902,6 @@
   border-color: transparent;
   background: none;
   color: var(--color-black);
-}
-
-/* «Скинути все» next to the «Фільтри» heading, pushed towards the ✕; one line. */
-.panelReset {
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-/* A narrow panel (a 320 px phone): heading and ✕ on the first line, «Скинути все» under
-   them, so the heading never breaks into «ФІЛЬ-ТРИ». */
-@container filters (width < 240px) {
-  .panelHeader {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-
-  .panelReset {
-    order: 3;
-    margin-left: calc(-1 * var(--space-1));
-  }
 }
 
 /* «Показати N товарів» stays at the bottom of the panel (every size) while it scrolls. */
@@ -985,6 +1140,10 @@
   color: var(--color-white);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
+  /* Normal letter spacing: with the buttons' wide spacing «ПОКАЗАТИ ВСІ ЦІНИ» took two lines
+     in the laptop column (192px of text); a long range («Показати від 1 000 до 5 000 грн»)
+     still wraps inside the button, never cut. */
+  letter-spacing: normal;
   line-height: var(--line-height-tight);
   text-align: center;
   white-space: normal;
@@ -1230,4 +1389,11 @@
   .nearbyThumb {
     transition: none;
   }
+}
+
+/* The rest of the catalogue is still arriving page by page: a quiet line under the toolbar. */
+.loadingMore {
+  margin: 0 0 var(--space-2);
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
 }

@@ -1,16 +1,15 @@
 import { favoritesTexts as t } from "../../shared/messages.uk";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { getFeed } from "../../api/client";
+import { useFeed } from "../../shared/feedQuery";
 import {
   favoriteList,
   useProductList,
   withCurrentDetails,
 } from "../../shared/productLists";
 import { withDemoFallback } from "../feed/demoFeed";
-import { feedQueryKey } from "../feed/FeedPage";
 import { SavedProducts } from "../../shared/SavedProducts/SavedProducts";
+import { PurchaseNote } from "../../shared/PurchaseNote/PurchaseNote";
 
 /**
  * «Вподобане» (/favorites): the one list of liked products — likes from the swipe feed and
@@ -20,7 +19,7 @@ import { SavedProducts } from "../../shared/SavedProducts/SavedProducts";
 export function FavoritesPage() {
   const saved = useProductList(favoriteList);
   // The same (cached) feed query as / and /feed: current sizes for the badge and the card.
-  const feed = useQuery({ queryKey: feedQueryKey, queryFn: getFeed });
+  const feed = useFeed();
   const items = useMemo(
     () =>
       withCurrentDetails(
@@ -46,6 +45,7 @@ export function FavoritesPage() {
       removeLabel={t.removeLabel}
       onRemove={(id) => favoriteList.remove(id)}
       limit={limit}
+      note={<PurchaseNote />}
     />
   );
 }

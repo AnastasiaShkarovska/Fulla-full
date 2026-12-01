@@ -1,0 +1,117 @@
+/* «Фільтри» in the buyer header (HeaderFiltersButton.tsx), next to «Категорія одягу» and in the
+   same gold (--color-gold on the black header 8.0:1, hover --color-gold-hover 6.0:1).
+   Mobile-first: the icon alone (44 px to tap), its name for screen readers; from --bp-desktop
+   in the full header a gold frame with the icon and the word, as tall as «Категорія одягу»
+   (on a tablet the left cell is too narrow for both next to the logo). In the
+   thin bar of the scrolled header always the small icon. The count is a small gold badge.
+   Selectors are doubled (.button.button) to win over the global <button> styles of index.css. */
+
+.button.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: 0;
+  padding: 0;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.button.button:hover:not(:disabled),
+.button.button[aria-expanded="true"] {
+  background-color: transparent;
+  color: var(--color-gold-hover);
+}
+
+.button.button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold);
+  outline-offset: var(--focus-ring-width);
+}
+
+.icon {
+  flex: none;
+  font-size: var(--icon-size);
+}
+
+/* Phone and the thin bar: the word is the button's name for screen readers only. */
+.text,
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Icon only: the badge sits on the icon's top right corner. */
+.badge {
+  position: absolute;
+  top: var(--space-half);
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--filters-badge-size);
+  height: var(--filters-badge-size);
+  padding: 0 var(--space-half);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: normal;
+  line-height: 1;
+}
+
+/* The thin bar: a little smaller icon, the same 44 px to tap. */
+.button[data-compact] .icon {
+  font-size: var(--icon-size-sm);
+}
+
+/* --bp-desktop, the full header: the gold frame, the icon and the word, the badge in the row. */
+@media (min-width: 1024px) {
+  .button.button:not([data-compact]) {
+    padding: 0 var(--space-2);
+    border-color: var(--color-gold);
+  }
+
+  .button.button:not([data-compact]):hover:not(:disabled),
+  .button.button:not([data-compact])[aria-expanded="true"] {
+    border-color: var(--color-gold-hover);
+  }
+
+  .button:not([data-compact]) .text {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .button:not([data-compact]) .badge {
+    position: static;
+    font-size: var(--font-size-xs);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button.button {
+    transition: none;
+  }
+}
