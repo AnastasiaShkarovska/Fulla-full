@@ -1,4 +1,4 @@
-import { avatarAlt, avatarLayers } from "../avatar/wardrobe";
+import { avatarAlt, avatarLayers, type FitOverrides } from "../avatar/wardrobe";
 import styles from "./BuyerAvatar.module.css";
 
 interface BuyerAvatarProps {
@@ -8,20 +8,23 @@ interface BuyerAvatarProps {
   decorative?: boolean;
   /** IDs of the worn items (shared/avatar/wardrobe.ts, ADR-0023); none = the plain hedgehog. */
   items?: readonly string[];
+  /** Unsaved fits of the dev-only fit editor (/account/hedgehog); none = the catalogue's. */
+  fits?: FitOverrides;
 }
 
 /**
  * The buyer's avatar: the hedgehog (PNG, 512×512, transparent) on a round beige background,
  * with the worn items. A costume replaces the hedgehog's picture; overlays (hat, scarf) are
- * drawn over it at the place the catalogue gives in % of the canvas, so any size works. The
+ * drawn over it with the fit the catalogue gives in % of the canvas, so any size works. The
  * alt says what is worn; the overlays themselves are decorative.
  */
 export function BuyerAvatar({
   size,
   decorative = false,
   items = [],
+  fits,
 }: BuyerAvatarProps) {
-  const { body, overlays } = avatarLayers(items);
+  const { body, overlays } = avatarLayers(items, fits);
   return (
     <span className={styles.avatar} style={{ width: size, height: size }}>
       <img
@@ -32,7 +35,7 @@ export function BuyerAvatar({
         alt={decorative ? "" : avatarAlt(items)}
         decoding="async"
       />
-      {overlays.map(({ item, frame }) => (
+      {overlays.map(({ item, fit }) => (
         <img
           key={item.id}
           className={styles.overlay}
@@ -41,11 +44,11 @@ export function BuyerAvatar({
           data-item={item.id}
           decoding="async"
           style={{
-            left: `${frame.left}%`,
-            top: `${frame.top}%`,
-            width: `${frame.width}%`,
+            left: `${fit.x}%`,
+            top: `${fit.y}%`,
+            width: `${fit.scale}%`,
             transform:
-              frame.rotate === 0 ? undefined : `rotate(${frame.rotate}deg)`,
+              fit.rotate === 0 ? undefined : `rotate(${fit.rotate}deg)`,
           }}
         />
       ))}

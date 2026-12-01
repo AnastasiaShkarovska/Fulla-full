@@ -8,13 +8,17 @@ import {
   avatarAlt,
   avatarLayers,
   BASE_HEDGEHOG,
+  CANVAS_FIT,
   findItem,
+  fitsJson,
   INCOMPATIBLE_SLOTS,
   isValidSet,
   removedMessage,
   toggle,
   WARDROBE,
   wear,
+  type Fit,
+  type OverlayItem,
 } from "./wardrobe";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -81,9 +85,9 @@ describe("wearing and taking off", () => {
   });
 
   it("the scarf sits on each hoodie at its own place", () => {
-    const onBase = avatarLayers(["scarf"]).overlays[0]?.frame;
-    const onBear = avatarLayers(["scarf", "hoodie-bear"]).overlays[0]?.frame;
-    const onFrog = avatarLayers(["hoodie-frog", "scarf"]).overlays[0]?.frame;
+    const onBase = avatarLayers(["scarf"]).overlays[0]?.fit;
+    const onBear = avatarLayers(["scarf", "hoodie-bear"]).overlays[0]?.fit;
+    const onFrog = avatarLayers(["hoodie-frog", "scarf"]).overlays[0]?.fit;
     expect(onBase).toBeDefined();
     expect(onBear).toBeDefined();
     expect(onFrog).toBeDefined();
@@ -115,7 +119,7 @@ describe("BuyerAvatar", () => {
     expect(html).toContain(`src="${BASE_HEDGEHOG}"`);
     expect(html).toContain('alt="Аватар: їжачок у шарфі та шапці"');
     expect(html).toMatch(
-      /<img[^>]*alt=""[^>]*data-item="scarf"[^>]*style="left:37%;top:46%;width:46%;transform:rotate\(-6deg\)"/,
+      /<img[^>]*alt=""[^>]*data-item="scarf"[^>]*style="left:43%;top:44%;width:48%;transform:rotate\(-16deg\)"/,
     );
     expect(html).toMatch(/data-item="beanie-hat"[^>]*style="left:43%;top:8%/);
   });
@@ -263,5 +267,90 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
     // «reload»: nothing kept in the page, the GET brings both back
     await expect(page.saved()).resolves.toEqual(["hoodie-frog", "scarf"]);
     expect(avatarLayers(await page.saved()).overlays).toHaveLength(1);
+  });
+});
+
+describe("fit of the overlays (catalogue, dev fit editor)", () => {
+  const scarf = findItem("scarf") as OverlayItem;
+
+  it("the catalogue's fit is applied to the layer: shift, scale, rotation in % of the canvas", () => {
+    const html = renderToString(
+      <BuyerAvatar size={220} items={["hoodie-frog", "scarf"]} />,
+    );
+    expect(html).toMatch(
+      /data-item="scarf"[^>]*style="left:38%;top:45%;width:52%;transform:rotate\(-12deg\)"/,
+    );
+  });
+
+  it("the scarf sits higher than before, under the muzzle, tilted along the neck", () => {
+    const fit = scarf.fits.base!;
+    expect(fit.y).toBeLessThan(46); // was 46: on the belly
+    expect(fit.rotate).toBeLessThan(0);
+  });
+
+  it("an override replaces the catalogue's fit for that body only", () => {
+    const overrides = { scarf: { base: { x: 1, y: 2, scale: 30, rotate: 5 } } };
+    expect(avatarLayers(["scarf"], overrides).overlays[0]?.fit).toEqual(
+      overrides.scarf.base,
+    );
+    expect(
+      avatarLayers(["hoodie-bear", "scarf"], overrides).overlays[0]?.fit,
+    ).toEqual(scarf.fits["hoodie-bear"]);
+    const html = renderToString(
+      <BuyerAvatar size={220} items={["scarf"]} fits={overrides} />,
+    );
+    expect(html).toMatch(
+      /data-item="scarf"[^>]*style="left:1%;top:2%;width:30%;transform:rotate\(5deg\)"/,
+    );
+  });
+
+  it("layers: equal layers keep the slot order, a higher layer is drawn over", () => {
+    const ids = (overrides = {}) =>
+      avatarLayers(["beanie-hat", "scarf"], overrides).overlays.map(
+        (o) => o.item.id,
+      );
+    expect(ids()).toEqual(["scarf", "beanie-hat"]);
+    expect(ids({ scarf: { base: { ...scarf.fits.base!, layer: 1 } } })).toEqual(
+      ["beanie-hat", "scarf"],
+    );
+  });
+
+  it("an overlay drawn on the body's own canvas needs no fitting", () => {
+    expect(CANVAS_FIT).toEqual({ x: 0, y: 0, scale: 100, rotate: 0 });
+  });
+
+  it("«Скопіювати налаштування»: valid JSON with the fits of every body, changes included", () => {
+    const overrides = {
+      scarf: { base: { x: 43.25, y: 44, scale: 48, rotate: -16, layer: 1 } },
+    };
+    const parsed = JSON.parse(fitsJson(scarf, overrides)) as {
+      id: string;
+      kind: string;
+      fits: Record<string, Fit>;
+    };
+    expect(parsed.id).toBe("scarf");
+    expect(parsed.kind).toBe("overlay");
+    expect(Object.keys(parsed.fits)).toEqual([
+      "base",
+      "hoodie-bear",
+      "hoodie-frog",
+    ]);
+    expect(parsed.fits.base).toEqual({
+      x: 43.3,
+      y: 44,
+      scale: 48,
+      rotate: -16,
+      layer: 1,
+    });
+    expect(parsed.fits["hoodie-frog"]).toEqual(scarf.fits["hoodie-frog"]);
+    // Pasted back, it is a valid `fits` of the catalogue.
+    const html = renderToString(
+      <BuyerAvatar
+        size={220}
+        items={["scarf"]}
+        fits={{ scarf: parsed.fits }}
+      />,
+    );
+    expect(html).toContain('data-item="scarf"');
   });
 });
