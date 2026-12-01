@@ -22,14 +22,18 @@ import { favoriteList, useProductList } from "../../shared/productLists";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
 import { feedQueryKey } from "../feed/FeedPage";
 import {
+  brandKey,
   brandOptions,
   CATALOG_PAGE_SIZE,
+  collectionOptions,
   categoryOptions,
   sizeOptions,
   sortByStoreIn,
   storeBadge,
   withSelectedSizes,
   filterCatalog,
+  newShuffleSeed,
+  shuffleBySeed,
   filterChips,
   filterPanelReducer,
   hasMore,
@@ -45,6 +49,7 @@ import { restoreLabel } from "./filterState";
 import { useCatalogFilters } from "./useCatalogFilters";
 import { BrandTiles } from "./BrandTiles";
 import { showBrandTiles } from "./brandGrid";
+import { CollectionPills } from "./CollectionPills";
 import {
   CatalogTile,
   CatalogTileSkeleton,
@@ -78,6 +83,13 @@ export function CatalogPage() {
   // Same query as the swipe feed: one request, one cache.
   const feed = useQuery({ queryKey: feedQueryKey, queryFn: getFeed });
   const allItems = feed.data?.items ?? NO_ITEMS;
+  // A new order on every visit (reload, coming back to /); fixed while the buyer is here.
+  // The brand page keeps the server order (see `items` below).
+  const [shuffleSeed] = useState(newShuffleSeed);
+  const shuffled = useMemo(
+    () => shuffleBySeed(allItems, shuffleSeed),
+    [allItems, shuffleSeed],
+  );
 
   // The buyer's place (header): shops nearby first, the badge, the «Лише бренди…» switch.
   const city = useCitySelection();
@@ -116,6 +128,7 @@ export function CatalogPage() {
     toggleCategory,
     toggleNearby,
     toggleSize,
+    selectCollection,
     applyPrice: applyPriceRange,
     resetPrice,
     removeChip,
@@ -129,12 +142,34 @@ export function CatalogPage() {
     onChange: onFiltersChange,
   });
   const items = useMemo(
-    () => sortByStoreIn(filterCatalog(allItems, filters, city), city),
+    () =>
+      sortByStoreIn(
+        // «Сторінка бренду» (also with a collection): the fixed server order, no shuffle.
+        filterCatalog(brandView === null ? shuffled : allItems, filters, city),
+        city,
+      ),
     // filterKey / cityKey stand for objects that are new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allItems, filterKey, cityKey],
+    [shuffled, allItems, brandView, filterKey, cityKey],
   );
   const place = selectionIn(city);
+  // ADR-0020: the collections of the one chosen brand (a marketplace); [] for other brands.
+  const chosenBrand =
+    filters.brands.length === 1 ? filters.brands[0] : undefined;
+  const collections = useMemo(
+    () =>
+      chosenBrand === undefined ? [] : collectionOptions(allItems, chosenBrand),
+    [allItems, chosenBrand],
+  );
+  /** Cards of the brand page's brand, every collection: «Усі · N» and the header count. */
+  const brandTotal = useMemo(
+    () =>
+      brandView === null
+        ? 0
+        : allItems.filter((item) => brandKey(item.brandName) === brandView)
+            .length,
+    [allItems, brandView],
+  );
   const brandLabel =
     brandView === null
       ? undefined
@@ -258,10 +293,22 @@ export function CatalogPage() {
       {brandView === null ? (
         <HeroBanner />
       ) : (
-        <BrandHeader
-          label={brandLabel}
-          count={feed.isSuccess ? items.length : null}
-        />
+        <>
+          <BrandHeader
+            label={brandLabel}
+            count={feed.isSuccess ? brandTotal : null}
+          />
+          {feed.isSuccess && (
+            <CollectionPills
+              // Open/closed is not kept: another brand page starts collapsed.
+              key={chosenBrand}
+              collections={collections}
+              total={brandTotal}
+              selected={filters.collection}
+              onSelect={selectCollection}
+            />
+          )}
+        </>
       )}
 
       {showBrandTiles({
@@ -361,18 +408,26 @@ export function CatalogPage() {
           status={feed.status}
           items={items}
           visible={visible}
-          // The brand page's heading already names its brand: no chip for it.
+          // The brand page's heading already names its brand: no chip for it, only for its
+          // chosen collection (ADR-0020), which ✕ clears.
           chips={
-            feed.isSuccess && brandView === null
-              ? filterChips(filters, options, city)
-              : []
+            !feed.isSuccess
+              ? []
+              : brandView === null
+                ? filterChips(filters, options, city, collections)
+                : filterChips(filters, options, city, collections).filter(
+                    (chip) => chip.id === "collection",
+                  )
           }
           emptyText={brandView === null ? undefined : t.brandPageEmpty}
           favoriteIds={favoriteIds}
           onRetry={() => void feed.refetch()}
           onShowMore={showMore}
           onRemoveChip={removeChip}
-          onResetAll={resetAll}
+          // On a brand page «Скинути…» clears only the collection: the page stays.
+          onResetAll={
+            brandView === null ? resetAll : () => selectCollection(null)
+          }
           onOpenProduct={openProduct}
         />
       </div>

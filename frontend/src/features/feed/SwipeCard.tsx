@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   animate,
   motion,
@@ -28,11 +28,16 @@ interface SwipeCardProps {
   onExited: () => void;
   flipped: boolean;
   onFlippedChange: (flipped: boolean) => void;
-  /** Passed to ProductCard: the demo stub text and the control on the back side. */
+  /** Passed to ProductCard: the demo stub text. */
   photoStub?: string;
-  backAction?: ReactNode;
   /** «Магазин у Львові» on the front (ProductCard). */
   storeBadge?: string | null;
+  /**
+   * «Повернути попередню» (ADR-0021): the card comes back from this side (where it was swiped
+   * to), then onEntered. null: it simply is there.
+   */
+  enterFrom?: SwipeDirection | null;
+  onEntered?: () => void;
 }
 
 /**
@@ -47,11 +52,17 @@ export function SwipeCard({
   flipped,
   onFlippedChange,
   photoStub,
-  backAction,
   storeBadge,
+  enterFrom = null,
+  onEntered,
 }: SwipeCardProps) {
   const reduceMotion = useReducedMotion() ?? false;
-  const x = useMotionValue(0);
+  // A returning card starts off screen on its side (no flight with reduced motion).
+  const x = useMotionValue(
+    enterFrom === null || reduceMotion || typeof window === "undefined"
+      ? 0
+      : (enterFrom === "right" ? 1 : -1) * (window.innerWidth + 400),
+  );
   const rotate = useTransform(
     x,
     [-300, 0, 300],
@@ -61,9 +72,31 @@ export function SwipeCard({
   const skipOpacity = useTransform(x, [-SWIPE_DISTANCE, -24], [1, 0]);
 
   const onExitedRef = useRef(onExited);
+  const onEnteredRef = useRef(onEntered);
   useEffect(() => {
     onExitedRef.current = onExited;
+    onEnteredRef.current = onEntered;
   });
+
+  // The way back after an undo: from the side it flew to, into the middle.
+  useEffect(() => {
+    if (enterFrom === null) return;
+    let cancelled = false;
+    const controls = animate(
+      x,
+      0,
+      reduceMotion ? { duration: 0 } : { duration: 0.32, ease: "easeOut" },
+    );
+    controls.then(() => {
+      if (!cancelled) onEnteredRef.current?.();
+    });
+    return () => {
+      cancelled = true;
+      controls.stop();
+    };
+    // Only on mount: a returning card is a new SwipeCard (keyed by the card ID).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A tap anywhere on the card flips it, like «Перевернути»; a drag swipes instead.
   const [tap] = useState(() =>
@@ -118,7 +151,7 @@ export function SwipeCard({
     <motion.div
       className={styles.swipeCard}
       style={{ x, rotate }}
-      drag={exit === null ? "x" : false}
+      drag={exit === null && enterFrom === null ? "x" : false}
       dragMomentum={false}
       onDragStart={() => tap.dragStart()}
       onDragEnd={handleDragEnd}
@@ -145,7 +178,6 @@ export function SwipeCard({
         flipped={flipped}
         onFlippedChange={onFlippedChange}
         photoStub={photoStub}
-        backAction={backAction}
         storeBadge={storeBadge}
       />
       <motion.span

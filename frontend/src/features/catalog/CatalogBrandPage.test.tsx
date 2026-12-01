@@ -110,6 +110,7 @@ describe("brand page (/?brand=<key>)", () => {
     expect(markup).toContain(">Бренд</p>");
     expect(markup).toMatch(/<h1[^>]*>MINT<\/h1>/);
     expect(markup).toContain("2 товари");
+    // The brand page keeps the server order (no shuffle).
     expect(productNames(markup)).toEqual(["Товар m1", "Товар m2"]);
     expect(markup).not.toContain("Почати свайпати");
     expect(markup).not.toContain('href="/feed"');
@@ -131,7 +132,12 @@ describe("brand page (/?brand=<key>)", () => {
     const markup = page("/?brand=mint&brand=gunia");
     expect(markup).toContain("Почати свайпати");
     expect(markup).toContain('aria-label="Скинути фільтр: бренд Gunia"');
-    expect(productNames(markup)).toEqual(["Товар m1", "Товар m2", "Товар g1"]);
+    // The ordinary catalogue: the order is random per visit, compare the set.
+    expect(productNames(markup).sort()).toEqual([
+      "Товар g1",
+      "Товар m1",
+      "Товар m2",
+    ]);
   });
 
   it("an unknown brand: «Товарів цього бренду поки немає» and «← Весь одяг»", () => {

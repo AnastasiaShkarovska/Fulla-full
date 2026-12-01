@@ -5,6 +5,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type Ref,
 } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -12,11 +13,11 @@ import { getFeed } from "../../api/client";
 import type { FeedCard } from "../../api/types";
 import { errorMessage } from "../../shared/errors";
 import {
-  CartIcon,
   CloseIcon,
   FiltersIcon,
   HeartIcon,
   QuestionIcon,
+  UndoIcon,
 } from "../../shared/icons";
 import { catalogTexts as ct, feedTexts as t } from "../../shared/messages.uk";
 import { ProductCard } from "../../shared/ProductCard/ProductCard";
@@ -25,9 +26,9 @@ import {
   useFavoritesLimit,
 } from "../../shared/favoritesLimit";
 import { addToFavorites, favoriteList } from "../../shared/productLists";
-import { addToCart } from "../cart/cart";
 import {
   brandOptions,
+  collectionOptions,
   filterCatalog,
   filterChips,
   filterPanelReducer,
@@ -35,7 +36,6 @@ import {
   priceRangeOf,
   categoryOptions,
   sizeOptions,
-  sortByStoreIn,
   storeBadge,
   withSelectedSizes,
   type PriceRange,
@@ -55,8 +55,28 @@ import { BrandLine } from "./BrandLine";
 import { HintDialog } from "./HintDialog";
 import { feedCommandForKey, openBrandSite } from "./keyboard";
 import {
-  currentCard,
-  emptyProgress,
+  affinityKey,
+  arrangeDeck,
+  MAX_IN_A_ROW,
+  scoresAfterSwipe,
+} from "./brandAffinity";
+import {
+  forgetViewed,
+  loadBrandScores,
+  loadFeedProgress,
+  saveBrandScores,
+  saveFeedProgress,
+} from "./session";
+import {
+  canUndo,
+  deckAfterUndo,
+  emptyUndoHistory,
+  pushUndo,
+  undoEntries,
+  undoLast,
+} from "./undo";
+import { arrangeFeed } from "./shuffle";
+import {
   feedBrandOptions,
   feedEndState,
   feedReducer,
@@ -69,7 +89,6 @@ import styles from "./FeedPage.module.css";
 
 export const feedQueryKey = ["feed"] as const;
 
-const TOAST_MS = 2000;
 const PANEL_ID = "feed-filters";
 
 /**
@@ -79,12 +98,40 @@ const PANEL_ID = "feed-filters";
  */
 export function FeedPage() {
   const feed = useQuery({ queryKey: feedQueryKey, queryFn: getFeed });
-  const { items, isDemo } = useMemo(
+  const { items: loadedItems, isDemo } = useMemo(
     () => withDemoFallback(feed.data?.items, feed.isError, import.meta.env.DEV),
     [feed.data, feed.isError],
   );
+  // A new random order on every visit, made once when the cards arrive (not per render, not
+  // per filter change); a refetch keeps the order of the cards already there (state adjusted
+  // during render).
+  const [arranged, setArranged] = useState<{
+    source: readonly FeedCard[];
+    items: readonly FeedCard[];
+  }>(() => ({
+    source: loadedItems,
+    items: arrangeFeed([], loadedItems, Math.random),
+  }));
+  if (arranged.source !== loadedItems) {
+    setArranged({
+      source: loadedItems,
+      items: arrangeFeed(arranged.items, loadedItems, Math.random),
+    });
+  }
+  const items = arranged.items;
 
-  const [progress, dispatch] = useReducer(feedReducer, emptyProgress);
+  // Progress survives leaving the page and reloading the tab (session.ts).
+  const [progress, dispatch] = useReducer(feedReducer, undefined, () =>
+    loadFeedProgress(),
+  );
+  useEffect(() => {
+    saveFeedProgress(progress);
+  }, [progress]);
+  // The buyer's taste per brand (brandAffinity.ts), kept next to the progress.
+  const [brandScores, setBrandScores] = useState(() => loadBrandScores());
+  useEffect(() => {
+    saveBrandScores(brandScores);
+  }, [brandScores]);
   const { limit: favoritesLimit } = useFavoritesLimit();
 
   // ---- The buyer's place (header): shops nearby first, the badge, «Лише бренди…» ----
@@ -144,34 +191,98 @@ export function FeedPage() {
   if (flying === null && filtersKey(queueFilters) !== filterKey) {
     setQueueFilters(filters);
   }
+  // «Повернути попередню» (undo.ts, ADR-0021): the last decisions, in this page's memory only;
+  // they belong to the queue's filters, so a filter change clears them.
+  const queueFilterKey = filtersKey(queueFilters);
+  const [undoHistory, setUndoHistory] = useState(() =>
+    emptyUndoHistory(queueFilterKey),
+  );
+  const undoable = undoEntries(undoHistory, queueFilterKey);
+  /** The card coming back after an undo, and the side it comes from. */
+  const [returning, setReturning] = useState<{
+    cardId: string;
+    from: SwipeDirection;
+  } | null>(null);
+  /** Counts undos: a new <p> in the live region each time («Картку повернуто»). */
+  const [undoCount, setUndoCount] = useState(0);
   const pendingAll = pendingCards(items, progress);
   const queueItems = useMemo(
-    () => sortByStoreIn(filterCatalog(items, queueFilters, city), city),
+    () => filterCatalog(items, queueFilters, city),
     // cityKey stands for the selection object, which is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [items, queueFilters, cityKey],
   );
-  const pending = pendingCards(queueItems, progress);
-  const current = currentCard(queueItems, progress);
+  const itemsById = useMemo(
+    () => new Map(items.map((card) => [card.id, card])),
+    [items],
+  );
+  /** Brands of the last decided cards: one brand never fills MAX_IN_A_ROW+1 places in a row. */
+  const recentKeys = useCallback(
+    (viewedIds: readonly string[]): string[] =>
+      viewedIds
+        .slice(-MAX_IN_A_ROW)
+        .map((id) => itemsById.get(id))
+        .filter((card) => card !== undefined)
+        .map(affinityKey),
+    [itemsById],
+  );
+
+  // The order of the swipe queue (brandAffinity.ts): liked brands more often, skipped ones
+  // less. Drawn only when the queue itself changes (data, filters once the card has flown off,
+  // the city) and after a decision — never per render or when the panel opens. The cards on
+  // screen (the top one and the one under it) always keep their places (state adjusted during
+  // render).
+  const [deck, setDeck] = useState<{
+    source: readonly FeedCard[] | null;
+    ids: readonly string[];
+  }>({ source: null, ids: [] });
+  if (deck.source !== queueItems) {
+    const unviewed = pendingCards(queueItems, progress);
+    const onScreen = deck.ids
+      .filter((id) => unviewed.some((card) => card.id === id))
+      .slice(0, 2);
+    setDeck({
+      source: queueItems,
+      ids: arrangeDeck(unviewed, {
+        head: onScreen,
+        selection: city,
+        scores: brandScores,
+        random: Math.random,
+        recentKeys: recentKeys(progress.viewedIds),
+      }).map((card) => card.id),
+    });
+  }
+  const pending = useMemo(() => {
+    const queueById = new Map(queueItems.map((card) => [card.id, card]));
+    const inDeck = new Set(deck.ids);
+    return [
+      ...pendingCards(
+        deck.ids
+          .map((id) => queueById.get(id))
+          .filter((card) => card !== undefined),
+        progress,
+      ),
+      // Never lose a card: one the deck doesn't know yet goes last.
+      ...pendingCards(queueItems, progress).filter(
+        (card) => !inDeck.has(card.id),
+      ),
+    ];
+  }, [deck.ids, queueItems, progress]);
+  const current = pending[0] ?? null;
+  // Only while that card is still on top: a card gone from the queue never blocks the page.
+  const isReturning = returning !== null && returning.cardId === current?.id;
   /** Unviewed cards under the filters as they are now: the drawer's «Показати N товарів». */
   const resultCount = filteredQueue(items, filters, progress, city).length;
   const [flipped, setFlipped] = useState(false);
-  const [toastId, setToastId] = useState(0);
   // Opens only by the «?» button, never on its own.
   const [hintOpen, setHintOpen] = useState(false);
-
-  useEffect(() => {
-    if (toastId === 0) return;
-    const timer = window.setTimeout(() => setToastId(0), TOAST_MS);
-    return () => window.clearTimeout(timer);
-  }, [toastId]);
 
   /** Like or skip of the current card: swipe, buttons and keys all end here (BR-11). */
   const decide = useCallback(
     (direction: SwipeDirection): boolean => {
       // While a card is flying off nothing else is accepted (US-10 S2); the reducer also
       // ignores a second decision for the same ID.
-      if (flying !== null || current === null) return false;
+      if (flying !== null || current === null || isReturning) return false;
       // «Вподобане» full: the like is refused, the card stays (it snaps back) and the dialog
       // explains why; a skip always works.
       const outcome = swipeOutcome(
@@ -185,35 +296,126 @@ export function FeedPage() {
         showFavoritesLimit();
         return false;
       }
+      // The reducer ignores a second decision on the same card: nothing changes then.
+      if (outcome.progress === progress) return false;
+      const nextScores = scoresAfterSwipe(
+        brandScores,
+        progress,
+        outcome,
+        current,
+        direction,
+      );
+      // The card under this one is already visible: it becomes the top card, only the rest
+      // of the queue is drawn again with the new scores.
+      const rest = pending.filter((card) => card.id !== current.id);
+      setDeck({
+        source: queueItems,
+        ids: arrangeDeck(rest, {
+          head: rest[0] === undefined ? [] : [rest[0].id],
+          selection: city,
+          scores: nextScores,
+          random: Math.random,
+          recentKeys: recentKeys(outcome.progress.viewedIds),
+        }).map((card) => card.id),
+      });
+      setBrandScores(nextScores);
       dispatch({
         type: direction === "right" ? "like" : "skip",
         id: current.id,
       });
       // A like (swipe right or «Сподобалось») goes to the one «Вподобане» (localStorage).
-      if (direction === "right")
-        addToFavorites(current, favoriteList, favoritesLimit);
+      const favorite =
+        direction === "right"
+          ? addToFavorites(current, favoriteList, favoritesLimit)
+          : null;
+      // Remembered for «Повернути попередню» with the state before it (a blocked like never
+      // gets here).
+      setUndoHistory((history) =>
+        pushUndo(history, queueFilterKey, {
+          cardId: current.id,
+          direction,
+          addedToFavorites: favorite === "added",
+          progressBefore: progress,
+          scoresBefore: brandScores,
+        }),
+      );
       setFlying({ card: current, direction });
       return true;
     },
-    [current, flying, progress, favoritesLimit],
+    [
+      current,
+      flying,
+      isReturning,
+      progress,
+      favoritesLimit,
+      brandScores,
+      pending,
+      queueItems,
+      queueFilterKey,
+      city,
+      recentKeys,
+    ],
   );
+
+  const undoAllowed = canUndo(undoable, {
+    flying: flying !== null,
+    returning: isReturning,
+    panelOpen: filtersOpen || hintOpen,
+  });
+
+  /**
+   * «Повернути попередню»: the last decided card comes back on top (from the side it was swiped
+   * to), the card on top goes right under it, the rest keeps its order. Progress, brand scores
+   * and «Вподобане» (only if that swipe added the product) are as before the decision.
+   * Ignored while a card flies off or comes back (double press).
+   */
+  const undo = useCallback(() => {
+    if (!undoAllowed) return;
+    const result = undoLast(undoHistory, queueFilterKey, {
+      favorites: favoriteList,
+      forgetViewed: (cardId) => forgetViewed(cardId),
+    });
+    if (result === null) return;
+    const { entry } = result;
+    setUndoHistory(result.history);
+    dispatch({ type: "restore", progress: result.progress });
+    setBrandScores(result.scores);
+    setDeck((previous) => ({
+      ...previous,
+      ids: deckAfterUndo(
+        pending.map((card) => card.id),
+        entry.cardId,
+      ),
+    }));
+    setFlipped(false);
+    setReturning({ cardId: entry.cardId, from: entry.direction });
+    setUndoCount((count) => count + 1);
+  }, [undoAllowed, undoHistory, queueFilterKey, pending]);
+
+  const handleEntered = useCallback(() => setReturning(null), []);
+
+  // After a press of the button the focus stays on it, also when the page switched from
+  // «Ви переглянули всі…» back to the card (a new button element there).
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const refocusUndo = useRef(false);
+  useEffect(() => {
+    if (!refocusUndo.current) return;
+    refocusUndo.current = false;
+    undoRef.current?.focus();
+  }, [undoCount]);
 
   const handleExited = useCallback(() => {
     setFlying(null);
     setFlipped(false);
   }, [setFlipped]);
 
-  const handleAddToCart = useCallback(() => {
-    if (current === null || flying !== null) return;
-    addToCart(current);
-    setToastId((id) => id + 1);
-  }, [current, flying]);
-
   // Keyboard: ← not today, → like, space flips. Latest handlers via a ref.
   const keyHandlers = useRef({
     decide,
     flip: () => setFlipped((value) => !value),
     open: () => openBrandSite(current),
+    undo,
+    hasCard: current !== null && flying === null,
   });
   useEffect(() => {
     keyHandlers.current = {
@@ -221,10 +423,12 @@ export function FeedPage() {
       flip: () => setFlipped((value) => !value),
       // «O»: the current card's product page, like «На сайт бренду» (withUtm, new tab).
       open: () => openBrandSite(current),
+      // Backspace / Ctrl+Z: the same as the button (also on «Ви переглянули всі…»).
+      undo,
+      hasCard: current !== null && flying === null,
     };
   });
-  const canAct =
-    current !== null && flying === null && !hintOpen && !filtersOpen;
+  const canAct = !hintOpen && !filtersOpen;
   useEffect(() => {
     if (!canAct) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -238,8 +442,15 @@ export function FeedPage() {
         targetTag: target?.tagName,
         targetEditable: target?.isContentEditable,
         targetNoSwipe: target?.closest("[data-no-swipe]") != null,
+        code: event.code,
       });
       if (command === null) return;
+      if (command === "undo") {
+        event.preventDefault();
+        keyHandlers.current.undo();
+        return;
+      }
+      if (!keyHandlers.current.hasCard) return;
       event.preventDefault();
       if (command === "open") keyHandlers.current.open();
       else if (command === "flip") keyHandlers.current.flip();
@@ -276,7 +487,17 @@ export function FeedPage() {
   }, [filtersOpen]);
 
   const loaded = !feed.isPending && !(feed.isError && !isDemo);
-  const chips = loaded ? filterChips(filters, allOptions, city) : [];
+  // ADR-0020: a ?collection= of the one chosen brand gets its chip with the collection's name.
+  const chosenBrand =
+    filters.brands.length === 1 ? filters.brands[0] : undefined;
+  const chips = loaded
+    ? filterChips(
+        filters,
+        allOptions,
+        city,
+        chosenBrand === undefined ? [] : collectionOptions(items, chosenBrand),
+      )
+    : [];
   // A new <p> per filter state, so the same number is announced again after another change.
   // While the drawer (a modal dialog) is open, the region lives inside it.
   const announcement = (
@@ -288,7 +509,17 @@ export function FeedPage() {
   // Top of the deck: the flying card, else the current one. Under it: the next card.
   const top = flying?.card ?? current;
   const under = flying !== null ? current : (pending[1] ?? null);
-  const actionsDisabled = current === null || flying !== null;
+  const actionsDisabled = current === null || flying !== null || isReturning;
+  const undoButton = (
+    <UndoButton
+      buttonRef={undoRef}
+      disabled={!undoAllowed}
+      onUndo={() => {
+        refocusUndo.current = true;
+        undo();
+      }}
+    />
+  );
 
   /** Demo cards show a grey «Картинка N» stub; real cards keep their photo. */
   const photoStub = (card: FeedCard): string | undefined => {
@@ -341,6 +572,8 @@ export function FeedPage() {
         <Link to="/favorites" className={styles.primaryLink}>
           {t.toFavorites}
         </Link>
+        {/* The last card can still come back (ADR-0021). */}
+        {undoable.length > 0 && undoButton}
       </div>
     );
   } else {
@@ -380,19 +613,8 @@ export function FeedPage() {
             onFlippedChange={setFlipped}
             photoStub={photoStub(top)}
             storeBadge={storeBadge(top, city)}
-            backAction={
-              // On the back side with the details; the cart logic is unchanged.
-              <button
-                type="button"
-                className={styles.cartButton}
-                aria-label={t.toCartLabel}
-                disabled={actionsDisabled}
-                onClick={handleAddToCart}
-              >
-                <CartIcon className={styles.cartIcon} />
-                {t.toCart}
-              </button>
-            }
+            enterFrom={isReturning ? returning.from : null}
+            onEntered={handleEntered}
           />
         </div>
 
@@ -410,6 +632,8 @@ export function FeedPage() {
           </span>
           <span className={styles.actionText}>{t.skip}</span>
         </button>
+        {/* «Повернути попередню»: small, in its own column between the two (ADR-0021). */}
+        {undoButton}
         <button
           type="button"
           className={`${styles.actionButton} ${styles.likeButton}`}
@@ -545,11 +769,45 @@ export function FeedPage() {
         />
       )}
 
-      <p className={styles.toast} role="status" data-visible={toastId !== 0}>
-        {toastId !== 0 ? t.addedToCart : ""}
-      </p>
+      {/* «Картку повернуто» after every undo: a new <p> each time. */}
+      <div className={catalogStyles.visuallyHidden} aria-live="polite">
+        {undoCount > 0 && <p key={undoCount}>{t.undone}</p>}
+      </div>
 
       <HintDialog open={hintOpen} onClose={() => setHintOpen(false)} />
     </section>
+  );
+}
+
+interface UndoButtonProps {
+  buttonRef?: Ref<HTMLButtonElement>;
+  /** Nothing to undo, a card in flight, or a panel / dialog open. */
+  disabled: boolean;
+  onUndo: () => void;
+}
+
+/**
+ * «Повернути попередню» (ADR-0021): a small round arrow with a tooltip like «?». Unavailable
+ * with aria-disabled rather than `disabled`, so the focus stays on it after the last undo.
+ */
+function UndoButton({ buttonRef, disabled, onUndo }: UndoButtonProps) {
+  return (
+    <span className={styles.undoWrap}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={styles.undoButton}
+        aria-label={t.undo}
+        aria-disabled={disabled}
+        onClick={() => {
+          if (!disabled) onUndo();
+        }}
+      >
+        <UndoIcon />
+      </button>
+      <span className={styles.undoTooltip} aria-hidden="true">
+        {t.undo}
+      </span>
+    </span>
   );
 }

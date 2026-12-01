@@ -1,5 +1,7 @@
 /* A circle of the design's beige; the hedgehog fills it without being cut off. */
 .avatar {
+  /* The worn overlays are positioned against it. */
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -14,4 +16,14 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* A worn overlay (hat, scarf): place and size in % of the avatar, from the catalogue; the
+   picture is square, so the height follows the width. */
+.overlay {
+  position: absolute;
+  display: block;
+  height: auto;
+  aspect-ratio: 1;
+  pointer-events: none;
 }

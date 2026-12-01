@@ -1,6 +1,6 @@
 /* ---------- «Бренди» block of the home page (BrandTiles.tsx) ---------- */
 
-import type { BrandSummary } from "../../api/types";
+import type { BrandSummary, LogoBackground } from "../../api/types";
 import { brandKey, type BrandOption } from "./catalog";
 
 /** Rows shown before «Усі бренди (N)». */
@@ -141,6 +141,30 @@ export function logosByKey(
     if (!logos.has(key)) logos.set(key, url);
   }
   return logos;
+}
+
+/** A colour `#rrggbb` of logoBackground: the only form that may go into a style. */
+export function isLogoColor(value: string): value is `#${string}` {
+  return /^#[0-9a-f]{6}$/i.test(value);
+}
+
+/**
+ * The background of the logo area per brand key (logoBackground of GET /api/brands): "dark" or
+ * a colour `#rrggbb`. Only brands with a logo URL; "light", a missing field or an unknown value
+ * → not in the map (the white logo area).
+ */
+export function logoBackgroundsByKey(
+  brands: readonly BrandSummary[] | undefined,
+): ReadonlyMap<string, LogoBackground> {
+  const backgrounds = new Map<string, LogoBackground>();
+  for (const brand of brands ?? []) {
+    const background = brand.logoBackground;
+    if (brand.logoUrl === null || background === undefined) continue;
+    if (background !== "dark" && !isLogoColor(background)) continue;
+    const key = brandKey(brand.key || brand.name);
+    if (!backgrounds.has(key)) backgrounds.set(key, background);
+  }
+  return backgrounds;
 }
 
 function isSafeLogoUrl(url: string): boolean {

@@ -1,4 +1,5 @@
-/* The sizes in stock: one line of circles (never wraps; what does not fit is «+N»).
+/* Every size: one line of circles (what does not fit is behind the «+N» button, which shows the
+   rest wrapping onto more lines).
    Card: under the price, from the left. Tile: right of the price (CatalogTile.module.css
    moves it under the price on a narrow tile). */
 .row {
@@ -99,9 +100,53 @@
   text-decoration: line-through;
 }
 
-.more {
+/* «+N» / «−»: a button shaped like a circle (the global button look is reset here, so it has
+   exactly the size of the measuring copy's «+N»). Above the tile's invisible «open» button. */
+.row .more,
+.row .more:hover:not(:disabled) {
+  position: relative;
+  z-index: 2;
+  gap: 0;
+  min-height: 0;
+  margin: 0;
   border-style: dashed;
+  border-color: var(--color-black);
+  background-color: var(--color-white);
   color: var(--color-gray-text);
+  font-family: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.row .more:hover:not(:disabled),
+.row .more[aria-expanded="true"] {
+  border-style: solid;
+  color: var(--color-black);
+}
+
+.row .more:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+.moreItem {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+/* «+N» pressed: every circle, wrapping onto more lines (the card and the tile grow a little). */
+.row[data-expanded="true"] .group {
+  flex-wrap: wrap;
+}
+
+.row[data-expanded="true"] .list {
+  flex-wrap: wrap;
+  row-gap: var(--space-half);
+}
+
+.row[data-variant="tile"][data-expanded="true"] .list {
+  justify-content: flex-end;
 }
 
 /* The anchor of the size's own badge. */

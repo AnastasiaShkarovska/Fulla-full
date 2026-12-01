@@ -80,13 +80,17 @@ class BuyerRegisterTest {
     }
 
     @Test
-    void onlyTheLoginTheBcryptHashAndTheNameAreStored() throws Exception {
+    void onlyTheLoginTheBcryptHashTheNameAndTheAvatarItemsAreStored() throws Exception {
         String email = uniqueEmail();
         register(email, PASSWORD).andExpect(status().isCreated());
 
         var row = jdbc.sql("SELECT * FROM buyer_accounts WHERE email = :email")
             .param("email", email).query().singleRow();
-        assertThat(row).containsOnlyKeys("id", "email", "phone", "display_name", "password_hash", "created_at");
+        // NFR-19 as amended by ADR-0023: the avatar's item IDs are the only addition
+        assertThat(row).containsOnlyKeys("id", "email", "phone", "display_name", "password_hash", "created_at",
+            "avatar_items");
+        assertThat(jdbc.sql("SELECT cardinality(avatar_items) FROM buyer_accounts WHERE email = :email")
+            .param("email", email).query(Integer.class).single()).isZero();
         assertThat(row.get("phone")).isNull();
         assertThat(row.get("display_name")).isEqualTo("Софія");
         String hash = (String) row.get("password_hash");

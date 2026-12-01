@@ -1,12 +1,15 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { BuyerMe } from "../../api/types";
 import { BuyerAvatar } from "../../shared/BuyerAvatar/BuyerAvatar";
+import { useAvatarItems } from "../../shared/avatar/useAvatarItems";
 import { useBuyerSession } from "../../shared/buyerSession";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { errorMessage } from "../../shared/errors";
 import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
+import { useDocumentTitle } from "../../shared/documentTitle";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
+import { HangerIcon, PencilIcon } from "../../shared/icons";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { useBuyerLogout, type AccountLocationState } from "../buyer-auth/api";
 import styles from "./AccountPage.module.css";
@@ -19,6 +22,7 @@ import styles from "./AccountPage.module.css";
 export function AccountPage() {
   const { buyer } = useBuyerSession();
   const favorites = useProductList(favoriteList);
+  const avatar = useAvatarItems();
   const location = useLocation();
   const navigate = useNavigate();
   const logout = useBuyerLogout();
@@ -26,9 +30,7 @@ export function AccountPage() {
   const skipped =
     (location.state as AccountLocationState | null)?.skippedFavorites ?? 0;
 
-  useEffect(() => {
-    document.title = t.pageTitle;
-  }, []);
+  useDocumentTitle(t.pageTitle);
 
   if (buyer === null) return null;
 
@@ -41,6 +43,7 @@ export function AccountPage() {
         busy={logout.isPending}
         error={logout.isError ? errorMessage(logout.error) : null}
         onLogout={() => setConfirming(true)}
+        avatarItems={avatar.items}
       />
       <ConfirmDialog
         open={confirming}
@@ -67,6 +70,8 @@ interface AccountViewProps {
   busy: boolean;
   error: string | null;
   onLogout: () => void;
+  /** What the hedgehog wears (ADR-0023); none = the plain hedgehog. */
+  avatarItems?: readonly string[];
 }
 
 /** Hook-free markup of /account (rendered by the tests without a DOM). */
@@ -77,17 +82,66 @@ export function AccountView({
   busy,
   error,
   onLogout,
+  avatarItems = [],
 }: AccountViewProps) {
   return (
     <section className={styles.page} aria-labelledby="account-title">
-      <div className={styles.card}>
+      <div className={`${styles.card} ${styles.accountCard}`}>
         <div className={styles.hero}>
-          <BuyerAvatar size={140} />
-          <h1 id="account-title" className={styles.title}>
-            {t.hello(buyer.name)}
+          {/* «Мій кабінет» inside the card, above the avatar: the hanger badge sits on the
+              avatar's own box below it, so the title never covers it. */}
+          <h1 id="account-title" className={styles.pageHeading}>
+            {t.accountHeading}
           </h1>
+          {/* The wardrobe link is a badge on the avatar's top-left edge (spikes only, the face
+              looks right), so it never covers the face or reaches the title below. */}
+          <div className={styles.avatarBox}>
+            <BuyerAvatar size={140} items={avatarItems} />
+            <Link
+              to="/account/hedgehog"
+              className={styles.wardrobe}
+              aria-label={t.wardrobe}
+              title={t.wardrobe}
+            >
+              <HangerIcon className={styles.wardrobeIcon} />
+            </Link>
+          </div>
+          <h2 className={styles.title}>{t.hello(buyer.name)}</h2>
           <p className={styles.login}>{buyer.email ?? buyer.phone}</p>
         </div>
+
+        <section
+          className={styles.favorites}
+          aria-labelledby="account-personal"
+        >
+          <div className={styles.blockHeader}>
+            <h2 id="account-personal" className={styles.favoritesTitle}>
+              {t.personalTitle}
+            </h2>
+            <Link to="/account/profile" className={styles.edit} title={t.edit}>
+              <PencilIcon className={styles.editIcon} />
+              <span className={styles.editText}>{t.edit}</span>
+            </Link>
+          </div>
+          <dl className={styles.personal}>
+            <div>
+              <dt>{t.nameLabel}</dt>
+              <dd>{buyer.name}</dd>
+            </div>
+            {buyer.email !== null && (
+              <div>
+                <dt>{t.emailLabel}</dt>
+                <dd>{buyer.email}</dd>
+              </div>
+            )}
+            {buyer.phone !== null && (
+              <div>
+                <dt>{t.phoneLabel}</dt>
+                <dd>{buyer.phone}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
 
         {skipped > 0 && (
           <p className={styles.notice} role="status">

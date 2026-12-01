@@ -1,6 +1,5 @@
 package ua.fulla.catalogimport;
 
-import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -24,17 +23,30 @@ class CatalogImportConfig {
 
     @Bean
     CatalogImportJob catalogImportJob(ImportProperties properties, CatalogSyncService sync) {
-        ImportProperties.Sources sources = properties.sources();
-        List<CatalogImporter> importers = List.of(
-            new VsiSvoiFeedImporter(URI.create(sources.vsisvoi())),
-            new JsonLdSitemapImporter("onebyone", URI.create(sources.onebyone()), "One By One",
-                JsonLdSitemapImporter.Site.ONE_BY_ONE),
-            new JsonLdSitemapImporter("cher17", URI.create(sources.cher17()), "CHER'17",
-                JsonLdSitemapImporter.Site.CHER17));
+        List<CatalogImporter> importers = importers(properties);
         HttpClient client = HttpClient.newBuilder()
             .connectTimeout(PoliteFetcher.TIMEOUT)
             .followRedirects(HttpClient.Redirect.NEVER) // redirects are checked by PoliteFetcher
             .build();
         return new CatalogImportJob(importers, sync, properties, client);
+    }
+
+    /** One importer per entry of {@code fulla.import.sources}, in the configured order. */
+    static List<CatalogImporter> importers(ImportProperties properties) {
+        return properties.sources().stream().map(CatalogImportConfig::importer).toList();
+    }
+
+    private static CatalogImporter importer(ImportProperties.Source source) {
+        return switch (source.type()) {
+            case GENERIC -> GenericSiteImporter.demoSource(source.code(), source.uri(), source.brandName(),
+                source.sitemapPath());
+            case VSISVOI_FEED -> new VsiSvoiFeedImporter(source.code(), source.uri());
+            case ONE_BY_ONE -> new JsonLdSitemapImporter(source.code(), source.uri(), source.brandName(),
+                JsonLdSitemapImporter.Site.ONE_BY_ONE);
+            case CHER17 -> new JsonLdSitemapImporter(source.code(), source.uri(), source.brandName(),
+                JsonLdSitemapImporter.Site.CHER17);
+            case ANDRE_TAN -> new JsonLdSitemapImporter(source.code(), source.uri(), source.brandName(),
+                JsonLdSitemapImporter.Site.ANDRE_TAN);
+        };
     }
 }

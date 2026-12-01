@@ -1,4 +1,6 @@
 import { AccountPage } from "./features/account/AccountPage";
+import { BuyerProfilePage } from "./features/account/BuyerProfilePage";
+import { HedgehogWardrobePage } from "./features/account/HedgehogWardrobePage";
 import { RequireBuyer } from "./shared/RequireBuyer";
 import type { RouteObject } from "react-router";
 import { legacyRoutes } from "./legacyRoutes";
@@ -12,7 +14,6 @@ import { FavoritesPage } from "./features/favorites/FavoritesPage";
 import { BuyerRegisterPage } from "./features/buyer-auth/BuyerRegisterPage";
 import { LoginPage } from "./features/buyer-auth/LoginPage";
 import { ForgotPasswordPage } from "./features/buyer-auth/ForgotPasswordPage";
-import { CartPage } from "./features/cart/CartPage";
 import { BrandRegisterPage } from "./features/cabinet-auth/BrandRegisterPage";
 import { BrandHomePage } from "./features/cabinet-home/BrandHomePage";
 import { BrandProfilePage } from "./features/cabinet-profile/BrandProfilePage";
@@ -42,10 +43,13 @@ export const routes: RouteObject[] = [
           { path: "/login", element: <LoginPage /> },
           {
             element: <RequireBuyer />,
-            children: [{ path: "/account", element: <AccountPage /> }],
+            children: [
+              { path: "/account", element: <AccountPage /> },
+              { path: "/account/hedgehog", element: <HedgehogWardrobePage /> },
+              { path: "/account/profile", element: <BuyerProfilePage /> },
+            ],
           },
           { path: "/forgot-password", element: <ForgotPasswordPage /> },
-          { path: "/cart", element: <CartPage /> },
           { path: "/brand/register", element: <BrandRegisterPage /> },
           {
             // Cabinet pages need a brand session (US-21.1 CL).

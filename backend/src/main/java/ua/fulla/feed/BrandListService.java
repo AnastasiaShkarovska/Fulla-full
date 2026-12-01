@@ -19,7 +19,8 @@ import ua.fulla.feed.BrandListRepository.BrandRow;
  *   <li>a registered brand: only with consent (state CONSENTED, US-22.2) — without it null; the
  *       logo of its profile, else (only with {@code fulla.brands.source-logos}, i.e. dev) the
  *       logo of its own site found by the brand site import (ADR-0017);</li>
- *   <li>an imported brand (ADR-0014): the source site's logo, only for a single-brand source and
+ *   <li>an imported brand (ADR-0014): the source site's logo, only for a single-brand source or a
+ *       marketplace, which is one brand itself (ADR-0020), and
  *       only when {@code fulla.brands.source-logos} is on — set in {@code application-dev.yml}
  *       only, so {@code prod} and {@code ops} always get null.</li>
  * </ul>
@@ -28,6 +29,8 @@ import ua.fulla.feed.BrandListRepository.BrandRow;
  */
 @Service
 class BrandListService {
+
+    static final String LIGHT = "light";
 
     private static final Comparator<Object> UKRAINIAN = Collator.getInstance(Locale.forLanguageTag("uk"));
 
@@ -54,18 +57,28 @@ class BrandListService {
     private BrandSummary merge(String key, List<BrandRow> rows) {
         BrandRow main = rows.stream().max(Comparator.comparingInt(BrandRow::productCount)).orElseThrow();
         int count = rows.stream().mapToInt(BrandRow::productCount).sum();
-        String logo = rows.stream().filter(row -> !row.imported()).map(this::logoUrl)
-            .filter(url -> url != null).findFirst()
-            .orElseGet(() -> rows.stream().map(this::logoUrl).filter(url -> url != null).findFirst().orElse(null));
+        // The owner whose logo is shown: a registered brand before a source.
+        BrandRow logoOwner = rows.stream().filter(row -> !row.imported() && logoUrl(row) != null).findFirst()
+            .orElseGet(() -> rows.stream().filter(row -> logoUrl(row) != null).findFirst().orElse(null));
+        String logo = logoOwner == null ? null : logoUrl(logoOwner);
         List<String> cities = CityDirectory.sorted(rows.stream()
             .flatMap(row -> FeedRepository.storeCities(row.storeCities()).stream()).toList());
-        return new BrandSummary(key, main.name().strip(), logo, count, cities);
+        return new BrandSummary(key, main.name().strip(), logo, count, cities, logoBackground(logoOwner));
+    }
+
+    /**
+     * The configured background of a shown source logo ({@code "dark"} or {@code "#rrggbb"});
+     * {@code "light"} for registered brands and without a logo.
+     */
+    static String logoBackground(BrandRow logoOwner) {
+        return logoOwner != null && logoOwner.imported() && logoOwner.sourceLogoBackground() != null
+            ? logoOwner.sourceLogoBackground() : LIGHT;
     }
 
     /** The logo this owner may show, as {@code logoDisplayUrl} of the profile does it; or null. */
     String logoUrl(BrandRow row) {
         if (row.imported()) {
-            return sourceLogos && row.singleBrandSource() ? row.sourceLogoUrl() : null;
+            return sourceLogos && row.ownsSourceLogo() ? row.sourceLogoUrl() : null;
         }
         if (!row.consented()) {
             return null;

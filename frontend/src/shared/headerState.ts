@@ -43,6 +43,25 @@ export const COLLAPSE_SCROLL_PX = 40;
 export const COMPACT_AFTER_PX = 16;
 export const FULL_BEFORE_PX = 8;
 
+/**
+ * A page shorter than the full header + COMPACT_AFTER_PX (e.g. /account on a laptop: it can
+ * scroll only ~80px) still gets the bar: scrolled to its very end, the header compacts. But
+ * never below this, so the hysteresis band above FULL_BEFORE_PX stays and a page that barely
+ * scrolls keeps the full header.
+ */
+export const MIN_COMPACT_Y = FULL_BEFORE_PX + COMPACT_AFTER_PX;
+
+/**
+ * The scroll position from which the full header turns into the bar: just past the full header
+ * plus COMPACT_AFTER_PX, or the end of a shorter page, but at least MIN_COMPACT_Y.
+ */
+export function compactFromY(fullHeight: number, maxY: number): number {
+  return Math.max(
+    MIN_COMPACT_Y,
+    Math.min(fullHeight + COMPACT_AFTER_PX + 1, Math.max(maxY, 0)),
+  );
+}
+
 export const INITIAL_HEADER_STATE: HeaderState = { mode: "full", anchorY: 0 };
 
 const COMPACT: HeaderState = { mode: "compact", anchorY: 0 };
@@ -76,7 +95,9 @@ export function headerReducer(
       }
       switch (state.mode) {
         case "full":
-          return y > event.fullHeight + COMPACT_AFTER_PX ? COMPACT : state;
+          return y >= compactFromY(event.fullHeight, event.maxY)
+            ? COMPACT
+            : state;
         case "compact":
           return state;
         case "expanded":

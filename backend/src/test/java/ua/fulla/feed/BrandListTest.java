@@ -54,8 +54,10 @@ class BrandListTest {
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
             .andReturn().getResponse().getContentAsString();
 
-        assertThat(entry(json, name)).containsOnlyKeys("key", "name", "logoUrl", "productCount", "storeCities")
+        assertThat(entry(json, name)).containsOnlyKeys("key", "name", "logoUrl", "productCount", "storeCities",
+                "logoBackground")
             .containsEntry("key", name.toLowerCase())
+            .containsEntry("logoBackground", "light")
             .containsEntry("logoUrl", "https://brand-site.ua/logo.png")
             .containsEntry("productCount", 2);
     }

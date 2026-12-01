@@ -49,6 +49,7 @@ final class ShopifyProducts {
         }
         List<ImportedItem> items = new ArrayList<>();
         Set<String> links = new LinkedHashSet<>();
+        DuplicateFilter duplicates = new DuplicateFilter();
         int skipped = 0;
         for (JsonNode product : products) {
             String handle = ImportText.clean(JsonLdProducts.text(product.get("handle")));
@@ -59,6 +60,9 @@ final class ShopifyProducts {
             links.add(productUrl);
             if (items.size() >= maxProducts) {
                 continue;
+            }
+            if (!duplicates.firstTime(productUrl, productUrl, skus(product))) {
+                continue; // the same handle or variant SKU as an earlier product: listed once
             }
             ImportedItem item = toItem(product, productUrl, brandName);
             if (item == null) {
@@ -126,6 +130,18 @@ final class ShopifyProducts {
             null,
             ImportText.plainText(JsonLdProducts.text(product.get("body_html")), ImportText.DESCRIPTION_MAX),
             ImportedItem.categories(type));
+    }
+
+    /** The {@code sku} of every variant (blank ones left out). */
+    private static List<String> skus(JsonNode product) {
+        List<String> skus = new ArrayList<>();
+        for (JsonNode variant : JsonLdProducts.list(product.get("variants"))) {
+            String sku = ImportText.clean(JsonLdProducts.text(variant.get("sku")));
+            if (sku != null) {
+                skus.add(sku);
+            }
+        }
+        return skus;
     }
 
     private static boolean isAvailable(JsonNode variant) {

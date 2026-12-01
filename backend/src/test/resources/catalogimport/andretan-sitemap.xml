@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Trimmed copy of https://andretan.ua/sitemap.xml (30.11.2026): pages, a category, a blog post and three products. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+	<url>
+		<loc>https://andretan.ua/</loc>
+		<changefreq>daily</changefreq>
+	</url>
+	<url>
+		<loc>https://andretan.ua/blog/zustrichaj-novu-kolektsiyu-osin-zima-2024</loc>
+		<lastmod>2026-11-29</lastmod>
+	</url>
+	<url>
+		<loc>https://andretan.ua/catalog/yubki_7</loc>
+		<lastmod>2026-11-29</lastmod>
+	</url>
+	<url>
+		<loc>https://andretan.ua/products/yubka-28049o</loc>
+		<lastmod>2026-10-01</lastmod>
+	</url>
+	<url>
+		<loc>https://andretan.ua/products/palto-43058_2</loc>
+		<lastmod>2026-11-28</lastmod>
+	</url>
+	<url>
+		<loc>https://andretan.ua/products/palto-43058_3</loc>
+		<lastmod>2026-11-29</lastmod>
+	</url>
+</urlset>

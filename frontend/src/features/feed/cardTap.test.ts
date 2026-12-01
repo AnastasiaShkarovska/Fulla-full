@@ -128,8 +128,8 @@ describe("a tap anywhere on the swipe card flips it", () => {
     const css = readFileSync("src/features/feed/FeedPage.module.css", "utf8");
     const rule = css.match(/\n\.swipeCard \{([^}]*)\}/)?.[1] ?? "";
     expect(rule).toContain("cursor: pointer;");
-    expect(feedTexts.hintLines.join(" ")).toContain(
-      "Натисніть на картку або кнопку «Перевернути»",
+    expect(feedTexts.hintLines.map((line) => line.action)).toContain(
+      "Натисніть на картку",
     );
   });
 });

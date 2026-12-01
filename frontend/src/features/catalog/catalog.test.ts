@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  newShuffleSeed,
+  shuffleBySeed,
   applyPriceFilter,
   visibleBrands,
   formatThousands,
@@ -723,5 +725,54 @@ describe("visible brands", () => {
     expect(visibleBrands(options, [], { expanded: true, query: "x" })).toEqual(
       [],
     );
+  });
+});
+
+describe("shuffleBySeed: the catalogue tiles in a random order per visit", () => {
+  const items = Array.from({ length: 40 }, (_, i) => ({ id: `id-${i}` }));
+  const ids = (list: readonly { id: string }[]) => list.map((item) => item.id);
+
+  it("keeps every product exactly once and does not change the input", () => {
+    const before = ids(items);
+    const result = shuffleBySeed(items, 12345);
+    expect(ids(items)).toEqual(before);
+    expect([...ids(result)].sort()).toEqual([...before].sort());
+  });
+
+  it("the same seed gives the same order (paging, filters and refetch keep it)", () => {
+    expect(ids(shuffleBySeed(items, 7))).toEqual(ids(shuffleBySeed(items, 7)));
+    // A new array from a refetch, in another order, reads the same.
+    expect(ids(shuffleBySeed([...items].reverse(), 7))).toEqual(
+      ids(shuffleBySeed(items, 7)),
+    );
+  });
+
+  it("another seed gives another order, not the server order", () => {
+    const orders = new Set(
+      [1, 2, 3, 4, 5].map((seed) => ids(shuffleBySeed(items, seed)).join()),
+    );
+    expect(orders.size).toBe(5);
+    expect(ids(shuffleBySeed(items, 1))).not.toEqual(ids(items));
+  });
+
+  it("a filtered subset keeps the relative order of the full list", () => {
+    const full = ids(shuffleBySeed(items, 99));
+    const even = items.filter((_, i) => i % 2 === 0);
+    expect(ids(shuffleBySeed(even, 99))).toEqual(
+      full.filter((id) => Number(id.slice(3)) % 2 === 0),
+    );
+  });
+
+  it("a newly published product does not move the others", () => {
+    const before = ids(shuffleBySeed(items, 42));
+    const after = ids(shuffleBySeed([...items, { id: "new" }], 42));
+    expect(after.filter((id) => id !== "new")).toEqual(before);
+  });
+
+  it("newShuffleSeed is a whole number in the 32-bit range", () => {
+    const seed = newShuffleSeed();
+    expect(Number.isInteger(seed)).toBe(true);
+    expect(seed).toBeGreaterThanOrEqual(0);
+    expect(seed).toBeLessThan(2 ** 32);
   });
 });

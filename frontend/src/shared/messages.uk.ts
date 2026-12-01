@@ -177,7 +177,7 @@ export const favoritesLimitTexts = {
     `Збережено ${count} з ${limit} можливих`,
 } as const;
 
-/** Texts of the buyer header (BuyerHeader.tsx) and the cart placeholder page. */
+/** Texts of the buyer header (BuyerHeader.tsx). */
 export const headerTexts = {
   logoLabel: "FULLA — на головну",
   navLabel: "Навігація покупця",
@@ -186,7 +186,6 @@ export const headerTexts = {
   /** Accessible name of an icon with a counter of new items, e.g. «Вподобане: 3 нові товари». */
   withCount: (label: string, count: number) =>
     count === 0 ? label : `${label}: ${newProductsCount(count)}`,
-  cart: "Кошик",
   profile: "Профіль",
   city: "Місто",
   /** The city picker (shared/CityPicker.tsx). */
@@ -204,19 +203,6 @@ export const headerTexts = {
   compactCollapse: "Згорнути меню",
 } as const;
 
-/** Cart page (/cart). The cart lives only in this browser's localStorage. */
-export const cartTexts = {
-  title: "Кошик",
-  empty: "Кошик порожній. Додайте речі зі стрічки кнопкою «Одразу в кошик».",
-  toFeed: "До стрічки",
-  goToBrandSite: "Перейти на сайт бренду",
-  goToBrandSiteLabel: (name: string) =>
-    `Перейти на сайт бренду: ${name} (відкриється в новій вкладці)`,
-  remove: "Прибрати",
-  removeLabel: (name: string) => `Прибрати з кошика: ${name}`,
-  listLabel: "Товари в кошику",
-} as const;
-
 /**
  * The swipe card (shared/ProductCard): feed, «Вподобане», brand preview.
  * The stories call the buttons «Подобається» / «Пропустити» (US-08.1, US-09, US-10);
@@ -225,13 +211,16 @@ export const cartTexts = {
 export const productCardTexts = {
   photoPlaceholder: "Фото недоступне",
   sizes: "Розміри",
-  /** «+3» after the sizes that fit in one line on the front side. */
+  /** «+3» after the sizes that fit in one line: a button that shows the rest. */
   moreSizes: (count: number) => `+${count}`,
   moreSizesLabel: (count: number) =>
-    `Ще ${count} ${pluralUk(count, ["розмір", "розміри", "розмірів"])}`,
+    `Показати ще ${count} ${pluralUk(count, ["розмір", "розміри", "розмірів"])}`,
+  /** The same button once the rest is shown: «−», folds them back into one line. */
+  lessSizes: "−",
+  lessSizesLabel: "Згорнути розміри",
   outOfStock: "Немає в наявності",
-  /** A sold-out size circle on the front side: «M, Немає в наявності». */
-  soldOutSizeLabel: (label: string) => `${label}, Немає в наявності`,
+  /** A sold-out size circle: «M — немає в наявності». */
+  soldOutSizeLabel: (label: string) => `${label} — немає в наявності`,
   /**
    * A size with its red badge (1–4 items left, shared/sizes.ts lowStockQuantity), for screen
    * readers: «M, залишилось 2 шт.». Wording pending the team lead's confirmation.
@@ -266,9 +255,6 @@ export const feedTexts = {
   likeLabel: "Сподобалось: зберегти й показати наступну річ",
   skip: "Не сьогодні",
   skipLabel: "Не сьогодні: пропустити й показати наступну річ",
-  toCart: "Одразу в кошик",
-  toCartLabel: "Одразу в кошик",
-  addedToCart: "Додано в кошик",
   stampLike: "Подобається",
   stampSkip: "Не сьогодні",
   allViewed: "Ви переглянули всі доступні речі",
@@ -285,16 +271,42 @@ export const feedTexts = {
     ]),
   toFavorites: "Переглянути Вподобане",
   hintOpen: "Як користуватись свайпанням",
-  hintTitle: "Як користуватися стрічкою",
+  hintTitle: "Як це працює",
   hintClose: "Закрити підказку",
+  /** «Зрозуміло» at the bottom of the hint: closes it like the cross. */
+  hintGotIt: "Зрозуміло",
+  /** The four rows of the hint: a bold action + a short explanation (icons in HintDialog). */
   hintLines: [
-    "Свайп вправо — подобається",
-    "Вліво — не сьогодні",
-    "Кнопки збоку від картки (на телефоні — під нею) роблять те саме",
-    "Натисніть на картку або кнопку «Перевернути» — деталі товару й кнопка «Одразу в кошик»",
+    { action: "Вправо", text: "подобається" },
+    { action: "Вліво", text: "не сьогодні" },
+    { action: "Натисніть на картку", text: "подробиці" },
+    { action: "Стрілка назад", text: "повернути попередню" },
   ],
-  hintKeyboard:
-    "На клавіатурі: ← не сьогодні, → сподобалось, пробіл — перевернути, O — відкрити сайт бренду.",
+  /** Shown only with a mouse/trackpad: (hover: hover) and (pointer: fine). */
+  hintKeyboardTitle: "Клавіатура",
+  /**
+   * Each key: what is printed on the <kbd> and how a screen reader says it, then the action.
+   * A key with several variants («⌫ або Ctrl/Cmd+Z») lists them all.
+   */
+  hintKeys: [
+    { keys: [{ shown: "←", spoken: "стрілка вліво" }], text: "не сьогодні" },
+    { keys: [{ shown: "→", spoken: "стрілка вправо" }], text: "подобається" },
+    { keys: [{ shown: "Пробіл", spoken: "пробіл" }], text: "подробиці" },
+    { keys: [{ shown: "O", spoken: "літера O" }], text: "сайт бренду" },
+    {
+      keys: [
+        { shown: "⌫", spoken: "Backspace" },
+        { shown: "Ctrl/Cmd+Z", spoken: "Ctrl або Cmd плюс Z" },
+      ],
+      text: "назад",
+    },
+  ],
+  /** Between two keys of one action: «⌫ або Ctrl/Cmd+Z». */
+  hintKeysOr: "або",
+  /** «Повернути попередню» (ADR-0021): the small round button between the two big ones. */
+  undo: "Повернути попередню",
+  /** Announced (aria-live) after an undo. */
+  undone: "Картку повернуто",
   /** «На сайт бренду ↗» under the swipe card (BrandSiteButton): the product's page. */
   toBrandSite: "На сайт бренду",
   toBrandSiteLabel: (name: string, brand: string) =>
@@ -367,6 +379,15 @@ export const catalogTexts = {
   backToAll: "Весь одяг",
   brandPageEmpty: "Товарів цього бренду поки немає",
   brandPageTitle: (name: string) => `${name} — FULLA`,
+  /** ADR-0020: «Колекції» of a marketplace brand under its header («Усі · 12», «SIL' · 4»). */
+  collectionsLabel: "Колекції",
+  collectionAll: "Усі",
+  collectionPill: (name: string, count: number) => `${name} · ${count}`,
+  /** The collapsed toggle of a brand page's collections: their number, without «Усі». */
+  collectionsShow: (count: number) => `Колекції (${count})`,
+  collectionsHide: "Сховати колекції",
+  collectionChip: (name: string) => `Колекція: ${name}`,
+  collectionChipLabel: (name: string) => `Скинути фільтр: колекція ${name}`,
   resetAll: "Скинути все",
   /** Sticky button at the bottom of the drawer; closes it. */
   showResults: (count: number) => `Показати ${productsCount(count)}`,
@@ -478,10 +499,12 @@ export const storeCitiesTexts = {
 /** The buyer's avatar and the profile page /account (US-03). */
 export const buyerProfileTexts = {
   avatarAlt: "Аватар: їжачок",
-  /** The header link: «Мій профіль, Софія» when logged in, «Увійти» otherwise. */
-  myProfile: (name: string) => `Мій профіль, ${name}`,
+  /** The header avatar (tooltip and aria-label) when logged in; «Увійти» otherwise. */
+  myAccount: "Мій кабінет",
   signIn: "Увійти",
-  pageTitle: "Мій профіль — FULLA",
+  pageTitle: "Мій кабінет — FULLA",
+  /** The h1 of /account, above the card. */
+  accountHeading: "Мій кабінет",
   hello: (name: string) => `Привіт, ${name}!`,
   favoritesTitle: "Вподобане",
   favoritesCount: (count: number, limit: number) => `${count} з ${limit}`,
@@ -492,9 +515,72 @@ export const buyerProfileTexts = {
   logoutConfirm: "Вийти",
   logoutCancel: "Залишитися",
   loading: "Завантаження…",
+  /** «Особисті дані» on /account and the page /account/profile (PATCH /api/me/profile). */
+  personalTitle: "Особисті дані",
+  nameLabel: "Імʼя",
+  emailLabel: "Email",
+  phoneLabel: "Номер телефону",
+  edit: "Редагувати",
+  editPageTitle: "Профіль — FULLA",
+  editTitle: "Редагування профілю",
+  passwordTitle: "Зміна пароля",
+  currentPassword: "Поточний пароль",
+  currentPasswordHint: "Потрібен, якщо змінюєте email або номер телефону",
+  newPassword: "Новий пароль",
+  confirmNewPassword: "Повторіть новий пароль",
+  save: "Зберегти",
+  saving: "Зберігаємо…",
+  cancel: "Скасувати",
+  saved: "Зміни збережено",
+  contactRequired: "Вкажіть email або номер телефону",
+  emailInvalid: "Введіть email у форматі name@mail.com",
+  phoneInvalid: "Введіть номер телефону у форматі +380…",
+  /** 409 on /account/profile: here it may say which one is taken (the buyer is logged in). */
+  emailTaken: "Цей email уже використовує інший акаунт",
+  phoneTaken: "Цей номер телефону вже використовує інший акаунт",
+  currentPasswordRequired: "Введіть поточний пароль",
+  wrongCurrentPassword: "Неправильний поточний пароль",
+  /** The hanger badge on the /account avatar (tooltip and aria-label). */
+  wardrobe: "Гардероб їжачка",
+  /** /account/hedgehog (ADR-0023); the rest of its texts are in wardrobeTexts. */
+  wardrobePageTitle: "Гардероб їжачка — FULLA",
+  wardrobeTitle: "Гардероб їжачка",
+  backToAccount: "Назад до кабінету",
   /** After the merge of the guest «Вподобане» (POST /api/me/favorites) some did not fit. */
   favoritesSkipped: (count: number, limit: number) =>
     `${count} ${count === 1 ? "товар не вмістився" : count < 5 ? "товари не вмістилися" : "товарів не вмістилися"} у Вподобане: можна зберегти до ${limit}`,
+} as const;
+
+/** «Гардероб їжачка» (/account/hedgehog, ADR-0023): items, their states and messages. */
+export const wardrobeTexts = {
+  avatarAlt: "Аватар: їжачок",
+  /** «Аватар: їжачок у худі-жабці та шарфі». */
+  avatarAltWearing: (worn: readonly string[]) =>
+    `Аватар: їжачок у ${worn.length > 1 ? `${worn.slice(0, -1).join(", ")} та ${worn[worn.length - 1]}` : (worn[0] ?? "")}`,
+  /** The names on the item cards, by item ID (shared/avatar/wardrobe.ts). */
+  itemNames: {
+    "beanie-hat": "Шапка",
+    scarf: "Шарф",
+    "hoodie-bear": "Худі-ведмедик",
+    "hoodie-frog": "Худі-жабка",
+  },
+  /** «у …» in the avatar's alt, by item ID. */
+  itemWornIn: {
+    "beanie-hat": "шапці",
+    scarf: "шарфі",
+    "hoodie-bear": "худі-ведмедику",
+    "hoodie-frog": "худі-жабці",
+  },
+  /** aria-live after a click took an item off because its slot does not combine, by that slot. */
+  removedBecauseOf: {
+    head: "Шапку знято: під капюшон вона не влазить",
+    costume: "Худі знято: під капюшон шапка не влазить",
+  },
+  itemsTitle: "Речі",
+  worn: "Вдягнено",
+  takeOffAll: "Зняти все",
+  allTakenOff: "Усе знято",
+  saveFailed: "Не вдалося зберегти вбрання. Спробуйте ще раз.",
 } as const;
 
 /** Buyer login (the «Вхід» tab of /login, US-03) and registration (/register, US-02). */

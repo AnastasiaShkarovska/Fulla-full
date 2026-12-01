@@ -13,6 +13,7 @@ import {
 import {
   BRAND_PARAM,
   CATEGORY_PARAM,
+  COLLECTION_PARAM,
   NEARBY_PARAM,
   SIZE_PARAM,
   countActiveFilters,
@@ -29,7 +30,10 @@ import {
 /** One versioned key; the value is the filters' query string («maxPrice=2500&brand=mint»). */
 export const SAVED_FILTERS_KEY = "fulla.filters.v1";
 
-/** The query string of the filters, in a fixed order: categories, prices, brands, sizes. */
+/**
+ * The query string of the filters, in a fixed order: categories, prices, brands, the brand's
+ * collection (ADR-0020), sizes.
+ */
 export function filterParams(filters: CatalogFilters): URLSearchParams {
   const params = new URLSearchParams();
   for (const key of filters.categories) params.append(CATEGORY_PARAM, key);
@@ -41,6 +45,9 @@ export function filterParams(filters: CatalogFilters): URLSearchParams {
     params.set(MAX_PRICE_PARAM, String(filters.maxPrice));
   }
   for (const key of filters.brands) params.append(BRAND_PARAM, key);
+  if (filters.collection !== undefined) {
+    params.set(COLLECTION_PARAM, filters.collection);
+  }
   for (const key of filters.sizes) params.append(SIZE_PARAM, key);
   return params;
 }
@@ -63,6 +70,7 @@ export function withFiltersApplied(
     MIN_PRICE_PARAM,
     MAX_PRICE_PARAM,
     BRAND_PARAM,
+    COLLECTION_PARAM,
     SIZE_PARAM,
   ]) {
     next.delete(name);

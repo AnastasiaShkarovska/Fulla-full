@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import type { FeedCard, ProductSize } from "../../api/types";
 import { CatalogTile } from "../../features/catalog/CatalogTile";
 import { SwipeCard } from "../../features/feed/SwipeCard";
@@ -92,10 +93,32 @@ function circles(html: string): { label: string; items: string[] } | null {
   if (!match) return null;
   return {
     label: match[1] ?? "",
-    items: [...(match[2] ?? "").matchAll(/<li[^>]*>([^<]+)<\/li>/g)].map(
-      (item) => item[1] ?? "",
-    ),
+    // the circles and the «+N» / «−» button inside its <li>
+    items: [
+      ...(match[2] ?? "").matchAll(
+        /<(?:li|button)[^>]*>([^<]+)<\/(?:li|button)>/g,
+      ),
+    ].map((item) => item[1] ?? ""),
   };
+}
+
+type ButtonProps = {
+  onClick: (event: { stopPropagation: () => void }) => void;
+  children?: ReactNode;
+};
+
+/** The «+N» button in a rendered element tree (no DOM). */
+function findMore(node: ReactNode): ReactElement<ButtonProps> | undefined {
+  if (Array.isArray(node)) {
+    for (const child of node as ReactNode[]) {
+      const found = findMore(child);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (!isValidElement<ButtonProps>(node)) return undefined;
+  if (node.type === "button") return node;
+  return findMore(node.props.children);
 }
 
 /** The old aggregate red count over the size row (removed: it counted sizes, not items). */
@@ -114,10 +137,10 @@ describe("the front side: every size as circles, sold-out ones struck through", 
         /<ul[^>]*aria-label="Доступні розміри[^"]*"[^>]*>(.*?)<\/ul>/,
       )?.[1] ?? "";
     expect(visible).toMatch(
-      /<li[^>]*data-available="false"[^>]*aria-label="s, Немає в наявності"[^>]*>s<\/li>/,
+      /<li[^>]*data-available="false"[^>]*aria-label="s — немає в наявності"[^>]*>s<\/li>/,
     );
     expect(visible).toMatch(
-      /<li[^>]*data-available="false"[^>]*aria-label="L, Немає в наявності"[^>]*>L<\/li>/,
+      /<li[^>]*data-available="false"[^>]*aria-label="L — немає в наявності"[^>]*>L<\/li>/,
     );
     expect(visible).toMatch(/<li[^>]*data-available="true"[^>]*>M<\/li>/);
     expect(visible).not.toMatch(/aria-label="M, /);
@@ -181,7 +204,7 @@ describe("the front side: every size as circles, sold-out ones struck through", 
     }
   });
 
-  it("is not a button: the swipe goes through it", () => {
+  it("the circles are not buttons: the swipe goes through them", () => {
     const css = readFileSync(
       "src/shared/ProductCard/SizeRow.module.css",
       "utf8",
@@ -223,7 +246,9 @@ describe("«+N» when the circles do not fit in one line", () => {
     );
     const row = circles(html);
     expect(row?.items).toEqual(["XS", "S", "+3"]);
-    expect(html).toMatch(/<li[^>]*aria-label="Ще 3 розміри"[^>]*>\+3<\/li>/);
+    expect(html).toMatch(
+      /<button[^>]*type="button"[^>]*aria-expanded="false"[^>]*aria-label="Показати ще 3 розміри"[^>]*data-no-swipe=""[^>]*>\+3<\/button>/,
+    );
     // the label still names every size in stock
     expect(row?.label).toBe("Доступні розміри: XS, S, M, L, XL.");
   });
@@ -244,6 +269,46 @@ describe("«+N» when the circles do not fit in one line", () => {
     expect(html).toMatch(
       /<ul[^>]*aria-hidden="true"[^>]*>.*<li[^>]*data-available="false"[^>]*>L<\/li>/,
     );
+  });
+
+  it("«+N» pressed: every circle, wrapping, and «−» folds them back (aria-expanded)", () => {
+    const sizes = uniqueSizes(
+      ["XL", "XS", "L", "S", "M"].map((label) => size(label, label !== "XL")),
+    );
+    const props = { sizes, hint: null, visible: 2, variant: "card" as const };
+    const folded = renderToString(<SizeRowView {...props} />);
+    expect(circles(folded)?.items).toEqual(["XS", "S", "+3"]);
+    expect(folded).toContain('data-expanded="false"');
+
+    const open = renderToString(<SizeRowView {...props} expanded />);
+    expect(circles(open)?.items).toEqual(["XS", "S", "M", "L", "XL", "−"]);
+    expect(open).toContain('data-expanded="true"');
+    expect(open).toMatch(
+      /<button[^>]*aria-expanded="true"[^>]*aria-label="Згорнути розміри"[^>]*>−<\/button>/,
+    );
+    expect(open).toMatch(
+      /<li[^>]*data-available="false"[^>]*aria-label="XL — немає в наявності"[^>]*>XL<\/li>/,
+    );
+
+    // the click toggles and goes no further (no flip, no «open product»)
+    const onToggle = vi.fn();
+    const stopPropagation = vi.fn();
+    const tree = SizeRowView({ ...props, onToggle });
+    const button = findMore(tree);
+    button?.props.onClick({ stopPropagation });
+    expect(onToggle).toHaveBeenCalledOnce();
+    expect(stopPropagation).toHaveBeenCalledOnce();
+  });
+
+  it("wraps onto more lines only when expanded; the button sits above the tile's «open» layer", () => {
+    const css = readFileSync(
+      "src/shared/ProductCard/SizeRow.module.css",
+      "utf8",
+    );
+    expect(css).toMatch(
+      /\.row\[data-expanded="true"\] \.list\s*{[^}]*flex-wrap: wrap/,
+    );
+    expect(css).toMatch(/\.row \.more,[^{]*{[^}]*z-index: 2/);
   });
 
   it("shows no «+N» when everything fits", () => {
@@ -313,15 +378,18 @@ describe("the sizes are everywhere the product is, never with an aggregate count
     expect(html).not.toContain("Залишилось 2 розміри</");
   });
 
-  it("on the catalogue tile: only the sizes in stock, no sold-out circles", () => {
+  it("on the catalogue tile: every size, sold-out ones grey and struck through (like the card)", () => {
     const html = renderToString(
       <MemoryRouter>
         <CatalogTile card={fewCard} isFavorite={false} index={0} />
       </MemoryRouter>,
     );
-    expect(circles(html)?.items).toEqual(["M", "XL"]);
-    expect(html).not.toContain('data-available="false"');
-    expect(html).not.toContain("Немає в наявності");
+    expect(circles(html)?.items).toEqual(["s", "M", "L", "XL"]);
+    expect(html).toMatch(
+      /<li[^>]*data-available="false"[^>]*aria-label="L — немає в наявності"[^>]*>L<\/li>/,
+    );
+    // the group's label still names only the sizes that can be ordered
+    expect(circles(html)?.label).toBe("Доступні розміри: M, XL.");
   });
 
   it("on the catalogue tile of a brand card: just the price", () => {
@@ -566,7 +634,7 @@ describe("the front side: a red badge on each size with 1–4 items left", () =>
         label: "XL",
         available: false,
         badge: null,
-        aria: "XL, Немає в наявності",
+        aria: "XL — немає в наявності",
       },
     ]);
   });
@@ -594,7 +662,7 @@ describe("the front side: a red badge on each size with 1–4 items left", () =>
   it("keeps sold-out sizes grey and struck through next to badges", () => {
     const html = front(card(stockCard));
     expect(html).toMatch(
-      /<li[^>]*data-available="false"[^>]*aria-label="XL, Немає в наявності"[^>]*>XL<\/li>/,
+      /<li[^>]*data-available="false"[^>]*aria-label="XL — немає в наявності"[^>]*>XL<\/li>/,
     );
   });
 
@@ -616,7 +684,7 @@ describe("the front side: a red badge on each size with 1–4 items left", () =>
     expect(circles(html)?.label).toBe("Доступні розміри: XS, S, M, L.");
   });
 
-  it("the catalogue tile shows the same badges on its sizes in stock", () => {
+  it("the catalogue tile shows the same badges, and the sold-out size struck through", () => {
     const html = renderToString(
       <MemoryRouter>
         <CatalogTile card={stockCard} isFavorite={false} index={0} />
@@ -627,7 +695,9 @@ describe("the front side: a red badge on each size with 1–4 items left", () =>
       ["S", "4"],
       ["M", "2"],
       ["L", "1"],
+      ["XL", null],
     ]);
+    expect(dots(html).at(-1)?.available).toBe(false);
   });
 });
 
@@ -685,5 +755,75 @@ describe("badge styles", () => {
       /\.backSizes\[data-badges="true"\] \.backSize\s*{\s*gap: var\(--space-1\);/,
     );
     expect(row).toMatch(/top: calc\(var\(--size-count-badge\) \/ -3\);/);
+  });
+});
+
+describe("the size order, not the source's order", () => {
+  it("letters XXS … 6XL, then ranges by their first size, then numbers ascending", () => {
+    const labels = [
+      "XL",
+      "M",
+      "3XL",
+      "xs",
+      "L",
+      "XXS",
+      "S",
+      "5XL",
+      "XXL",
+      "4XL",
+      "6XL",
+    ];
+    expect(
+      uniqueSizes(labels.map((label) => size(label))).map((s) => s.label),
+    ).toEqual([
+      "XXS",
+      "xs",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+      "3XL",
+      "4XL",
+      "5XL",
+      "6XL",
+    ]);
+    expect(
+      uniqueSizes(["44", "38", "42", "40"].map((label) => size(label))).map(
+        (s) => s.label,
+      ),
+    ).toEqual(["38", "40", "42", "44"]);
+    // Gepur's ranges (s-l, xl-3xl, 4xl-6xl) by their first size, not by name
+    expect(
+      uniqueSizes(["4XL-6XL", "S-L", "XL-3XL"].map((label) => size(label))).map(
+        (s) => s.label,
+      ),
+    ).toEqual(["S-L", "XL-3XL", "4XL-6XL"]);
+  });
+
+  it("the shorts of Gepur on the card: L can be ordered, XS, S and M are struck through", () => {
+    const html = renderToString(
+      <SizeRowView
+        sizes={uniqueSizes([
+          size("L"),
+          size("XS", false),
+          size("M", false),
+          size("S", false),
+        ])}
+        hint={null}
+        visible={4}
+        variant="card"
+      />,
+    );
+    expect(circles(html)?.items).toEqual(["XS", "S", "M", "L"]);
+    for (const label of ["XS", "S", "M"]) {
+      expect(html).toMatch(
+        new RegExp(
+          `<li[^>]*data-available="false"[^>]*aria-label="${label} — немає в наявності"[^>]*>${label}</li>`,
+        ),
+      );
+    }
+    expect(html).toMatch(/<li[^>]*data-available="true"[^>]*>L<\/li>/);
+    expect(circles(html)?.label).toBe("Доступні розміри: L.");
   });
 });

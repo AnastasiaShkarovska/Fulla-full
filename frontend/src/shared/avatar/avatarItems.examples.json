@@ -1,0 +1,26 @@
+{
+  "items": [
+    { "id": "beanie-hat", "slot": "head" },
+    { "id": "scarf", "slot": "neck" },
+    { "id": "hoodie-bear", "slot": "costume" },
+    { "id": "hoodie-frog", "slot": "costume" }
+  ],
+  "incompatibleSlots": [["head", "costume"]],
+  "sets": [
+    { "itemIds": [], "valid": true },
+    { "itemIds": ["beanie-hat"], "valid": true },
+    { "itemIds": ["scarf"], "valid": true },
+    { "itemIds": ["hoodie-bear"], "valid": true },
+    { "itemIds": ["hoodie-frog"], "valid": true },
+    { "itemIds": ["beanie-hat", "scarf"], "valid": true },
+    { "itemIds": ["scarf", "hoodie-bear"], "valid": true },
+    { "itemIds": ["hoodie-frog", "scarf"], "valid": true },
+    { "itemIds": ["crown"], "valid": false },
+    { "itemIds": ["scarf", "crown"], "valid": false },
+    { "itemIds": [""], "valid": false },
+    { "itemIds": ["scarf", "scarf"], "valid": false },
+    { "itemIds": ["hoodie-bear", "hoodie-frog"], "valid": false },
+    { "itemIds": ["beanie-hat", "hoodie-bear"], "valid": false },
+    { "itemIds": ["hoodie-frog", "beanie-hat", "scarf"], "valid": false }
+  ]
+}

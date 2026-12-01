@@ -139,11 +139,13 @@
 /* ---------- Stage: card, side buttons, brand line ---------- */
 .stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* The middle column holds only the small «Повернути попередню»; the big buttons sit in the
+     middle of the wide side columns, so there is room between them and it. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas:
-    "deck deck"
-    "skip like"
-    "brand brand";
+    "deck deck deck"
+    "skip undo like"
+    "brand brand brand";
   align-items: center;
   gap: var(--space-1) var(--space-2);
   width: 100%;
@@ -330,36 +332,71 @@
   white-space: nowrap;
 }
 
-/* «Одразу в кошик» on the back side of the card. */
-.cartButton {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 0 var(--space-2);
+/* ---------- «Повернути попередню» (ADR-0021) ---------- */
+/* Small and quiet next to the big buttons (40 px, like «?»), in its own grid cell. */
+.undoWrap {
+  grid-area: undo;
+  position: relative;
+  display: inline-flex;
+  justify-self: center;
+  align-self: center;
+}
+
+.undoButton {
+  width: 40px;
+  min-height: 40px;
+  height: 40px;
+  padding: 0;
+  border-color: var(--color-gray-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-offwhite);
+  color: var(--color-black);
+  font-size: var(--icon-size);
+  text-transform: none;
+  /* A tap here never starts a page zoom or a swipe. */
+  touch-action: manipulation;
+}
+
+.undoButton:hover:not([aria-disabled="true"]) {
   border-color: var(--color-olive-dark);
-  border-radius: var(--radius-sm);
   background-color: var(--color-olive-light);
   color: var(--color-black);
-  font-size: var(--font-size-sm);
-  letter-spacing: normal;
-  text-transform: none;
 }
 
-.cartButton:hover:not(:disabled) {
-  border-color: var(--color-olive-dark);
-  background-color: var(--color-olive-dark);
-  color: var(--color-offwhite);
+/* Unavailable (nothing to undo, a card in flight, a panel open): faded, but still focusable. */
+.undoButton[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
-.cartButton:disabled {
+.undoButton[aria-disabled="true"]:hover {
   border-color: var(--color-gray-border);
   background-color: var(--color-offwhite);
-  color: var(--color-olive-dark);
-  opacity: 0.6;
+  color: var(--color-black);
 }
 
-.cartIcon {
-  flex: 0 0 auto;
-  font-size: var(--icon-size);
+/* The same small tooltip as «?», above the button. */
+.undoTooltip {
+  position: absolute;
+  bottom: calc(100% + var(--space-half));
+  left: 50%;
+  z-index: 5;
+  display: none;
+  padding: var(--space-half) var(--space-1);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-black);
+  color: var(--color-offwhite);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.undoButton:hover + .undoTooltip,
+.undoButton:focus-visible + .undoTooltip {
+  display: block;
 }
 
 /* ---------- States ---------- */
@@ -408,27 +445,6 @@
   color: var(--color-black);
 }
 
-/* ---------- Toast ---------- */
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: var(--space-3);
-  z-index: 20;
-  margin: 0;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-black);
-  color: var(--color-offwhite);
-  font-weight: var(--font-weight-semibold);
-  transform: translate(-50%, 0);
-  transition: opacity var(--transition-fast);
-  pointer-events: none;
-}
-
-.toast[data-visible="false"] {
-  opacity: 0;
-}
-
 /* ---------- Hint dialog ---------- */
 /* Centred on the screen both ways, over a dimmed page. */
 .hintDialog {
@@ -474,23 +490,107 @@
   color: var(--color-black);
 }
 
+/* One line on a phone: the title is short, a step below the old --font-size-lg. */
 .hintTitle {
-  margin: 0 var(--space-4) var(--space-2) 0;
+  margin: 0 var(--space-4) var(--space-3) 0;
   color: var(--color-black);
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-h3);
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .hintList {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0;
-  padding-left: var(--space-3);
+  padding: 0;
+  list-style: none;
 }
 
+/* Icon in a 40px circle + «**Дія** — пояснення» in the body size. */
+.hintRow {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-md);
+  line-height: 1.5;
+}
+
+.hintIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-white);
+  color: var(--color-black);
+  font-size: 20px;
+}
+
+/* Only on devices with a mouse/trackpad; HintDialog also renders it only then. */
 .hintKeyboard {
-  margin: var(--space-2) 0 0;
-  color: var(--color-olive-dark);
+  display: none;
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-gray-border);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hintKeyboard {
+    display: block;
+  }
+}
+
+.hintKeyboardTitle {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-body);
   font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.hintKeys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+.hintKeyItem,
+.hintKeyGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+}
+
+/* A small keyboard key: frame, rounded corners, a thicker bottom edge. */
+.hintKbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75em;
+  padding: 0 var(--space-half);
+  border: var(--border-width) solid var(--color-gray-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background-color: var(--color-white);
+  color: var(--color-black);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.6;
+}
+
+/* The primary button of the site (index.css), full width at the bottom. */
+.hintGotIt {
+  width: 100%;
+  margin-top: var(--space-3);
 }
 
 /* Short phone screens (e.g. 375×667): the captions of «Не сьогодні» / «Сподобалось» are hidden
@@ -551,7 +651,7 @@
       var(--feed-side-width);
     grid-template-areas:
       "skip deck like"
-      ". brand .";
+      "undo brand .";
     justify-content: center;
     column-gap: var(--space-3);
     width: 100%;
@@ -564,10 +664,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toast {
-    transition: none;
-  }
-
   .underCard {
     transform: none;
     transition: none;

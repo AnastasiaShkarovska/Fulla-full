@@ -1,0 +1,147 @@
+{
+  "products": [
+    {
+      "id": 7650214477902,
+      "title": "Кардиган Gunia сірий",
+      "handle": "kardigan-gunia-siriy",
+      "body_html": "<p><span>Кардиган Gunia. Об’ємний силует, кругла горловина. Дизайн натхнений ґунею — різновидом гуцульського верхнього одягу, що виготовлявся з вовни. Автентичне вбрання осмислюється у сучасному застосуванні, призвичаюється до стилю життя сьогодення.</span></p>",
+      "product_type": "Светри",
+      "options": [
+        {
+          "name": "Колір",
+          "position": 1,
+          "values": [
+            "Сірий"
+          ]
+        },
+        {
+          "name": "Розмір",
+          "position": 2,
+          "values": [
+            "S",
+            "M"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": 42663222673486,
+          "title": "Сірий / S",
+          "option1": "Сірий",
+          "option2": "S",
+          "price": "10500.00",
+          "available": false
+        },
+        {
+          "id": 42663222640718,
+          "title": "Сірий / M",
+          "option1": "Сірий",
+          "option2": "M",
+          "price": "10500.00",
+          "available": false
+        }
+      ],
+      "images": [
+        {
+          "src": "https://cdn.shopify.com/s/files/1/0663/1843/4382/files/SW-011-FW_0.jpg?v=1756134410"
+        }
+      ]
+    },
+    {
+      "id": 8022407577678,
+      "title": "Спідниця-плахта класична чорна",
+      "handle": "spidnicya-plahta-klasichna-chorna",
+      "body_html": "<p>Спідниця-плахта класична чорна. Пряма структурована спідниця з високою посадкою, виконана з суміші вовни та шовку. Дизайн виробу інтерпретує крій плахти — традиційного елемента українського строю. </p>",
+      "product_type": "Спідниці",
+      "options": [
+        {
+          "name": "Колір",
+          "position": 1,
+          "values": [
+            "Чорний"
+          ]
+        },
+        {
+          "name": "Розмір",
+          "position": 2,
+          "values": [
+            "L",
+            "XS",
+            "S",
+            "M"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": 44160592937038,
+          "title": "Чорний / L",
+          "option1": "Чорний",
+          "option2": "L",
+          "price": "11200.00",
+          "available": true
+        },
+        {
+          "id": 44160592838734,
+          "title": "Чорний / XS",
+          "option1": "Чорний",
+          "option2": "XS",
+          "price": "11200.00",
+          "available": true
+        },
+        {
+          "id": 44160592871502,
+          "title": "Чорний / S",
+          "option1": "Чорний",
+          "option2": "S",
+          "price": "11200.00",
+          "available": true
+        },
+        {
+          "id": 44160592904270,
+          "title": "Чорний / M",
+          "option1": "Чорний",
+          "option2": "M",
+          "price": "11200.00",
+          "available": true
+        }
+      ],
+      "images": [
+        {
+          "src": "https://cdn.shopify.com/s/files/1/0663/1843/4382/files/SK-004-FW26_0.jpg?v=1787581384"
+        }
+      ]
+    },
+    {
+      "id": 7650232533070,
+      "title": "Тарілка з конями",
+      "handle": "keramichna-tarilka-z-konyami",
+      "body_html": "<p><span>Керамічна тарілка із зображенням коней, натхненна елементами керамічної плитки з музею Івана Гончара.</span></p>",
+      "product_type": "Тарілки",
+      "options": [
+        {
+          "name": "Title",
+          "position": 1,
+          "values": [
+            "Default Title"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": 42663275167822,
+          "title": "Default Title",
+          "option1": "Default Title",
+          "option2": null,
+          "price": "4000.00",
+          "available": true
+        }
+      ],
+      "images": [
+        {
+          "src": "https://cdn.shopify.com/s/files/1/0663/1843/4382/files/PL-007-EA-32.jpg?v=1753089047"
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 package ua.fulla.catalogimport;
 
+import java.net.URI;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -20,7 +22,8 @@ import ua.fulla.products.ProductSize;
 /**
  * Schema.org {@code Product} / {@code ProductGroup} in a page's JSON-LD. The helpers are shared
  * by the demo importer (ADR-0014, which adds site-specific HTML sizes) and the generic brand
- * site importer (ADR-0017, {@link #parse}, JSON-LD only).
+ * site importer (ADR-0017, {@link #parse}: JSON-LD, plus the sizes of a Next.js page's data when
+ * the JSON-LD has none, {@link NextDataSizes}).
  */
 final class JsonLdProducts {
 
@@ -42,7 +45,11 @@ final class JsonLdProducts {
      * photo, another currency) or it is not clothing.
      */
     static Optional<ImportedItem> parse(String html, String pageUrl, String brandName, String externalId) {
-        Document doc = Jsoup.parse(html, pageUrl);
+        return parse(Jsoup.parse(html, pageUrl), pageUrl, brandName, externalId);
+    }
+
+    /** {@link #parse(String, String, String, String)} of a page that is already parsed. */
+    static Optional<ImportedItem> parse(Document doc, String pageUrl, String brandName, String externalId) {
         JsonNode product = findProduct(doc);
         if (product == null || externalId == null) {
             return Optional.empty();
@@ -83,9 +90,16 @@ final class JsonLdProducts {
         }
         List<ProductSize> sizes = new ArrayList<>();
         sizeMap.forEach((label, available) -> sizes.add(new ProductSize(label, available)));
+        if (sizes.isEmpty()) {
+            // No variants in the JSON-LD (one Offer for the whole product): the page's own data
+            // may still list the sizes with their stock (Gepur, Next.js).
+            sizes.addAll(NextDataSizes.read(doc));
+        }
 
-        boolean available = offers.isEmpty()
+        boolean offerAvailable = offers.isEmpty()
             || offers.stream().anyMatch(o -> isAvailable(text(o.get("availability"))));
+        // The one Offer says «InStock» when any size is: with sizes, in stock = some size is.
+        boolean available = offerAvailable && (sizes.isEmpty() || sizes.stream().anyMatch(ProductSize::available));
         Map<String, String> properties = additionalProperties(product.get("additionalProperty"));
         String color = firstNonBlank(text(product.get("color")), properties.get("колір"));
         String material = firstNonBlank(text(product.get("material")), properties.get("матеріал"));
@@ -106,6 +120,93 @@ final class JsonLdProducts {
     }
 
     // ---------- shared helpers ----------
+
+    /**
+     * The page's canonical URL when it is an {@code https} URL of the page's own host, else the
+     * page URL itself (a missing, empty or foreign canonical link is ignored).
+     */
+    static String canonicalUrl(Document doc, String pageUrl) {
+        Element link = doc.selectFirst("link[rel=canonical][href]");
+        String href = link == null || link.attr("href").isBlank() ? null : link.absUrl("href");
+        URI canonical = ImportText.parse(href);
+        URI page = ImportText.parse(pageUrl);
+        if (canonical != null && page != null && "https".equalsIgnoreCase(canonical.getScheme())
+                && canonical.getHost() != null && canonical.getHost().equalsIgnoreCase(page.getHost())) {
+            return href;
+        }
+        return pageUrl;
+    }
+
+    /** {@code sku} of a JSON-LD product, or null. */
+    static String sku(JsonNode product) {
+        return product == null ? null : ImportText.clean(text(product.get("sku")));
+    }
+
+    /**
+     * The JSON-LD {@code Product} that describes this page: its {@code url}, {@code @id} or offer
+     * {@code url} is the page or its canonical URL (compared by host and path, without a trailing
+     * slash, query or fragment). Null when no product names this page, e.g. when the JSON-LD lists
+     * only similar products (Andre Tan): the caller then reads the page's main product block.
+     */
+    static JsonNode findProductFor(Document doc, String pageUrl) {
+        Set<String> pageKeys = new HashSet<>();
+        pageKeys.add(urlKey(pageUrl));
+        pageKeys.add(urlKey(canonicalUrl(doc, pageUrl)));
+        pageKeys.remove(null);
+        for (Element script : doc.select("script[type=application/ld+json]")) {
+            JsonNode root;
+            try {
+                root = LENIENT_JSON.readTree(script.data());
+            } catch (JacksonException e) {
+                continue;
+            }
+            List<JsonNode> products = new ArrayList<>();
+            collectProducts(root, products);
+            for (JsonNode product : products) {
+                List<String> urls = new ArrayList<>();
+                urls.add(text(product.get("url")));
+                urls.add(text(product.get("@id")));
+                for (JsonNode offer : list(product.get("offers"))) {
+                    urls.add(text(offer.get("url")));
+                }
+                if (urls.stream().map(JsonLdProducts::urlKey).anyMatch(pageKeys::contains)) {
+                    return product;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Lower-case host + path without trailing slashes; null when not an absolute URL. */
+    private static String urlKey(String url) {
+        URI uri = ImportText.parse(url == null ? null : url.strip());
+        if (uri == null || uri.getHost() == null) {
+            return null;
+        }
+        String path = uri.getRawPath() == null ? "" : uri.getRawPath();
+        while (path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+        return uri.getHost().toLowerCase(Locale.ROOT) + path;
+    }
+
+    private static void collectProducts(JsonNode node, List<JsonNode> result) {
+        if (node == null) {
+            return;
+        }
+        if (node.isArray()) {
+            node.forEach(child -> collectProducts(child, result));
+            return;
+        }
+        if (!node.isObject()) {
+            return;
+        }
+        JsonNode type = node.get("@type");
+        if (type != null && (isProductType(type) || (type.isArray() && hasProductType(type)))) {
+            result.add(node);
+        }
+        collectProducts(node.get("@graph"), result);
+    }
 
     static JsonNode findProduct(Document doc) {
         for (Element script : doc.select("script[type=application/ld+json]")) {

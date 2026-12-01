@@ -62,6 +62,7 @@ erDiagram
         varchar email UK "null if phone"
         varchar phone UK "E.164, null if email"
         varchar display_name "required for new rows"
+        text_array avatar_items "ADR-0023"
         varchar password_hash
         timestamptz created_at
     }
@@ -179,8 +180,9 @@ The columns and checks of `brand_accounts` (§2.1), and since migration `V202611
 | `phone` | `varchar(16)` | yes | `UNIQUE`; `CHECK (phone ~ '^\+[1-9][0-9]{7,14}$')` — E.164, normalized by the server (`LoginId`) before every insert; not verified by SMS | ADR-0016 |
 | `display_name` | `varchar(50)` | yes (column) | `CHECK (char_length(btrim(display_name)) BETWEEN 1 AND 50)`; since `V20261128_1200` also `CHECK (display_name IS NOT NULL) NOT VALID` — required for every new or changed row, while accounts created when the name was optional (NULL) are left as they are | ADR-0016 |
 | — | | | `CHECK (email IS NOT NULL OR phone IS NOT NULL)` — at least one way to log in; both are allowed, so a phone can later be added to an email account | ADR-0016 |
+| `avatar_items` | `text[]` | no | `DEFAULT '{}'`; IDs of the items the avatar wears, checked by the service against the static catalogue (`AvatarCatalog`: known IDs, one per slot, `head` ✕ `costume`) before every write; replaced as a whole | ADR-0023 (migration `V20261208_1200`) |
 
-Nothing else about a buyer is stored (NFR-19): the login, the password hash, the name and the liked product IDs.
+Nothing else about a buyer is stored (NFR-19, amended by ADR-0023): the login, the password hash, the name, the liked product IDs and the IDs of the avatar's items.
 
 ### 2.6. `favorites` (US-02, US-03, US-09)
 
@@ -268,9 +270,10 @@ The server fetches three configured sources (Всі. Свої XML feed, One By O
 | `last_run_at` | `timestamptz` | yes | `NULL` = never ran | 6-hour gate survives restarts (T-18) |
 | `last_run_status` | `varchar(10)` | yes | `CHECK (last_run_status IN ('ok','partial','skipped','failed'))` | Unpublish of missing items only after `ok` (T-16) |
 | `logo_url` | `varchar(2048)` | yes | `CHECK (logo_url IS NULL OR logo_url LIKE 'https://%')` | Site logo URL for the brand tile, dev only; never the image itself (ADR-0014, ADR-0015; migration `V20261125_1200`) |
+| `marketplace_name` | `varchar(50)` | yes | `CHECK (marketplace_name IS NULL OR char_length(btrim(marketplace_name)) BETWEEN 2 AND 50)` (same rule as `brand_profiles.name`); `NULL` = every source brand is a brand of its own | ADR-0020 (2026-12-05, migration `V20261205_1200`): the source is a marketplace shown as **one brand** with this name (Всі. Свої → «Всі. Свої»); its `source_brands` are the brand's **collections** |
 | `created_at` | `timestamptz` | no | `now()` | |
 
-Rows are inserted by the importer on first start (`INSERT … ON CONFLICT (code) DO NOTHING`), not by the migration, so the migration contains no site URLs.
+Rows are inserted by the importer on first start, not by the migration, so the migration contains no site URLs. Since ADR-0020 the insert is `INSERT … ON CONFLICT (code) DO UPDATE SET marketplace_name = EXCLUDED.marketplace_name`: the importer (`CatalogImporter.marketplaceName()`) decides it on every start; the URL and run data of an existing row are kept.
 
 ### 5.2. New table `source_brands` — brands without accounts
 
@@ -282,7 +285,7 @@ Rows are inserted by the importer on first start (`INSERT … ON CONFLICT (code)
 | `created_at` | `timestamptz` | no | `now()` | |
 | — | | | `UNIQUE (source_id, name)`; `UNIQUE (id, source_id)` (target for the composite FK below) | |
 
-One row for One By One ("One By One") and one for Cher'17 ("CHER'17"). Всі. Свої is a marketplace, so it has one row per `g:brand` value (SMPL underwear, Barricade, Garrt…). A missing or implausible `g:brand` (equal to the product type, e.g. «Капелюх») maps to the fallback name «Всі. Свої». Source brands have no email, password, profile, logo or consent row; they can't log in.
+One row for One By One ("One By One") and one for Cher'17 ("CHER'17"). Всі. Свої is a marketplace, so it has one row per `g:brand` value (SMPL underwear, Barricade, Garrt…). A missing or implausible `g:brand` (equal to the product type, e.g. «Капелюх») maps to the fallback name «Всі. Свої». Source brands have no email, password, profile, logo or consent row; they can't log in. Since ADR-0020 the rows of a marketplace source (`catalog_sources.marketplace_name` set) are shown as **collections** of that one brand, not as brands; the feed still takes turns by `source_brand_id`.
 
 ### 5.3. Changes to `products`
 
@@ -305,7 +308,7 @@ New table-level checks:
 
 Unchanged: `name` 1–100 chars (the importer trims longer names at a word boundary), `price_uah` 1…1 000 000 (rounded to whole UAH; an item outside the range is skipped), `product_url` as given by the source (no UTM; the client adds it), `status`/`published_at` checks, the feed index. Sizes, colours, material and description are **not** returned by any endpoint (US-13…US-15 are Out of Scope, `api.md`).
 
-`brandName` for every read = `COALESCE(bp.name, sb.name)` via `LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id LEFT JOIN source_brands sb ON sb.id = p.source_brand_id` (INV-03 still holds).
+`brandName` for every read = `COALESCE(bp.name, cs.marketplace_name, sb.name)` via `LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id LEFT JOIN source_brands sb ON sb.id = p.source_brand_id LEFT JOIN catalog_sources cs ON cs.id = p.source_id` (INV-03 still holds). `collectionName` (ADR-0020) = `sb.name` only when `cs.marketplace_name` is set and differs from `sb.name` (the fallback brand «Всі. Свої» has no collection); otherwise none.
 
 ### 5.4. New invariants (code-enforced)
 

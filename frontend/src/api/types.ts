@@ -119,6 +119,14 @@ export interface FavoritesMergeResponse {
   skippedIds: string[];
 }
 
+/**
+ * GET and PUT /api/me/avatar (api.md §2.3, ADR-0023): the IDs of the items the registered
+ * buyer's hedgehog wears. PUT replaces the whole set and answers with it.
+ */
+export interface AvatarItems {
+  itemIds: string[];
+}
+
 /** Answer of buyer register (201) and login (200). */
 export interface BuyerSessionResponse {
   /** One of email / phone is set (the login), the other is null (ADR-0016). */
@@ -136,6 +144,24 @@ export interface BuyerRegisterRequest {
   name: string;
   login: string;
   password: string;
+}
+
+/**
+ * PATCH /api/me/profile (api.md §2.3): name, email and phone are sent every time; null (or
+ * blank) email / phone removes it, but one must stay. `currentPassword` only when the email or
+ * the phone changes. Answer: BuyerMe.
+ */
+export interface BuyerProfileRequest {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  currentPassword: string | null;
+}
+
+/** POST /api/me/password (api.md §2.3): 204; the buyer's other sessions end. */
+export interface BuyerPasswordRequest {
+  currentPassword: string;
+  newPassword: string;
 }
 
 /**
@@ -249,6 +275,11 @@ export type FeedCard = PublicCard & {
    * The server always sends it ([] = online only); optional for cards saved before 2026-11-30.
    */
   brandStoreCities?: string[];
+  /**
+   * ADR-0020: the collection of a marketplace brand («Всі. Свої» → «SIL'», «Tim Faden», …).
+   * Only on such cards; left out for every other card (and in data saved before 2026-12-05).
+   */
+  collectionName?: string;
   sizes?: ProductSize[];
   colors?: ProductColor[];
   material?: string;
@@ -272,7 +303,16 @@ export interface BrandSummary {
   productCount: number;
   /** Store cities of the brand (data-model.md §2.7); [] = online only. */
   storeCities?: string[];
+  /**
+   * The background of the tile's logo area: `"dark"` for a white logo, or the logo's own colour
+   * `"#rrggbb"`, of a demo-import source (`logo-background` of its config, ADR-0015 + addendum
+   * 2026-11-30); else `"light"` (white). Missing = `"light"`.
+   */
+  logoBackground?: LogoBackground;
 }
+
+/** Background of a brand logo on its tile (GET /api/brands): white, dark or `#rrggbb`. */
+export type LogoBackground = "light" | "dark" | `#${string}`;
 
 /** Card as its brand sees it in the cabinet (api.md §2.1, §4.1). */
 export type BrandCard = PublicCard & {

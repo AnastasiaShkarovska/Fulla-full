@@ -16,12 +16,25 @@ const ONE_SIZE_WORDS = new Set([
 ]);
 export const ONE_SIZE = "One size";
 /** Letter sizes in their natural order (2XL = XXL, 3XL = XXXL). */
-const LETTER_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"];
+const LETTER_SIZES = [
+  "XXS",
+  "XS",
+  "S",
+  "M",
+  "L",
+  "XL",
+  "XXL",
+  "3XL",
+  "4XL",
+  "5XL",
+  "6XL",
+];
 const LETTER_ALIASES: Record<string, string> = {
   "2XS": "XXS",
   "2XL": "XXL",
   XXXL: "3XL",
   XXXXL: "4XL",
+  XXXXXL: "5XL",
 };
 const NUMBER = /^\d+(?:[.,]\d+)?$/;
 
@@ -55,16 +68,20 @@ function partRank(part: string): { group: number; value: number } | null {
 }
 
 /**
- * Sort order: letter sizes (XXS … 4XL), then composites (XS/S, S/M …) by their first part, then
- * numbers ascending (26, 28, 42 …), then anything else by name, and «One size» last.
+ * Sort order: letter sizes (XXS … 6XL), then composites and ranges (XS/S, S-L, XL-3XL …) by their
+ * first part, then numbers ascending (26, 28, 42 …), then anything else by name, «One size» last.
  */
 function sizeRank(key: string): [number, number, string] {
   if (key === ONE_SIZE) return [5, 0, key];
   const single = partRank(key);
   if (single?.group === 0) return [0, single.value, key];
-  if (key.includes("/")) {
-    const first = partRank(key.split("/")[0] ?? "");
-    return [1, first ? first.group * 1000 + first.value : 9999, key];
+  const parts = key.split(/[/-]/);
+  if (parts.length > 1) {
+    const ranks = parts.map((part) => partRank(LETTER_ALIASES[part] ?? part));
+    const first = ranks[0];
+    if (key.includes("/") || ranks.every((rank) => rank !== null)) {
+      return [1, first ? first.group * 1000 + first.value : 9999, key];
+    }
   }
   if (single?.group === 1) return [2, single.value, key];
   return [3, 0, key];

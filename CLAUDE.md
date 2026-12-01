@@ -58,12 +58,12 @@ Only **In Scope** stories are requirements. Each has a file in `user stories/` w
 |---|---|---|
 | US-04…US-07 | Categories, size, brand selection, feed settings | One shared catalogue; no filter params on `GET /api/feed` |
 | US-11 | Distribution rules for new/small brands | Feed order is `published_at, id` only |
-| US-12 | "Back" to the previous card | Like/skip is final on the device |
+| US-12 | "Back" to the previous card | Like/skip is final on the device — **except** «Повернути попередню» of ADR-0021 (Proposed): undo of the last ≤ 5 decisions, in page memory only (`features/feed/undo.ts`) |
 | US-13…US-15 | Card flip, composition, sizes, size chart | Card = name, brand name, price, photo, product URL — nothing else |
 | US-17 | Remove from «Вподобане» | Favourites are **append-only** (the merge-by-union design depends on it) |
 | US-18 | Compare favourites | — |
 | US-20 | Brand page / brand link | Brand name is text on the card; logo is never shown to buyers |
-| US-23, US-24, US-27…US-30 | Site connection, import, sync of stock/prices, auto-unpublish | Brands create cards manually; for brand-facing code the server **never** fetches brand URLs (A-15). **Only exception:** the dev-profile demo importer of ADR-0014 (three fixed sources, see §3 `catalogimport/`). It does not implement these stories for brands |
+| US-23, US-24, US-27…US-30 | Site connection, import, sync of stock/prices, auto-unpublish | Brands create cards manually; for brand-facing code the server **never** fetches brand URLs (A-15). **Only exception:** the dev-profile demo importer of ADR-0014 (the fixed list of sources in `application-dev.yml` `fulla.import.sources`, see §3 `catalogimport/`). It does not implement these stories for brands |
 
 Also out of the MVP (ADRs, "Postponed"): password reset by email, email verification, social login, 2FA, PWA/offline, i18n beyond Ukrainian, real-time feed push, moderation, click tracking, OpenAPI generation, Spring Session JDBC, public hosting, Playwright E2E, Spotless.
 
@@ -135,7 +135,8 @@ Adding anything not on this list requires a human decision (and an ADR if it mee
 │       │   ├── feed/             public reads: GET /api/feed, GET /api/products?ids= (US-08.1, US-16, US-19)
 │       │   ├── images/           ImageStore + upload (magic bytes) + immutable serving (ADR-0007)
 │       │   ├── buyer/            buyer accounts + idempotent favourites (US-02, US-03, ADR-0012)
-│       │   ├── catalogimport/    profile `dev` only (ADR-0014, Proposed): CatalogImporter + 2 importers, robots.txt,
+│       │   ├── catalogimport/    profile `dev` only (ADR-0014, Proposed): CatalogImporter; sources listed in application-dev.yml
+│       │   │                     (vsisvoi feed, onebyone, cher17, + generic single-brand sites e.g. gunia), robots.txt,
 │       │   │                     polite fetcher, @Scheduled sync ≤ 1×/6 h, ≤ 50 items/source; writes via ProductService
 │       │   └── ops/              profile `ops` only: reset-password, consent withdrawal (ADR-0006, R-P10)
 │       │                         (+ a dev-profile seeder: ≥ 4 brands, ~30 cards, only when the DB is empty)
@@ -297,7 +298,7 @@ Items marked **(proposal)** or Q-xx in the architecture docs are not agreed deci
 
 1. **MUST NOT invent or alter entity fields, columns, enum values, status names or error codes** without first checking `docs/architecture/data-model.md`, `domain-model.md` and `api.md`. If something is genuinely missing, stop and ask; do not improvise a column or code.
 2. **MUST NOT create undocumented API routes** or ad-hoc response/error shapes. Every non-2xx body is the single envelope from the one `@RestControllerAdvice`. No `ResponseEntity.badRequest().body("text")`, no Spring default error JSON, no Ukrainian text in API responses.
-3. **MUST NOT implement Out-of-Scope stories** (§1.2) or add "hooks" for them (filters, sizes, composition, delete-favourite, import jobs, server-side fetching of brand URLs). The only exception is the dev-profile demo importer defined by ADR-0014, within its limits: three fixed sources, robots.txt, ≥ 2 s between requests, ≤ 1 run/6 h, ≤ 50 items per source, no image copies, never published. Its stored sizes, colours, material and description are **not** exposed by the API or UI.
+3. **MUST NOT implement Out-of-Scope stories** (§1.2) or add "hooks" for them (filters, sizes, composition, delete-favourite, import jobs, server-side fetching of brand URLs). The only exception is the dev-profile demo importer defined by ADR-0014, within its limits: only the sources listed in `application-dev.yml` (`fulla.import.sources`: Всі. Свої, One By One, Cher'17, Gunia Project; new single-brand sites by config only, ADR-0014 addendum 2026-11-30), robots.txt, ≥ 2 s between requests, ≤ 1 run/6 h, ≤ 50 items per source, no image copies, never published. Its stored sizes, colours, material and description are **not** exposed by the API or UI.
 4. **MUST NOT hardcode secrets**, API keys, DB URLs, usernames or passwords. Use Spring properties with environment variables (`SPRING_DATASOURCE_URL/USERNAME/PASSWORD`, `SPRING_PROFILES_ACTIVE`) and commit only templates (e.g. `.env.example`) with placeholders. Never commit `.env`, `backend/.data/`, or real credentials. Dev seed accounts are clearly fake and exist only in the `dev` profile.
 5. **MUST NOT add dependencies outside §2.3** (Maven, npm, CDN scripts, fonts from a CDN) without a human decision.
 6. **MUST NOT edit `docs/**`, `user stories/**`, `README.md` or existing `prompts/*`** unless a human explicitly asks. The exception is the contract workflow in §4.4, which updates `docs/contracts/api.md` together with the controller.
@@ -307,7 +308,7 @@ Items marked **(proposal)** or Q-xx in the architecture docs are not agreed deci
 10. **MUST NOT replace DB-level guarantees with UI guards or timers** (ADR-0009). Debounce/disabled buttons are UX only.
 11. **MUST NOT use JPA, Docker, H2, Testcontainers** or any technology the ADRs rejected; MUST NOT add abstractions beyond `ImageStore` and `CatalogImporter` (ADR-0014).
 12. **MUST NOT use `any` in `src/shared` or `src/api`**; elsewhere only with a `// TODO(types)` comment and an explicit cast (ADR-0013).
-13. **MUST NOT store anything about anonymous buyers on the server**, and nothing about registered buyers beyond email, password hash and liked product IDs (NFR-19).
+13. **MUST NOT store anything about anonymous buyers on the server**, and nothing about registered buyers beyond the login (email or phone), name, password hash, liked product IDs and the IDs of the avatar's items (NFR-19, ADR-0016, ADR-0023).
 14. **MUST NOT skip, disable or weaken tests** to make CI green.
 
 ---

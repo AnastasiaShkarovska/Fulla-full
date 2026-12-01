@@ -3,6 +3,8 @@ import {
   clampScroll,
   closesOnKey,
   COLLAPSE_SCROLL_PX,
+  compactFromY,
+  MIN_COMPACT_Y,
   COMPACT_AFTER_PX,
   FULL_BEFORE_PX,
   headerReducer,
@@ -135,5 +137,49 @@ describe("closesOnKey", () => {
     expect(closesOnKey("expanded", "Enter", false)).toBe(false);
     expect(closesOnKey("compact", "Escape", false)).toBe(false);
     expect(closesOnKey("full", "Escape", false)).toBe(false);
+  });
+});
+
+describe("headerReducer: a page shorter than the full header (/account on a laptop)", () => {
+  // Measured on /account at 1440×1000: the full header is 138px, the page scrolls only 77px.
+  const short = (y: number, maxY = 77): HeaderEvent => ({
+    type: "scroll",
+    y,
+    maxY,
+    fullHeight: 138,
+  });
+
+  it("scrolled to its end the header folds into the bar, and comes back at the top", () => {
+    expect(run([short(40)]).mode).toBe("full");
+    const folded = run([short(40), short(77)]);
+    expect(folded.mode).toBe("compact");
+    // The arrow opens and closes it, both ways.
+    const opened = headerReducer(folded, { type: "toggle", y: 77 });
+    expect(opened.mode).toBe("expanded");
+    expect(headerReducer(opened, { type: "toggle", y: 77 }).mode).toBe(
+      "compact",
+    );
+    // Back up: the bar stays until the top, then the full header returns.
+    expect(run([short(30), short(FULL_BEFORE_PX)], folded).mode).toBe(
+      "compact",
+    );
+    expect(run([short(0)], folded).mode).toBe("full");
+  });
+
+  it("never sticks: down and up again any number of times", () => {
+    let state = INITIAL_HEADER_STATE;
+    for (let round = 0; round < 3; round += 1) {
+      state = run([short(77)], state);
+      expect(state.mode).toBe("compact");
+      state = run([short(0)], state);
+      expect(state.mode).toBe("full");
+    }
+  });
+
+  it("a page that barely scrolls keeps the full header (the hysteresis band stays)", () => {
+    expect(compactFromY(138, 10)).toBe(MIN_COMPACT_Y);
+    expect(run([short(10, 10)]).mode).toBe("full");
+    // A long page: the threshold is still just past the full header.
+    expect(compactFromY(138, 5000)).toBe(138 + COMPACT_AFTER_PX + 1);
   });
 });

@@ -47,20 +47,31 @@ export function SwipeIcon(props: IconProps) {
   );
 }
 
-export function CartIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M5.5 8h13l-1 12h-11l-1-12Z" />
-      <path d="M9 10V7a3 3 0 0 1 6 0v3" />
-    </Icon>
-  );
-}
-
 export function UserIcon(props: IconProps) {
   return (
     <Icon {...props}>
       <circle cx="12" cy="8" r="3.5" />
       <path d="M5 20a7 7 0 0 1 14 0" />
+    </Icon>
+  );
+}
+
+/** A coat hanger: «Гардероб їжачка» on /account. */
+export function HangerIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9.5 6.5a2.5 2.5 0 1 1 3.6 2.24c-.66.33-1.1.98-1.1 1.72V11" />
+      <path d="M12 11 3.6 17.1a1 1 0 0 0 .59 1.8h15.62a1 1 0 0 0 .59-1.8Z" />
+    </Icon>
+  );
+}
+
+/** A pencil: «Редагувати» on /account. */
+export function PencilIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+      <path d="m14.5 5.5 3 3" />
     </Icon>
   );
 }
@@ -133,6 +144,16 @@ export function QuestionIcon(props: IconProps) {
       <circle cx="12" cy="12" r="9" />
       <path d="M9.6 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.8v.5" />
       <path d="M12 17h.01" />
+    </Icon>
+  );
+}
+
+/** ↶ A curved arrow back: «Повернути попередню» in the swipe feed. */
+export function UndoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
     </Icon>
   );
 }

@@ -70,6 +70,15 @@ describe.each([
     if (!href) throw new Error("tile has no link");
     const markup = page(href);
     expect(markup).not.toContain("Товарів цього бренду поки немає");
+    // The brand page keeps the server order, whatever the shuffle seed of this visit.
+    for (const random of [0, 0.37, 0.99]) {
+      const spy = vi.spyOn(Math, "random").mockReturnValue(random);
+      try {
+        expect(productIds(page(href))).toEqual(ids);
+      } finally {
+        spy.mockRestore();
+      }
+    }
     expect(productIds(markup)).toEqual(ids);
   });
 
@@ -79,7 +88,8 @@ describe.each([
       label,
     );
     const markup = page(`/?${params.toString()}`);
-    expect(productIds(markup)).toEqual(ids);
+    // Not a brand page (a price too): the order is random per visit, compare the set.
+    expect([...productIds(markup)].sort()).toEqual([...ids].sort());
   });
 
   it("the brand link on each of its product tiles leads to the same page", () => {

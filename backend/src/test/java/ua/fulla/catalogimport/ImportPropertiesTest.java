@@ -1,14 +1,31 @@
 package ua.fulla.catalogimport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
+import java.io.IOException;
+import java.net.URI;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
+import ua.fulla.catalogimport.ImportProperties.SourceType;
 
-/** {@code fulla.import.min-run-interval}: read from the settings, 6 h by default, never below 10 min. */
+/**
+ * {@code fulla.import.*}: the run interval (6 h by default, never below 10 min) and the list of
+ * sources (any number; an invalid code or a non-https URL stops the start).
+ */
 class ImportPropertiesTest {
 
     /** Binds the properties the way Spring does for application-*.yml. */
@@ -43,5 +60,136 @@ class ImportPropertiesTest {
         ImportProperties properties = bind(Map.of("fulla.import.min-run-interval", "10m"));
 
         assertThat(properties.minRunInterval()).isEqualTo(Duration.ofMinutes(10));
+    }
+
+    // ---------- sources ----------
+
+    @Test
+    void anyNumberOfSourcesIsReadInOrderAndGenericIsTheDefaultType() {
+        Map<String, String> settings = new HashMap<>();
+        for (int i = 0; i < 6; i++) {
+            settings.put("fulla.import.sources[" + i + "].code", "brand-" + i);
+            settings.put("fulla.import.sources[" + i + "].url", "https://brand" + i + ".com.ua/");
+            settings.put("fulla.import.sources[" + i + "].brand-name", "Brand " + i);
+        }
+
+        ImportProperties properties = bind(settings);
+
+        assertThat(properties.sources()).hasSize(6).allSatisfy(s -> assertThat(s.type()).isEqualTo(SourceType.GENERIC));
+        assertThat(properties.sources().get(5).url()).as("origin without the slash").isEqualTo("https://brand5.com.ua");
+        List<CatalogImporter> importers = CatalogImportConfig.importers(properties);
+        assertThat(importers).extracting(CatalogImporter::code, CatalogImporter::baseUrl)
+            .startsWith(tuple("brand-0", URI.create("https://brand0.com.ua")))
+            .hasSize(6);
+        assertThat(importers).allSatisfy(i -> assertThat(i).isInstanceOf(GenericSiteImporter.class));
+    }
+
+    @Test
+    void noSourcesIsAnEmptyList() {
+        assertThat(bind(Map.of("fulla.import.enabled", "true")).sources()).isEmpty();
+    }
+
+    @Test
+    void devProfileKeepsTheThreeSourcesAndAddsTheSingleBrandSites() throws IOException {
+        List<PropertySource<?>> yaml = new YamlPropertySourceLoader()
+            .load("dev", new ClassPathResource("application-dev.yml"));
+        ImportProperties properties = new Binder(ConfigurationPropertySources.from(yaml))
+            .bindOrCreate("fulla.import", ImportProperties.class);
+
+        assertThat(properties.sources())
+            .extracting(s -> s.code(), s -> s.url(), s -> s.brandName(), s -> s.type(), s -> s.sitemapPath())
+            .containsExactly(
+                tuple("vsisvoi", "https://vsisvoi.ua", null, SourceType.VSISVOI_FEED, null),
+                tuple("onebyone", "https://onebyone.ua", "One By One", SourceType.ONE_BY_ONE, null),
+                tuple("cher17", "https://cher17.com", "CHER'17", SourceType.CHER17, null),
+                tuple("gunia", "https://guniaproject.com.ua", "Gunia Project", SourceType.GENERIC, null),
+                tuple("gepur", "https://gepur.com", "Gepur", SourceType.GENERIC, "/xml/sitemap_uk.xml"),
+                tuple("andretan", "https://andretan.ua", "Andre Tan", SourceType.ANDRE_TAN, null),
+                tuple("mamakazala", "https://mamakazala.com.ua", "Mamakazala", SourceType.GENERIC, null));
+        List<CatalogImporter> importers = CatalogImportConfig.importers(properties);
+        assertThat(importers).extracting(i -> i.getClass().getSimpleName()).containsExactly(
+            "VsiSvoiFeedImporter", "JsonLdSitemapImporter", "JsonLdSitemapImporter", "GenericSiteImporter",
+            "GenericSiteImporter", "JsonLdSitemapImporter", "GenericSiteImporter");
+        assertThat(importers.get(0).marketplaceName()).isEqualTo("Всі. Свої");
+        assertThat(importers.subList(1, importers.size())).allSatisfy(i -> assertThat(i.marketplaceName()).isNull());
+    }
+
+    @Test
+    void sitemapPathIsOptionalAndOnlyAPlainPath() {
+        Map<String, String> settings = new HashMap<>(source("gepur", "https://gepur.com", "Gepur"));
+        settings.put("fulla.import.sources[0].sitemap-path", "/xml/sitemap_uk.xml");
+
+        assertThat(bind(settings).sources().getFirst().sitemapPath()).isEqualTo("/xml/sitemap_uk.xml");
+        assertThat(bind(source("gunia", "https://guniaproject.com.ua", "Gunia Project")).sources().getFirst()
+            .sitemapPath()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"xml/sitemap.xml", "https://evil.com/sitemap.xml", "//evil.com/sitemap.xml",
+        "/sitemap.xml?x=1", "/../sitemap.xml", "/sitemap xml", "/карта.xml"})
+    void sitemapPathThatIsNotAPlainPathIsRejected(String path) {
+        Map<String, String> settings = new HashMap<>(source("gepur", "https://gepur.com", "Gepur"));
+        settings.put("fulla.import.sources[0].sitemap-path", path);
+
+        assertThatThrownBy(() -> bind(settings))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("sitemap-path");
+    }
+
+    @Test
+    void sitemapPathIsOnlyForGenericSources() {
+        Map<String, String> settings = new HashMap<>(source("andretan", "https://andretan.ua", "Andre Tan"));
+        settings.put("fulla.import.sources[0].type", "andre-tan");
+        settings.put("fulla.import.sources[0].sitemap-path", "/sitemap.xml");
+
+        assertThatThrownBy(() -> bind(settings))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("only for type generic");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Gunia", "gunia_project", "gunia project", "ґунія", "", "a-very-long-code-of-thirty-one-c"})
+    void invalidCodeIsRejected(String code) {
+        assertThatThrownBy(() -> bind(source(code, "https://guniaproject.com.ua", "Gunia Project")))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("code");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://guniaproject.com.ua", "ftp://guniaproject.com.ua", "guniaproject.com.ua",
+        "https://", "https://user@guniaproject.com.ua", "https://guniaproject.com.ua/uk",
+        "https://guniaproject.com.ua?x=1", "javascript:alert(1)"})
+    void urlThatIsNotAnHttpsOriginIsRejected(String url) {
+        assertThatThrownBy(() -> bind(source("gunia", url, "Gunia Project")))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("https://");
+    }
+
+    @Test
+    void singleBrandSourceNeedsABrandName() {
+        assertThatThrownBy(() -> bind(Map.of(
+                "fulla.import.sources[0].code", "gunia",
+                "fulla.import.sources[0].url", "https://guniaproject.com.ua")))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("brand-name");
+    }
+
+    @Test
+    void sameCodeTwiceIsRejected() {
+        Map<String, String> settings = new HashMap<>(source("gunia", "https://guniaproject.com.ua", "Gunia Project"));
+        settings.put("fulla.import.sources[1].code", "gunia");
+        settings.put("fulla.import.sources[1].url", "https://other.com.ua");
+        settings.put("fulla.import.sources[1].brand-name", "Other");
+
+        assertThatThrownBy(() -> bind(settings))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("used twice");
+    }
+
+    private static Map<String, String> source(String code, String url, String brandName) {
+        return Map.of(
+            "fulla.import.sources[0].code", code,
+            "fulla.import.sources[0].url", url,
+            "fulla.import.sources[0].brand-name", brandName);
     }
 }

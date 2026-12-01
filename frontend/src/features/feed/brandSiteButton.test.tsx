@@ -158,17 +158,23 @@ describe("the button under the swipe card", () => {
       brandName: "Gunia",
       productUrl: "https://gunia.ua/b",
     };
+    // The deck order is drawn (brandAffinity.ts): whichever card is on top, the button is its.
     const before = brandLineOf(renderFeed([a, b]));
-    expect(before).toContain("lileya.ua");
+    const [first, second] = before.includes("lileya.ua") ? [a, b] : [b, a];
+    expect(before).toContain(new URL(first.productUrl).host);
+    expect(before).not.toContain(new URL(second.productUrl).host);
 
-    // A swipe marks «a» viewed; the button is drawn for the next card on top.
-    const progress = feedReducer(emptyProgress, { type: "skip", id: "a" });
-    const top = currentCard([a, b], progress);
-    expect(top?.id).toBe("b");
-    const after = line(top ?? a);
-    expect(after).toContain("https://gunia.ua/b?utm_source=fulla");
-    expect(after).toContain("Светр на сайті бренду Gunia");
-    expect(after).not.toContain("lileya.ua");
+    // A swipe marks the top card viewed; the button is drawn for the next card on top.
+    const progress = feedReducer(emptyProgress, { type: "skip", id: first.id });
+    const top = currentCard([first, second], progress);
+    expect(top?.id).toBe(second.id);
+    const after = line(top ?? first);
+    expect(after).toContain(new URL(second.productUrl).host);
+    expect(after).toContain("utm_source=fulla");
+    expect(after).toContain(
+      `${second.name} на сайті бренду ${second.brandName}`,
+    );
+    expect(after).not.toContain(new URL(first.productUrl).host);
   });
 });
 
