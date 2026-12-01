@@ -48,6 +48,9 @@ const idle: ImportStatus = {
   updated: 0,
   skipped: 0,
   hidden: 0,
+  total: 0,
+  imported: 0,
+  skippedBy: { notClothing: 0, soldOut: 0, notUah: 0, noPhoto: 0, other: 0 },
   errorCode: null,
   verificationRequired: true,
   demoMode: false,
@@ -180,7 +183,69 @@ describe("«Імпорт з сайту»: site verified", () => {
     expect(html).not.toMatch(disabledButton("Зберегти посилання на фід"));
   });
 
-  it("shows the summary and «Переглянути чернетки» after the import", () => {
+  it("a feed import says how many products the feed has, how many are in FULLA and why the rest are not", () => {
+    const html = render({
+      status: {
+        ...idle,
+        status: "DONE",
+        method: "FEED",
+        created: 2950,
+        updated: 0,
+        total: 3000,
+        imported: 2950,
+        skippedBy: {
+          notClothing: 30,
+          soldOut: 12,
+          notUah: 3,
+          noPhoto: 4,
+          other: 1,
+        },
+        lastSuccessAt: "2026-12-02T10:00:00Z",
+      },
+    });
+    const region = statusRegion(html);
+    expect(region).toContain("У фіді 3000 товарів, імпортовано 2950");
+    expect(region).toContain("Не імпортовано:");
+    for (const line of [
+      "не одяг (сумки, взуття, прикраси…) — 30",
+      "нові товари, яких немає в наявності — 12",
+      "ціна не в гривнях — 3",
+      "без фото за посиланням https:// — 4",
+      "інше (немає назви, ціни чи посилання) — 1",
+    ]) {
+      expect(region).toContain(line);
+    }
+  });
+
+  it("nothing skipped: no «Не імпортовано» list", () => {
+    const html = render({
+      status: {
+        ...idle,
+        status: "DONE",
+        method: "FEED",
+        total: 5,
+        imported: 5,
+        created: 5,
+      },
+    });
+    expect(statusRegion(html)).toContain("У фіді 5 товарів, імпортовано 5");
+    expect(statusRegion(html)).not.toContain("Не імпортовано");
+  });
+
+  it("an unsupported feed format is explained", () => {
+    const html = render({
+      status: {
+        ...idle,
+        status: "FAILED",
+        method: "FEED",
+        errorCode: "FEED_FORMAT_UNSUPPORTED",
+      },
+    });
+    expect(statusRegion(html)).toContain("Формат вашого фіду не підтримується");
+    expect(statusRegion(html)).toContain("Rozetka/Prom (YML) і CSV");
+  });
+
+  it("shows the report and «Переглянути чернетки» after the import", () => {
     const html = render({
       status: {
         ...idle,
@@ -191,6 +256,15 @@ describe("«Імпорт з сайту»: site verified", () => {
         updated: 4,
         skipped: 3,
         hidden: 2,
+        total: 35,
+        imported: 32,
+        skippedBy: {
+          notClothing: 0,
+          soldOut: 1,
+          notUah: 0,
+          noPhoto: 0,
+          other: 2,
+        },
         startedAt: "2026-11-25T15:50:00Z",
         finishedAt: "2026-11-25T15:55:00Z",
         lastSuccessAt: "2026-11-25T15:55:00Z",
@@ -198,9 +272,8 @@ describe("«Імпорт з сайту»: site verified", () => {
       },
     });
     const region = statusRegion(html);
-    expect(region).toContain(
-      "Знайдено 32, додано 28 як чернетки, оновлено 4, пропущено 3",
-    );
+    expect(region).toContain("На сайті знайдено 35 товарів, імпортовано 32");
+    expect(region).toContain("Нових чернеток: 28, оновлено: 4");
     expect(region).toContain("Знято з публікації 2");
     expect(region).toMatch(
       /<a[^>]*href="\/brand\/products"[^>]*>Переглянути чернетки<\/a>/,

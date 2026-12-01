@@ -246,6 +246,22 @@ Extensions `pg_trgm` and `unaccent` (PostgreSQL contrib; in the embedded Postgre
 
 Written by `ProductRepository` after every statement that may change name, category, colours, material or description (create/edit draft, both brand-import statements, the demo-import upsert) — no trigger. Filled for existing rows by the Java migration `V20261211_1210`. The brand and collection names are not copied (INV-03): the search matches them at query time.
 
+### 3.4. Report columns of `brand_imports` (ADR-0017, addendum 2026-12-02)
+
+Migration `V20261212_1200` (confirmed by the product owner before it) adds to `brand_imports` (the per-brand import state of `V20261129_1200`), all `integer NOT NULL DEFAULT 0`, `CHECK (… >= 0)` (`brand_imports_report_counts`), reset to 0 when a run starts and written when it ends:
+
+| Column | Meaning |
+|---|---|
+| `total_count` | Products the listing names (the feed: every product group, clothing or not) |
+| `imported_count` | Of them, in FULLA now: new, changed or unchanged cards |
+| `skipped_not_clothing` | Not clothing (bags, shoes, jewellery, underwear …) |
+| `skipped_sold_out` | New but not in stock: never added |
+| `skipped_not_uah` | Price not in UAH |
+| `skipped_no_photo` | No `https://` photo |
+| `skipped_other` | Anything else: no name, price or link, an ID too long, a database refusal |
+
+The old counts (`found_count`, `created_count`, `updated_count`, `skipped_count`, `hidden_count`) stay as they were. `error_code` may also be `FEED_FORMAT_UNSUPPORTED` (no schema change).
+
 ---
 
 ## 4. Invariants the schema cannot express

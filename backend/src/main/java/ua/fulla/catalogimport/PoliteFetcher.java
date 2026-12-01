@@ -268,7 +268,7 @@ class PoliteFetcher {
                 String type = mediaType(response.headers().firstValue("content-type").orElse(""));
                 if (!policy.contentTypes().contains(type)) {
                     close(response);
-                    throw new IOException("Content-Type '" + type + "' is not allowed on " + uri);
+                    throw new ContentTypeException("Content-Type '" + type + "' is not allowed on " + uri);
                 }
             }
             String newEtag = response.headers().firstValue("etag").orElse(null);
@@ -379,6 +379,13 @@ class PoliteFetcher {
             response.body().close();
         } catch (IOException ignored) {
             // nothing to do: the response is discarded anyway
+        }
+    }
+
+    /** A 2xx answer of a media type the {@link Policy} doesn't read (e.g. a CSV file as a feed). */
+    static final class ContentTypeException extends IOException {
+        ContentTypeException(String message) {
+            super(message);
         }
     }
 

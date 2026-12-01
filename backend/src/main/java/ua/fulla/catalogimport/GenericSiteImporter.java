@@ -201,11 +201,13 @@ class GenericSiteImporter implements CatalogImporter {
         IOException lastError = null;
         if (feedUrl != null) {
             try {
-                ImportBatch feed = fromFeed(fetcher, maxProducts);
+                ImportBatch feed = fromFeed(fetcher);
                 if (feed != null) {
                     return feed;
                 }
-            } catch (UnsafeUrlException e) {
+            } catch (UnsafeUrlException | UnsupportedFeedException e) {
+                // A feed of another format is the brand's mistake to fix, not a reason to read the
+                // site instead without saying so.
                 throw e;
             } catch (IOException e) {
                 log.info("Brand feed {} not read: {}", feedUrl, e.getMessage());
@@ -240,15 +242,39 @@ class GenericSiteImporter implements CatalogImporter {
 
     // ---------- 1. the brand's feed ----------
 
-    private ImportBatch fromFeed(PoliteFetcher fetcher, int maxProducts) throws IOException {
-        MerchantFeed.Parsed parsed = fetcher.getStream(feedUrl, FEED_MAX_BYTES,
-            body -> MerchantFeed.parse(body, maxProducts, maxProducts, true, (brand, type) -> brandName));
-        if (parsed == null || parsed.links().isEmpty()) {
+    /**
+     * The brand's feed, whole (ADR-0017, addendum 2026-12-02): it is one file (≤ 30 MB), so every
+     * product in it is imported — no product cap, unlike the site's pages. Null when the feed is
+     * gone (404) or disallowed; {@link UnsupportedFeedException} when it was read but is not a
+     * Google Merchant / Facebook XML feed (Rozetka/Prom YML, CSV, an HTML page).
+     */
+    private ImportBatch fromFeed(PoliteFetcher fetcher) throws IOException {
+        MerchantFeed.Parsed parsed;
+        try {
+            parsed = fetcher.getStream(feedUrl, FEED_MAX_BYTES, body -> MerchantFeed.parse(body, Integer.MAX_VALUE,
+                Integer.MAX_VALUE, true, (brand, type) -> brandName));
+        } catch (PoliteFetcher.ContentTypeException e) {
+            throw new UnsupportedFeedException("The feed is not XML: " + e.getMessage(), null);
+        } catch (IOException e) {
+            if (e.getCause() instanceof XMLStreamException) {
+                throw new UnsupportedFeedException("The feed is not XML: " + e.getMessage(), null);
+            }
+            throw e;
+        }
+        if (parsed == null) {
+            return null;
+        }
+        String root = parsed.report().root();
+        if (parsed.report().total() == 0 && !"rss".equals(root) && !"feed".equals(root)) {
+            throw new UnsupportedFeedException("Not a Google Merchant / Facebook feed (root <" + root + ">)", root);
+        }
+        if (parsed.links().isEmpty()) {
             return null;
         }
         Set<String> listed = parsed.links().stream().map(GenericSiteImporter::externalIdFor)
             .collect(Collectors.toCollection(LinkedHashSet::new));
-        return new ImportBatch(rekey(parsed.items()), true, listed, "feed", feedUrl, parsed.skipped());
+        return new ImportBatch(rekey(parsed.items()), true, listed, "feed", feedUrl, parsed.skipped(),
+            parsed.report());
     }
 
     // ---------- 2. Shopify ----------

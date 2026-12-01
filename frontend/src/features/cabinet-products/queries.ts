@@ -17,7 +17,7 @@ import {
   updateBrandProduct,
   uploadImage,
 } from "../../api/client";
-import type { BrandCard } from "../../api/types";
+import type { BrandCard, BulkPublishResponse } from "../../api/types";
 import { brandProfileQueryKey } from "../../shared/brandProfile";
 import { brandsQueryKey } from "../catalog/BrandTiles";
 import { feedQueryKey } from "../../shared/feedQuery";
@@ -88,11 +88,33 @@ export function useUpdateBrandProduct(card: BrandCard | undefined) {
   });
 }
 
+/** The most IDs one POST /api/brand/products/publish takes (api.md). */
+export const PUBLISH_CHUNK = 500;
+
+/**
+ * Publishes any number of drafts (a whole imported feed can be thousands) in requests of at most
+ * PUBLISH_CHUNK IDs, one after another, and adds up their answers. The first refusal (e.g.
+ * CONSENT_REQUIRED) stops: what was published before it stays published.
+ */
+export async function publishInChunks(
+  ids: readonly string[],
+  publish: (chunk: string[]) => Promise<BulkPublishResponse>,
+  size = PUBLISH_CHUNK,
+): Promise<BulkPublishResponse> {
+  const result: BulkPublishResponse = { publishedIds: [], skippedIds: [] };
+  for (let from = 0; from < ids.length; from += size) {
+    const answer = await publish(ids.slice(from, from + size));
+    result.publishedIds.push(...answer.publishedIds);
+    result.skippedIds.push(...answer.skippedIds);
+  }
+  return result;
+}
+
 /** POST /api/brand/products/publish (ADR-0017): many drafts at once, same consent gate. */
 export function usePublishBrandProducts() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (ids: string[]) => publishBrandProducts(ids),
+    mutationFn: (ids: string[]) => publishInChunks(ids, publishBrandProducts),
     onSuccess: () => refreshAfterPublishChange(queryClient),
     onError: (error) => {
       // Partly applied or refused by the consent gate: read the list (and consent) again.

@@ -55,13 +55,15 @@ class GenericSiteImporterTest {
     }
 
     @Test
-    void productCapStillListsEveryProductOfTheFeed() throws IOException {
+    void theFeedIsReadWholeWhateverTheProductCap() throws IOException {
+        // ADR-0017, addendum 2026-12-02: the cap of a site's pages doesn't apply to the feed file.
         web.fixture(FEED, "application/xml", "feed.xml");
 
         ImportBatch batch = fetch(FEED, 1);
 
-        assertThat(batch.items()).hasSize(1);
+        assertThat(batch.items()).hasSizeGreaterThan(1);
         assertThat(batch.listedIds()).hasSize(4);
+        assertThat(batch.report().total()).isEqualTo(4);
     }
 
     @Test

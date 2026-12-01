@@ -33,6 +33,7 @@ export type ErrorCode =
   | "SITE_UNREACHABLE"
   | "SITE_ROBOTS_DISALLOWED"
   | "NO_PRODUCTS_FOUND"
+  | "FEED_FORMAT_UNSUPPORTED"
   | "IMPORT_TOO_FREQUENT"
   | "IMPORT_FAILED"
   | "PRODUCT_NOT_ON_SITE"
@@ -419,6 +420,15 @@ export interface SiteVerifyResponse {
 }
 
 /** GET /api/brand/import/status and POST /api/brand/import (ADR-0017, api.md §2.1). */
+/** The reasons of `total − imported` of an import (api.md ImportStatus, ADR-0017). */
+export interface ImportSkippedBy {
+  notClothing: number;
+  soldOut: number;
+  notUah: number;
+  noPhoto: number;
+  other: number;
+}
+
 export interface ImportStatus {
   status: "IDLE" | "RUNNING" | "DONE" | "FAILED";
   method: "FEED" | "SHOPIFY" | "SITEMAP" | null;
@@ -434,6 +444,12 @@ export interface ImportStatus {
   updated: number;
   skipped: number;
   hidden: number;
+  /** Products the listing (the brand's feed) names in all (2026-12-02). */
+  total: number;
+  /** Of them, in FULLA now: new, changed or unchanged cards. */
+  imported: number;
+  /** Why the rest were not imported. */
+  skippedBy: ImportSkippedBy;
   errorCode: ErrorCode | null;
   /** False only in demo mode (profile dev): no ownership check, no verification step. */
   verificationRequired: boolean;

@@ -38,6 +38,8 @@ public enum ErrorCode {
     SITE_UNREACHABLE,
     SITE_ROBOTS_DISALLOWED,
     NO_PRODUCTS_FOUND,
+    /** ADR-0017 (2026-12-02): the brand feed is not a Google Merchant / Facebook XML feed (YML, CSV, HTML). */
+    FEED_FORMAT_UNSUPPORTED,
     IMPORT_TOO_FREQUENT,
     IMPORT_FAILED,
     /** Publish of a card the brand's site no longer lists («Немає на сайті», ADR-0017). */

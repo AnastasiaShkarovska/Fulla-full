@@ -90,6 +90,8 @@ export const messages: Record<ErrorCode, string> = {
     "Файл robots.txt вашого сайту забороняє FULLA-bot читати сторінки товарів",
   NO_PRODUCTS_FOUND:
     "На сайті не знайдено одягу: немає товарного фіду, Shopify-каталогу чи розмітки товарів. Додайте посилання на товарний фід",
+  FEED_FORMAT_UNSUPPORTED:
+    "Формат вашого фіду не підтримується. Потрібен XML-фід для Google Merchant або Facebook (з полями g:id, g:title, g:price). Фіди Rozetka/Prom (YML) і CSV поки не підтримуються",
   IMPORT_TOO_FREQUENT: "Імпорт можна запускати не частіше ніж раз на 10 хвилин",
   IMPORT_FAILED: "Імпорт перервався. Спробуйте запустити його ще раз",
   PRODUCT_NOT_ON_SITE: "Цього товару більше немає на сайті бренду",
@@ -844,15 +846,23 @@ export const siteImportTexts = {
   importStarting: "Запускаємо імпорт…",
   running:
     "Імпорт триває: читаємо товари з вашого сайту. Сторінкою можна користуватися далі.",
-  summary: (s: {
-    found: number;
-    created: number;
-    updated: number;
-    skipped: number;
-  }) =>
-    `Знайдено ${s.found}, додано ${s.created} як чернетки, оновлено ${s.updated}, пропущено ${s.skipped} (не одяг або немає в наявності)`,
   hidden: (count: number) =>
     `Знято з публікації ${count} (розпродано або зникли з сайту)`,
+  /** The honest report (ADR-0017, 2026-12-02): how much of the feed (or the site) is in FULLA. */
+  report: (fromFeed: boolean, total: number, imported: number) =>
+    fromFeed
+      ? `У фіді ${productsCount(total)}, імпортовано ${imported}`
+      : `На сайті знайдено ${productsCount(total)}, імпортовано ${imported}`,
+  changes: (created: number, updated: number) =>
+    `Нових чернеток: ${created}, оновлено: ${updated}`,
+  skippedTitle: "Не імпортовано:",
+  skippedReasons: {
+    notClothing: (n: number) => `не одяг (сумки, взуття, прикраси…) — ${n}`,
+    soldOut: (n: number) => `нові товари, яких немає в наявності — ${n}`,
+    notUah: (n: number) => `ціна не в гривнях — ${n}`,
+    noPhoto: (n: number) => `без фото за посиланням https:// — ${n}`,
+    other: (n: number) => `інше (немає назви, ціни чи посилання) — ${n}`,
+  },
   failed: "Імпорт не вдався",
   viewDrafts: "Переглянути чернетки",
   autoRefresh:
@@ -905,6 +915,10 @@ export const brandProductsTexts = {
   select: (name: string) => `Вибрати «${name}»`,
   publishSelected: (count: number) => `Опублікувати вибрані (${count})`,
   publishAll: (count: number) => `Опублікувати всі чернетки (${count})`,
+  /** The question before «Опублікувати всі чернетки» (2026-12-02). */
+  publishAllQuestion: (count: number) =>
+    `Опублікувати всі чернетки (${count})? Покупці одразу побачать їх у стрічці й каталозі.`,
+  publishAllConfirm: "Опублікувати",
   /** Published → Draft (US-31 CL), one card or the selected ones; both ask first. */
   unpublish: "Зняти з публікації",
   unpublishSelected: (count: number) => `Зняти вибрані з публікації (${count})`,

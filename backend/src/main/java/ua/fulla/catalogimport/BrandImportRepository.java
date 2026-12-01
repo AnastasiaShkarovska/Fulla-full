@@ -39,6 +39,8 @@ class BrandImportRepository {
         return jdbc.sql("""
                 UPDATE brand_imports SET status = 'running', started_at = now(), finished_at = NULL, method = NULL,
                     found_count = 0, created_count = 0, updated_count = 0, skipped_count = 0, hidden_count = 0,
+                    total_count = 0, imported_count = 0, skipped_not_clothing = 0, skipped_sold_out = 0,
+                    skipped_not_uah = 0, skipped_no_photo = 0, skipped_other = 0,
                     error_code = NULL, updated_at = now()
                 WHERE brand_id = :brandId
                   AND (started_at IS NULL OR started_at < now() - :minSeconds * interval '1 second')
@@ -56,6 +58,9 @@ class BrandImportRepository {
                     last_success_at = CASE WHEN :done THEN now() ELSE last_success_at END,
                     found_count = :found, created_count = :created, updated_count = :updated,
                     skipped_count = :skipped, hidden_count = :hidden,
+                    total_count = :total, imported_count = :imported, skipped_not_clothing = :notClothing,
+                    skipped_sold_out = :soldOut, skipped_not_uah = :notUah, skipped_no_photo = :noPhoto,
+                    skipped_other = :other,
                     error_code = CAST(:errorCode AS varchar), updated_at = now()
                 WHERE brand_id = :brandId
                 """)
@@ -67,6 +72,13 @@ class BrandImportRepository {
             .param("updated", counts.updated())
             .param("skipped", counts.skipped())
             .param("hidden", counts.hidden())
+            .param("total", counts.total())
+            .param("imported", counts.imported())
+            .param("notClothing", counts.skips().notClothing())
+            .param("soldOut", counts.skips().soldOut())
+            .param("notUah", counts.skips().notUah())
+            .param("noPhoto", counts.skips().noPhoto())
+            .param("other", counts.skips().other())
             .param("errorCode", errorCode)
             .param("brandId", brandId)
             .update();
@@ -127,11 +139,16 @@ class BrandImportRepository {
             Timestamps.instant(rs, "started_at"),
             Timestamps.instant(rs, "finished_at"),
             Timestamps.instant(rs, "last_success_at"),
-            rs.getInt("found_count"),
-            rs.getInt("created_count"),
-            rs.getInt("updated_count"),
-            rs.getInt("skipped_count"),
-            rs.getInt("hidden_count"),
+            new BrandImportState.Counts(
+                rs.getInt("found_count"),
+                rs.getInt("created_count"),
+                rs.getInt("updated_count"),
+                rs.getInt("skipped_count"),
+                rs.getInt("hidden_count"),
+                rs.getInt("total_count"),
+                rs.getInt("imported_count"),
+                new BrandImportState.Skips(rs.getInt("skipped_not_clothing"), rs.getInt("skipped_sold_out"),
+                    rs.getInt("skipped_not_uah"), rs.getInt("skipped_no_photo"), rs.getInt("skipped_other"))),
             rs.getString("error_code"));
     }
 }

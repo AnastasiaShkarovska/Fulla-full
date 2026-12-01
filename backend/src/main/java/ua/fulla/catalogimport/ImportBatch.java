@@ -14,7 +14,9 @@ import java.util.Set;
  * {@code skipped}, products read but not imported (not clothing, another currency, invalid).
  */
 record ImportBatch(List<ImportedItem> items, boolean complete, Set<String> listedIds, String method,
-        String sourceUrl, int skipped) {
+        String sourceUrl, int skipped,
+        /** The brand feed's own counts (ADR-0017, addendum 2026-12-02); null for every other listing. */
+        MerchantFeed.Report report) {
 
     ImportBatch {
         items = List.copyOf(items);
@@ -22,6 +24,11 @@ record ImportBatch(List<ImportedItem> items, boolean complete, Set<String> liste
     }
 
     ImportBatch(List<ImportedItem> items, boolean complete) {
-        this(items, complete, Set.of(), null, null, 0);
+        this(items, complete, Set.of(), null, null, 0, null);
+    }
+
+    ImportBatch(List<ImportedItem> items, boolean complete, Set<String> listedIds, String method, String sourceUrl,
+            int skipped) {
+        this(items, complete, listedIds, method, sourceUrl, skipped, null);
     }
 }
