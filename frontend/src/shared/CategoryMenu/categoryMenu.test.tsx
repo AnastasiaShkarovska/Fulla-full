@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
+import { readFileSync } from "node:fs";
 import type { FeedCard } from "../../api/types";
 import { CatalogPage } from "../../features/catalog/CatalogPage";
 import { feedQueryKey } from "../feedQuery";
@@ -121,5 +122,41 @@ describe("a category from the menu in the catalogue", () => {
     const html = page("/");
     expect(html).toMatch(/<h2[^>]*>Усі товари/);
     expect(html).not.toContain("Скинути категорію");
+  });
+});
+
+describe("the panel's size and look (CSS)", () => {
+  const read = (path: string) =>
+    readFileSync(
+      decodeURIComponent(new URL(path, import.meta.url).pathname),
+      "utf8",
+    );
+  const css = read("./CategoryMenu.module.css");
+  const tokens = read("../tokens.css");
+
+  it("from 768px: under «Одяг» from the left, as wide as its content, ≤ 900px and inside the window", () => {
+    const tablet = css.slice(css.indexOf("@media (min-width: 768px)"));
+    const panel = /\.panel \{([^}]*)\}/.exec(tablet)?.[1] ?? "";
+    expect(panel).toMatch(/left: max\(\s*var\(--header-gutter/);
+    expect(panel).toMatch(/right: auto;/);
+    expect(panel).toMatch(/width: max-content;/);
+    expect(panel).toMatch(
+      /max-width: min\(\s*var\(--category-menu-max-width\),\s*calc\(100% - 2 \* var\(--header-gutter/,
+    );
+    expect(tokens).toMatch(/--category-menu-max-width: 900px;/);
+  });
+
+  it("columns 48px apart, rows 36px with a mouse", () => {
+    expect(tokens).toMatch(/--category-menu-column-gap: 48px;/);
+    expect(tokens).toMatch(/--category-menu-row-height: 36px;/);
+  });
+
+  it("the cabinet's cream background, a warm frame and a shadow", () => {
+    expect(css).toMatch(/background-color: var\(--color-cream\);/);
+    const tablet = css.slice(css.indexOf("@media (min-width: 768px)"));
+    expect(tablet).toMatch(
+      /border: var\(--border-width\) solid var\(--color-cream-border\);/,
+    );
+    expect(tablet).toMatch(/box-shadow: var\(--shadow-lg\);/);
   });
 });

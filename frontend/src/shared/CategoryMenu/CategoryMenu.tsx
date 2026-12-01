@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type CSSProperties,
   type ReactNode,
   type Ref,
 } from "react";
@@ -139,7 +140,17 @@ export function CategoryList({
     );
   }
   return (
-    <ul className={styles.categoryList} aria-label={t.categories}>
+    <ul
+      className={styles.categoryList}
+      aria-label={t.categories}
+      // The columns are filled top to bottom: rows for two (tablet) and three (laptop) columns.
+      style={
+        {
+          "--menu-rows-2": Math.max(1, Math.ceil(categories.length / 2)),
+          "--menu-rows-3": Math.max(1, Math.ceil(categories.length / 3)),
+        } as CSSProperties
+      }
+    >
       {categories.map((key) => (
         <li key={key}>
           <Link

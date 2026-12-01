@@ -68,7 +68,8 @@
   z-index: var(--z-drawer);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background-color: var(--color-white);
+  /* The milky background of the buyer's cabinet (the same token), on the panel only. */
+  background-color: var(--color-cream);
   color: var(--color-black);
   animation: category-menu-in var(--transition-fast);
 }
@@ -88,7 +89,7 @@
   margin-bottom: var(--space-2);
 }
 
-/* «ОДЯГ»: small capitals, muted (5.4:1 on white). */
+/* «ОДЯГ»: small capitals, muted (5.0:1 on the cream). */
 .menu .title {
   margin: 0;
   color: var(--color-text-muted);
@@ -132,9 +133,10 @@
   list-style: none;
 }
 
+/* The thin lines in the cabinet's warm tone (they sit on the cream). */
 .quick {
   padding-bottom: var(--space-1);
-  border-bottom: var(--border-width) solid var(--color-gray-border);
+  border-bottom: var(--border-width) solid var(--color-cream-border);
 }
 
 .categories {
@@ -204,35 +206,50 @@
     clip-path: none;
   }
 
+  /* Compact: from the left edge under «Одяг» (the header's side padding), as wide as its
+     content (≈ 720–900px), never past the window's right edge. A thin warm frame and a soft
+     shadow set it off the page. */
   .panel {
     position: absolute;
-    inset: 100% 0 auto;
+    top: 100%;
+    right: auto;
+    bottom: auto;
+    left: max(
+      var(--header-gutter, var(--layout-gutter)),
+      env(safe-area-inset-left, 0px)
+    );
+    width: max-content;
+    max-width: min(
+      var(--category-menu-max-width),
+      calc(100% - 2 * var(--header-gutter, var(--layout-gutter)))
+    );
     max-height: calc(100dvh - 100%);
-    border-top: var(--border-width) solid var(--color-header-divider);
-    border-bottom: var(--border-width) solid var(--color-gray-border);
+    border: var(--border-width) solid var(--color-cream-border);
+    border-top: none;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
     box-shadow: var(--shadow-lg);
   }
 
   .inner {
-    padding: var(--space-3) var(--header-gutter, var(--layout-gutter))
-      var(--space-4);
+    max-width: none;
+    padding: var(--space-2) var(--space-3) var(--space-3);
   }
 
   .menu .close {
     display: none;
   }
 
-  /* The quick links on the left, a thin vertical line, the categories in two columns. */
+  /* The quick links on the left, a thin vertical line, the categories in columns. */
   .columns {
     flex-direction: row;
-    gap: var(--space-4);
+    gap: var(--category-menu-column-gap);
   }
 
   .quick {
     flex: none;
     min-width: var(--category-menu-quick-width);
-    padding: 0 var(--space-4) 0 0;
-    border-right: var(--border-width) solid var(--color-gray-border);
+    padding: 0 var(--category-menu-column-gap) 0 0;
+    border-right: var(--border-width) solid var(--color-cream-border);
     border-bottom: none;
   }
 
@@ -242,25 +259,25 @@
     padding-top: 0;
   }
 
+  /* Two columns, filled top to bottom (--menu-rows-2 is set by the component). */
   .categoryList {
-    columns: 2;
-    column-gap: var(--space-4);
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(var(--menu-rows-2, 7), auto);
+    column-gap: var(--category-menu-column-gap);
   }
 
+  /* Denser rows with a mouse; still a comfortable target. */
   .menu .link {
-    min-height: var(--control-height);
+    min-height: var(--category-menu-row-height);
     font-size: var(--font-size-sm);
+    white-space: nowrap;
   }
 }
 
 @media (min-width: 1024px) {
-  /* The header's own side padding (it follows the window from 1024px): «ОДЯГ» in the panel
-     starts right under the «ОДЯГ» button. */
-  .inner {
-    max-width: none;
-  }
-
+  /* Three columns from the laptop width. */
   .categoryList {
-    columns: 3;
+    grid-template-rows: repeat(var(--menu-rows-3, 5), auto);
   }
 }

@@ -23,6 +23,8 @@ const ALLOWED = new Set([
   "shared/goldButton.module.css",
   // `.submitGold`: SubmitButton tone="gold", used only on /account/profile.
   "shared/auth/AuthForm.module.css",
+  // The header's «Одяг» panel: the cabinet's cream on the panel itself, nowhere else.
+  "shared/CategoryMenu/CategoryMenu.module.css",
 ]);
 const CABINET_TOKEN = /--color-cream|--color-gold|goldButton\.module\.css/;
 
@@ -46,5 +48,17 @@ describe("cabinet styles stay in the cabinets", () => {
       ...index.matchAll(/([^{}]+)\{[^}]*--color-cream[^}]*\}/g),
     ].map((match) => match[1]!.trim().split("\n").pop()!.trim());
     expect(uses).toEqual([".layout--cabinet"]);
+  });
+
+  it("the «Одяг» panel uses the cabinet's cream token on .panel only (no new colour)", () => {
+    const menu = readFileSync(
+      join(src, "shared/CategoryMenu/CategoryMenu.module.css"),
+      "utf8",
+    );
+    const uses = [
+      ...menu.matchAll(/([^{}]+)\{[^}]*--color-cream\)[^}]*\}/g),
+    ].map((match) => match[1]!.trim().split("\n").pop()!.trim());
+    expect(uses).toEqual([".panel"]);
+    expect(menu).not.toMatch(/#[0-9a-f]{3,6}\b/i);
   });
 });
