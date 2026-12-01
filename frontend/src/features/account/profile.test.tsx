@@ -403,8 +403,8 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`).exec(tokens)?.[1] ?? "";
 
   it("gold tokens with dark text pass WCAG AA (≥ 4.5:1), also on hover", () => {
-    expect(token("color-gold")).toBe("#c9a75b");
-    expect(token("color-gold-hover")).toBe("#b8954a");
+    expect(token("color-gold")).toBe("#ffc300");
+    expect(token("color-gold-hover")).toBe("#e6b000");
     expect(tokens).toMatch(/--color-on-gold:\s*var\(--color-black\);/);
     const black = token("color-black");
     expect(contrast(black, token("color-gold"))).toBeGreaterThanOrEqual(4.5);
@@ -413,12 +413,10 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     );
   });
 
-  it("gold, in the title row, never shrinking, with a visible focus ring", () => {
+  it("gold, under the centred title on the right, never shrinking, with a visible focus ring", () => {
     const edit = rule(".edit,\n.edit:hover");
-    // ~15–20% larger than the old 32px / 12px button, and a little below the block's top.
     expect(edit).toMatch(/min-height:\s*38px;/);
     expect(edit).toMatch(/font-size:\s*var\(--font-size-sm\);/);
-    expect(edit).toMatch(/margin-top:\s*var\(--space-1\);/);
     expect(edit).toMatch(/background-color:\s*var\(--color-gold\);/);
     expect(edit).toMatch(/color:\s*var\(--color-on-gold\);/);
     expect(edit).toMatch(/flex:\s*none;/);
@@ -426,10 +424,27 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     // The hover rule of its own (not the shared «.edit,\n.edit:hover» one).
     expect(css).toMatch(/\}\s*\n\.edit:hover \{[^}]*var\(--color-gold-hover\)/);
     expect(rule(".edit:focus-visible")).toMatch(/outline:/);
-    const row = rule(".blockHeader");
-    expect(row).toMatch(/justify-content:\s*space-between;/);
-    // The title stays whole; the button goes under it only when both do not fit.
+    // One column: the title centred, the button under it on the right, never over the title.
+    const head = rule(".blockHeader");
+    expect(head).toMatch(/flex-direction:\s*column;/);
+    expect(head).toMatch(/align-items:\s*center;/);
+    expect(rule(".blockHeader > .edit")).toMatch(/align-self:\s*flex-end;/);
     expect(rule(".blockHeader > h2")).toMatch(/white-space:\s*nowrap;/);
+  });
+
+  it("«Особисті дані» and «Вподобане» share one centred, semibold title style", () => {
+    const title = rule(".favoritesTitle");
+    expect(title).toMatch(/text-align:\s*center;/);
+    expect(title).toMatch(/font-weight:\s*var\(--font-weight-semibold\);/);
+  });
+
+  it("gold text («Мій кабінет», «Привіт, …!») is the deep gold, ≥ 4.5:1 on the white card", () => {
+    expect(token("color-gold-text")).toBe("#8c6b00");
+    expect(
+      contrast(token("color-gold-text"), token("color-white")),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(rule(".pageHeading")).toMatch(/color:\s*var\(--color-gold-text\);/);
+    expect(rule(".title")).toMatch(/color:\s*var\(--color-gold-text\);/);
   });
 
   it("«Перейти у вподобане» uses the same gold tokens", () => {

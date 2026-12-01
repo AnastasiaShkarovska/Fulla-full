@@ -89,12 +89,12 @@ describe("/account: «Гардероб їжачка» on the avatar", () => {
     expect(ruleBody(accountCss, ".card")).not.toMatch(/position/);
   });
 
-  it("the icon is 24–28px, the transparent hit area at least 40×40px", () => {
+  it("the icon is ~25% larger than 26px (31–34px), the transparent hit area at least 44×44px", () => {
     const icon = Number(/--wardrobe-icon-size:\s*(\d+)px/.exec(tokensCss)?.[1]);
     const hit = Number(/--wardrobe-hit-size:\s*(\d+)px/.exec(tokensCss)?.[1]);
-    expect(icon).toBeGreaterThanOrEqual(24);
-    expect(icon).toBeLessThanOrEqual(28);
-    expect(hit).toBeGreaterThanOrEqual(40);
+    expect(icon).toBeGreaterThanOrEqual(31);
+    expect(icon).toBeLessThanOrEqual(34);
+    expect(hit).toBeGreaterThanOrEqual(44);
     const link = ruleBody(accountCss, ".wardrobe");
     expect(link).toMatch(/width:\s*var\(--wardrobe-hit-size\);/);
     expect(link).toMatch(/height:\s*var\(--wardrobe-hit-size\);/);

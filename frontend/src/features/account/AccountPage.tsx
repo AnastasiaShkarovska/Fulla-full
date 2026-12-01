@@ -8,6 +8,7 @@ import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { errorMessage } from "../../shared/errors";
 import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
 import { useDocumentTitle } from "../../shared/documentTitle";
+import { useVocativeName } from "../../shared/vocative";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
 import { HangerIcon, PencilIcon } from "../../shared/icons";
 import { favoriteList, useProductList } from "../../shared/productLists";
@@ -27,6 +28,7 @@ export function AccountPage() {
   const navigate = useNavigate();
   const logout = useBuyerLogout();
   const [confirming, setConfirming] = useState(false);
+  const greetingName = useVocativeName(buyer?.name ?? "");
   const skipped =
     (location.state as AccountLocationState | null)?.skippedFavorites ?? 0;
 
@@ -38,6 +40,7 @@ export function AccountPage() {
     <>
       <AccountView
         buyer={buyer}
+        greetingName={greetingName}
         favoritesCount={favorites.length}
         skipped={skipped}
         busy={logout.isPending}
@@ -64,6 +67,8 @@ export function AccountPage() {
 
 interface AccountViewProps {
   buyer: BuyerMe;
+  /** The name in the greeting: the vocative (shared/vocative.ts); the name as is by default. */
+  greetingName?: string;
   favoritesCount: number;
   /** Products of the guest «Вподобане» that did not fit after login (0 = no message). */
   skipped: number;
@@ -77,6 +82,7 @@ interface AccountViewProps {
 /** Hook-free markup of /account (rendered by the tests without a DOM). */
 export function AccountView({
   buyer,
+  greetingName = buyer.name,
   favoritesCount,
   skipped,
   busy,
@@ -109,7 +115,7 @@ export function AccountView({
               <HangerIcon className={styles.wardrobeIcon} />
             </Link>
           </div>
-          <h2 className={styles.title}>{t.hello(buyer.name)}</h2>
+          <h2 className={styles.title}>{t.hello(greetingName)}</h2>
           <p className={styles.login}>{buyer.email ?? buyer.phone}</p>
         </div>
 
@@ -123,7 +129,7 @@ export function AccountView({
             </h2>
             <Link to="/account/profile" className={styles.edit} title={t.edit}>
               <PencilIcon className={styles.editIcon} />
-              <span className={styles.editText}>{t.edit}</span>
+              <span>{t.edit}</span>
             </Link>
           </div>
           <dl className={styles.personal}>

@@ -58,7 +58,8 @@
   width: var(--wardrobe-hit-size);
   height: var(--wardrobe-hit-size);
   border-radius: 50%;
-  color: var(--color-olive-dark);
+  /* Dark lines (black, 2.25px) with a light contour: they stand out on the beige and the spikes. */
+  color: var(--color-text);
   text-decoration: none;
 }
 
@@ -69,17 +70,17 @@
 
 .wardrobeIcon {
   font-size: var(--wardrobe-icon-size);
-  stroke-width: 2;
+  stroke-width: 2.25;
   filter: drop-shadow(0 0 1px var(--color-white))
-    drop-shadow(0 0 1px var(--color-white));
+    drop-shadow(0 0 1.5px var(--color-white));
   transition: transform var(--transition-fast);
 }
 
-/* Hover and focus: the icon darkens (olive-dark → black) and grows a little. */
+/* Hover and focus: the icon grows a little and turns olive-dark. */
 .wardrobe:hover .wardrobeIcon,
 .wardrobe:focus-visible .wardrobeIcon {
-  color: var(--color-text);
-  transform: scale(1.1);
+  color: var(--color-olive-dark);
+  transform: scale(1.12);
 }
 
 .hero {
@@ -96,8 +97,8 @@
    breakpoint. */
 .pageHeading {
   margin: 0 0 var(--space-1);
-  /* Muted gray of secondary text: 5.3:1 on the white card (WCAG AA). */
-  color: var(--color-text-muted);
+  /* Deep gold of the gold palette: 5.0:1 on the white card (WCAG AA). */
+  color: var(--color-gold-text);
   font-size: var(--font-size-lg);
   letter-spacing: var(--letter-spacing-wide);
   text-align: center;
@@ -120,6 +121,7 @@
 .title {
   margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
+  color: var(--color-gold-text);
   font-family: var(--font-heading);
   font-size: var(--font-size-h1);
 }
@@ -148,9 +150,14 @@
   border-radius: var(--radius-md);
 }
 
+/* The titles of «Особисті дані» and «Вподобане»: centred, semibold body font (not the
+   extra-bold display face), one step smaller than before. */
 .favoritesTitle {
   margin: 0;
+  font-family: var(--font-body);
   font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
 }
 
 /* «Особисті дані»: label above value, muted label, long emails wrap. */
@@ -171,16 +178,13 @@
   overflow-wrap: anywhere;
 }
 
-/* A block's title row: «Особисті дані» on the left, «Редагувати» on the right, also on a phone.
-   The title never breaks inside a word; where the row is too narrow for title + text (phones
-   below ~390px), the button keeps only its pencil (the text stays its accessible name).
-   The title stays at the top; the button sits a little lower (see .edit), next to «Ім'я». */
+/* A block's head: «Особисті дані» centred, «Редагувати» under it on the right. One column on
+   every screen, so the button never covers the title, also on a 320px phone. */
 .blockHeader {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-half);
-  container-type: inline-size;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .blockHeader > h2 {
@@ -189,9 +193,12 @@
   white-space: nowrap;
 }
 
-/* «Редагувати»: a gold button with a pencil, dark text on gold (WCAG AA, also on hover).
-   ~18% larger than before (38px tall, 14px text) and moved down by --space-1, so it lines up
-   with the first field instead of sticking to the block's top edge. */
+.blockHeader > .edit {
+  align-self: flex-end;
+}
+
+/* «Редагувати»: a gold button with a pencil, black text on gold (WCAG AA, also on hover),
+   38px tall, 14px text. */
 .edit,
 .edit:hover {
   display: inline-flex;
@@ -201,7 +208,6 @@
   justify-content: center;
   min-width: 38px;
   min-height: 38px;
-  margin-top: var(--space-1);
   padding: 0 var(--space-1);
   border: var(--border-width) solid var(--color-gold);
   border-radius: var(--radius-md);
@@ -213,18 +219,6 @@
   transition:
     background-color var(--transition-fast),
     border-color var(--transition-fast);
-}
-
-/* Too narrow for the title and the text side by side: only the pencil, the text is still read. */
-@container (max-width: 279px) {
-  .editText {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 
 .edit:hover {
