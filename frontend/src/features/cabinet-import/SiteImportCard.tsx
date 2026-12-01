@@ -240,8 +240,15 @@ export function ImportReport({ status }: { status: ImportStatus }) {
   const reasons = SKIP_REASONS.filter((reason) => status.skippedBy[reason] > 0);
   return (
     <>
+      {status.method !== null && (
+        <p className={styles.small}>{t.format[status.method]}</p>
+      )}
       <p className={styles.summary}>
-        {t.report(status.method === "FEED", status.total, status.imported)}
+        {t.report(
+          status.method === "FEED" || status.method === "YML",
+          status.total,
+          status.imported,
+        )}
       </p>
       <p className={styles.small}>
         {t.changes(status.created, status.updated)}

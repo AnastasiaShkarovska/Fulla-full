@@ -431,7 +431,8 @@ export interface ImportSkippedBy {
 
 export interface ImportStatus {
   status: "IDLE" | "RUNNING" | "DONE" | "FAILED";
-  method: "FEED" | "SHOPIFY" | "SITEMAP" | null;
+  /** YML (2026-12-02): a Rozetka / Prom YML feed (ADR-0017, addendum (2)). */
+  method: "FEED" | "YML" | "SHOPIFY" | "SITEMAP" | null;
   startedAt: string | null;
   finishedAt: string | null;
   lastSuccessAt: string | null;

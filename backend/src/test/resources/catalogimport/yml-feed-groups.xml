@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Variants: offers with the same group_id are one product (sizes / colours in <param>). -->
+<yml_catalog date="2026-12-02 10:00">
+  <shop>
+    <currencies><currency id="UAH" rate="1"/></currencies>
+    <categories><category id="1">Штани</category></categories>
+    <offers>
+      <offer id="301-s" group_id="301" available="true">
+        <url>https://brand.example/product/trousers-301</url>
+        <price>2800</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>1</categoryId>
+        <picture>https://cdn.brand.example/trousers-301.jpg</picture>
+        <name_ua>Штани палаццо чорні</name_ua>
+        <param name="Розмір">S</param>
+        <param name="Колір">чорний</param>
+        <stock_quantity>3</stock_quantity>
+      </offer>
+      <offer id="302-x" group_id="999" available="true">
+        <url>https://brand.example/product/shorts-999</url>
+        <price>900</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>1</categoryId>
+        <picture>https://cdn.brand.example/shorts-999.jpg</picture>
+        <name_ua>Шорти лляні</name_ua>
+        <param name="Size">One size</param>
+      </offer>
+      <offer id="301-m" group_id="301" available="false">
+        <url>https://brand.example/product/trousers-301</url>
+        <price>2800</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>1</categoryId>
+        <picture>https://cdn.brand.example/trousers-301.jpg</picture>
+        <name_ua>Штани палаццо чорні</name_ua>
+        <param name="Размер">M</param>
+        <param name="Цвет">чорний</param>
+      </offer>
+      <offer id="301-l" group_id="301" available="true">
+        <url>https://brand.example/product/trousers-301</url>
+        <price>2800</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>1</categoryId>
+        <picture>https://cdn.brand.example/trousers-301.jpg</picture>
+        <name_ua>Штани палаццо чорні</name_ua>
+        <param name="Size">L</param>
+        <param name="Color">сірий</param>
+        <quantity_in_stock>0</quantity_in_stock>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>

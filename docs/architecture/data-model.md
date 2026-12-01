@@ -260,6 +260,8 @@ Migration `V20261212_1200` (confirmed by the product owner before it) adds to `b
 | `skipped_no_photo` | No `https://` photo |
 | `skipped_other` | Anything else: no name, price or link, an ID too long, a database refusal |
 
+Migration `V20261213_1200` (ADR-0017 addendum (2), confirmed by the product owner before it) widens `brand_imports_method` to `CHECK (method IS NULL OR method IN ('feed', 'yml', 'shopify', 'sitemap'))`: `yml` = the brand's feed was a Rozetka / Prom YML. No new column.
+
 The old counts (`found_count`, `created_count`, `updated_count`, `skipped_count`, `hidden_count`) stay as they were. `error_code` may also be `FEED_FORMAT_UNSUPPORTED` (no schema change).
 
 ---

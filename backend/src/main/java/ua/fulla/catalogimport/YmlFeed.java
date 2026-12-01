@@ -58,7 +58,8 @@ final class YmlFeed {
     private record Offer(String id, String groupId, String availableAttr, Map<String, String> fields,
             List<String> pictures, List<Map.Entry<String, String>> params) {}
 
-    private record Category(String name, String parentId) {}
+    /** One {@code <category id parentId>}: its name and its parent's id (null at the top). */
+    record Category(String name, String parentId) {}
 
     /**
      * Reads the whole feed: every offer, grouped by {@code group_id} (or its own {@code id}), at

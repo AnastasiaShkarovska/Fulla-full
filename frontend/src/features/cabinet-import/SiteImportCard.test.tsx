@@ -7,7 +7,7 @@ import type {
   ErrorCode,
   ImportStatus,
 } from "../../api/types";
-import { messages } from "../../shared/messages.uk";
+import { messages, siteImportTexts } from "../../shared/messages.uk";
 import { SiteImportView, type SiteImportViewProps } from "./SiteImportCard";
 
 const TOKEN = "0123456789abcdef0123456789abcdef";
@@ -242,7 +242,43 @@ describe("«Імпорт з сайту»: site verified", () => {
       },
     });
     expect(statusRegion(html)).toContain("Формат вашого фіду не підтримується");
-    expect(statusRegion(html)).toContain("Rozetka/Prom (YML) і CSV");
+    // YML is supported now (ADR-0017, addendum (2)); only CSV and other files are not.
+    expect(statusRegion(html)).toContain("Rozetka / Prom (YML)");
+    expect(statusRegion(html)).toContain("CSV поки не підтримується");
+  });
+
+  it("a Rozetka / Prom YML import: «Формат: YML (Rozetka/Prom)» and the feed's report", () => {
+    const html = render({
+      status: {
+        ...idle,
+        status: "DONE",
+        method: "YML",
+        total: 120,
+        imported: 95,
+        created: 95,
+        skippedBy: {
+          notClothing: 20,
+          soldOut: 3,
+          notUah: 2,
+          noPhoto: 0,
+          other: 0,
+        },
+        lastSuccessAt: "2026-12-02T10:00:00Z",
+      },
+    });
+    const region = statusRegion(html);
+    expect(region).toContain("Формат: YML (Rozetka/Prom)");
+    expect(region).toContain("У фіді 120 товарів, імпортовано 95");
+    expect(region).toContain("не одяг (сумки, взуття, прикраси…) — 20");
+    expect(region).toContain("ціна не в гривнях — 2");
+  });
+
+  it("«Де знайти посилання на фід?» names Rozetka / Prom YML from Horoshop, Prom and KeyCRM", () => {
+    const hint = siteImportTexts.feedHint;
+    expect(hint).toContain("Rozetka / Prom (YML)");
+    for (const source of ["Horoshop", "Prom", "KeyCRM"]) {
+      expect(hint).toContain(source);
+    }
   });
 
   it("shows the report and «Переглянути чернетки» after the import", () => {

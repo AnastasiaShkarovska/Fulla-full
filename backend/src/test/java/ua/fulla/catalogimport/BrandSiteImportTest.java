@@ -345,17 +345,53 @@ class BrandSiteImportTest {
     }
 
     @Test
-    void aRozetkaPromYmlFeedIsReportedAsUnsupportedNotSilentlyReplaced() throws Exception {
+    void aRozetkaPromYmlFeedIsImportedWithItsFormatAndReport() throws Exception {
+        // ADR-0017, addendum 2026-12-02 (2): <yml_catalog> is read like a Google feed; the method
+        // is YML, the report counts its products and the reasons some were not imported.
         Brand brand = verifiedBrand();
-        String feed = "https://" + brand.domain() + "/rozetka.xml";
+        String d = brand.domain();
+        String feed = "https://" + d + "/rozetka.xml";
+        String offer = """
+            <offer id="%1$s"%2$s available="%3$s"><url>https://%4$s/p/%1$s</url><price>%5$s</price>
+            <currencyId>%6$s</currencyId><categoryId>%7$s</categoryId><picture>https://%4$s/%1$s.jpg</picture>
+            <name_ua>%8$s</name_ua><param name="Розмір">%9$s</param></offer>
+            """;
         WEB.page(feed, "application/xml", """
             <?xml version="1.0" encoding="UTF-8"?>
-            <yml_catalog date="2026-12-02 10:00"><shop><offers>
-              <offer id="1" available="true"><name>Сукня</name><price>2400</price><currencyId>UAH</currencyId></offer>
-            </offers></shop></yml_catalog>""");
-        // The site has a Shopify catalogue too: it is NOT read instead of the wrong feed.
-        WEB.fixture("https://" + brand.domain() + "/products.json?limit=250", "application/json",
-            "shopify-products.json");
+            <yml_catalog date="2026-12-02 10:00"><shop>
+            <currencies><currency id="UAH" rate="1"/><currency id="USD" rate="41"/></currencies>
+            <categories><category id="1">Жінкам</category><category id="2" parentId="1">Сукні</category>
+            <category id="3" parentId="1">Аксесуари</category></categories>
+            <offers>""" + String.join("",
+                offer.formatted("d1-s", " group_id=\"d1\"", "true", d, "2400", "UAH", "2", "Сукня лляна", "S"),
+                offer.formatted("d1-m", " group_id=\"d1\"", "false", d, "2400", "UAH", "2", "Сукня лляна", "M"),
+                offer.formatted("bag", "", "true", d, "1800", "UAH", "3", "Сумка шкіряна", "One size"),
+                offer.formatted("usd", "", "true", d, "120", "USD", "2", "Сукня вечірня", "M"))
+            + "</offers></shop></yml_catalog>");
+        // The site has a Shopify catalogue too: the feed is what is read.
+        WEB.fixture("https://" + d + "/products.json?limit=250", "application/json", "shopify-products.json");
+        saveProfile(brand, "https://" + d, feed, false).andExpect(status().isOk());
+
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+
+        waitForImport(brand)
+            .andExpect(jsonPath("$.status").value("DONE"))
+            .andExpect(jsonPath("$.method").value("YML"))
+            .andExpect(jsonPath("$.total").value(3))
+            .andExpect(jsonPath("$.imported").value(1))
+            .andExpect(jsonPath("$.skippedBy.notClothing").value(1))
+            .andExpect(jsonPath("$.skippedBy.notUah").value(1));
+        mvc.perform(get("/api/brand/products").session(brand.session()))
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].name").value("Сукня лляна"))
+            .andExpect(jsonPath("$[0].priceUah").value(2400));
+    }
+
+    @Test
+    void anXmlThatIsNeitherGoogleNorYmlIsStillUnsupported() throws Exception {
+        Brand brand = verifiedBrand();
+        String feed = "https://" + brand.domain() + "/catalog.xml";
+        WEB.page(feed, "application/xml", "<?xml version=\"1.0\"?><catalog><product id=\"1\"/></catalog>");
         saveProfile(brand, "https://" + brand.domain(), feed, false).andExpect(status().isOk());
 
         postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
@@ -363,8 +399,6 @@ class BrandSiteImportTest {
         waitForImport(brand)
             .andExpect(jsonPath("$.status").value("FAILED"))
             .andExpect(jsonPath("$.errorCode").value("FEED_FORMAT_UNSUPPORTED"));
-        mvc.perform(get("/api/brand/products").session(brand.session()))
-            .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test

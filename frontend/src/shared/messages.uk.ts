@@ -91,7 +91,7 @@ export const messages: Record<ErrorCode, string> = {
   NO_PRODUCTS_FOUND:
     "На сайті не знайдено одягу: немає товарного фіду, Shopify-каталогу чи розмітки товарів. Додайте посилання на товарний фід",
   FEED_FORMAT_UNSUPPORTED:
-    "Формат вашого фіду не підтримується. Потрібен XML-фід для Google Merchant або Facebook (з полями g:id, g:title, g:price). Фіди Rozetka/Prom (YML) і CSV поки не підтримуються",
+    "Формат вашого фіду не підтримується. Потрібен XML-фід для Google Merchant / Facebook (з полями g:id, g:title, g:price) або для Rozetka / Prom (YML). CSV поки не підтримується",
   IMPORT_TOO_FREQUENT: "Імпорт можна запускати не частіше ніж раз на 10 хвилин",
   IMPORT_FAILED: "Імпорт перервався. Спробуйте запустити його ще раз",
   PRODUCT_NOT_ON_SITE: "Цього товару більше немає на сайті бренду",
@@ -849,6 +849,13 @@ export const siteImportTexts = {
   hidden: (count: number) =>
     `Знято з публікації ${count} (розпродано або зникли з сайту)`,
   /** The honest report (ADR-0017, 2026-12-02): how much of the feed (or the site) is in FULLA. */
+  /** The listing the last import read (ImportStatus.method). */
+  format: {
+    FEED: "Формат: Google Merchant / Facebook (XML)",
+    YML: "Формат: YML (Rozetka/Prom)",
+    SHOPIFY: "Формат: Shopify-каталог",
+    SITEMAP: "Формат: сторінки сайту",
+  },
   report: (fromFeed: boolean, total: number, imported: number) =>
     fromFeed
       ? `У фіді ${productsCount(total)}, імпортовано ${imported}`
@@ -882,7 +889,7 @@ export const siteImportTexts = {
   syncAgainAt: (time: string) => `Оновити знову можна о ${time}`,
   feedLabel: "Посилання на товарний фід (необов'язково)",
   feedHint:
-    "Товарний фід — це XML-файл з усіма товарами для Google Merchant або Facebook. Він дає найточніші дані. Де взяти: Horoshop — «Маркетинг → Експорт → Google Merchant»; Prom — «Налаштування → Експорт товарів → XML для Google»; Shopify — застосунок Google & YouTube (або залиште поле порожнім: Shopify-каталог ми знайдемо самі). Посилання має бути на домені вашого сайту.",
+    "Товарний фід — це XML-файл з усіма товарами. Підходить фід для Google Merchant / Facebook або для Rozetka / Prom (YML) — формат ми визначимо самі. Він дає найточніші дані. Де взяти: Horoshop — «Маркетинг → Експорт» (Google Merchant або Rozetka); Prom — «Налаштування → Експорт товарів» (XML для Google або YML); KeyCRM та інші CRM — експорт товарів для Rozetka / Prom (YML); Shopify — застосунок Google & YouTube (або залиште поле порожнім: Shopify-каталог ми знайдемо самі). Посилання має бути на домені вашого сайту.",
   feedInvalid: (domain: string) =>
     `Вкажіть посилання https:// на домені ${domain}`,
   saveFeed: "Зберегти посилання на фід",

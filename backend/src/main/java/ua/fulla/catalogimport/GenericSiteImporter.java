@@ -1,6 +1,8 @@
 package ua.fulla.catalogimport;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -249,32 +251,42 @@ class GenericSiteImporter implements CatalogImporter {
      * Google Merchant / Facebook XML feed (Rozetka/Prom YML, CSV, an HTML page).
      */
     private ImportBatch fromFeed(PoliteFetcher fetcher) throws IOException {
-        MerchantFeed.Parsed parsed;
+        // Read once (one polite request); the format is told by the XML root (ADR-0017, addendum
+        // 2026-12-02 (2)): <yml_catalog> = Rozetka / Prom YML, <rss> / <feed> = Google / Facebook.
+        byte[] body;
         try {
-            parsed = fetcher.getStream(feedUrl, FEED_MAX_BYTES, body -> MerchantFeed.parse(body, Integer.MAX_VALUE,
-                Integer.MAX_VALUE, true, (brand, type) -> brandName));
+            body = fetcher.getStream(feedUrl, FEED_MAX_BYTES, InputStream::readAllBytes);
         } catch (PoliteFetcher.ContentTypeException e) {
             throw new UnsupportedFeedException("The feed is not XML: " + e.getMessage(), null);
+        }
+        if (body == null) {
+            return null;
+        }
+        boolean yml = YmlFeed.ROOT.equals(FeedFormat.root(body));
+        MerchantFeed.Parsed parsed;
+        try {
+            parsed = yml
+                ? YmlFeed.parse(new ByteArrayInputStream(body), Integer.MAX_VALUE, (vendor, path) -> brandName)
+                : MerchantFeed.parse(new ByteArrayInputStream(body), Integer.MAX_VALUE, Integer.MAX_VALUE, true,
+                    (brand, type) -> brandName);
         } catch (IOException e) {
             if (e.getCause() instanceof XMLStreamException) {
                 throw new UnsupportedFeedException("The feed is not XML: " + e.getMessage(), null);
             }
             throw e;
         }
-        if (parsed == null) {
-            return null;
-        }
         String root = parsed.report().root();
-        if (parsed.report().total() == 0 && !"rss".equals(root) && !"feed".equals(root)) {
-            throw new UnsupportedFeedException("Not a Google Merchant / Facebook feed (root <" + root + ">)", root);
+        if (!yml && parsed.report().total() == 0 && !"rss".equals(root) && !"feed".equals(root)) {
+            throw new UnsupportedFeedException("Not a Google Merchant / Facebook / YML feed (root <" + root + ">)",
+                root);
         }
         if (parsed.links().isEmpty()) {
             return null;
         }
         Set<String> listed = parsed.links().stream().map(GenericSiteImporter::externalIdFor)
             .collect(Collectors.toCollection(LinkedHashSet::new));
-        return new ImportBatch(rekey(parsed.items()), true, listed, "feed", feedUrl, parsed.skipped(),
-            parsed.report());
+        return new ImportBatch(rekey(parsed.items()), true, listed, yml ? "yml" : "feed", feedUrl,
+            parsed.skipped(), parsed.report());
     }
 
     // ---------- 2. Shopify ----------

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A small Rozetka/Prom YML feed (made up for the tests, markup as Horoshop/Prom export it). -->
+<yml_catalog date="2026-12-02 10:00">
+  <shop>
+    <name>Тестовий бренд</name>
+    <company>ТОВ Тест</company>
+    <url>https://brand.example</url>
+    <currencies>
+      <currency id="UAH" rate="1"/>
+    </currencies>
+    <categories>
+      <category id="1">Жінкам</category>
+      <category id="2" parentId="1">Одяг</category>
+      <category id="3" parentId="2">Сукні</category>
+      <category id="4" parentId="1">Аксесуари</category>
+      <category id="5" parentId="2">Блузи</category>
+    </categories>
+    <offers>
+      <offer id="101" available="true">
+        <url>https://brand.example/product/dress-101</url>
+        <price>2400</price>
+        <oldprice>3000</oldprice>
+        <currencyId>UAH</currencyId>
+        <categoryId>3</categoryId>
+        <picture>https://cdn.brand.example/dress-101-1.jpg</picture>
+        <picture>https://cdn.brand.example/dress-101-2.jpg</picture>
+        <name>Платье льняное</name>
+        <name_ua>Сукня лляна міді</name_ua>
+        <vendor>Тестовий бренд</vendor>
+        <description><![CDATA[<p>Платье из льна</p>]]></description>
+        <description_ua><![CDATA[<p>Сукня з <b>льону</b>.</p><ul><li>Склад: 100% льон</li></ul>]]></description_ua>
+        <param name="Колір">бежевий</param>
+        <delivery-options><option cost="0" days="1-2"/></delivery-options>
+      </offer>
+      <offer id="102" available="true">
+        <url>https://brand.example/product/blouse-102</url>
+        <price>1299.50</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>5</categoryId>
+        <picture>https://cdn.brand.example/blouse-102.jpg</picture>
+        <name>Блуза шовкова біла</name>
+        <vendor>Тестовий бренд</vendor>
+        <description>Легка блуза</description>
+      </offer>
+      <offer id="103" available="true">
+        <url>https://brand.example/product/bag-103</url>
+        <price>1800</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>4</categoryId>
+        <picture>https://cdn.brand.example/bag-103.jpg</picture>
+        <name>Сумка шкіряна</name>
+      </offer>
+      <offer id="104" available="true">
+        <url>https://brand.example/product/dress-104</url>
+        <price>2100</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>3</categoryId>
+        <picture>http://cdn.brand.example/dress-104.jpg</picture>
+        <name_ua>Сукня без https-фото</name_ua>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>
