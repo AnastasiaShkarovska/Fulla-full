@@ -8,8 +8,6 @@
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/600.css";
 @import "@fontsource/inter/700.css";
-/* Montserrat Regular: only the hero subtitle on the home page. */
-@import "@fontsource/montserrat/400.css";
 
 :root {
   /* ---------- Brand palette (olive). The only raw colour values in the app. ---------- */
@@ -53,11 +51,18 @@
   --color-on-primary: var(--color-white);
   /* Hover of a black button: dark olive under white text (10:1). */
   --color-primary-hover: var(--color-olive-dark);
-  /* Hero banner (catalog/HeroBanner.tsx): light picture behind near-black text. */
+  /* Hero banner (catalog/HeroBanner.tsx): light picture with the swiping card. */
   --color-hero-placeholder: #eeedea; /* shown while the background picture loads */
-  --color-frame-on-light: rgb(13 13 13 / 0.25); /* thin frame around the text */
-  /* Soft light glow behind the text over the swiping card. */
-  --color-hero-veil: rgb(238 237 234 / 0.75);
+  --color-frame-on-light: rgb(
+    13 13 13 / 0.25
+  ); /* thin frame inside the banner */
+  /* Text over the hero photo (on the light veil, see .banner::after). */
+  --color-hero-title: #141414;
+  --color-hero-subtitle: #2e2e2b;
+  --color-hero-button: #5e7046;
+  --color-hero-button-active: #73904f; /* cursor anywhere over the banner */
+  --color-hero-button-hover: #7fa057; /* cursor on the button itself */
+  --shadow-hero-button: 0 8px 20px rgba(94, 112, 70, 0.35);
   /* Swiping card: one cycle (right, centre, left, centre, with rests) and its reach. */
   --hero-swipe-duration: 6s;
   --hero-swipe-shift: 40px;
@@ -69,15 +74,6 @@
     sans-serif;
   --font-body:
     "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* Hero subtitle only (CatalogPage .bannerSubtitle). */
-  --font-subtitle:
-    "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* The subtitle stays on one line. In Montserrat it is 21.4em wide; below --bp-tablet the
-     room for it is the viewport minus 64px (page gutters 2×16 + banner padding 2×16), so the
-     size is that room / 22 (a little slack): 11.6px at 320, 14.1px at 375, then up to 24px.
-     From --bp-tablet the 24px cap always fits (≥ 640px of room). */
-  --font-size-subtitle: clamp(11px, calc((100vw - 64px) / 22), 24px);
-  --line-height-subtitle: 1.3;
 
   /* Font weights */
   --font-weight-regular: 400;

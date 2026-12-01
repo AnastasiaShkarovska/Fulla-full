@@ -21,9 +21,6 @@ export const revealDelay = {
   headerPrefs: 100,
   headerIcons: 200,
   banner: 300,
-  bannerTitle: 400,
-  bannerSubtitle: 500,
-  bannerCta: 600,
   toolbar: 700,
   cards: 800,
 } as const;
