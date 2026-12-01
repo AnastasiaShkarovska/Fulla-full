@@ -37,6 +37,16 @@ export function HeartIcon(props: IconProps) {
   );
 }
 
+/** A magnifier: the product search (ADR-0025). */
+export function SearchIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </Icon>
+  );
+}
+
 /** A card with arrows to both sides: the swipe mechanic. */
 export function SwipeIcon(props: IconProps) {
   return (

@@ -187,6 +187,58 @@ export const favoritesLimitTexts = {
 } as const;
 
 /** Texts of the buyer header (BuyerHeader.tsx). */
+/** The product search (ADR-0025): the box in the header and the page /search. */
+export const searchTexts = {
+  /** The header's magnifier button. */
+  open: "Пошук",
+  close: "Закрити пошук",
+  dialogLabel: "Пошук товарів",
+  placeholder: "Пошук: бренд, річ, колір…",
+  inputLabel: "Що шукаєте?",
+  clear: "Очистити",
+  suggestionsLabel: "Підказки пошуку",
+  brands: "Бренди",
+  categories: "Категорії",
+  products: "Товари",
+  recent: "Нещодавні запити",
+  removeRecent: (query: string) => `Видалити «${query}» з нещодавніх`,
+  showAll: "Показати всі результати",
+  showAllFor: (query: string) => `Показати всі результати за «${query}»`,
+  tooShort: "Введіть щонайменше 2 символи",
+  noSuggestions: "Нічого не знайшли — натисніть Enter, щоб шукати всюди",
+  loading: "Шукаємо…",
+  brandCount: (count: number) => productsCount(count),
+  /** The page /search. */
+  pageTitle: (query: string) => `«${query}» — пошук FULLA`,
+  heading: "Пошук",
+  resultsFor: (query: string) => `Результати за запитом «${query}»`,
+  found: (count: number) => `Знайдено ${productsCount(count)}`,
+  sortLabel: "Сортування",
+  sorts: {
+    relevance: "За релевантністю",
+    price_asc: "Спочатку дешевші",
+    price_desc: "Спочатку дорожчі",
+    newest: "Спочатку нові",
+  },
+  colors: "Колір",
+  colorLabel: (name: string, count: number) =>
+    `${name}, ${productsCount(count)}`,
+  colorChipLabel: (name: string) => `Скинути фільтр: ${name}`,
+  emptyTitle: (query: string) => `Нічого не знайдено за запитом «${query}»`,
+  emptyHints: [
+    "Перевірте написання",
+    "Спробуйте ширший запит або інше слово",
+    "Приберіть частину фільтрів",
+  ],
+  popularBrands: "Популярні бренди",
+  popularCategories: "Популярні категорії",
+  noQuery: "Введіть запит у поле пошуку вгорі",
+  loadMore: "Показати ще",
+  loadingMore: "Завантажуємо ще…",
+  error: "Не вдалося виконати пошук. Спробуйте ще раз.",
+  retry: "Спробувати ще раз",
+} as const;
+
 export const headerTexts = {
   logoLabel: "FULLA — на головну",
   navLabel: "Навігація покупця",

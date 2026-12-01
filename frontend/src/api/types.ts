@@ -299,6 +299,44 @@ export interface FeedPageResponse {
   total: number;
 }
 
+/** `sort` of GET /api/search (api.md §2.2 «Search», ADR-0025). */
+export type SearchSort = "relevance" | "price_asc" | "price_desc" | "newest";
+
+/** What the filter panel offers for a search: over every match, before the filters. */
+export interface SearchFacets {
+  /** `key` = brandKey (the ?brand= value), `label` = the most frequent spelling. */
+  brands: { key: string; label: string; count: number }[];
+  categories: { key: ProductCategory; count: number }[];
+  /** `key` = sizeKey of a size in stock. */
+  sizes: { key: string; count: number }[];
+  colors: { name: string; hex: string | null; count: number }[];
+  price: { min: number; max: number } | null;
+}
+
+/** GET /api/search: a page of matching Published cards, in the feed's card format. */
+export interface SearchPageResponse {
+  items: FeedCard[];
+  nextCursor: string | null;
+  /** Cards that match the query and the filters. */
+  total: number;
+  facets: SearchFacets;
+}
+
+/** GET /api/search/suggest: what the search box offers while the buyer types. */
+export interface SearchSuggestions {
+  /** ≤ 3; `collection` is set for a collection of a marketplace brand (ADR-0020). */
+  brands: {
+    key: string;
+    name: string;
+    collection: string | null;
+    productCount: number;
+  }[];
+  /** ≤ 3, most matches first. */
+  categories: { key: ProductCategory; count: number }[];
+  /** ≤ 5, best first. */
+  products: FeedCard[];
+}
+
 /**
  * The whole feed as the client keeps it (the ["feed"] query): every card read so far. While the
  * pages are still coming, `complete` is false and `total` says how many there will be. Data

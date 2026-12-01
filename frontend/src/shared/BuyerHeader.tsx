@@ -33,6 +33,7 @@ import {
 import logoPng from "../assets/brand/fulla-logo.png";
 import hedgehogPng from "../assets/brand/fulla-hedgehog-icon.png";
 import { BuyerAvatar } from "./BuyerAvatar/BuyerAvatar";
+import { SearchButton } from "../features/search/SearchBox";
 import {
   saveCitySelection,
   useCitySelection,
@@ -270,7 +271,7 @@ function HeaderContent({
       </div>
 
       <nav className={styles.nav} aria-label={t.navLabel}>
-        {/* One group, left to right: Свайпати, Вподобане, Профіль. */}
+        {/* One group, left to right: Свайпати, Пошук, Вподобане, Профіль. */}
         <ul
           ref={reveal ? iconsRef : undefined}
           className={`${styles.group} ${styles.groupShop}`}
@@ -283,6 +284,7 @@ function HeaderContent({
           >
             <SwipeIcon className={styles.icon} />
           </IconLink>
+          <SearchButton className={styles.iconLink} />
           <IconLink
             to="/favorites"
             label={t.favorites}

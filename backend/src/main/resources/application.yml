@@ -17,6 +17,9 @@ spring:
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 
 fulla:
+  search:
+    # GET /api/search and /api/search/suggest per IP address and minute (ADR-0025); above it -> 429.
+    max-requests-per-minute: 120
   auth:
     # Login + register attempts per minute from one IP address; above it -> 429 (ADR-0006)
     max-attempts-per-minute: 10

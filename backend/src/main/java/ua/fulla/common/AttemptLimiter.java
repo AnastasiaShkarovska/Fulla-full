@@ -22,10 +22,25 @@ public class AttemptLimiter {
     private record Window(long startedAt, int attempts) {}
 
     private final int maxPerMinute;
+    private final String message;
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
 
+    @org.springframework.beans.factory.annotation.Autowired
     AttemptLimiter(@Value("${fulla.auth.max-attempts-per-minute}") int maxPerMinute) {
+        this(maxPerMinute, "Too many login or register attempts, try again in a minute");
+    }
+
+    private AttemptLimiter(int maxPerMinute, String message) {
         this.maxPerMinute = maxPerMinute;
+        this.message = message;
+    }
+
+    /**
+     * Another limiter of the same kind, not a bean (so the login limiter stays the only
+     * {@code AttemptLimiter} bean): e.g. the public search, ADR-0025.
+     */
+    public static AttemptLimiter perMinute(int maxPerMinute, String message) {
+        return new AttemptLimiter(maxPerMinute, message);
     }
 
     /** Counts one attempt of the caller; throws 429 TOO_MANY_REQUESTS when the limit is exceeded. */
@@ -41,8 +56,7 @@ public class AttemptLimiter {
         Window window = windows.merge(ip, new Window(now, 1), (old, fresh) ->
             now - old.startedAt() >= WINDOW_MILLIS ? fresh : new Window(old.startedAt(), old.attempts() + 1));
         if (window.attempts() > maxPerMinute) {
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_REQUESTS,
-                "Too many login or register attempts, try again in a minute");
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_REQUESTS, message);
         }
     }
 }

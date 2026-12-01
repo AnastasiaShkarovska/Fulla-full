@@ -10,6 +10,8 @@ import type {
   CreateProductRequest,
   ErrorCode,
   FeedPageResponse,
+  SearchPageResponse,
+  SearchSuggestions,
   ImageUploadResponse,
 } from "./types";
 
@@ -131,6 +133,20 @@ export function getFeedPage(
   const query = new URLSearchParams({ limit: String(limit) });
   if (cursor !== null) query.set("cursor", cursor);
   return apiGet<FeedPageResponse>(`/api/feed?${query.toString()}`);
+}
+
+/** A page of search results (api.md §2.2 «Search»); `query` holds q, filters, sort, cursor. */
+export function getSearchPage(
+  query: URLSearchParams,
+): Promise<SearchPageResponse> {
+  return apiGet<SearchPageResponse>(`/api/search?${query.toString()}`);
+}
+
+/** Suggestions while typing: ≤ 3 brands, ≤ 3 categories, ≤ 5 products (api.md §2.2). */
+export function getSearchSuggestions(q: string): Promise<SearchSuggestions> {
+  return apiGet<SearchSuggestions>(
+    `/api/search/suggest?${new URLSearchParams({ q }).toString()}`,
+  );
 }
 
 /** Brands of the catalogue with their logos (api.md §2.2, ADR-0015). */

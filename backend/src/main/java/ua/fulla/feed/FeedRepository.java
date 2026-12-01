@@ -90,6 +90,36 @@ class FeedRepository {
 
     private record Row(FeedCard card, FeedCursor cursor) {}
 
+    /**
+     * The Published cards with these IDs, in the order of {@code ids} (the search's order);
+     * an ID that is not Published (any more) is left out.
+     */
+    List<FeedCard> publishedByIds(List<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        java.util.Map<UUID, FeedCard> byId = new java.util.HashMap<>();
+        jdbc.sql("""
+                SELECT p.id, p.name, COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
+                       CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
+                            THEN sb.name END AS collection_name,
+                       p.price_uah,
+                       p.photo_image_id, p.photo_url, p.product_url, p.category,
+                       COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
+                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description
+                FROM products p
+                LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
+                LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
+                LEFT JOIN catalog_sources cs ON cs.id = p.source_id
+                WHERE p.status = 'published' AND p.id IN (:ids)
+                """)
+            .param("ids", ids)
+            .query(FeedRepository::mapRow)
+            .list()
+            .forEach(card -> byId.put(card.id(), card));
+        return ids.stream().map(byId::get).filter(java.util.Objects::nonNull).toList();
+    }
+
     /** All Published cards: what {@code total} of a feed page says. */
     int countPublished() {
         return jdbc.sql("SELECT count(*) FROM products WHERE status = 'published'").query(Integer.class).single();

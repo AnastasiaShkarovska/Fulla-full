@@ -9,7 +9,7 @@ Read this file fully before writing code. When this file and a source document d
 |---|---|
 | Scope, journeys, story map | [`docs/requirements.md`](docs/requirements.md), [`user stories/`](user%20stories/UserStoriesREADME.md) |
 | Business rules, NFRs, assumptions (BR-, NFR-, INV-, A-, G- IDs) | [`docs/analysis/requirements-digest.md`](docs/analysis/requirements-digest.md) |
-| Binding technology and architecture decisions | [`docs/adr/`](docs/adr/README.md) — ADR-0001…0014 |
+| Binding technology and architecture decisions | [`docs/adr/`](docs/adr/README.md) — ADR-0001…0025 |
 | System overview, components, routes, open questions (Q-01…Q-13) | [`docs/architecture/overview.md`](docs/architecture/overview.md) |
 | Entities, invariants, state machines | [`docs/architecture/domain-model.md`](docs/architecture/domain-model.md) |
 | HTTP contract, error envelope, error codes | [`docs/architecture/api.md`](docs/architecture/api.md) (→ `docs/contracts/api.md`, see §5.2) |
@@ -56,7 +56,7 @@ Only **In Scope** stories are requirements. Each has a file in `user stories/` w
 
 | Story | What is excluded | Consequence for code |
 |---|---|---|
-| US-04…US-07 | Categories, size, brand selection, feed settings | One shared catalogue; no filter params on `GET /api/feed` |
+| US-04…US-07 | Categories, size, brand selection, feed settings | One shared catalogue; no filter params on `GET /api/feed`. **Exception:** the product search of ADR-0025 (Proposed) — `GET /api/search` with server-side filters, facets and sort, and the page `/search`; nowhere else |
 | US-11 | Distribution rules for new/small brands | Feed order is `published_at, id` only |
 | US-12 | "Back" to the previous card | Like/skip is final on the device — **except** «Повернути попередню» of ADR-0021 (Proposed): undo of the last ≤ 5 decisions, in page memory only (`features/feed/undo.ts`) |
 | US-13…US-15 | Card flip, composition, sizes, size chart | Card = name, brand name, price, photo, product URL — nothing else |
@@ -103,7 +103,7 @@ All ADRs are currently **Proposed**. Never edit an ADR to fit code; if a decisio
 
 Adding anything not on this list requires a human decision (and an ADR if it meets the criteria in `docs/adr/README.md`). Say so in the PR instead of adding it.
 
-- **Backend:** `spring-boot-starter-web`, `spring-boot-starter-validation`, `spring-boot-starter-security`, `spring-boot-starter-jdbc` (`JdbcClient`), `flyway-core` (+ `flyway-database-postgresql` if the Flyway version requires it), PostgreSQL JDBC driver, `io.zonky.test:embedded-postgres` (dev profile), `spring-boot-starter-test`, `spring-security-test`, `io.zonky.test:embedded-database-spring-test`; `org.jsoup:jsoup` — **only** in `ua.fulla.catalogimport` for HTML parsing (ADR-0014, Proposed). HTTP for the importer uses the JDK `java.net.http.HttpClient`, JSON uses Jackson, XML uses JDK StAX; no other libraries for it.
+- **Backend:** `spring-boot-starter-web`, `spring-boot-starter-validation`, `spring-boot-starter-security`, `spring-boot-starter-jdbc` (`JdbcClient`), `flyway-core` (+ `flyway-database-postgresql` if the Flyway version requires it), PostgreSQL JDBC driver, `io.zonky.test:embedded-postgres` (dev profile), `spring-boot-starter-test`, `spring-security-test`, `io.zonky.test:embedded-database-spring-test`; `org.jsoup:jsoup` — **only** in `ua.fulla.catalogimport` for HTML parsing (ADR-0014, Proposed). PostgreSQL extensions `pg_trgm` and `unaccent` (contrib, no Maven dependency) for the product search (ADR-0025, Proposed); no other extensions. HTTP for the importer uses the JDK `java.net.http.HttpClient`, JSON uses Jackson, XML uses JDK StAX; no other libraries for it.
 - **Frontend:** `react`, `react-dom`, `react-router` / `react-router-dom`, `@tanstack/react-query`, `zustand`, `motion`, `react-hook-form`, `zod` (+ `@hookform/resolvers`), `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`, `eslint` (+ TS/React plugins), `prettier`; `@fontsource/*` only if the design uses web fonts (no font CDN).
 - **Explicitly not approved:** JPA/Hibernate/Spring Data JPA, Lombok, MapStruct, springdoc/OpenAPI generators, axios, Redux, Tailwind, Mantine or any component library, Spring Session, JWT libraries, Docker/Testcontainers, H2, Cloudinary SDK, Thumbnailator, any HTTP client library used to call brand sites (the dev-only importer of ADR-0014 uses the JDK `HttpClient`, nothing else may call brand sites).
 
@@ -132,7 +132,8 @@ Adding anything not on this list requires a human decision (and an ADR if it mee
 │       │   ├── brandprofile/     name, logo, one-way consent (US-22.1, US-22.2)
 │       │   ├── products/         draft CRUD, publish/unpublish gate — the ONLY code that changes card status
 │       │   │                     (US-25.1, US-26, US-31)
-│       │   ├── feed/             public reads: GET /api/feed, GET /api/products?ids= (US-08.1, US-16, US-19)
+│       │   ├── feed/             public reads: GET /api/feed, GET /api/products?ids= (US-08.1, US-16, US-19);
+│       │   │                     product search GET /api/search, /api/search/suggest (ADR-0025)
 │       │   ├── images/           ImageStore + upload (magic bytes) + immutable serving (ADR-0007)
 │       │   ├── buyer/            buyer accounts + idempotent favourites (US-02, US-03, ADR-0012)
 │       │   ├── catalogimport/    profile `dev` only (ADR-0014, Proposed): CatalogImporter; sources listed in application-dev.yml
@@ -155,6 +156,7 @@ Adding anything not on this list requires a human decision (and an ADR if it mee
 │       │   ├── feed/             `/feed` swipe feed, "all viewed" state (US-08.1, US-08.2, US-09, US-10)
 │       │   │   └── session.ts    buyer session store {viewedIds, favoriteIds}, one versioned localStorage key
 │       │   ├── favorites/        `/favorites` «Вподобане» + brand-site button (US-16, US-19, US-32)
+│       │   ├── search/           header search box (suggestions, recent queries) and `/search` results (ADR-0025)
 │       │   ├── buyer-auth/       `/register`, `/login`, logout, favourites merge (US-02, US-03)
 │       │   ├── cabinet-auth/     `/brand/register`, `/brand/login`, logout (US-21, US-21.1)
 │       │   ├── cabinet-profile/  `/brand/profile` name, logo, consent (US-22.1, US-22.2)
@@ -218,6 +220,7 @@ These are fixed by ADR-0003/0004/0010/0011. Exact npm script names are created b
 - **Never edit a migration that has been merged to `main`**; add a new one.
 - The migration and the repository code that uses it go in the **same PR**, with a repository test on embedded Postgres (R-T16).
 - No DB triggers, no stored procedures. Invariants the schema cannot express are enforced in service/repository SQL (data-model §4, T-1…T-14).
+- Search columns (`products.search_vector`, `search_text`, ADR-0025): every new statement that changes a card's name, category, colours, material or description must call `ProductRepository.indexed(id)` afterwards (no trigger does it).
 
 ### 4.4. Workflow
 

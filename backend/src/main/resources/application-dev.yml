@@ -1,6 +1,9 @@
 # Local development and the laptop demo (profile `dev`, ADR-0010).
 
 fulla:
+  search:
+    # Every browser comes through the Vite proxy as 127.0.0.1 (like auth below).
+    max-requests-per-minute: 1000
   auth:
     # Every browser reaches Spring through the Vite proxy (or the cloudflared tunnel), so all
     # visitors arrive from 127.0.0.1 and would share the limit of 10. Without the dev profile

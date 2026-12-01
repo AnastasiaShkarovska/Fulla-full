@@ -227,9 +227,24 @@ The buyer's chosen place (all of Ukraine, a region or a city) is **not** stored 
 | `favorites` | `(buyer_id, product_id)` | PK | No duplicates, `ON CONFLICT DO NOTHING`; `GET /api/me/favorites` by prefix |
 | `products` | `(published_at, id) WHERE status = 'published'` | partial B-tree | `GET /api/feed` order (ADR-0009) |
 | `products` | `(brand_id, created_at DESC)` | B-tree | Cabinet product list (US-25.1 S1, US-21.1 S1) |
+| `products` | `search_vector` | GIN | Product search, full text (ADR-0025, migration `V20261211_1200`) |
+| `products` | `search_text gin_trgm_ops` | GIN (pg_trgm) | Product search, misspelt words by trigram word similarity (ADR-0025) |
 | `images` | `uploaded_by` | B-tree | Ownership check when a card/profile references an image (Q-03) |
 
 `GET /api/products?ids=…` uses the PK. At demo scale (A-20) nothing else is needed.
+
+---
+
+### 3.3. Search columns of `products` (ADR-0025, 2026-12-01)
+
+Extensions `pg_trgm` and `unaccent` (PostgreSQL contrib; in the embedded Postgres and in Neon). Two derived columns, never shown to anyone:
+
+| Column | Type | Null | Content |
+|---|---|---|---|
+| `search_vector` | `tsvector` | yes | `'simple'` config over normalised words (`common/SearchText`): weight **A** the name and its Latin transliteration skeleton, **B** the category's names and synonyms (`SearchSynonyms.CATEGORY_WORDS`), **C** colour names and material, **D** the description (first 3 000 characters) |
+| `search_text` | `text` | yes | Normalised name + skeleton + category words + colours + material, for pg_trgm word similarity |
+
+Written by `ProductRepository` after every statement that may change name, category, colours, material or description (create/edit draft, both brand-import statements, the demo-import upsert) — no trigger. Filled for existing rows by the Java migration `V20261211_1210`. The brand and collection names are not copied (INV-03): the search matches them at query time.
 
 ---
 

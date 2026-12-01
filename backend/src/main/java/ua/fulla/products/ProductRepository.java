@@ -60,7 +60,8 @@ class ProductRepository {
             .param("category", category.key())
             .param("manual", manual)
             .query(UUID.class)
-            .optional();
+            .optional()
+            .map(this::indexed);
     }
 
     Optional<ProductCard> findOwn(UUID id, UUID brandId) {
@@ -109,7 +110,7 @@ class ProductRepository {
      * Returns 1 or 0.
      */
     int updateDraft(UUID id, UUID brandId, ProductDraft draft) {
-        return jdbc.sql("""
+        int updated = jdbc.sql("""
                 UPDATE products p SET
                     name = :name,
                     price_uah = :priceUah,
@@ -141,6 +142,10 @@ class ProductRepository {
             .param("productUrl", draft.productUrl())
             .param("category", draft.category() == null ? null : draft.category().key())
             .update();
+        if (updated == 1) {
+            indexed(id);
+        }
+        return updated;
     }
 
     /**
@@ -189,7 +194,7 @@ class ProductRepository {
      * Empty when the brand has no such card; otherwise whether any stored value changed.
      */
     Optional<Boolean> updateBrandImported(BrandImportedCard card) {
-        return jdbc.sql("""
+        Optional<Boolean> changed = jdbc.sql("""
                 UPDATE products p SET
                     name = CASE WHEN 'name' = ANY(old.edited_fields) THEN old.name ELSE :name END,
                     price_uah = CASE WHEN 'price_uah' = ANY(old.edited_fields) THEN old.price_uah ELSE :priceUah END,
@@ -231,6 +236,10 @@ class ProductRepository {
             .param("category", card.category().key())
             .query(Boolean.class)
             .optional();
+        if (changed.isPresent()) {
+            findIdsByExternalIds(card.brandId(), List.of(card.externalId())).forEach(this::indexed);
+        }
+        return changed;
     }
 
     /**
@@ -262,7 +271,8 @@ class ProductRepository {
             .param("description", card.description())
             .param("category", card.category().key())
             .query(UUID.class)
-            .optional();
+            .optional()
+            .map(this::indexed);
     }
 
     /** IDs of the brand's own cards with these external IDs (ADR-0022, dev demo seed). */
@@ -351,7 +361,7 @@ class ProductRepository {
      * existing card keeps its {@code published_at} (feed position); an unavailable one goes to Draft.
      */
     UUID upsertImported(ImportedCard card) {
-        return jdbc.sql("""
+        UUID id = jdbc.sql("""
                 INSERT INTO products (source_id, source_brand_id, external_id, last_synced_at, name, price_uah,
                                       photo_url, product_url, sizes, colors, material, description, category,
                                       status, published_at, source_page_url, source_lastmod)
@@ -397,6 +407,7 @@ class ProductRepository {
             .param("lastmod", card.lastmod())
             .query(UUID.class)
             .single();
+        return indexed(id);
     }
 
     /**
@@ -498,6 +509,23 @@ class ProductRepository {
 
     private static List<ProductSize> sizesFromJson(String json) {
         return json == null ? List.of() : List.of(JSON.readValue(json, ProductSize[].class));
+    }
+
+    /**
+     * Writes the card's search columns from its stored name, category, colours, material and
+     * description (ADR-0025): called after every statement that may change them, in this class
+     * only (no trigger). Returns the ID.
+     */
+    UUID indexed(UUID id) {
+        jdbc.sql(ProductSearchIndex.SELECT_SQL + " WHERE id = ?")
+            .param(id)
+            .query((rs, rowNum) -> ProductSearchIndex.document(rs.getString("name"), rs.getString("category"),
+                rs.getString("colors"), rs.getString("material"), rs.getString("description")))
+            .optional()
+            .ifPresent(doc -> jdbc.sql(ProductSearchIndex.UPDATE_SQL)
+                .param(doc.a()).param(doc.b()).param(doc.c()).param(doc.d()).param(doc.text()).param(id)
+                .update());
+        return id;
     }
 
     /** An empty list is stored as NULL, so the feed simply has no block for it. */

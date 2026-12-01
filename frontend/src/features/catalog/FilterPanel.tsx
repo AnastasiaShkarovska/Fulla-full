@@ -62,6 +62,8 @@ interface FilterPanelProps {
   resultCount: number;
   /** «Знайдено N товарів» after a change; inside the dialog so screen readers hear it. */
   announcement: ReactNode;
+  /** More groups after the catalogue's own (the search page's «Колір», ADR-0025). */
+  extraGroups?: ReactNode;
 }
 
 /**
@@ -91,6 +93,7 @@ export function FilterPanel({
   onResetAll,
   resultCount,
   announcement,
+  extraGroups = null,
 }: FilterPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   // «Показати всі» in «Бренд»: on a laptop the column then stops being sticky (CSS, by
@@ -273,6 +276,7 @@ export function FilterPanel({
             </FilterGroup>
           ),
         )}
+        {extraGroups}
         {announcement}
         {/* Sticky at the bottom on every size; the groups scroll between it and the header. */}
         <div className={styles.panelFooter}>

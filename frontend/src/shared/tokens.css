@@ -360,6 +360,10 @@
   /* The full product card over the page: the page behind is dimmed and blurred. */
   --modal-backdrop-blur: 6px;
   --z-product-modal: 30;
+  /* The search box of the header (features/search): over the page, under the product modal it opens. */
+  --z-search: 25;
+  --search-panel-width: 640px;
+  --search-thumb-size: 48px;
 
   /* Brand tiles (catalog/BrandTiles): monogram background / text, see brandColor(). */
   --monogram-brown-bg: var(--color-brown);
