@@ -374,7 +374,7 @@ describe("/account/profile: server errors and success", () => {
   });
 });
 
-describe("/account: «Редагувати» is a small gold button", () => {
+describe("/account: «Редагувати» and «Перейти у вподобане» are gold buttons", () => {
   const read = (path: string) =>
     readFileSync(
       decodeURIComponent(new URL(path, import.meta.url).pathname),
@@ -403,7 +403,8 @@ describe("/account: «Редагувати» is a small gold button", () => {
     new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`).exec(tokens)?.[1] ?? "";
 
   it("gold tokens with dark text pass WCAG AA (≥ 4.5:1), also on hover", () => {
-    expect(token("color-gold")).toBe("#b8963e");
+    expect(token("color-gold")).toBe("#c9a75b");
+    expect(token("color-gold-hover")).toBe("#b8954a");
     expect(tokens).toMatch(/--color-on-gold:\s*var\(--color-black\);/);
     const black = token("color-black");
     expect(contrast(black, token("color-gold"))).toBeGreaterThanOrEqual(4.5);
@@ -412,8 +413,12 @@ describe("/account: «Редагувати» is a small gold button", () => {
     );
   });
 
-  it("small, gold, in the title row, never shrinking, with a visible focus ring", () => {
+  it("gold, in the title row, never shrinking, with a visible focus ring", () => {
     const edit = rule(".edit,\n.edit:hover");
+    // ~15–20% larger than the old 32px / 12px button, and a little below the block's top.
+    expect(edit).toMatch(/min-height:\s*38px;/);
+    expect(edit).toMatch(/font-size:\s*var\(--font-size-sm\);/);
+    expect(edit).toMatch(/margin-top:\s*var\(--space-1\);/);
     expect(edit).toMatch(/background-color:\s*var\(--color-gold\);/);
     expect(edit).toMatch(/color:\s*var\(--color-on-gold\);/);
     expect(edit).toMatch(/flex:\s*none;/);
@@ -425,5 +430,12 @@ describe("/account: «Редагувати» is a small gold button", () => {
     expect(row).toMatch(/justify-content:\s*space-between;/);
     // The title stays whole; the button goes under it only when both do not fit.
     expect(rule(".blockHeader > h2")).toMatch(/white-space:\s*nowrap;/);
+  });
+
+  it("«Перейти у вподобане» uses the same gold tokens", () => {
+    const gold = rule(".gold,\n.gold:hover");
+    expect(gold).toMatch(/background-color:\s*var\(--color-gold\);/);
+    expect(gold).toMatch(/color:\s*var\(--color-on-gold\);/);
+    expect(css).toMatch(/\}\s*\n\.gold:hover \{[^}]*var\(--color-gold-hover\)/);
   });
 });

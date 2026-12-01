@@ -285,7 +285,7 @@ describe("/account: clearly the buyer's cabinet", () => {
     expect(buyerProfileTexts).not.toHaveProperty("buyerProfileCaption");
   });
 
-  it("«Мій кабінет» is centred, on one line, and larger from the tablet breakpoint", () => {
+  it("«Мій кабінет» is centred, muted gray, on one line, and larger from the tablet breakpoint", () => {
     const css = readFileSync(
       decodeURIComponent(
         new URL("./AccountPage.module.css", import.meta.url).pathname,
@@ -295,6 +295,7 @@ describe("/account: clearly the buyer's cabinet", () => {
     const heading = /\n\.pageHeading\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(heading).toMatch(/text-align:\s*center;/);
     expect(heading).toMatch(/white-space:\s*nowrap;/);
+    expect(heading).toMatch(/color:\s*var\(--color-text-muted\);/);
     expect(heading).toMatch(/font-size:\s*var\(--font-size-lg\);/);
     expect(css).toMatch(
       /@media \(min-width: 768px\) \{\s*\.pageHeading \{\s*font-size: var\(--font-size-xl\);/,

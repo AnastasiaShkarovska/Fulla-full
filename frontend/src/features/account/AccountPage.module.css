@@ -7,6 +7,18 @@
   margin: var(--auth-page-offset) auto 0;
 }
 
+/* /account only (not /account/hedgehog or the other pages): the card starts right under the
+   black header, with a small gap (16px) on every screen instead of the empty band of
+   --auth-page-offset + the header's own margin. The header's margin is dropped only while
+   this page is shown (:has), so the other pages keep their spacing. */
+.accountHome {
+  margin-top: var(--space-2);
+}
+
+:global(.layout):has(.accountHome) > header {
+  margin-bottom: 0;
+}
+
 .card {
   display: flex;
   flex-direction: column;
@@ -84,7 +96,8 @@
    breakpoint. */
 .pageHeading {
   margin: 0 0 var(--space-1);
-  color: var(--color-black);
+  /* Muted gray of secondary text: 5.3:1 on the white card (WCAG AA). */
+  color: var(--color-text-muted);
   font-size: var(--font-size-lg);
   letter-spacing: var(--letter-spacing-wide);
   text-align: center;
@@ -160,10 +173,11 @@
 
 /* A block's title row: «Особисті дані» on the left, «Редагувати» on the right, also on a phone.
    The title never breaks inside a word; where the row is too narrow for title + text (phones
-   below ~390px), the button keeps only its pencil (the text stays its accessible name). */
+   below ~390px), the button keeps only its pencil (the text stays its accessible name).
+   The title stays at the top; the button sits a little lower (see .edit), next to «Ім'я». */
 .blockHeader {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-half);
   container-type: inline-size;
@@ -175,7 +189,9 @@
   white-space: nowrap;
 }
 
-/* «Редагувати»: a small gold button with a pencil; dark text on gold (6.9:1, hover 4.9:1). */
+/* «Редагувати»: a gold button with a pencil, dark text on gold (WCAG AA, also on hover).
+   ~18% larger than before (38px tall, 14px text) and moved down by --space-1, so it lines up
+   with the first field instead of sticking to the block's top edge. */
 .edit,
 .edit:hover {
   display: inline-flex;
@@ -183,14 +199,15 @@
   gap: var(--space-half);
   align-items: center;
   justify-content: center;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0 6px;
+  min-width: 38px;
+  min-height: 38px;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-1);
   border: var(--border-width) solid var(--color-gold);
   border-radius: var(--radius-md);
   background-color: var(--color-gold);
   color: var(--color-on-gold);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
   transition:
@@ -251,10 +268,31 @@
   background-color: var(--color-auth-accent-hover);
 }
 
+/* «Перейти у вподобане» on /account: the same gold as «Редагувати» (dark text, WCAG AA). */
+.gold,
+.gold:hover {
+  border-color: var(--color-gold);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  font-weight: var(--font-weight-semibold);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.gold:hover {
+  border-color: var(--color-gold-hover);
+  background-color: var(--color-gold-hover);
+}
+
 .primary:focus-visible,
 .secondary:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
   outline-offset: var(--focus-ring-width);
+}
+
+.gold:focus-visible {
+  outline-color: var(--color-on-gold);
 }
 
 /* «Вийти»: secondary, outlined. */

@@ -36,10 +36,10 @@
   --color-brown: #6f5543; /* white text 6.9:1 */
   --color-beige: #e8dfcf; /* black text 14.7:1 */
   --color-warm-gray: #c2bcb2; /* black text 10.3:1 */
-  /* Gold accent («Редагувати» on /account): dark text on it — 6.9:1 on gold, 4.9:1 on the
-     darker hover gold (WCAG AA); white text would be only 2.8:1. */
-  --color-gold: #b8963e;
-  --color-gold-hover: #9c7c2e;
+  /* Gold accent («Редагувати» and «Перейти у вподобане» on /account): soft, light, warm.
+     Dark text on it — 8.5:1 on gold, 6.9:1 on the darker hover gold (WCAG AA). */
+  --color-gold: #c9a75b;
+  --color-gold-hover: #b8954a;
   --color-on-gold: var(--color-black);
   --color-error: #a63d2f;
   --color-success: #4f6b3a;

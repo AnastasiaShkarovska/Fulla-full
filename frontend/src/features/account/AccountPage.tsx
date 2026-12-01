@@ -85,7 +85,10 @@ export function AccountView({
   avatarItems = [],
 }: AccountViewProps) {
   return (
-    <section className={styles.page} aria-labelledby="account-title">
+    <section
+      className={`${styles.page} ${styles.accountHome}`}
+      aria-labelledby="account-title"
+    >
       <div className={`${styles.card} ${styles.accountCard}`}>
         <div className={styles.hero}>
           {/* «Мій кабінет» inside the card, above the avatar: the hanger badge sits on the
@@ -159,7 +162,7 @@ export function AccountView({
           <p className={styles.count}>
             {t.favoritesCount(favoritesCount, FAVORITES_LIMIT_ACCOUNT)}
           </p>
-          <Link to="/favorites" className={styles.primary}>
+          <Link to="/favorites" className={`${styles.primary} ${styles.gold}`}>
             {t.toFavorites}
           </Link>
         </section>

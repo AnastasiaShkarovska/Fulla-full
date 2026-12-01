@@ -64,6 +64,21 @@ describe("/account: no horizontal overflow", () => {
   });
 });
 
+describe("/account: the card starts right under the header", () => {
+  it("a small gap only on /account; other pages keep the header margin", () => {
+    expect(ruleBody(accountCss, ".accountHome")).toMatch(
+      /margin-top:\s*var\(--space-2\);/,
+    );
+    expect(
+      ruleBody(accountCss, ":global(.layout):has(.accountHome) > header"),
+    ).toMatch(/margin-bottom:\s*0;/);
+    // The shared .page (also /account/hedgehog) keeps its offset.
+    expect(ruleBody(accountCss, ".page")).toMatch(
+      /margin:\s*var\(--auth-page-offset\) auto 0;/,
+    );
+  });
+});
+
 describe("/account: «Гардероб їжачка» on the avatar", () => {
   it("is a bare icon over the avatar: no circle, border or shadow", () => {
     const link = ruleBody(accountCss, ".wardrobe");
