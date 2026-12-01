@@ -217,10 +217,10 @@
   font-style: italic;
 }
 
-/* «Редагувати»: a gold button with a pencil, black text on gold (WCAG AA, also on hover),
+/* «Редагувати»: the cabinet's gold button (shared/goldButton.module.css) with a pencil,
    --account-edit-height tall with --account-edit-font-size text. */
-.edit,
-.edit:hover {
+.edit {
+  composes: gold from "../../shared/goldButton.module.css";
   display: inline-flex;
   flex: none;
   gap: var(--space-half);
@@ -229,26 +229,7 @@
   min-width: var(--account-edit-height);
   min-height: var(--account-edit-height);
   padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-gold);
-  border-radius: var(--radius-md);
-  background-color: var(--color-gold);
-  color: var(--color-on-gold);
   font-size: var(--account-edit-font-size);
-  font-weight: var(--font-weight-semibold);
-  text-decoration: none;
-  transition:
-    background-color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.edit:hover {
-  border-color: var(--color-gold-hover);
-  background-color: var(--color-gold-hover);
-}
-
-.edit:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-on-gold);
-  outline-offset: var(--focus-ring-width);
 }
 
 .editIcon {
@@ -282,30 +263,22 @@
   background-color: var(--color-auth-accent-hover);
 }
 
-/* «Перейти у вподобане» on /account: the same gold as «Редагувати» (dark text, WCAG AA). */
-.gold,
-.gold:hover {
-  border-color: var(--color-gold);
-  background-color: var(--color-gold);
-  color: var(--color-on-gold);
-  font-weight: var(--font-weight-semibold);
-  transition:
-    background-color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.gold:hover {
-  border-color: var(--color-gold-hover);
-  background-color: var(--color-gold-hover);
+/* «Перейти у вподобане»: the cabinet's gold button (shared/goldButton.module.css), as tall
+   and wide as the main buttons. */
+.goldLink {
+  composes: gold from "../../shared/goldButton.module.css";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--auth-control-height);
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  text-align: center;
 }
 
 .primary:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
   outline-offset: var(--focus-ring-width);
-}
-
-.gold:focus-visible {
-  outline-color: var(--color-on-gold);
 }
 
 /* «Вийти»: secondary, outlined in black. Hover and keyboard focus: a light gold — a very light

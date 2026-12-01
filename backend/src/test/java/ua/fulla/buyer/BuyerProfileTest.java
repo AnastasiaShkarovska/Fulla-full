@@ -261,9 +261,11 @@ class BuyerProfileTest {
     void aBirthYearOutOfRangeIsRefusedOnItsField() throws Exception {
         String email = email();
         MockHttpSession session = register("Андрій", email);
-        int tooYoung = java.time.Year.now(BirthYear.ZONE).getValue() - BirthYear.MIN_AGE + 1;
+        int current = java.time.Year.now(BirthYear.ZONE).getValue();
+        int tooYoung = current - BirthYear.MIN_AGE + 1;
+        int tooOld = current - BirthYear.MAX_AGE - 1;
 
-        for (String year : new String[] {"1919", String.valueOf(tooYoung)}) {
+        for (String year : new String[] {String.valueOf(tooOld), String.valueOf(tooYoung)}) {
             profileWithBirthYear(session, email, year)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
@@ -274,6 +276,7 @@ class BuyerProfileTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
         profileWithBirthYear(session, email, String.valueOf(tooYoung - 1)).andExpect(status().isOk());
+        profileWithBirthYear(session, email, String.valueOf(tooOld + 1)).andExpect(status().isOk());
     }
 
     @Test

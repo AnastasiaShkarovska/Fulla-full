@@ -10,7 +10,7 @@ import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { useVocativeName } from "../../shared/vocative";
 import { PurchaseNote } from "../../shared/PurchaseNote/PurchaseNote";
-import { ageFromBirthYear } from "../../shared/validation";
+import { ageFromBirthYear, knownBirthYear } from "../../shared/validation";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
 import { HangerIcon, PencilIcon } from "../../shared/icons";
 import { favoriteList, useProductList } from "../../shared/productLists";
@@ -142,11 +142,7 @@ export function AccountView({
               <PersonalField label={t.phoneShortLabel} value={buyer.phone} />
               <PersonalField
                 label={t.ageLabel}
-                value={
-                  buyer.birthYear === null
-                    ? null
-                    : t.age(ageFromBirthYear(buyer.birthYear))
-                }
+                value={ageText(buyer.birthYear)}
               />
             </dl>
             <Link to="/account/profile" className={styles.edit} title={t.edit}>
@@ -172,7 +168,7 @@ export function AccountView({
           <p className={styles.count}>
             {t.favoritesCount(favoritesCount, FAVORITES_LIMIT_ACCOUNT)}
           </p>
-          <Link to="/favorites" className={`${styles.primary} ${styles.gold}`}>
+          <Link to="/favorites" className={styles.goldLink}>
             {t.toFavorites}
           </Link>
           <PurchaseNote />
@@ -214,4 +210,10 @@ function PersonalField({
       )}
     </div>
   );
+}
+
+/** «24 роки», or null («Не вказано») when the birth year is missing or not a real year. */
+function ageText(birthYear: unknown): string | null {
+  const year = knownBirthYear(birthYear);
+  return year === null ? null : t.age(ageFromBirthYear(year));
 }

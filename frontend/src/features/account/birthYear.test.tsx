@@ -7,7 +7,8 @@ import { buyerProfileTexts as t } from "../../shared/messages.uk";
 import examples from "../../shared/validation.examples.json";
 import {
   ageFromBirthYear,
-  BIRTH_YEAR_MIN,
+  birthYearMin,
+  knownBirthYear,
   birthYearMax,
   buyerProfileSchema,
   isOptionalBirthYear,
@@ -68,6 +69,23 @@ describe("«Особисті дані» on /account", () => {
     expect(block).toContain("<dd>+380671234567</dd>");
   });
 
+  it("a missing or broken birth year is «Не вказано», never «NaN років»", () => {
+    // An older server answers without the field: undefined at run time.
+    for (const birthYear of [undefined, null, Number.NaN, "1990", 1990.5]) {
+      const block = account({
+        ...buyer,
+        birthYear: birthYear as unknown as number | null,
+      });
+      expect(block).toMatch(
+        /<dt>Вік<\/dt><dd class="[^"]*notSet[^"]*">Не вказано<\/dd>/,
+      );
+      expect(block).not.toContain("NaN");
+    }
+    expect(knownBirthYear(undefined)).toBeNull();
+    expect(knownBirthYear(2002, 2026)).toBe(2002);
+    expect(knownBirthYear(2030, 2026)).toBeNull();
+  });
+
   it("with a birth year: the age with the right plural form", () => {
     const year = new Date().getFullYear();
     expect(account({ ...buyer, birthYear: year - 24 })).toContain(
@@ -111,9 +129,9 @@ describe("«Рік народження» on /account/profile", () => {
     }
   });
 
-  it("the range is 1920 … current year − 13", () => {
-    expect(BIRTH_YEAR_MIN).toBe(1920);
-    expect(birthYearMax(2026)).toBe(2013);
+  it("the range is current year − 100 … current year − 14", () => {
+    expect(birthYearMin(2026)).toBe(1926);
+    expect(birthYearMax(2026)).toBe(2012);
   });
 
   it("the form schema refuses a year out of range with the text, accepts an empty one", () => {
@@ -130,7 +148,7 @@ describe("«Рік народження» on /account/profile", () => {
     expect(wrong.success).toBe(false);
     expect(wrong.error?.issues[0]?.path).toEqual(["birthYear"]);
     expect(wrong.error?.issues[0]?.message).toBe(
-      t.birthYearInvalid(1920, birthYearMax()),
+      t.birthYearInvalid(birthYearMin(), birthYearMax()),
     );
   });
 
@@ -157,7 +175,7 @@ describe("«Рік народження» on /account/profile", () => {
       birthYear: "VALIDATION_FAILED",
     });
     expect(profileErrors(error).fields.birthYear).toBe(
-      t.birthYearInvalid(1920, birthYearMax()),
+      t.birthYearInvalid(birthYearMin(), birthYearMax()),
     );
   });
 });

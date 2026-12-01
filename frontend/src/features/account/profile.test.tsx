@@ -417,19 +417,17 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     );
   });
 
-  it("gold, 47px tall with 17px text (~9% larger than 43px / 16px), with a visible focus ring", () => {
-    const edit = rule(".edit,\n.edit:hover");
+  it("gold (the shared class), 47px tall with 17px text, never shrinking", () => {
+    const edit = rule(".edit");
+    expect(edit).toMatch(
+      /composes:\s*gold from "\.\.\/\.\.\/shared\/goldButton\.module\.css";/,
+    );
     expect(edit).toMatch(/min-height:\s*var\(--account-edit-height\);/);
     expect(edit).toMatch(/font-size:\s*var\(--account-edit-font-size\);/);
     expect(tokens).toMatch(/--account-edit-height:\s*47px;/);
     expect(tokens).toMatch(/--account-edit-font-size:\s*1\.0625rem;/);
-    expect(edit).toMatch(/background-color:\s*var\(--color-gold\);/);
-    expect(edit).toMatch(/color:\s*var\(--color-on-gold\);/);
     expect(edit).toMatch(/flex:\s*none;/);
     expect(edit).not.toMatch(/width:\s*100%/);
-    // The hover rule of its own (not the shared «.edit,\n.edit:hover» one).
-    expect(css).toMatch(/\}\s*\n\.edit:hover \{[^}]*var\(--color-gold-hover\)/);
-    expect(rule(".edit:focus-visible")).toMatch(/outline:/);
   });
 
   it("phone: the button full width under the fields; tablet+: beside them, 40px from the frame", () => {
@@ -459,10 +457,12 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     expect(rule(".title")).not.toMatch(/color:/);
   });
 
-  it("«Перейти у вподобане» uses the same gold tokens", () => {
-    const gold = rule(".gold,\n.gold:hover");
-    expect(gold).toMatch(/background-color:\s*var\(--color-gold\);/);
-    expect(gold).toMatch(/color:\s*var\(--color-on-gold\);/);
-    expect(css).toMatch(/\}\s*\n\.gold:hover \{[^}]*var\(--color-gold-hover\)/);
+  it("«Перейти у вподобане» uses the same shared gold class", () => {
+    expect(rule(".goldLink")).toMatch(
+      /composes:\s*gold from "\.\.\/\.\.\/shared\/goldButton\.module\.css";/,
+    );
+    expect(account(buyer)).toMatch(
+      /<a[^>]*class="[^"]*goldLink[^"]*"[^>]*href="\/favorites"/,
+    );
   });
 });

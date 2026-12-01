@@ -20,6 +20,7 @@ import {
   PASSWORD_MIN,
   buyerPasswordSchema,
   buyerProfileSchema,
+  knownBirthYear,
   type BuyerPasswordForm,
   type BuyerProfileForm,
 } from "../../shared/validation";
@@ -93,7 +94,7 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
       name: buyer.name,
       email: buyer.email ?? "",
       phone: buyer.phone ?? "",
-      birthYear: buyer.birthYear === null ? "" : String(buyer.birthYear),
+      birthYear: birthYearText(buyer.birthYear),
       currentPassword: "",
     },
   });
@@ -114,7 +115,7 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
       name: me.name,
       email: me.email ?? "",
       phone: me.phone ?? "",
-      birthYear: me.birthYear === null ? "" : String(me.birthYear),
+      birthYear: birthYearText(me.birthYear),
       currentPassword: "",
     });
     setSaved(true);
@@ -224,6 +225,7 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
               busy={isSubmitting}
               label={t.save}
               busyLabel={t.saving}
+              tone="gold"
             />
             <Link to="/account" className={styles.cancel}>
               {t.cancel}
@@ -338,6 +340,7 @@ function PasswordForm() {
               busy={isSubmitting}
               label={t.save}
               busyLabel={t.saving}
+              tone="gold"
             />
             <Link to="/account" className={styles.cancel}>
               {t.cancel}
@@ -353,4 +356,10 @@ function PasswordForm() {
       </form>
     </section>
   );
+}
+
+/** The saved birth year in the form: "" when there is none (or the server didn't send one). */
+function birthYearText(value: unknown): string {
+  const year = knownBirthYear(value);
+  return year === null ? "" : String(year);
 }

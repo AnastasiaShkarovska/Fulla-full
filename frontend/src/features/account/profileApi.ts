@@ -19,8 +19,8 @@ import {
 } from "../../shared/messages.uk";
 import { sessionQueryKey } from "../../shared/session";
 import {
-  BIRTH_YEAR_MIN,
   birthYearMax,
+  birthYearMin,
   birthYearValue,
 } from "../../shared/validation";
 
@@ -111,7 +111,7 @@ function fieldText(
   if (field === "name" && code === "VALIDATION_FAILED")
     return buyerAuthTexts.nameInvalid;
   if (field === "birthYear" && code === "VALIDATION_FAILED")
-    return t.birthYearInvalid(BIRTH_YEAR_MIN, birthYearMax());
+    return t.birthYearInvalid(birthYearMin(), birthYearMax());
   return messages[code];
 }
 

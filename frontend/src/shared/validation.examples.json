@@ -571,7 +571,7 @@
     }
   ],
   "birthYear": {
-    "_comment": "@BirthYear / birthYearSchema (ADR-0024): empty = not given; else an integer from 1920 to currentYear − 13. currentYear is pinned so the examples never age.",
+    "_comment": "@BirthYear / isOptionalBirthYear (ADR-0024, addendum 2026-12-01): empty = not given; else an integer from currentYear − 100 to currentYear − 14. currentYear is pinned so the examples never age.",
     "currentYear": 2026,
     "examples": [
       {
@@ -587,11 +587,11 @@
         "valid": true
       },
       {
-        "value": "1920",
+        "value": "1926",
         "valid": true
       },
       {
-        "value": "2013",
+        "value": "2012",
         "valid": true
       },
       {
@@ -599,11 +599,15 @@
         "valid": true
       },
       {
-        "value": "1919",
+        "value": "1925",
         "valid": false
       },
       {
-        "value": "2014",
+        "value": "1920",
+        "valid": false
+      },
+      {
+        "value": "2013",
         "valid": false
       },
       {

@@ -23,5 +23,12 @@ Proposed — 2026-12-01. Supplements ADR-0012 (buyer accounts), ADR-0016 (what a
 - **NFR-19:** a registered buyer's row may now hold a birth year, only if the buyer enters it. Never shared, never used for the feed or brands, not asked at registration (the registration note «Ми зберігаємо вашу пошту та вподобані товари» stays true at that moment). The requirements digest (NFR-19) still lists only email, password hash and liked IDs; it was already amended by ADR-0016/ADR-0023 and needs a human update.
 - **Postponed:** using the age for anything (recommendations, filters) — that would need its own decision.
 
+## Addendum 2026-12-01 (2): the range is now relative, 100 … 14 years back
+- **Rule:** an integer from the **current year − 100** to the **current year − 14** (Kyiv time on the server), or empty. Replaces «1920 … current year − 13». Both bounds move with the year, so both are checked only by `@BirthYear` and the zod schema (`isOptionalBirthYear`), with the same pinned examples (`validation.examples.json` → `birthYear`).
+- **Database unchanged:** the coarse `CHECK (birth_year BETWEEN 1920 AND 2100)` of `V20261210_1200` still holds for every value the new rule allows (the earliest is 1926 in 2026 and only grows), so no new migration. The applied migration is not edited (its checksum).
+- **Older values:** a year saved under the old rule (e.g. 1920–1925, or 2013) stays stored and is still shown as an age; it must be changed only when the buyer saves the form again.
+- **Field kept as «Рік народження», not «Вік»:** an age typed in would be wrong a year later and would need the day and month to stay right; the year is asked once, is little data and the page shows the age from it.
+- **Display:** a missing or broken value (an older server without the field, `null`, not a whole year) shows «Не вказано», never «NaN років».
+
 ## Related stories
 US-03 (the buyer's profile). ADR-0012, ADR-0016, ADR-0023.
