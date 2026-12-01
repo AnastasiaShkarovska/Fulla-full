@@ -280,6 +280,8 @@
   /* Underline of the active header icon. */
   --indicator-width: 2px;
   --header-menu-width: 240px;
+  /* «Одяг» panel under the header (shared/CategoryMenu): the quick-links column. */
+  --category-menu-quick-width: 11rem;
   /* Side padding of the buyer header from --bp-desktop: 32px at 1024, 41 at 1280,
      46 at 1440, 61 at 1920, 64 from ~2000 px. */
   --header-padding-wide: clamp(var(--space-4), 3.2vw, 64px);

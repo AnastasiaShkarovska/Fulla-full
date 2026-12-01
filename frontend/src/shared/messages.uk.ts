@@ -274,6 +274,20 @@ export const headerTexts = {
   compactCollapse: "Згорнути меню",
 } as const;
 
+/** «Одяг» in the buyer header (shared/CategoryMenu): the catalogue's categories. */
+export const categoryMenuTexts = {
+  trigger: "Одяг",
+  title: "Одяг",
+  label: "Категорії одягу",
+  quickLinks: "Швидкі посилання",
+  newest: "Новинки",
+  all: "Всі товари",
+  categories: "Категорії",
+  loading: "Завантажуємо категорії…",
+  error: "Не вдалося завантажити категорії",
+  close: "Закрити меню «Одяг»",
+} as const;
+
 /**
  * The swipe card (shared/ProductCard): feed, «Вподобане», brand preview.
  * The stories call the buttons «Подобається» / «Пропустити» (US-08.1, US-09, US-10);
@@ -403,7 +417,10 @@ export const catalogTexts = {
   filters: "Фільтри",
   filtersClose: "Закрити фільтри",
   /** Panel order of the filter groups. */
-  filterGroups: ["Категорія одягу", "Розмір", "Ціна", "Бренд"],
+  /** The categories are in the header («Одяг», shared/CategoryMenu), not in the panel. */
+  filterGroups: ["Розмір", "Ціна", "Бренд"],
+  /** «×» next to the chosen category's name over the grid. */
+  categoryReset: (label: string) => `Скинути категорію: ${label}`,
   categoryGroup: "Категорія одягу",
   /** A category pill's accessible name: «Сукні, 5 товарів». */
   categoryLabel: (label: string, count: number) =>

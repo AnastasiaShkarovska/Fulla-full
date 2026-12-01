@@ -14,7 +14,8 @@ import {
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { FeedCard } from "../../api/types";
 import { FiltersIcon } from "../../shared/icons";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t, categoryLabels } from "../../shared/messages.uk";
+import { CloseIcon } from "../../shared/icons";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
@@ -24,7 +25,6 @@ import {
   brandOptions,
   CATALOG_PAGE_SIZE,
   collectionOptions,
-  categoryOptions,
   sizeOptions,
   sortByStoreIn,
   storeBadge,
@@ -191,6 +191,10 @@ export function CatalogPage() {
     [shuffled, allItems, brandView, filterKey, cityKey, sort],
   );
   const place = selectionIn(city);
+  const chosenCategory =
+    brandView === null && filters.categories.length === 1
+      ? (filters.categories[0] ?? null)
+      : null;
   // ADR-0020: the collections of the one chosen brand (a marketplace); [] for other brands.
   const chosenBrand =
     filters.brands.length === 1 ? filters.brands[0] : undefined;
@@ -385,7 +389,20 @@ export function CatalogPage() {
         </button>
         {brandView === null && (
           <h2 className={styles.title}>
-            {t.title}
+            {/* One category chosen (the header's «Одяг» menu, ?category=): its name instead of
+                «Усі товари», with «×» that clears it. */}
+            {chosenCategory === null ? t.title : categoryLabels[chosenCategory]}
+            {chosenCategory !== null && (
+              <button
+                type="button"
+                className={styles.titleReset}
+                aria-label={t.categoryReset(categoryLabels[chosenCategory])}
+                title={t.categoryReset(categoryLabels[chosenCategory])}
+                onClick={() => toggleCategory(chosenCategory)}
+              >
+                <CloseIcon />
+              </button>
+            )}
             {feed.isSuccess && (
               <span className={styles.count}>
                 {t.count(
@@ -428,14 +445,6 @@ export function CatalogPage() {
             brandOptions={feed.isPending ? null : options}
             selectedBrands={filters.brands}
             onToggleBrand={toggleBrand}
-            // Only categories with published products, in the order of the fixed list.
-            categoryOptions={
-              feed.isPending
-                ? null
-                : categoryOptions(allItems, filters.categories)
-            }
-            selectedCategories={filters.categories}
-            onToggleCategory={toggleCategory}
             nearby={
               place === null
                 ? null

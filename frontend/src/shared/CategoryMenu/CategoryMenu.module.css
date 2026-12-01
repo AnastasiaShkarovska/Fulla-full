@@ -1,0 +1,266 @@
+/* «Одяг» in the buyer header (CategoryMenu.tsx). Mobile-first: a burger in the left cell and a
+   list over the whole screen; from --bp-tablet the word «ОДЯГ» in the header's style and a
+   light panel under the header, across the window. The panel is positioned against the
+   header's fixed shell (the nearest positioned box), so it always starts at its bottom edge.
+   Selectors are prefixed with .menu so they win over the global element styles in index.css. */
+
+.menu {
+  grid-area: cats;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+}
+
+/* ---------- The button ---------- */
+.menu .trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-on-header);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  transition: color var(--transition-fast);
+}
+
+.menu .trigger:hover:not(:disabled),
+.menu .trigger:focus-visible,
+.menu .trigger[aria-expanded="true"] {
+  border: none;
+  background-color: transparent;
+  color: var(--color-header-hover);
+}
+
+.menu .trigger:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-header-hover);
+  outline-offset: var(--focus-ring-width);
+}
+
+.burgerIcon {
+  display: inline-flex;
+  font-size: var(--icon-size);
+}
+
+/* Phone: the burger only; the word stays the button's name for screen readers. */
+.triggerText {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- The panel: phone = the whole screen ---------- */
+.panel {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drawer);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: var(--color-white);
+  color: var(--color-black);
+  animation: category-menu-in var(--transition-fast);
+}
+
+.inner {
+  width: 100%;
+  max-width: calc(var(--container-wide) + 2 * var(--layout-gutter));
+  margin-inline: auto;
+  padding: var(--space-2) var(--layout-gutter) var(--space-4);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* «ОДЯГ»: small capitals, muted (5.4:1 on white). */
+.menu .title {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.menu .close,
+.menu .close:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  color: var(--color-black);
+  font-size: var(--icon-size);
+}
+
+.menu .close:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+/* Quick links, a thin line, then the categories; one column on a phone. */
+.columns {
+  display: flex;
+  flex-direction: column;
+}
+
+.quick,
+.categoryList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick {
+  padding-bottom: var(--space-1);
+  border-bottom: var(--border-width) solid var(--color-gray-border);
+}
+
+.categories {
+  padding-top: var(--space-1);
+}
+
+.categoryList li {
+  break-inside: avoid;
+}
+
+/* A whole row is the link: ≥ 44px tall on a phone. */
+.menu .link {
+  display: flex;
+  align-items: center;
+  min-height: var(--icon-button-size);
+  padding: 0 var(--space-half);
+  color: var(--color-black);
+  font-size: var(--font-size-md);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.menu .link:hover {
+  color: var(--color-green);
+}
+
+.menu .link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.status {
+  margin: var(--space-1) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+@keyframes category-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-1)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+
+  .menu .trigger,
+  .menu .link {
+    transition: none;
+  }
+}
+
+/* ---------- --bp-tablet: «ОДЯГ» and a panel under the header ---------- */
+@media (min-width: 768px) {
+  .burgerIcon {
+    display: none;
+  }
+
+  .triggerText {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .panel {
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: calc(100dvh - 100%);
+    border-top: var(--border-width) solid var(--color-header-divider);
+    border-bottom: var(--border-width) solid var(--color-gray-border);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .inner {
+    padding: var(--space-3) var(--header-gutter, var(--layout-gutter))
+      var(--space-4);
+  }
+
+  .menu .close {
+    display: none;
+  }
+
+  /* The quick links on the left, a thin vertical line, the categories in two columns. */
+  .columns {
+    flex-direction: row;
+    gap: var(--space-4);
+  }
+
+  .quick {
+    flex: none;
+    min-width: var(--category-menu-quick-width);
+    padding: 0 var(--space-4) 0 0;
+    border-right: var(--border-width) solid var(--color-gray-border);
+    border-bottom: none;
+  }
+
+  .categories {
+    flex: 1;
+    min-width: 0;
+    padding-top: 0;
+  }
+
+  .categoryList {
+    columns: 2;
+    column-gap: var(--space-4);
+  }
+
+  .menu .link {
+    min-height: var(--control-height);
+    font-size: var(--font-size-sm);
+  }
+}
+
+@media (min-width: 1024px) {
+  /* The header's own side padding (it follows the window from 1024px): «ОДЯГ» in the panel
+     starts right under the «ОДЯГ» button. */
+  .inner {
+    max-width: none;
+  }
+
+  .categoryList {
+    columns: 3;
+  }
+}

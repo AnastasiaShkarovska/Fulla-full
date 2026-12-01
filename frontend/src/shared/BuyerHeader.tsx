@@ -55,6 +55,7 @@ import {
   type HeaderMode,
   type HeaderState,
 } from "./headerState";
+import { CategoryMenu } from "./CategoryMenu/CategoryMenu";
 
 const languageOptions: readonly DropdownOption<Language>[] = LANGUAGES.map(
   (code) => ({ value: code, label: code }),
@@ -202,6 +203,8 @@ function HeaderContent({
 
   return (
     <div className={`${styles.container} ${styles.inner}`}>
+      {/* «Одяг»: left, opposite the icons (a burger on a phone). */}
+      <CategoryMenu pathname={pathname} />
       <Link
         ref={reveal ? logoRef : undefined}
         to={withFilterParams("/", search)}

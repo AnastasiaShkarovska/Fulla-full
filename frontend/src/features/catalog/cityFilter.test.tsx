@@ -159,9 +159,6 @@ describe("«Лише бренди з магазином у моєму місті
         brandOptions={[]}
         selectedBrands={[]}
         onToggleBrand={() => {}}
-        categoryOptions={[]}
-        selectedCategories={[]}
-        onToggleCategory={() => {}}
         sizeOptions={[]}
         selectedSizes={[]}
         onToggleSize={() => {}}

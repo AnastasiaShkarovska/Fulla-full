@@ -68,13 +68,17 @@ export async function loadFeed(client: QueryClient): Promise<FeedResponse> {
   return { items, total, complete: true };
 }
 
-/** The feed query of every page that shows cards. */
-export function useFeed() {
+/**
+ * The feed query of every page that shows cards. `enabled: false` reads only what is cached
+ * (the header's category menu asks for the feed only once it is opened).
+ */
+export function useFeed({ enabled = true }: { enabled?: boolean } = {}) {
   const client = useQueryClient();
   return useQuery({
     queryKey: feedQueryKey,
     queryFn: () => loadFeed(client),
     staleTime: FEED_STALE_MS,
+    enabled,
   });
 }
 

@@ -33,7 +33,6 @@ import {
   filterPanelReducer,
   filtersKey,
   priceRangeOf,
-  categoryOptions,
   sizeOptions,
   storeBadge,
   withSelectedSizes,
@@ -161,7 +160,6 @@ export function FeedPage() {
     activeCount,
     toRestore,
     toggleBrand,
-    toggleCategory,
     toggleNearby,
     toggleSize,
     applyPrice: applyPriceRange,
@@ -739,14 +737,6 @@ export function FeedPage() {
           }
           selectedBrands={filters.brands}
           onToggleBrand={toggleBrand}
-          // Like the brands: counted over the unviewed cards; a chosen one stays pressable.
-          categoryOptions={
-            feed.isPending
-              ? null
-              : categoryOptions(pendingAll, filters.categories)
-          }
-          selectedCategories={filters.categories}
-          onToggleCategory={toggleCategory}
           nearby={
             place === null
               ? null

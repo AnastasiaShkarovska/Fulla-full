@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import type { FeedCard, ProductCategory } from "../../api/types";
+import type { FeedCard } from "../../api/types";
 import { BrandFilterView } from "./BrandFilter";
 import { CatalogResults } from "./CatalogPage";
 import { FilterGroupView } from "./FilterGroup";
@@ -15,9 +15,7 @@ import {
   initialPriceDraft,
   NO_FILTERS,
   NO_PRICE_RANGE,
-  categoryOptions,
   type BrandOption,
-  type CategoryOption,
   type CatalogFilters,
   type SizeOption,
   type PriceDraft,
@@ -68,12 +66,6 @@ const BRANDS: BrandOption[] = brandOptions([
   { brandName: "Barricade" },
 ]);
 
-const CATEGORIES: CategoryOption[] = categoryOptions([
-  { category: "dresses" },
-  { category: "skirts" },
-  { category: "dresses" },
-]);
-
 /** Collapsed brand list without a search query. */
 const LIST_STATE = {
   expanded: false,
@@ -89,8 +81,6 @@ function panel(
     selected?: string[];
     sizes?: readonly SizeOption[] | null;
     selectedSizes?: string[];
-    categories?: readonly CategoryOption[] | null;
-    selectedCategories?: ProductCategory[];
     activeCount?: number;
     isDrawer?: boolean;
   } = {},
@@ -106,11 +96,6 @@ function panel(
       brandOptions={extra.brands === undefined ? BRANDS : extra.brands}
       selectedBrands={extra.selected ?? []}
       onToggleBrand={() => {}}
-      categoryOptions={
-        extra.categories === undefined ? CATEGORIES : extra.categories
-      }
-      selectedCategories={extra.selectedCategories ?? []}
-      onToggleCategory={() => {}}
       sizeOptions={extra.sizes === undefined ? [] : extra.sizes}
       selectedSizes={extra.selectedSizes ?? []}
       onToggleSize={() => {}}
@@ -170,21 +155,22 @@ const price = (min: number | null, max: number | null): CatalogFilters => ({
 });
 
 describe("filter panel groups", () => {
-  it("has «Категорія одягу», «Розмір», «Ціна», «Бренд» and no «Колір»", () => {
+  it("has «Розмір», «Ціна», «Бренд»; no «Категорія одягу» (it is the header's «Одяг») and no «Колір»", () => {
     const markup = panel(NO_PRICE_RANGE);
-    for (const group of ["Категорія одягу", "Розмір", "Ціна", "Бренд"]) {
+    for (const group of ["Розмір", "Ціна", "Бренд"]) {
       expect(markup).toContain(group);
     }
+    expect(markup).not.toContain("Категорія одягу");
     expect(markup).not.toContain("Колір");
   });
 
   it("all groups, «Ціна» included, are collapsed with «+» by default", () => {
     const markup = panel(NO_PRICE_RANGE);
-    expect(markup.match(/aria-expanded="false"/g)).toHaveLength(4);
+    expect(markup.match(/aria-expanded="false"/g)).toHaveLength(3);
     expect(markup).not.toContain('aria-expanded="true"');
     expect(markup).not.toContain("Скоро");
     expect(markup).not.toContain('role="slider"');
-    expect(markup.match(/>\+</g)).toHaveLength(4);
+    expect(markup.match(/>\+</g)).toHaveLength(3);
   });
 
   it("«Ціна» opens expanded when a price filter is applied", () => {

@@ -371,6 +371,34 @@
   text-transform: uppercase;
 }
 
+/* «×» next to a chosen category's name in the title: the size of the text, ≥ 44px to tap. */
+.title .titleReset,
+.title .titleReset:hover:not(:disabled) {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: 0;
+  padding: 0;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-black);
+  font-size: var(--icon-size);
+}
+
+.title .titleReset:hover:not(:disabled) {
+  border-color: var(--color-gray-border);
+  color: var(--color-green);
+}
+
+.title .titleReset:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
 .count {
   color: var(--color-olive-dark);
   font-family: var(--font-body);

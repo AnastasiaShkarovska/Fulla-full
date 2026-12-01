@@ -1,0 +1,247 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { Link } from "react-router";
+import type { ProductCategory } from "../../api/types";
+import { categoriesWithProducts } from "../categories";
+import { useFeed } from "../feedQuery";
+import { CATEGORY_PARAM } from "../filterLinks";
+import { BurgerIcon, CloseIcon } from "../icons";
+import { categoryLabels, categoryMenuTexts as t } from "../messages.uk";
+import { SORT_PARAM } from "../productSort";
+import styles from "./CategoryMenu.module.css";
+
+/** The catalogue filtered by one category: shareable, the category is in the URL. */
+export function categoryHref(key: ProductCategory): string {
+  return `/?${new URLSearchParams({ [CATEGORY_PARAM]: key }).toString()}`;
+}
+
+/** «Новинки»: the whole catalogue, the newest first (shared/productSort.ts). */
+export const NEWEST_HREF = `/?${SORT_PARAM}=newest`;
+
+/** How long the panel stays after the mouse left it (crossing the gap to the panel). */
+const HOVER_CLOSE_MS = 200;
+
+interface CategoryMenuProps {
+  /** The page: the menu closes when it changes. */
+  pathname: string;
+}
+
+/**
+ * «Одяг» in the buyer header (left, opposite the icons). From --bp-tablet a panel under the
+ * header across the window: «ОДЯГ», the quick links «Новинки» and «Всі товари», and the
+ * categories that have products, in columns. It opens on mouse hover, on a tap and from the
+ * keyboard (Enter / Space on the button, then Tab into it); it closes when the mouse leaves,
+ * on a click outside, on Esc and when a link is chosen. On a phone the button is a burger and
+ * the list fills the screen. A disclosure: the button has aria-expanded / aria-controls and
+ * the panel follows it in the DOM, so Tab goes straight into it.
+ */
+export function CategoryMenu({ pathname }: CategoryMenuProps) {
+  // Open only on the page where it was opened, so navigating closes it.
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const open = openPath === pathname;
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+
+  const show = useCallback(() => {
+    window.clearTimeout(closeTimer.current);
+    setOpenPath(pathname);
+  }, [pathname]);
+  const hide = useCallback(() => {
+    window.clearTimeout(closeTimer.current);
+    setOpenPath(null);
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!wrapperRef.current?.contains(event.target as Node)) hide();
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      hide();
+      buttonRef.current?.focus();
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, hide]);
+
+  // Mouse only: a touch opens and closes with the tap (onClick), never by «hover».
+  const onPointerEnter = (event: ReactPointerEvent) => {
+    if (event.pointerType === "mouse") show();
+  };
+  const onPointerLeave = (event: ReactPointerEvent) => {
+    if (event.pointerType !== "mouse") return;
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(hide, HOVER_CLOSE_MS);
+  };
+
+  return (
+    <CategoryMenuView
+      open={open}
+      // Only an open menu reads the feed (cached on the catalogue pages; elsewhere it is
+      // loaded once the menu is opened). A closed one asks for nothing.
+      categoryList={open ? <FeedCategoryList onChoose={hide} /> : null}
+      wrapperRef={wrapperRef}
+      buttonRef={buttonRef}
+      onToggle={() => (open ? hide() : show())}
+      onChoose={hide}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+    />
+  );
+}
+
+/** The categories that have products, from the feed (the open menu only). */
+function FeedCategoryList({ onChoose }: { onChoose: () => void }) {
+  const feed = useFeed();
+  return (
+    <CategoryList
+      categories={feed.data ? categoriesWithProducts(feed.data.items) : null}
+      failed={feed.isError}
+      onChoose={onChoose}
+    />
+  );
+}
+
+interface CategoryListProps {
+  /** Categories with products; null while the feed is loading. */
+  categories: readonly ProductCategory[] | null;
+  failed?: boolean;
+  onChoose?: () => void;
+}
+
+/** The category links (hook-free, for the tests). */
+export function CategoryList({
+  categories,
+  failed = false,
+  onChoose = () => undefined,
+}: CategoryListProps) {
+  if (categories === null) {
+    return (
+      <p className={styles.status} role="status">
+        {failed ? t.error : t.loading}
+      </p>
+    );
+  }
+  return (
+    <ul className={styles.categoryList} aria-label={t.categories}>
+      {categories.map((key) => (
+        <li key={key}>
+          <Link
+            to={categoryHref(key)}
+            className={styles.link}
+            onClick={onChoose}
+          >
+            {categoryLabels[key]}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface CategoryMenuViewProps {
+  open: boolean;
+  /** The categories part of the panel (CategoryList). */
+  categoryList?: ReactNode;
+  wrapperRef?: Ref<HTMLDivElement>;
+  buttonRef?: Ref<HTMLButtonElement>;
+  onToggle?: () => void;
+  /** A link was chosen: the menu closes (also when the page stays /). */
+  onChoose?: () => void;
+  onPointerEnter?: (event: ReactPointerEvent) => void;
+  onPointerLeave?: (event: ReactPointerEvent) => void;
+}
+
+/** Hook-free markup of the menu (rendered by the tests without a DOM). */
+export function CategoryMenuView({
+  open,
+  categoryList = null,
+  wrapperRef,
+  buttonRef,
+  onToggle = () => undefined,
+  onChoose = () => undefined,
+  onPointerEnter,
+  onPointerLeave,
+}: CategoryMenuViewProps) {
+  const panelId = useId();
+  const titleId = `${panelId}-title`;
+  return (
+    <div
+      ref={wrapperRef}
+      className={styles.menu}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+    >
+      <button
+        ref={buttonRef}
+        type="button"
+        className={styles.trigger}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+      >
+        {/* A burger on a phone, the word «Одяг» from the tablet; the word is the name in both. */}
+        <span className={styles.burgerIcon} aria-hidden="true">
+          {open ? <CloseIcon /> : <BurgerIcon />}
+        </span>
+        <span className={styles.triggerText}>{t.trigger}</span>
+      </button>
+
+      {open && (
+        <nav id={panelId} className={styles.panel} aria-labelledby={titleId}>
+          <div className={styles.inner}>
+            <div className={styles.head}>
+              <h2 id={titleId} className={styles.title}>
+                {t.title}
+              </h2>
+              {/* Phone: the list fills the screen, so it has its own «×». */}
+              <button
+                type="button"
+                className={styles.close}
+                aria-label={t.close}
+                onClick={onToggle}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+            <div className={styles.columns}>
+              <ul className={styles.quick} aria-label={t.quickLinks}>
+                <li>
+                  <Link
+                    to={NEWEST_HREF}
+                    className={styles.link}
+                    onClick={onChoose}
+                  >
+                    {t.newest}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/" className={styles.link} onClick={onChoose}>
+                    {t.all}
+                  </Link>
+                </li>
+              </ul>
+              <div className={styles.categories}>{categoryList}</div>
+            </div>
+          </div>
+        </nav>
+      )}
+    </div>
+  );
+}

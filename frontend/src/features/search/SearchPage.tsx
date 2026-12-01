@@ -164,7 +164,6 @@ export function SearchPage() {
     filterKey,
     activeCount,
     toggleBrand,
-    toggleCategory,
     toggleSize,
     applyPrice: applyPriceRange,
     resetPrice,
@@ -332,9 +331,6 @@ export function SearchPage() {
             brandOptions={options.brands}
             selectedBrands={filters.brands}
             onToggleBrand={toggleBrand}
-            categoryOptions={options.categories}
-            selectedCategories={filters.categories}
-            onToggleCategory={toggleCategory}
             sizeOptions={options.sizes}
             selectedSizes={filters.sizes}
             onToggleSize={toggleSize}

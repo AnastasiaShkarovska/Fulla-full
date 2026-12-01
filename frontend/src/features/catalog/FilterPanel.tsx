@@ -5,18 +5,15 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import type { ProductCategory } from "../../api/types";
 import { CloseIcon } from "../../shared/icons";
 import { catalogTexts as t } from "../../shared/messages.uk";
 import {
   formatPriceRange,
   hasPriceRange,
   type BrandOption,
-  type CategoryOption,
   type PriceRange,
   type SizeOption,
 } from "./catalog";
-import { CategoryFilter } from "./CategoryFilter";
 import { SizeFilter } from "./SizeFilter";
 import { BrandFilter } from "./BrandFilter";
 import { FilterGroup } from "./FilterGroup";
@@ -41,13 +38,6 @@ interface FilterPanelProps {
   brandOptions: readonly BrandOption[] | null;
   selectedBrands: readonly string[];
   onToggleBrand: (key: string) => void;
-  /**
-   * Categories with products (categoryOptions); null while loading. With none (and none
-   * chosen), the group is not shown.
-   */
-  categoryOptions: readonly CategoryOption[] | null;
-  selectedCategories: readonly ProductCategory[];
-  onToggleCategory: (key: ProductCategory) => void;
   /** Sizes in stock (sizeOptions); null while loading. */
   sizeOptions: readonly SizeOption[] | null;
   selectedSizes: readonly string[];
@@ -89,9 +79,6 @@ export function FilterPanel({
   brandOptions,
   selectedBrands,
   onToggleBrand,
-  categoryOptions,
-  selectedCategories,
-  onToggleCategory,
   sizeOptions,
   selectedSizes,
   onToggleSize,
@@ -267,27 +254,6 @@ export function FilterPanel({
                 onToggle={onToggleSize}
               />
             </FilterGroup>
-          ) : group === t.categoryGroup ? (
-            categoryOptions !== null && categoryOptions.length === 0 ? null : (
-              <FilterGroup
-                key={group}
-                id={`${id}-category`}
-                title={group}
-                summary={
-                  selectedCategories.length > 0
-                    ? t.brandSelected(selectedCategories.length)
-                    : undefined
-                }
-                initialOpen={selectedCategories.length > 0}
-              >
-                <CategoryFilter
-                  id={`${id}-category`}
-                  options={categoryOptions}
-                  selected={selectedCategories}
-                  onToggle={onToggleCategory}
-                />
-              </FilterGroup>
-            )
           ) : (
             <FilterGroup key={group} id={`${id}-group-${index}`} title={group}>
               <p className={styles.groupSoon}>{t.soon}</p>
