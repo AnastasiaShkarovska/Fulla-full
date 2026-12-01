@@ -255,8 +255,10 @@ export function SearchPage() {
 
   if (!searchable) {
     return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>{t.heading}</h1>
+      <div className={catalogStyles.page}>
+        <h1 className={`${catalogStyles.title} ${styles.heading}`}>
+          {t.heading}
+        </h1>
         <p className={styles.lead}>{t.noQuery}</p>
         <PopularLinks />
       </div>
@@ -271,8 +273,17 @@ export function SearchPage() {
   const empty = status === "success" && total === 0;
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>{t.resultsFor(q)}</h1>
+    // The catalogue's own container, heading, toolbar and grid (CatalogPage.module.css): the
+    // results line up with «Усі товари» at every width.
+    <div className={catalogStyles.page}>
+      <h1 className={`${catalogStyles.title} ${styles.heading}`}>
+        {t.resultsFor(q)}
+        {status === "success" && (
+          <span className={catalogStyles.count} role="status">
+            {t.found(total)}
+          </span>
+        )}
+      </h1>
 
       <div className={catalogStyles.toolbar}>
         <button
@@ -291,11 +302,6 @@ export function SearchPage() {
             </span>
           )}
         </button>
-        {status === "success" && (
-          <p className={styles.found} role="status">
-            {t.found(total)}
-          </p>
-        )}
         <label className={styles.sort}>
           <span className={styles.sortLabel}>{t.sortLabel}</span>
           <select

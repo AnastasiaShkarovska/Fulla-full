@@ -26,6 +26,8 @@ export function Layout() {
     pathname === "/" ||
     pathname === "/feed" ||
     pathname === "/favorites" ||
+    // Search results: the catalogue's grid, so the catalogue's width.
+    pathname === "/search" ||
     // The auth card is up to 880px wide (--auth-card-width): more than the narrow column.
     pathname === "/login" ||
     pathname === "/register" ||

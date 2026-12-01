@@ -1,38 +1,22 @@
-/* The results page /search (ADR-0025): the catalogue's grid and filters (CatalogPage.module.css)
-   plus the heading, the count, the sort and the empty state. */
+/* The results page /search (ADR-0025). The page itself is the catalogue's (.page, .title,
+   .toolbar, .catalog, the grid and the tiles of CatalogPage.module.css), inside the layout's wide
+   container like «Усі товари»; here only what the catalogue has not: the sort, the colour
+   swatch, «Показати ще» and the empty state. */
 
-.page {
-  width: min(100%, var(--container-xwide));
-  margin: 0 auto;
-  padding: var(--space-3) var(--layout-gutter) var(--space-4);
-}
-
-.title {
-  margin: 0 0 var(--space-2);
-  font-family: var(--font-heading);
-  font-size: var(--font-size-h2);
-  font-weight: var(--font-weight-heading);
-  line-height: var(--line-height-heading);
+/* A long query wraps instead of widening the page. */
+.heading {
   overflow-wrap: anywhere;
 }
 
 .lead {
-  margin: 0 0 var(--space-3);
-  color: var(--color-text-muted);
-}
-
-.found {
   margin: 0;
-  color: var(--color-olive-dark);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
 }
 
 .sort {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  margin-left: auto;
   font-size: var(--font-size-sm);
 }
 

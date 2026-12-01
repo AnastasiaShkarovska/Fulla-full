@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { CatalogPage } from "../catalog/CatalogPage";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -455,5 +457,59 @@ describe("the page /search", () => {
     expect(html.match(/Сукня міді плісе/g)?.length ?? 0).toBeGreaterThanOrEqual(
       1,
     );
+  });
+});
+
+describe("/search looks like the catalogue (same width, grid and cards)", () => {
+  const layout = readFileSync(
+    new URL("../../shared/Layout.tsx", import.meta.url),
+    "utf8",
+  );
+  const css = readFileSync(
+    new URL("./SearchPage.module.css", import.meta.url),
+    "utf8",
+  );
+
+  it("gets the layout's wide container, like / and /favorites", () => {
+    expect(layout).toMatch(/pathname === "\/search" \|\|/);
+  });
+
+  it("has no container of its own: no width, max-width or side padding", () => {
+    expect(css).not.toMatch(/(^|\s)(max-)?width:\s*min\(/m);
+    expect(css).not.toMatch(/padding:[^;]*var\(--layout-gutter\)/);
+  });
+
+  it("the results are the catalogue's tiles in the catalogue's grid", () => {
+    const facets = {
+      brands: [],
+      categories: [],
+      sizes: [],
+      colors: [],
+      price: null,
+    };
+    const html = renderSearch("/search?q=сукня", [
+      { items: [card("a")], nextCursor: null, total: 1, facets },
+    ]);
+    const home = renderToString(
+      <QueryClientProvider
+        client={(() => {
+          const c = new QueryClient();
+          c.setQueryData(["feed"], { items: [card("a")] });
+          return c;
+        })()}
+      >
+        <MemoryRouter>
+          <CatalogPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const gridClass = (markup: string) =>
+      /<ul class="([^"]*_grid_[^"]*)"/.exec(markup)?.[1];
+    const tileClass = (markup: string) =>
+      /<article class="([^"]*)"/.exec(markup)?.[1];
+    expect(gridClass(html)).toBeDefined();
+    expect(gridClass(html)).toBe(gridClass(home));
+    expect(tileClass(html)).toBeDefined();
+    expect(tileClass(html)).toBe(tileClass(home));
   });
 });
