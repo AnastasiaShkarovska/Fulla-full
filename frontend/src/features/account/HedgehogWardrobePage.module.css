@@ -88,8 +88,7 @@
 }
 
 .item:focus-visible,
-.takeOffAll:focus-visible,
-.back:focus-visible {
+.takeOffAll:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
   outline-offset: var(--focus-ring-width);
 }
@@ -144,8 +143,10 @@
   composes: error from "./AccountPage.module.css";
 }
 
+/* «Назад до кабінету»: the cabinet's gold button (shared/goldButton.module.css), the same as
+   «Перейти у вподобане» on /account: colour, hover, radius, font and size. */
 .back {
-  composes: primary from "./AccountPage.module.css";
+  composes: goldLink from "./AccountPage.module.css";
 }
 
 @media (min-width: 768px) {

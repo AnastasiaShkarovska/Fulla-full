@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { existsSync, readFileSync } from "node:fs";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -196,5 +197,34 @@ describe("«Гардероб їжачка»", () => {
     const html = await renderAsGuest("/account/hedgehog");
     expect(html).not.toContain("Гардероб їжачка</h1>");
     expect(html).not.toContain("Зняти все");
+  });
+});
+
+describe("/account/hedgehog without the fit editor, with a gold way back", () => {
+  const css = readFileSync(
+    new URL("./HedgehogWardrobePage.module.css", import.meta.url),
+    "utf8",
+  );
+
+  it("no «Налаштувати посадку», no editor: the fits are only the catalogue's", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <HedgehogWardrobeView items={["scarf"]} />
+      </MemoryRouter>,
+    );
+    expect(html).not.toContain("Налаштувати посадку");
+    expect(html).not.toContain("fit-editor");
+    expect(existsSync(new URL("./FitEditor.tsx", import.meta.url))).toBe(false);
+    expect(html).toMatch(
+      /data-item="scarf"[^>]*style="left:37%;top:51%;width:46%;transform:rotate\(-10deg\)"/,
+    );
+  });
+
+  it("«Назад до кабінету» is the cabinet's gold button, like «Перейти у вподобане»", () => {
+    expect(css).toMatch(
+      /\.back\s*\{[^}]*composes:\s*goldLink from "\.\/AccountPage\.module\.css";/,
+    );
+    // Its focus ring comes from the gold button, not from the cards' rule.
+    expect(css).not.toMatch(/\.back:focus-visible/);
   });
 });

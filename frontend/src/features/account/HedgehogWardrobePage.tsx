@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { BuyerAvatar } from "../../shared/BuyerAvatar/BuyerAvatar";
 import { useAvatarItems } from "../../shared/avatar/useAvatarItems";
@@ -7,7 +7,6 @@ import {
   removedMessage,
   toggle,
   WARDROBE,
-  type FitOverrides,
 } from "../../shared/avatar/wardrobe";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import {
@@ -15,14 +14,6 @@ import {
   wardrobeTexts as w,
 } from "../../shared/messages.uk";
 import styles from "./HedgehogWardrobePage.module.css";
-
-/**
- * The fit editor (FitEditor.tsx) exists only in the dev build: in a production build
- * `import.meta.env.DEV` is the constant false, so this import() is dropped with the editor.
- */
-const FitEditor = import.meta.env.DEV
-  ? lazy(() => import("./FitEditor"))
-  : null;
 
 /**
  * /account/hedgehog: «Гардероб їжачка» (ADR-0023). The big hedgehog with everything it wears and
@@ -35,20 +26,10 @@ export function HedgehogWardrobePage() {
   useDocumentTitle(t.wardrobePageTitle);
   const { items, update, saveFailed } = useAvatarItems();
   const [message, setMessage] = useState("");
-  // Unsaved fits of the dev-only editor; always empty in production.
-  const [fits, setFits] = useState<FitOverrides>({});
 
   return (
     <HedgehogWardrobeView
       items={items}
-      fits={fits}
-      editor={
-        FitEditor && (
-          <Suspense fallback={null}>
-            <FitEditor items={items} fits={fits} onChange={setFits} />
-          </Suspense>
-        )
-      }
       message={message}
       saveFailed={saveFailed}
       onToggle={(id) => {
@@ -69,10 +50,6 @@ export function HedgehogWardrobePage() {
 
 interface HedgehogWardrobeViewProps {
   items: readonly string[];
-  /** The dev fit editor's changes, drawn on the big hedgehog. */
-  fits?: FitOverrides;
-  /** The dev-only fit editor under the hedgehog; null in production. */
-  editor?: ReactNode;
   /** The aria-live line («Шапку знято: …»); empty = nothing to say. */
   message?: string;
   saveFailed?: boolean;
@@ -83,8 +60,6 @@ interface HedgehogWardrobeViewProps {
 /** Hook-free markup (rendered by the tests without a DOM). */
 export function HedgehogWardrobeView({
   items,
-  fits,
-  editor = null,
   message = "",
   saveFailed = false,
   onToggle = () => undefined,
@@ -98,8 +73,7 @@ export function HedgehogWardrobeView({
         </h1>
         <div className={styles.layout}>
           <div className={styles.stage}>
-            <BuyerAvatar size={220} items={items} fits={fits} />
-            {editor}
+            <BuyerAvatar size={220} items={items} />
           </div>
           <section className={styles.wardrobe} aria-labelledby="wardrobe-items">
             <h2 id="wardrobe-items" className={styles.itemsTitle}>

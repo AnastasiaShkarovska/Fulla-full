@@ -1,4 +1,4 @@
-import { avatarAlt, avatarLayers, type FitOverrides } from "../avatar/wardrobe";
+import { avatarAlt, avatarLayers } from "../avatar/wardrobe";
 import styles from "./BuyerAvatar.module.css";
 
 interface BuyerAvatarProps {
@@ -8,8 +8,6 @@ interface BuyerAvatarProps {
   decorative?: boolean;
   /** IDs of the worn items (shared/avatar/wardrobe.ts, ADR-0023); none = the plain hedgehog. */
   items?: readonly string[];
-  /** Unsaved fits of the dev-only fit editor (/account/hedgehog); none = the catalogue's. */
-  fits?: FitOverrides;
 }
 
 /**
@@ -22,9 +20,8 @@ export function BuyerAvatar({
   size,
   decorative = false,
   items = [],
-  fits,
 }: BuyerAvatarProps) {
-  const { body, overlays } = avatarLayers(items, fits);
+  const { body, overlays } = avatarLayers(items);
   return (
     <span className={styles.avatar} style={{ width: size, height: size }}>
       <img

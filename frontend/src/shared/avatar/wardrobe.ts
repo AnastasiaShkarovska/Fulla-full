@@ -15,8 +15,7 @@ import { wardrobeTexts as t } from "../messages.uk";
  * - overlay: a layer over the body (hat, scarf). Its fit on each body (the plain hedgehog and
  *   each costume) is in `fits`. A picture drawn on the same 512×512 canvas and pose as the
  *   body needs no fitting: CANVAS_FIT (0/0/100%/0°). A picture of the item alone is moved,
- *   scaled and turned onto the body; the dev-only fit editor on /account/hedgehog finds the
- *   numbers («Налаштувати посадку» → «Скопіювати налаштування» → paste here).
+ *   scaled and turned onto the body by fixed numbers written here; nothing else changes them.
  * - costume: a whole hedgehog already dressed; it replaces the body.
  */
 
@@ -65,9 +64,8 @@ interface ItemBase {
   priceUah: number | null;
 }
 
-/** Fits of overlays by item ID, then body: the catalogue's own, or the fit editor's changes. */
+/** The fits of one overlay by body: fixed in the catalogue. */
 export type FitsByBody = Readonly<Partial<Record<BodyId, Fit>>>;
-export type FitOverrides = Readonly<Record<string, FitsByBody>>;
 
 /** Drawn over the body. Without a fit for the current body it is not drawn. */
 export interface OverlayItem extends ItemBase {
@@ -102,10 +100,12 @@ export const WARDROBE: readonly WardrobeItem[] = [
     kind: "overlay",
     src: scarf,
     priceUah: null,
-    // Wrapped round the neck right under the muzzle, tilted along the line of the neck; on a
-    // hoodie at the lower edge of the hood. Each body has its own pose, so its own fit.
+    // Round the neck: on the line between the head and the white tummy, under the nose and
+    // mouth (muzzle, eyes and nose stay free), as wide as the tummy, the ends hanging down on
+    // the chest; tilted along the neck. On a hoodie at the lower edge of the hood. Each body
+    // has its own pose, so its own fit.
     fits: {
-      base: { x: 43, y: 44, scale: 48, rotate: -16 },
+      base: { x: 37, y: 51, scale: 46, rotate: -10 },
       "hoodie-bear": { x: 40, y: 44, scale: 50, rotate: -12 },
       "hoodie-frog": { x: 38, y: 45, scale: 52, rotate: -12 },
     },
@@ -214,23 +214,13 @@ export function bodyOf(ids: readonly string[]): BodyId {
   return costume?.id ?? "base";
 }
 
-/** The fit of an overlay on a body: the override if there is one, else the catalogue's. */
-export function fitOf(
-  item: OverlayItem,
-  bodyId: BodyId,
-  overrides: FitOverrides = {},
-): Fit | undefined {
-  return overrides[item.id]?.[bodyId] ?? item.fits[bodyId];
+/** The fit of an overlay on a body, from the catalogue; undefined = not drawn on it. */
+export function fitOf(item: OverlayItem, bodyId: BodyId): Fit | undefined {
+  return item.fits[bodyId];
 }
 
-/**
- * What to draw: the body picture and the overlays on it, lowest first (by layer, then slot).
- * `overrides` are the fit editor's unsaved changes (dev only); none in production.
- */
-export function avatarLayers(
-  ids: readonly string[],
-  overrides: FitOverrides = {},
-): {
+/** What to draw: the body picture and the overlays on it, lowest first (by layer, then slot). */
+export function avatarLayers(ids: readonly string[]): {
   body: string;
   bodyId: BodyId;
   overlays: { item: OverlayItem; fit: Fit }[];
@@ -243,48 +233,12 @@ export function avatarLayers(
   const overlays = items
     .flatMap((item) => {
       if (item.kind !== "overlay") return [];
-      const fit = fitOf(item, bodyId, overrides);
+      const fit = fitOf(item, bodyId);
       return fit ? [{ item, fit }] : [];
     })
     // Array.prototype.sort is stable: equal layers keep the slot order.
     .sort((a, b) => (a.fit.layer ?? 0) - (b.fit.layer ?? 0));
   return { body: costume?.src ?? BASE_HEDGEHOG, bodyId, overlays };
-}
-
-/** One decimal place, as typed in the catalogue. */
-function round(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
-/**
- * The catalogue entry's `fits` of an overlay with the editor's changes, as pretty JSON to paste
- * into WARDROBE: every body the item has a fit for (the catalogue's or a changed one).
- */
-export function fitsJson(
-  item: OverlayItem,
-  overrides: FitOverrides = {},
-): string {
-  const bodies = [
-    ...new Set([
-      ...Object.keys(item.fits),
-      ...Object.keys(overrides[item.id] ?? {}),
-    ]),
-  ];
-  const fits: Record<string, Fit> = {};
-  for (const body of bodies) {
-    const fit = fitOf(item, body, overrides);
-    if (fit === undefined) continue;
-    fits[body] = {
-      x: round(fit.x),
-      y: round(fit.y),
-      scale: round(fit.scale),
-      rotate: round(fit.rotate),
-      ...(fit.layer !== undefined && fit.layer !== 0
-        ? { layer: fit.layer }
-        : {}),
-    };
-  }
-  return JSON.stringify({ id: item.id, kind: item.kind, fits }, null, 2);
 }
 
 /** The alt of the avatar: «Аватар: їжачок» or «Аватар: їжачок у худі-жабці та шарфі». */

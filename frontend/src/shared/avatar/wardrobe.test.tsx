@@ -10,14 +10,12 @@ import {
   BASE_HEDGEHOG,
   CANVAS_FIT,
   findItem,
-  fitsJson,
   INCOMPATIBLE_SLOTS,
   isValidSet,
   removedMessage,
   toggle,
   WARDROBE,
   wear,
-  type Fit,
   type OverlayItem,
 } from "./wardrobe";
 
@@ -119,7 +117,7 @@ describe("BuyerAvatar", () => {
     expect(html).toContain(`src="${BASE_HEDGEHOG}"`);
     expect(html).toContain('alt="Аватар: їжачок у шарфі та шапці"');
     expect(html).toMatch(
-      /<img[^>]*alt=""[^>]*data-item="scarf"[^>]*style="left:43%;top:44%;width:48%;transform:rotate\(-16deg\)"/,
+      /<img[^>]*alt=""[^>]*data-item="scarf"[^>]*style="left:37%;top:51%;width:46%;transform:rotate\(-10deg\)"/,
     );
     expect(html).toMatch(/data-item="beanie-hat"[^>]*style="left:43%;top:8%/);
   });
@@ -270,7 +268,7 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
   });
 });
 
-describe("fit of the overlays (catalogue, dev fit editor)", () => {
+describe("fit of the overlays (fixed in the catalogue)", () => {
   const scarf = findItem("scarf") as OverlayItem;
 
   it("the catalogue's fit is applied to the layer: shift, scale, rotation in % of the canvas", () => {
@@ -282,75 +280,41 @@ describe("fit of the overlays (catalogue, dev fit editor)", () => {
     );
   });
 
-  it("the scarf sits higher than before, under the muzzle, tilted along the neck", () => {
-    const fit = scarf.fits.base!;
-    expect(fit.y).toBeLessThan(46); // was 46: on the belly
-    expect(fit.rotate).toBeLessThan(0);
-  });
-
-  it("an override replaces the catalogue's fit for that body only", () => {
-    const overrides = { scarf: { base: { x: 1, y: 2, scale: 30, rotate: 5 } } };
-    expect(avatarLayers(["scarf"], overrides).overlays[0]?.fit).toEqual(
-      overrides.scarf.base,
-    );
-    expect(
-      avatarLayers(["hoodie-bear", "scarf"], overrides).overlays[0]?.fit,
-    ).toEqual(scarf.fits["hoodie-bear"]);
-    const html = renderToString(
-      <BuyerAvatar size={220} items={["scarf"]} fits={overrides} />,
-    );
+  it("the scarf wraps the neck, under the nose and mouth, as wide as the tummy, ends on the chest", () => {
+    // Checked on a render of the avatar (2026-12-01): the band's top edge runs under the
+    // mouth and the cheek, the ends hang down on the chest inside the circle.
+    expect(scarf.fits.base).toEqual({ x: 37, y: 51, scale: 46, rotate: -10 });
+    const html = renderToString(<BuyerAvatar size={220} items={["scarf"]} />);
     expect(html).toMatch(
-      /data-item="scarf"[^>]*style="left:1%;top:2%;width:30%;transform:rotate\(5deg\)"/,
+      /data-item="scarf"[^>]*style="left:37%;top:51%;width:46%;transform:rotate\(-10deg\)"/,
     );
   });
 
-  it("layers: equal layers keep the slot order, a higher layer is drawn over", () => {
-    const ids = (overrides = {}) =>
-      avatarLayers(["beanie-hat", "scarf"], overrides).overlays.map(
-        (o) => o.item.id,
-      );
-    expect(ids()).toEqual(["scarf", "beanie-hat"]);
-    expect(ids({ scarf: { base: { ...scarf.fits.base!, layer: 1 } } })).toEqual(
-      ["beanie-hat", "scarf"],
-    );
+  it("the hat and the hoodie fits stay as they were", () => {
+    expect(findItem("beanie-hat")).toMatchObject({
+      fits: { base: { x: 43, y: 8, scale: 47, rotate: 14 } },
+    });
+    expect(scarf.fits["hoodie-bear"]).toEqual({
+      x: 40,
+      y: 44,
+      scale: 50,
+      rotate: -12,
+    });
+    expect(scarf.fits["hoodie-frog"]).toEqual({
+      x: 38,
+      y: 45,
+      scale: 52,
+      rotate: -12,
+    });
+  });
+
+  it("layers: equal layers keep the slot order (the hat over the scarf)", () => {
+    expect(
+      avatarLayers(["beanie-hat", "scarf"]).overlays.map((o) => o.item.id),
+    ).toEqual(["scarf", "beanie-hat"]);
   });
 
   it("an overlay drawn on the body's own canvas needs no fitting", () => {
     expect(CANVAS_FIT).toEqual({ x: 0, y: 0, scale: 100, rotate: 0 });
-  });
-
-  it("«Скопіювати налаштування»: valid JSON with the fits of every body, changes included", () => {
-    const overrides = {
-      scarf: { base: { x: 43.25, y: 44, scale: 48, rotate: -16, layer: 1 } },
-    };
-    const parsed = JSON.parse(fitsJson(scarf, overrides)) as {
-      id: string;
-      kind: string;
-      fits: Record<string, Fit>;
-    };
-    expect(parsed.id).toBe("scarf");
-    expect(parsed.kind).toBe("overlay");
-    expect(Object.keys(parsed.fits)).toEqual([
-      "base",
-      "hoodie-bear",
-      "hoodie-frog",
-    ]);
-    expect(parsed.fits.base).toEqual({
-      x: 43.3,
-      y: 44,
-      scale: 48,
-      rotate: -16,
-      layer: 1,
-    });
-    expect(parsed.fits["hoodie-frog"]).toEqual(scarf.fits["hoodie-frog"]);
-    // Pasted back, it is a valid `fits` of the catalogue.
-    const html = renderToString(
-      <BuyerAvatar
-        size={220}
-        items={["scarf"]}
-        fits={{ scarf: parsed.fits }}
-      />,
-    );
-    expect(html).toContain('data-item="scarf"');
   });
 });
