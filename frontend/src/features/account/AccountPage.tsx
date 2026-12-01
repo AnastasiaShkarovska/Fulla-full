@@ -123,33 +123,35 @@ export function AccountView({
           className={styles.favorites}
           aria-labelledby="account-personal"
         >
-          <div className={styles.blockHeader}>
-            <h2 id="account-personal" className={styles.favoritesTitle}>
-              {t.personalTitle}
-            </h2>
+          <h2 id="account-personal" className={styles.favoritesTitle}>
+            {t.personalTitle}
+          </h2>
+          {/* The fields right under the title; «Редагувати» beside them on a wide screen,
+              under them (full width) on a phone. */}
+          <div className={styles.personalBody}>
+            <dl className={styles.personal}>
+              <div>
+                <dt>{t.nameLabel}</dt>
+                <dd>{buyer.name}</dd>
+              </div>
+              {buyer.email !== null && (
+                <div>
+                  <dt>{t.emailLabel}</dt>
+                  <dd>{buyer.email}</dd>
+                </div>
+              )}
+              {buyer.phone !== null && (
+                <div>
+                  <dt>{t.phoneLabel}</dt>
+                  <dd>{buyer.phone}</dd>
+                </div>
+              )}
+            </dl>
             <Link to="/account/profile" className={styles.edit} title={t.edit}>
               <PencilIcon className={styles.editIcon} />
               <span>{t.edit}</span>
             </Link>
           </div>
-          <dl className={styles.personal}>
-            <div>
-              <dt>{t.nameLabel}</dt>
-              <dd>{buyer.name}</dd>
-            </div>
-            {buyer.email !== null && (
-              <div>
-                <dt>{t.emailLabel}</dt>
-                <dd>{buyer.email}</dd>
-              </div>
-            )}
-            {buyer.phone !== null && (
-              <div>
-                <dt>{t.phoneLabel}</dt>
-                <dd>{buyer.phone}</dd>
-              </div>
-            )}
-          </dl>
         </section>
 
         {skipped > 0 && (

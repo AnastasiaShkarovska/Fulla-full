@@ -121,7 +121,6 @@
 .title {
   margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
-  color: var(--color-gold-text);
   font-family: var(--font-heading);
   font-size: var(--font-size-h1);
 }
@@ -160,12 +159,39 @@
   text-align: center;
 }
 
-/* «Особисті дані»: label above value, muted label, long emails wrap. */
+/* «Особисті дані»: the fields, then «Редагувати». Phone: one column, the button full width
+   under the fields. From --bp-tablet: the fields on the left, the button on the right at
+   their height, --space-1 in from the block's padding (24px from the frame). */
+.personalBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.personalBody > .edit {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .personalBody {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .personalBody > .edit {
+    width: auto;
+    margin-inline-end: var(--space-1);
+  }
+}
+
+/* Label above value, muted label, long emails wrap. */
 .personal {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  margin: 0 0 var(--space-1);
+  min-width: 0;
+  margin: 0;
 }
 
 .personal dt {
@@ -178,27 +204,8 @@
   overflow-wrap: anywhere;
 }
 
-/* A block's head: «Особисті дані» centred, «Редагувати» under it on the right. One column on
-   every screen, so the button never covers the title, also on a 320px phone. */
-.blockHeader {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.blockHeader > h2 {
-  overflow-wrap: normal;
-  hyphens: manual;
-  white-space: nowrap;
-}
-
-.blockHeader > .edit {
-  align-self: flex-end;
-}
-
 /* «Редагувати»: a gold button with a pencil, black text on gold (WCAG AA, also on hover),
-   38px tall, 14px text. */
+   43px tall, 16px text (~13% larger than the 38px / 14px before). */
 .edit,
 .edit:hover {
   display: inline-flex;
@@ -206,14 +213,14 @@
   gap: var(--space-half);
   align-items: center;
   justify-content: center;
-  min-width: 38px;
-  min-height: 38px;
-  padding: 0 var(--space-1);
+  min-width: 43px;
+  min-height: 43px;
+  padding: 0 var(--space-2);
   border: var(--border-width) solid var(--color-gold);
   border-radius: var(--radius-md);
   background-color: var(--color-gold);
   color: var(--color-on-gold);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
   transition:

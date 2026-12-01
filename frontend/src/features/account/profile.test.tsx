@@ -74,11 +74,11 @@ describe("/account: «Особисті дані»", () => {
     expect(block).toContain("<dd>Софія</dd>");
     expect(block).toContain("<dd>sofia@mail.com</dd>");
     expect(block).not.toContain("Номер телефону");
-    // In the block's title row, right after «Особисті дані»: a pencil and the text.
+    // The fields right under the title (no row of their own for the button), then
+    // «Редагувати» with a pencil and the text, after the fields.
     expect(block).toMatch(
-      /<h2 id="account-personal"[^>]*>Особисті дані<\/h2><a[^>]*href="\/account\/profile"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span[^>]*>Редагувати<\/span><\/a><\/div>/,
+      /<h2 id="account-personal"[^>]*>Особисті дані<\/h2><div[^>]*><dl[^>]*>[\s\S]*?<\/dl><a[^>]*href="\/account\/profile"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span[^>]*>Редагувати<\/span><\/a><\/div>/,
     );
-    // The tooltip names it also where only the pencil is shown (narrow phones).
     expect(block).toMatch(
       /<a[^>]*title="Редагувати"[^>]*href="\/account\/profile"/,
     );
@@ -403,8 +403,8 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`).exec(tokens)?.[1] ?? "";
 
   it("gold tokens with dark text pass WCAG AA (≥ 4.5:1), also on hover", () => {
-    expect(token("color-gold")).toBe("#ffc300");
-    expect(token("color-gold-hover")).toBe("#e6b000");
+    expect(token("color-gold")).toBe("#f2b705");
+    expect(token("color-gold-hover")).toBe("#d9a404");
     expect(tokens).toMatch(/--color-on-gold:\s*var\(--color-black\);/);
     const black = token("color-black");
     expect(contrast(black, token("color-gold"))).toBeGreaterThanOrEqual(4.5);
@@ -413,10 +413,10 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     );
   });
 
-  it("gold, under the centred title on the right, never shrinking, with a visible focus ring", () => {
+  it("gold, ~13% larger than before (43px, 16px text), with a visible focus ring", () => {
     const edit = rule(".edit,\n.edit:hover");
-    expect(edit).toMatch(/min-height:\s*38px;/);
-    expect(edit).toMatch(/font-size:\s*var\(--font-size-sm\);/);
+    expect(edit).toMatch(/min-height:\s*43px;/);
+    expect(edit).toMatch(/font-size:\s*var\(--font-size-md\);/);
     expect(edit).toMatch(/background-color:\s*var\(--color-gold\);/);
     expect(edit).toMatch(/color:\s*var\(--color-on-gold\);/);
     expect(edit).toMatch(/flex:\s*none;/);
@@ -424,12 +424,16 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     // The hover rule of its own (not the shared «.edit,\n.edit:hover» one).
     expect(css).toMatch(/\}\s*\n\.edit:hover \{[^}]*var\(--color-gold-hover\)/);
     expect(rule(".edit:focus-visible")).toMatch(/outline:/);
-    // One column: the title centred, the button under it on the right, never over the title.
-    const head = rule(".blockHeader");
-    expect(head).toMatch(/flex-direction:\s*column;/);
-    expect(head).toMatch(/align-items:\s*center;/);
-    expect(rule(".blockHeader > .edit")).toMatch(/align-self:\s*flex-end;/);
-    expect(rule(".blockHeader > h2")).toMatch(/white-space:\s*nowrap;/);
+  });
+
+  it("phone: the button full width under the fields; tablet+: beside them, 24px from the frame", () => {
+    expect(rule(".personalBody")).toMatch(/flex-direction:\s*column;/);
+    expect(rule(".personalBody > .edit")).toMatch(/width:\s*100%;/);
+    expect(css).toMatch(
+      /@media \(min-width: 768px\) \{\s*\.personalBody \{\s*flex-direction: row;\s*align-items: center;\s*justify-content: space-between;\s*\}\s*\.personalBody > \.edit \{\s*width: auto;\s*margin-inline-end: var\(--space-1\);/,
+    );
+    // No gap of its own between the title and the fields.
+    expect(rule(".personal")).toMatch(/margin:\s*0;/);
   });
 
   it("«Особисті дані» and «Вподобане» share one centred, semibold title style", () => {
@@ -438,13 +442,13 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     expect(title).toMatch(/font-weight:\s*var\(--font-weight-semibold\);/);
   });
 
-  it("gold text («Мій кабінет», «Привіт, …!») is the deep gold, ≥ 4.5:1 on the white card", () => {
+  it("«Мій кабінет» is the deep gold (≥ 4.5:1 on the white card); the greeting stays black", () => {
     expect(token("color-gold-text")).toBe("#8c6b00");
     expect(
       contrast(token("color-gold-text"), token("color-white")),
     ).toBeGreaterThanOrEqual(4.5);
     expect(rule(".pageHeading")).toMatch(/color:\s*var\(--color-gold-text\);/);
-    expect(rule(".title")).toMatch(/color:\s*var\(--color-gold-text\);/);
+    expect(rule(".title")).not.toMatch(/color:/);
   });
 
   it("«Перейти у вподобане» uses the same gold tokens", () => {
