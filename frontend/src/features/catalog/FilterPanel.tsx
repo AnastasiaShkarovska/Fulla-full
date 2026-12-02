@@ -179,22 +179,6 @@ export function FilterPanel({
           onRemove={applied.onRemove}
           onResetAll={onResetAll}
         />
-        {nearby !== null && (
-          <div className={styles.nearbyRow}>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={nearby.on}
-              className={styles.nearbySwitch}
-              onClick={nearby.onToggle}
-            >
-              <span className={styles.nearbyTrack} aria-hidden="true">
-                <span className={styles.nearbyThumb} />
-              </span>
-              <span className={styles.nearbyLabel}>{nearby.label}</span>
-            </button>
-          </div>
-        )}
         {t.filterGroups.map((group, index) =>
           group === t.priceGroup ? (
             <FilterGroup
@@ -269,6 +253,23 @@ export function FilterPanel({
           ),
         )}
         {extraGroups}
+        {/* Last, under every group and before «Показати»: the same thin line over it. */}
+        {nearby !== null && (
+          <div className={styles.nearbyRow}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={nearby.on}
+              className={styles.nearbySwitch}
+              onClick={nearby.onToggle}
+            >
+              <span className={styles.nearbyTrack} aria-hidden="true">
+                <span className={styles.nearbyThumb} />
+              </span>
+              <span className={styles.nearbyLabel}>{nearby.label}</span>
+            </button>
+          </div>
+        )}
         {announcement}
         {/* Sticky at the bottom on every size; the groups scroll between it and the header. */}
         <div className={styles.panelFooter}>
