@@ -27,7 +27,7 @@ const ALLOWED = new Set([
   "shared/CategoryMenu/CategoryMenu.module.css",
   // `.cancelGold`: «Залишитися» of the buyer's logout dialog (cancelTone="gold", /account only).
   "shared/ConfirmDialog.module.css",
-  // «Фільтри» in the header: the same gold as the header's «Категорія одягу».
+  // «Фільтри» in the header: the same gold as the header's «Категорії».
   "shared/HeaderFiltersButton.module.css",
 ]);
 const CABINET_TOKEN = /--color-cream|--color-gold|goldButton\.module\.css/;

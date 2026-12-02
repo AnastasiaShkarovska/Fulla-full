@@ -5,7 +5,7 @@ import {
 } from "../../shared/cities";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import type { FeedCard } from "../../api/types";
+import type { FeedCard, ProductCategory } from "../../api/types";
 import { catalogTexts as t, categoryLabels } from "../../shared/messages.uk";
 import { CloseIcon } from "../../shared/icons";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
@@ -59,6 +59,11 @@ import {
   useHeaderFilters,
 } from "../../shared/headerFilters";
 import { useMediaQuery } from "../../shared/useMediaQuery";
+import {
+  prefersReducedMotion,
+  scrollToResults,
+  wantsResultsScroll,
+} from "../../shared/resultsScroll";
 import styles from "./CatalogPage.module.css";
 import {
   sortOf,
@@ -270,6 +275,7 @@ export function CatalogPage() {
     [revealToolbar],
   );
   const catalogRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   /** «Показати …» of the price group: the drawer closes, the laptop column stays. */
   const applyPrice = useCallback(
@@ -301,6 +307,20 @@ export function CatalogPage() {
     // Only a filter change scrolls; the panel state is read, not watched.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey]);
+
+  // A choice in the header menu («Новинки», «Всі товари», a category; shared/CategoryMenu),
+  // here or from another page: the results heading goes to the top of the window and takes the
+  // focus, once per history entry. Not before the first page of the feed is in, so the banner
+  // and the brand tiles above have their final height.
+  const scrolledEntry = useRef<string | null>(null);
+  const feedReady = !feed.isPending;
+  useEffect(() => {
+    if (!wantsResultsScroll(location.state) || !feedReady) return;
+    if (scrolledEntry.current === location.key) return;
+    scrolledEntry.current = location.key;
+    const target = titleRef.current ?? catalogRef.current;
+    if (target !== null) scrollToResults(target, prefersReducedMotion());
+  }, [location.key, location.state, feedReady]);
 
   // «MINT — FULLA» on a brand page; the previous title comes back when it is left.
   useEffect(() => {
@@ -368,10 +388,11 @@ export function CatalogPage() {
 
       <div ref={toolbarRefCallback} className={styles.toolbar}>
         {brandView === null && (
-          <h2 className={styles.title}>
-            {/* One category chosen (the header's «Одяг» menu, ?category=): its name instead of
-                «Усі товари», with «×» that clears it. */}
-            {chosenCategory === null ? t.title : categoryLabels[chosenCategory]}
+          // tabIndex -1: the focus comes here after a choice in the header menu (see above).
+          <h2 ref={titleRef} className={styles.title} tabIndex={-1}>
+            {/* One category chosen (the header's «Категорії» menu, ?category=): its name instead
+                of «Усі товари», with «×» that clears it; «Новинки» for the newest first. */}
+            {catalogTitle(chosenCategory, sort)}
             {chosenCategory !== null && (
               <button
                 type="button"
@@ -481,6 +502,15 @@ export function CatalogPage() {
       />
     </div>
   );
+}
+
+/** The heading over the grid: the one chosen category, «Новинки» or «Усі товари». */
+export function catalogTitle(
+  category: ProductCategory | null,
+  sort: ProductSort,
+): string {
+  if (category !== null) return categoryLabels[category];
+  return sort === "newest" ? t.newest : t.title;
 }
 
 /** The brand key of a «Сторінка бренду» URL, or null for the ordinary catalogue. */

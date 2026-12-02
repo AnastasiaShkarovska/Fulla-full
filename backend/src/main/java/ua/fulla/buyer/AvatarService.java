@@ -21,11 +21,12 @@ class AvatarService {
         this.repository = repository;
     }
 
+    /** The worn set; IDs removed from the catalogue are left out (ADR-0023), never an error. */
     List<String> items(UUID buyerId) {
-        return repository.avatarItems(buyerId);
+        return AvatarCatalog.known(repository.avatarItems(buyerId));
     }
 
-    /** Saves the set and returns it; an unknown ID or slots that do not combine → 400. */
+    /** Saves the set and returns it; an unknown ID or two items in one slot → 400. */
     List<String> wear(UUID buyerId, List<String> itemIds) {
         String problem = AvatarCatalog.problem(itemIds);
         if (problem != null) {
@@ -33,6 +34,6 @@ class AvatarService {
                 Map.of("itemIds", ErrorCode.VALIDATION_FAILED));
         }
         repository.updateAvatarItems(buyerId, itemIds);
-        return repository.avatarItems(buyerId);
+        return items(buyerId);
     }
 }

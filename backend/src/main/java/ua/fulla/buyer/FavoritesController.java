@@ -5,10 +5,14 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import ua.fulla.common.SessionAccount;
 
@@ -45,5 +49,12 @@ class FavoritesController {
     MergeResponse add(@AuthenticationPrincipal SessionAccount buyer, @Valid @RequestBody FavoritesRequest body) {
         FavoritesService.Merge merge = service.add(buyer.accountId(), body.productIds());
         return new MergeResponse(merge.productIds(), merge.skippedIds());
+    }
+
+    /** Removes one product from the buyer's «Вподобане»; idempotent (204 also when it was not there). */
+    @DeleteMapping("/api/me/favorites/{productId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void remove(@AuthenticationPrincipal SessionAccount buyer, @PathVariable UUID productId) {
+        service.remove(buyer.accountId(), productId);
     }
 }

@@ -31,9 +31,9 @@ describe("saving the worn set: one request at a time, the latest state wins", ()
     const saver = createAvatarSaver({ put, onSaved, onFailed: vi.fn() });
 
     saver.save(["beanie-hat"]);
-    saver.save(["scarf", "beanie-hat"]);
-    saver.save(["beanie-hat"]); // the scarf taken off again
-    saver.save(["scarf", "beanie-hat"]);
+    saver.save(["sunglasses", "beanie-hat"]);
+    saver.save(["beanie-hat"]); // the glasses taken off again
+    saver.save(["sunglasses", "beanie-hat"]);
     expect(put).toHaveBeenCalledTimes(1);
 
     calls[0]?.resolve();
@@ -41,12 +41,12 @@ describe("saving the worn set: one request at a time, the latest state wins", ()
     // the answer of the first request is not applied: a newer set is waiting
     expect(onSaved).not.toHaveBeenCalled();
     expect(put).toHaveBeenCalledTimes(2);
-    expect(calls[1]?.itemIds).toEqual(["scarf", "beanie-hat"]);
+    expect(calls[1]?.itemIds).toEqual(["sunglasses", "beanie-hat"]);
 
     calls[1]?.resolve();
     await saver.idle();
     expect(onSaved).toHaveBeenCalledOnce();
-    expect(onSaved).toHaveBeenCalledWith(["scarf", "beanie-hat"]);
+    expect(onSaved).toHaveBeenCalledWith(["sunglasses", "beanie-hat"]);
   });
 
   it("a failed request is reported and the waiting sets are dropped", async () => {
@@ -55,8 +55,8 @@ describe("saving the worn set: one request at a time, the latest state wins", ()
     const onSaved = vi.fn();
     const saver = createAvatarSaver({ put, onSaved, onFailed });
 
-    saver.save(["scarf"]);
-    saver.save(["scarf", "hoodie-bear"]);
+    saver.save(["sunglasses"]);
+    saver.save(["sunglasses", "crown"]);
     calls[0]?.reject();
     await saver.idle();
     expect(onFailed).toHaveBeenCalledOnce();
@@ -64,10 +64,10 @@ describe("saving the worn set: one request at a time, the latest state wins", ()
     expect(put).toHaveBeenCalledTimes(1);
 
     // the next click saves normally again
-    saver.save(["hoodie-bear"]);
+    saver.save(["crown"]);
     calls[1]?.resolve();
     await saver.idle();
-    expect(onSaved).toHaveBeenCalledWith(["hoodie-bear"]);
+    expect(onSaved).toHaveBeenCalledWith(["crown"]);
   });
 });
 
@@ -82,7 +82,7 @@ describe("a backend older than the page (2026-11-30: every save failed)", () => 
       onFailed,
     });
 
-    saver.save(["scarf"]);
+    saver.save(["sunglasses"]);
     await saver.idle();
 
     expect(onSaved).not.toHaveBeenCalled();

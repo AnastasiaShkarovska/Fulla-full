@@ -316,6 +316,7 @@
 }
 
 .toolbar {
+  /* Below the thin header bar: <html> has scroll-padding-top = the bar (BuyerHeader). */
   scroll-margin-top: var(--space-2);
   display: flex;
   flex-wrap: wrap;
@@ -349,6 +350,8 @@
 }
 
 .title {
+  /* The target of a header-menu choice (shared/resultsScroll.ts): a gap under the bar. */
+  scroll-margin-top: var(--space-3);
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -358,6 +361,11 @@
   font-size: var(--font-size-lg);
   letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
+}
+
+/* Focused by script after a header-menu choice (for screen readers): no ring for a mouse/tap. */
+.title:focus:not(:focus-visible) {
+  outline: none;
 }
 
 /* «×» next to a chosen category's name in the title: the size of the text, ≥ 44px to tap. */

@@ -17,10 +17,11 @@ interface HeaderFiltersButtonViewProps {
 }
 
 /**
- * «Фільтри» in the buyer header, next to «Категорія одягу»: gold frame and text like it, the
- * filter icon, the count of active filters as a small badge. A disclosure for the page's filter
- * panel (aria-expanded / aria-controls); the page closes the panel on Esc, a click outside and
- * a second click, and gives the focus back here. Without hooks, for the tests.
+ * «Фільтри» in the buyer header, next to «Категорії» and in its style: gold text with the filter
+ * icon and a thin gold underline, no frame; the count of active filters as a small badge. A
+ * disclosure for the page's filter panel (aria-expanded / aria-controls); the page closes the
+ * panel on Esc, a click outside and a second click, and gives the focus back here. Its name is
+ * in aria-label, because on a phone only the icon shows. Without hooks, for the tests.
  */
 export function HeaderFiltersButtonView({
   panelId,
@@ -37,6 +38,9 @@ export function HeaderFiltersButtonView({
       data-compact={compact || undefined}
       aria-expanded={open}
       aria-controls={panelId}
+      aria-label={
+        count > 0 ? `${t.filters}, ${t.activeFilters(count)}` : t.filters
+      }
       title={t.filters}
       onClick={onToggle}
     >

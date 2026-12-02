@@ -13,7 +13,7 @@ import ua.fulla.common.ApiException;
 import ua.fulla.common.ErrorCode;
 
 /**
- * «Вподобане» of a registered buyer (ADR-0012): append-only, merged by set union, at most
+ * «Вподобане» of a registered buyer (ADR-0012): merged by set union, at most
  * {@value #FAVORITES_LIMIT_ACCOUNT} products. The browser of a guest keeps at most 25
  * (FAVORITES_LIMIT_GUEST in frontend/src/shared/favoritesLimit.ts).
  */
@@ -39,7 +39,16 @@ class FavoritesService {
     }
 
     /**
-     * The only write (a like, the merge after register/login, a retry). Unknown product IDs and
+     * Removes one product (the heart, «Видалити» on /favorites, an undone like). Idempotent: a
+     * product that is not saved changes nothing. Only the session buyer's row is touched.
+     */
+    @Transactional
+    void remove(UUID buyerId, UUID productId) {
+        repository.delete(buyerId, productId);
+    }
+
+    /**
+     * The only add (a like, the merge after register/login, a retry). Unknown product IDs and
      * IDs already saved are ignored. New IDs are added in request order until the buyer has
      * {@value #FAVORITES_LIMIT_ACCOUNT}; the rest come back as {@code skippedIds}. When there was
      * something new but nothing fitted: {@code 409 FAVORITES_LIMIT_REACHED}, nothing changes.

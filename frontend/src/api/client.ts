@@ -73,7 +73,7 @@ function redirectToLogin(path: string): void {
 }
 
 async function request<T>(
-  method: "GET" | "POST" | "PUT" | "PATCH",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
 ): Promise<T> {
@@ -118,6 +118,11 @@ export function apiPut<T>(path: string, body: unknown): Promise<T> {
 
 export function apiPatch<T>(path: string, body: unknown): Promise<T> {
   return request<T>("PATCH", path, body);
+}
+
+/** DELETE without a body; a 204 resolves to undefined. */
+export function apiDelete<T>(path: string): Promise<T> {
+  return request<T>("DELETE", path);
 }
 
 /** Multipart POST (image upload). */

@@ -113,6 +113,11 @@ export interface FavoritesRequest {
   productIds: string[];
 }
 
+/** Answer of GET /api/me/favorites: the buyer's saved product IDs, oldest like first. */
+export interface FavoritesResponse {
+  productIds: string[];
+}
+
 /**
  * Answer of POST /api/me/favorites: the full list (oldest like first) and the new IDs that did
  * not fit under the account limit of 100 (ADR-0012).

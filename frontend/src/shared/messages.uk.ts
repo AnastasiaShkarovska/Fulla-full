@@ -277,7 +277,8 @@ export const headerTexts = {
 
 /** «Категорія одягу» in the buyer header (shared/CategoryMenu): the catalogue's categories. */
 export const categoryMenuTexts = {
-  trigger: "Категорія одягу",
+  /** The header button (shortened; the panel's heading keeps the full words). */
+  trigger: "Категорії",
   title: "Категорія одягу",
   label: "Категорії одягу",
   quickLinks: "Швидкі посилання",
@@ -432,6 +433,8 @@ export const catalogTexts = {
   /** The button-styled text at the bottom of the banner link. */
   bannerCta: "Почати свайпати",
   title: "Усі товари",
+  /** The heading over the grid for ?sort=newest («Новинки» of the header menu). */
+  newest: "Новинки",
   count: (count: number) => productsCount(count),
   /** While the rest of the catalogue arrives page by page (shared/feedQuery.ts). */
   loadingMore: (loaded: number, total: number) =>
@@ -685,27 +688,26 @@ export const buyerProfileTexts = {
 /** «Гардероб їжачка» (/account/hedgehog, ADR-0023): items, their states and messages. */
 export const wardrobeTexts = {
   avatarAlt: "Аватар: їжачок",
-  /** «Аватар: їжачок у худі-жабці та шарфі». */
+  /** «Аватар: їжачок у окулярах та короні». */
   avatarAltWearing: (worn: readonly string[]) =>
     `Аватар: їжачок у ${worn.length > 1 ? `${worn.slice(0, -1).join(", ")} та ${worn[worn.length - 1]}` : (worn[0] ?? "")}`,
   /** The names on the item cards, by item ID (shared/avatar/wardrobe.ts). */
   itemNames: {
     "beanie-hat": "Шапка",
-    scarf: "Шарф",
-    "hoodie-bear": "Худі-ведмедик",
-    "hoodie-frog": "Худі-жабка",
+    bow: "Бантик",
+    crown: "Корона",
+    "mushroom-hat": "Шапка-грибочок",
+    "wizard-hat": "Шапка мага",
+    sunglasses: "Окуляри",
   },
   /** «у …» in the avatar's alt, by item ID. */
   itemWornIn: {
     "beanie-hat": "шапці",
-    scarf: "шарфі",
-    "hoodie-bear": "худі-ведмедику",
-    "hoodie-frog": "худі-жабці",
-  },
-  /** aria-live after a click took an item off because its slot does not combine, by that slot. */
-  removedBecauseOf: {
-    head: "Шапку знято: під капюшон вона не влазить",
-    costume: "Худі знято: під капюшон шапка не влазить",
+    bow: "бантику",
+    crown: "короні",
+    "mushroom-hat": "шапці-грибочку",
+    "wizard-hat": "шапці мага",
+    sunglasses: "окулярах",
   },
   itemsTitle: "Речі",
   worn: "Вдягнено",
