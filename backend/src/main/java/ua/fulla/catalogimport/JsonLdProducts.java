@@ -82,6 +82,11 @@ final class JsonLdProducts {
         for (JsonNode variant : variants) {
             JsonNode sizeNode = variant.get("size");
             String size = ImportText.clean(sizeNode != null && sizeNode.isObject() ? text(sizeNode.get("name")) : text(sizeNode));
+            if (size == null) {
+                // A Shopify page names its variants «Riabchyk Cardigan - Brown / XS», no `size`:
+                // the part that looks like a size, never the colour.
+                size = ShopifyOptions.sizeInVariantName(text(variant.get("name")));
+            }
             if (size != null) {
                 JsonNode variantOffer = first(variant.get("offers"));
                 boolean available = variantOffer == null || isAvailable(text(variantOffer.get("availability")));
