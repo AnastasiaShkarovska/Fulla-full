@@ -720,8 +720,6 @@ export const wardrobeTexts = {
     "mushroom-hat": "Шапка-грибочок",
     "wizard-hat": "Шапка мага",
     sunglasses: "Окуляри",
-    "heart-glasses": "Окуляри-сердечка",
-    "hoodie-fulla": "Худі FULLA",
   },
   /** «у …» in the avatar's alt, by item ID. */
   itemWornIn: {
@@ -731,8 +729,6 @@ export const wardrobeTexts = {
     "mushroom-hat": "шапці-грибочку",
     "wizard-hat": "шапці мага",
     sunglasses: "окулярах",
-    "heart-glasses": "окулярах-сердечках",
-    "hoodie-fulla": "худі FULLA",
   },
   itemsTitle: "Речі",
   worn: "Вдягнено",

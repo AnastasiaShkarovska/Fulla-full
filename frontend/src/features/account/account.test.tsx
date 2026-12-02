@@ -271,7 +271,7 @@ describe("/account: clearly the buyer's cabinet", () => {
           busy={false}
           error={null}
           onLogout={noop}
-          avatarItems={["hoodie-fulla", "crown", "sunglasses"]}
+          avatarItems={["crown", "sunglasses"]}
         />
       </MemoryRouter>,
     );

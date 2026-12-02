@@ -30,8 +30,6 @@ final class AvatarCatalog {
         slots.put("mushroom-hat", "head");
         slots.put("wizard-hat", "head");
         slots.put("sunglasses", "eyes");
-        slots.put("heart-glasses", "eyes");
-        slots.put("hoodie-fulla", "body");
         return Map.copyOf(slots);
     }
 
@@ -51,8 +49,8 @@ final class AvatarCatalog {
     }
 
     /**
-     * The stored set without IDs that are no longer in the catalogue (scarf and the hoodies were
-     * removed on 2026-12-02): read as if they were not there; the next save drops them.
+     * The stored set without IDs that are no longer in the catalogue (scarf and the hoodies, the
+     * FULLA hoodie and the heart glasses were removed on 2026-12-02): read as if they were not there; the next save drops them.
      */
     static List<String> known(List<String> storedIds) {
         return storedIds.stream().filter(SLOTS::containsKey).toList();
