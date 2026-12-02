@@ -14,14 +14,19 @@ fulla:
     # site (ADR-0014, ADR-0015). Only here: prod and ops keep the default false.
     source-logos: true
   import:
-    # Demo catalogue import (ADR-0014, dev only; whole catalogue: addendum 2026-12-01). Runs
+    # Demo catalogue import (ADR-0014, dev only; addenda 2026-12-01 and 2026-12-02). Runs
     # ~10 s after start, then checks every 10 min. A source's catalogue is walked over several
     # runs: each run reads at most max-requests-per-run requests or for max-run-duration, and the
     # next one goes on where it stopped (cursor in catalog_sources). While a pass goes on, a
-    # source runs every continue-interval; after a whole pass, every min-run-interval, reading
-    # new and changed pages first. Never below 10 min. No cap on products.
+    # source runs every continue-interval; after a pass, every min-run-interval. Never below 10 min.
+    # The pass ends once the source has max-products-per-source Published cards: no more requests,
+    # and the update runs only refresh those cards (a card gone from the site frees its place).
+    # A source with more cards keeps the newest (latest published_at); the rest go to Draft.
     # Set to false to start offline. The demo with imported cards is never published.
     enabled: true
+    # 0 = no cap: the whole catalogue (hours for One By One). Must be 0 or more, else the start stops.
+    # Once: npm run import:full -- --fulla.import.max-products-per-source=0
+    max-products-per-source: 300
     initial-delay: 10s
     check-interval: 10m
     continue-interval: 10m       # while a pass goes on; never below 10 min

@@ -109,6 +109,106 @@ class CatalogSyncTest {
         assertThat(sourceRows.crawlState(code).orElseThrow().passCompletedAt()).isNotNull();
     }
 
+    // ---------- the cap per source (ADR-0014, addendum 2026-12-02) ----------
+
+    /** One run with the cap. */
+    RunStatus run(int cap, java.util.function.Consumer<Crawl> read) {
+        Crawl crawl = sync.beginCrawl(code, sourceRows.crawlState(code).orElseThrow(), cap);
+        read.accept(crawl);
+        return sync.applyCrawl(code, crawl);
+    }
+
+    long published() {
+        return rows().stream().filter(row -> "published".equals(row.get("status"))).count();
+    }
+
+    @Test
+    void cardsOverTheCapAreHiddenNotDeletedAndTheNewestStay() {
+        // Five Published cards from before the cap (like Всі. Свої with 495), A the oldest.
+        run(crawl -> {
+            for (String id : List.of("A", "B", "C", "D", "E")) {
+                crawl.store(item(id, 1000, true), pageOf(id), null);
+            }
+            crawl.completePass();
+        });
+        setPublishedAt(sourceId, "A", "2026-11-01T10:00:00Z");
+        setPublishedAt(sourceId, "B", "2026-11-02T10:00:00Z");
+        setPublishedAt(sourceId, "C", "2026-11-03T10:00:00Z");
+        setPublishedAt(sourceId, "D", "2026-11-04T10:00:00Z");
+        setPublishedAt(sourceId, "E", "2026-11-05T10:00:00Z");
+
+        Crawl crawl = sync.beginCrawl(code, sourceRows.crawlState(code).orElseThrow(), 3);
+
+        assertThat(rows()).as("nothing deleted").hasSize(5);
+        assertThat(card("A").get("status")).isEqualTo("draft");
+        assertThat(card("B").get("status")).isEqualTo("draft");
+        assertThat(card("B").get("published_at")).as("hidden like a card gone from the site").isNull();
+        assertThat(List.of(card("C"), card("D"), card("E"))).allSatisfy(row ->
+            assertThat(row.get("status")).isEqualTo("published"));
+        assertThat(crawl.capReached()).as("full, but its cards are not seen in this pass yet").isFalse();
+    }
+
+    @Test
+    void theUpdateRunOfAFullSourceNeverGoesOverTheCap() {
+        run(3, crawl -> {
+            for (String id : List.of("A", "B", "C", "D")) {
+                crawl.store(item(id, 1000, true), pageOf(id), null);
+            }
+            crawl.completePass();
+        });
+        assertThat(published()).as("the first pass stops at the cap").isEqualTo(3);
+        assertThat(rows()).extracting(row -> row.get("external_id")).containsExactlyInAnyOrder("A", "B", "C");
+
+        // The hourly update: the site has two new items; A has a new price.
+        run(3, crawl -> {
+            for (String id : List.of("N1", "A", "B", "N2", "C")) {
+                crawl.store(item(id, id.equals("A") ? 1500 : 1000, true), pageOf(id), null);
+            }
+            crawl.completePass();
+        });
+
+        assertThat(published()).isEqualTo(3);
+        assertThat(card("A").get("price_uah")).as("its cards are refreshed").isEqualTo(1500);
+        assertThat(rows()).extracting(row -> row.get("external_id")).doesNotContain("N1", "N2");
+    }
+
+    @Test
+    void aCardGoneFromTheSiteMakesRoomForTheNextNewItem() {
+        run(2, crawl -> {
+            crawl.store(item("A", 1000, true), pageOf("A"), null);
+            crawl.store(item("B", 1000, true), pageOf("B"), null);
+            crawl.completePass();
+        });
+        // B is gone: the walk reaches the end of the catalogue and hides it.
+        run(2, crawl -> {
+            crawl.store(item("A", 1000, true), pageOf("A"), null);
+            crawl.store(item("N1", 1000, true), pageOf("N1"), null);
+            crawl.completePass();
+        });
+        assertThat(card("B").get("status")).isEqualTo("draft");
+        assertThat(published()).isEqualTo(1);
+
+        run(2, crawl -> {
+            crawl.store(item("A", 1000, true), pageOf("A"), null);
+            crawl.store(item("N1", 1000, true), pageOf("N1"), null);
+            crawl.completePass();
+        });
+        assertThat(card("N1").get("status")).isEqualTo("published");
+        assertThat(published()).isEqualTo(2);
+    }
+
+    @Test
+    void capZeroHidesNothingAndTakesEveryItem() {
+        run(0, crawl -> {
+            for (int i = 0; i < 12; i++) {
+                crawl.store(item("X" + i, 1000, true), pageOf("X" + i), null);
+            }
+            crawl.completePass();
+        });
+
+        assertThat(published()).isEqualTo(12);
+    }
+
     @Test
     void aPassGoesOnFromItsCursorAndHidesNothingBeforeItsEnd() {
         run(crawl -> {

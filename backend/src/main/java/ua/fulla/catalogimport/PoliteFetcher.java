@@ -137,9 +137,22 @@ class PoliteFetcher {
         return this;
     }
 
-    /** Requests left and time left. */
+    /** When true, the run has read enough (the demo import's cap, ADR-0014 addendum 2026-12-02). */
+    private java.util.function.BooleanSupplier stop;
+
+    /**
+     * From now on {@link #hasRequestBudget} is false as soon as {@code stop} says so; every importer
+     * checks it before its next request, so this is the one place that stops all of them.
+     * {@code null} removes the condition (the stock check after the crawl). Returns this.
+     */
+    PoliteFetcher stopWhen(java.util.function.BooleanSupplier stop) {
+        this.stop = stop;
+        return this;
+    }
+
+    /** Requests left and time left (and the run has not read enough yet). */
     boolean hasRequestBudget() {
-        return requests < maxRequests && !outOfTime();
+        return requests < maxRequests && !outOfTime() && (stop == null || !stop.getAsBoolean());
     }
 
     private boolean outOfTime() {

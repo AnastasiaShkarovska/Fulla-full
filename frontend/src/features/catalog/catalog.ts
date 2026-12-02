@@ -659,8 +659,16 @@ export function collectionKey(name: string): string {
 }
 
 /**
- * The collections of one brand (its key), sorted by name (Ukrainian rules), with their card
- * counts. [] for a brand without collections — every brand except a marketplace.
+ * A collection is offered as a filter only with MORE than this many cards (ADR-0020, addendum
+ * 2026-12-02). Its cards stay in the catalogue and under «Усі»; only the option is not offered.
+ */
+export const MIN_COLLECTION_SIZE = 20;
+
+/**
+ * The collections of one brand (its key) that are offered as filters: more than
+ * MIN_COLLECTION_SIZE of the given cards (the loaded catalogue), sorted by name (Ukrainian rules),
+ * with their card counts. [] for a brand without such collections — every brand except a
+ * marketplace. The one rule for every place that offers collections.
  */
 export function collectionOptions(
   items: readonly { brandName: string; collectionName?: string }[],
@@ -682,12 +690,34 @@ export function collectionOptions(
     found.set(key, entry);
   }
   return [...found]
+    .filter(([, entry]) => entry.count > MIN_COLLECTION_SIZE)
     .map(([key, entry]) => ({
       key,
       label: mostFrequent(entry.spellings),
       count: entry.count,
     }))
     .sort((a, b) => a.label.localeCompare(b.label, "uk"));
+}
+
+/**
+ * ?collection= that is not offered (ADR-0020, addendum 2026-12-02: too small, or unknown): the
+ * filters without it, so the brand page shows «Усі». `items` null (the catalogue still loading)
+ * keeps the collection: it may grow past the limit with the next page.
+ */
+export function withOfferedCollection(
+  filters: CatalogFilters,
+  items: readonly { brandName: string; collectionName?: string }[] | null,
+): CatalogFilters {
+  const key = filters.collection;
+  const brand = filters.brands.length === 1 ? filters.brands[0] : undefined;
+  if (key === undefined || brand === undefined || items === null)
+    return filters;
+  if (collectionOptions(items, brand).some((option) => option.key === key)) {
+    return filters;
+  }
+  const rest = { ...filters };
+  delete rest.collection;
+  return rest;
 }
 
 function mostFrequent(spellings: ReadonlyMap<string, number>): string {

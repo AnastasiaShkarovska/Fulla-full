@@ -15,7 +15,8 @@ import org.springframework.scheduling.annotation.Scheduled;
  * pass over the catalogue goes on, and once per {@code fulla.import.min-run-interval} (6 h by
  * default) after it — never more often than every 10 min, also across restarts. Each run has a
  * budget of requests and time; the next run goes on where it stopped (ADR-0014, addendum
- * 2026-12-01). Sources run one after another; an error in one source never stops the others.
+ * 2026-12-01) until the source has {@code max-products-per-source} Published cards (addendum
+ * 2026-12-02). Sources run one after another; an error in one source never stops the others.
  */
 class CatalogImportJob {
 
@@ -79,8 +80,15 @@ class CatalogImportJob {
         String logo = null;
         try {
             logo = readLogo(importer, fetcher);
-            Crawl crawl = sync.beginCrawl(code, state);
-            importer.crawl(fetcher, crawl);
+            // The cap per source (ADR-0014, addendum 2026-12-02): one place for every importer type.
+            // Once the source is full, the fetcher sends no more requests and the pass is done.
+            Crawl crawl = sync.beginCrawl(code, state, properties.maxProductsPerSource());
+            fetcher.stopWhen(crawl::capReached);
+            try {
+                importer.crawl(fetcher, crawl);
+            } finally {
+                fetcher.stopWhen(null); // the stock check below only reads the source's own cards
+            }
             status = sync.applyCrawl(code, crawl);
         } catch (Exception e) {
             log.warn("Import of {} failed: {}", code, e.getMessage());

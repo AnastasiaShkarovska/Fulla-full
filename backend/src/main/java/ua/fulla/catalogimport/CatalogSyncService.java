@@ -85,6 +85,30 @@ class CatalogSyncService {
      * its pass.
      */
     Crawl beginCrawl(String code, CrawlState state) {
+        return beginCrawl(code, state, 0);
+    }
+
+    /**
+     * {@link #beginCrawl(String, CrawlState)} with the cap per source (ADR-0014, addendum
+     * 2026-12-02; {@code cap} 0 = none). First, a source with more Published cards than the cap
+     * keeps only the {@code cap} newest (the latest {@code published_at}); the others go to Draft
+     * like cards no longer on the site, nothing deleted. Then the crawl learns the source's
+     * Published cards: it refreshes them all, takes new items only while there is room, and its
+     * pass is done once the source is full and each of them was seen.
+     */
+    Crawl beginCrawl(String code, CrawlState state, int cap) {
+        Crawl crawl = startCrawl(code, state);
+        if (cap > 0) {
+            int hidden = products.hideImportedOverCap(state.sourceId(), cap);
+            if (hidden > 0) {
+                log.info("Source {}: {} cards over the cap of {} hidden (the newest {} stay)", code, hidden, cap, cap);
+            }
+            crawl.withCap(cap, products.publishedImported(state.sourceId()));
+        }
+        return crawl;
+    }
+
+    private Crawl startCrawl(String code, CrawlState state) {
         Instant passStartedAt = state.passStartedAt();
         String cursor = state.cursor();
         if (passStartedAt == null) {
@@ -136,7 +160,8 @@ class CatalogSyncService {
             sources.saveCursor(code, crawl.nextCursor(), crawl.clean());
         }
         log.info("Source {}: {} items stored, {} unchanged, {} gone cards hidden, pass {}{}", code, stored, unchanged,
-            hidden, crawl.passComplete() ? "complete" : "goes on at " + crawl.nextCursor(),
+            hidden, crawl.capped() ? "done (the cap is reached)"
+                : crawl.passComplete() ? "complete" : "goes on at " + crawl.nextCursor(),
             crawl.clean() ? "" : " (some pages not read)");
         return crawl.clean() ? RunStatus.OK : RunStatus.PARTIAL;
     }
