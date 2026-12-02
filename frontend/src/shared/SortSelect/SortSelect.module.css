@@ -1,0 +1,83 @@
+/* «Сортування» (SortSelect.tsx): a native <select> in the filter fields' look — the frame, font
+   and height of «Від» / «До» of the price (catalog/CatalogPage.module.css .priceInput) — with a
+   chevron on the right instead of the browser's own arrow. */
+
+/* The filter panel: the label above, the field as wide as the panel. */
+.stacked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-bottom: var(--space-2);
+}
+
+/* The search's toolbar: the label left of the field; full width on a phone. */
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* «Сортування» in the panel: the group sub-heading's look (olive-dark, 10:1 on white). */
+.stacked .label {
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.inline .label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.box {
+  position: relative;
+  min-width: 0;
+}
+
+/* 16px text so iOS does not zoom into the field; room on the right for the chevron. */
+.select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--icon-button-size);
+  padding: 0 calc(var(--space-1) + var(--icon-size)) 0 var(--space-1);
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: 0;
+  appearance: none;
+  background-color: var(--color-white);
+  color: var(--color-black);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+
+.select:hover {
+  border-color: var(--color-olive-light);
+}
+
+.select:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* The chevron inside the field, on the right; clicks go through to the <select>. */
+.arrow {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  color: var(--color-black);
+  font-size: var(--icon-size);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+@media (max-width: 767px) {
+  .inline {
+    width: 100%;
+  }
+
+  .inline .box {
+    flex: 1;
+  }
+}
