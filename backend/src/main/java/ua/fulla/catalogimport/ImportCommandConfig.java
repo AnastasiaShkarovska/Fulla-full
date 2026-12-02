@@ -44,7 +44,8 @@ import ua.fulla.products.ProductService;
  * </ul>
  * Every command keeps the cap of {@code fulla.import.max-products-per-source} Published cards per
  * source (300; ADR-0014, addendum 2026-12-02): {@code full} and {@code continue} end a source's
- * runs once it is full. {@code --fulla.import.max-products-per-source=0} reads whole catalogues.
+ * runs once it is full. {@code --fulla.import.max-products-per-source=0} reads whole catalogues;
+ * a source in {@code max-products-per-source-overrides} has its own cap (vsisvoi: 0 = none).
  * Every run is the normal one ({@link CatalogImportJob#runSource}): the same budget, robots.txt,
  * ≥ 2 s between requests to a host, and the database gate — a source's runs start at least
  * {@code continue-interval} (never below 10 min) apart, so {@code full} waits for it between
@@ -67,6 +68,8 @@ class ImportCommandConfig {
             PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
             String chosen = mode.toLowerCase(Locale.ROOT);
             out.println("[import] " + capText(properties.maxProductsPerSource()));
+            properties.maxProductsPerSourceOverrides().forEach((code, cap) ->
+                out.println("[import]   " + code + ": " + capText(cap)));
             List<CatalogImporter> importers = job.importers().stream()
                 .filter(importer -> only.isEmpty() || only.contains(importer.code()))
                 .toList();

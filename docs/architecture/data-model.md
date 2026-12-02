@@ -67,12 +67,13 @@ erDiagram
         varchar password_hash
         timestamptz created_at
     }
-    buyer_password_reset_tokens {
+    buyer_password_reset_codes {
         uuid id PK
         uuid buyer_id FK
-        varchar token_hash UK "SHA-256 hex"
+        varchar code_hash "BCrypt"
+        int failed_attempts "0..5"
         timestamptz created_at
-        timestamptz expires_at "created_at + 30 min"
+        timestamptz expires_at "created_at + 15 min"
         timestamptz used_at "null = open"
     }
     favorites {
@@ -202,7 +203,7 @@ The columns and checks of `brand_accounts` (§2.1), and since migration `V202611
 | `avatar_items` | `text[]` | no | `DEFAULT '{}'`; IDs of the items the avatar wears, checked by the service against the static catalogue (`AvatarCatalog`: known IDs, one per slot, `head` ✕ `costume`) before every write; replaced as a whole | ADR-0023 (migration `V20261208_1200`) |
 | `birth_date` | `date` | yes | `CONSTRAINT buyer_accounts_birth_date_ck CHECK (birth_date >= DATE '1900-01-01')`; "not in the future" moves daily and is enforced by the service (`@BirthDate`) and the zod schema. NULL = not given; never asked at registration. Replaces `birth_year` (ADR-0024): migration `V20261216_1400` set every saved year to 1 January of that year and dropped the old column | ADR-0027 (migration `V20261216_1400`) |
 
-Nothing else about a buyer is stored (NFR-19, amended by ADR-0023, ADR-0026 and ADR-0027): the login, the password hash, the name, the liked product IDs, the IDs of the avatar's items, only if the buyer enters it the date of birth, and the hashes of their password reset links (§2.9).
+Nothing else about a buyer is stored (NFR-19, amended by ADR-0023, ADR-0026 and ADR-0027): the login, the password hash, the name, the liked product IDs, the IDs of the avatar's items, only if the buyer enters it the date of birth, and the hashes of their password reset codes (§2.9).
 
 ### 2.6. `favorites` (US-02, US-03, US-09)
 
@@ -250,20 +251,21 @@ Daily click counters per brand, for the order of the «Бренди» tiles on t
 
 `firstSeenAt` of `GET /api/brands` needs no column: it is `brand_accounts.created_at` for a registered brand, `source_brands.created_at` for an imported brand and `catalog_sources.created_at` for a marketplace source (ADR-0020); owners with the same brand key take the earliest.
 
-### 2.9. `buyer_password_reset_tokens` (ADR-0026, 2026-12-02)
+### 2.9. `buyer_password_reset_codes` (2026-12-02, DEMO: the email is not sent)
 
-One row per reset link of a buyer (migration `V20261216_1410`). The token itself exists only in the link; rows are never deleted.
+One row per 6-digit reset code of a buyer (migration `V20261218_1200`, which also drops `buyer_password_reset_tokens` of `V20261216_1410` / ADR-0026: the links are replaced by codes). **DEMO:** no email is sent; `DemoPasswordResetMailer` writes the code to the backend log, and in profile `dev` the API returns it (api.md §2.3). The code itself is never stored; rows are never deleted.
 
 | Column | Type | Null | Constraint / default | Source |
 |---|---|---|---|---|
 | `id` | `uuid` | no | PK, `gen_random_uuid()` | |
-| `buyer_id` | `uuid` | no | FK → `buyer_accounts(id)`; partial index `buyer_password_reset_tokens_buyer_idx ON (buyer_id) WHERE used_at IS NULL` | ADR-0026 |
-| `token_hash` | `varchar(64)` | no | `UNIQUE` (`buyer_password_reset_tokens_hash_uk`); `CHECK (token_hash ~ '^[0-9a-f]{64}$')` — SHA-256 of the token, lower-case hex | ADR-0026 |
+| `buyer_id` | `uuid` | no | FK → `buyer_accounts(id)`; partial index `buyer_password_reset_codes_buyer_idx ON (buyer_id) WHERE used_at IS NULL` | |
+| `code_hash` | `varchar(100)` | no | BCrypt hash of the code (the app's `PasswordEncoder`) | |
+| `failed_attempts` | `integer` | no | `0`; `CHECK (failed_attempts BETWEEN 0 AND 5)`; at 5 the code no longer works | |
 | `created_at` | `timestamptz` | no | `now()` | |
-| `expires_at` | `timestamptz` | no | `now() + 30 min` (`fulla.password-reset.token-ttl`); `CHECK (expires_at > created_at)` | ADR-0026 |
-| `used_at` | `timestamptz` | yes | NULL = open; set when the link is used, when a newer link is asked for, or after a reset | ADR-0026 |
+| `expires_at` | `timestamptz` | no | `now() + 15 min` (`fulla.password-reset.code-ttl`); `CHECK (expires_at > created_at)` | |
+| `used_at` | `timestamptz` | yes | NULL = open; set when the code is used, when a newer code is asked for | |
 
-**T-19 (code-enforced):** a link works once — `UPDATE … SET used_at = now() WHERE token_hash = :h AND used_at IS NULL AND expires_at > now() RETURNING buyer_id`, then the new password hash, in one transaction; 0 rows → `400 RESET_TOKEN_INVALID`.
+**T-19 (code-enforced):** a code works once, for 15 minutes and for at most 5 wrong tries — in one transaction the buyer's open code (`used_at IS NULL AND expires_at > now() AND failed_attempts < 5`) is read `FOR UPDATE`; a wrong code → `failed_attempts + 1` (committed) and `400 RESET_CODE_INVALID`; the right one → `used_at = now()`, the new password hash, every session of the buyer ends. No open code or unknown email → `400 RESET_CODE_INVALID`.
 
 ## 3. Unique constraints and indexes
 
@@ -296,7 +298,7 @@ Written by `ProductRepository` after every statement that may change name, categ
 
 ### 3.4. Report columns of `brand_imports` (ADR-0017, addendum 2026-12-02)
 
-Migration `V20261212_1200` (confirmed by the product owner before it) adds to `brand_imports` (the per-brand import state of `V20261129_1200`), all `integer NOT NULL DEFAULT 0`, `CHECK (… >= 0)` (`brand_imports_report_counts`), reset to 0 when a run starts and written when it ends:
+Migration `V20261212_1200` (confirmed by the product owner before it) adds to `brand_imports` (the per-brand import state of `V20261129_1200`), all `integer NOT NULL DEFAULT 0`, `CHECK (… >= 0)` (`brand_imports_report_counts`), written when a run ends (since `V20261218_1300` no longer reset when it starts: a `304` keeps the last report):
 
 | Column | Meaning |
 |---|---|
@@ -311,6 +313,20 @@ Migration `V20261212_1200` (confirmed by the product owner before it) adds to `b
 Migration `V20261213_1200` (ADR-0017 addendum (2), confirmed by the product owner before it) widens `brand_imports_method` to `CHECK (method IS NULL OR method IN ('feed', 'yml', 'shopify', 'sitemap'))`: `yml` = the brand's feed was a Rozetka / Prom YML. No new column.
 
 The old counts (`found_count`, `created_count`, `updated_count`, `skipped_count`, `hidden_count`) stay as they were. `error_code` may also be `FEED_FORMAT_UNSUPPORTED` (no schema change).
+
+### 3.5. Conditional requests of the brand's feed (ADR-0017, addendum 2026-12-02 (4))
+
+Migration `V20261218_1300` (confirmed by the product owner before it, 2026-12-02) adds to `brand_imports`:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `feed_etag` | `varchar(300) NULL` | `ETag` of the feed as last downloaded and imported in full; sent back as `If-None-Match` |
+| `feed_last_modified` | `varchar(100) NULL` | `Last-Modified` of it, the HTTP date as received; sent back as `If-Modified-Since` |
+| `feed_validated_url` | `varchar(2048) NULL` | The feed URL both belong to; another `feedUrl` in the profile → nothing is sent |
+| `feed_fetched_at` | `timestamptz NULL` | When that feed was downloaded and imported («Фід не змінювався з …») |
+| `feed_not_modified` | `boolean NOT NULL DEFAULT false` | The last run got `304 Not Modified`: nothing read or re-imported |
+
+`CHECK`s: `brand_imports_feed_validated_url_https` (`feed_validated_url LIKE 'https://%'`) and `brand_imports_feed_validators` (no validators or fetch time without `feed_validated_url`). Written only after a successful import from the feed (a run that read Shopify or the sitemap clears them); a failed run leaves them. `304` sets `status = 'done'`, `finished_at` and `last_success_at` to now and `feed_not_modified = true`; `method` and the counts stay those of the last import, the cards are not touched (`last_synced_at` unchanged, nothing marked «Немає на сайті»). Every other finish sets `feed_not_modified = false`. Since this migration a run's start no longer resets `method` or the counts.
 
 ---
 
@@ -334,7 +350,7 @@ These are enforced in the service/repository code, **inside one transaction** wh
 | T-12 | **Exact formats** (US-21, US-02, US-26) | Regex CHECKs are coarse | Bean Validation is the authority: email `name@domain.tld`, `@HttpUrl` = `java.net.URI` parses, scheme `http`/`https`, non-empty host. The DB CHECKs are a safety net only. |
 | T-13 | **Image type by magic bytes, size ≤ 5 MB** (ADR-0007) | The DB sees only the declared `content_type` | `images` service sniffs the first bytes (PNG `89 50 4E 47`, JPEG `FF D8 FF`, WEBP `RIFF….WEBP`) and sets `content_type` itself; multipart limit 5 MB. |
 | T-14 | **Like/skip once per card on a device** (INV-05, US-10 S2) | Not server data at all | Frontend reducer in `features/feed/session.ts`, keyed by card ID. |
-| T-19 | **A password reset link works once and for 30 minutes** (ADR-0026) | Expiry is relative to now; "used" is a state change | `UPDATE buyer_password_reset_tokens SET used_at = now() WHERE token_hash = :h AND used_at IS NULL AND expires_at > now() RETURNING buyer_id`, then the new password hash and ending the buyer's other open links, in one transaction (`PasswordResetService.confirmReset`); 0 rows → `400 RESET_TOKEN_INVALID`. Never check-then-update. |
+| T-19 | **A password reset code works once, for 15 minutes and for at most 5 wrong tries** (DEMO reset by code) | Expiry is relative to now; "used" and the counter are state changes | `SELECT … FROM buyer_password_reset_codes WHERE buyer_id = :b AND used_at IS NULL AND expires_at > now() AND failed_attempts < 5 … FOR UPDATE`, then either `failed_attempts + 1` (wrong code, committed despite the 400) or `used_at = now()` + the new password hash, in one transaction (`PasswordResetService.confirmReset`); the row lock makes two parallel confirms with one code wait, and the second finds no open code. → `400 RESET_CODE_INVALID`. |
 
 ---
 

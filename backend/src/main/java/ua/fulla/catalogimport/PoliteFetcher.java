@@ -62,7 +62,20 @@ class PoliteFetcher {
             return new Policy(USER_AGENT, AGENT_TOKEN, baseUrl.getHost(), false, null, InetAddress::getAllByName);
         }
 
+        /**
+         * A brand's feed on another host (ADR-0017, addendum 2026-12-02 (4)), e.g. a Prom export:
+         * any host, also after a redirect (a platform's CDN); every hop still has to be https on
+         * port 443 with only public addresses behind it.
+         */
+        static Policy anyPublicHost(String userAgent, String agentToken, Set<String> contentTypes, Resolver resolver) {
+            return new Policy(userAgent, agentToken, null, false, contentTypes, resolver);
+        }
+
+        /** {@code domain == null}: any host (the address checks still apply). */
         boolean allowsHost(String host) {
+            if (domain == null) {
+                return true;
+            }
             String h = host.toLowerCase(Locale.ROOT);
             String d = domain.toLowerCase(Locale.ROOT);
             return h.equals(d) || (subdomains && h.endsWith("." + d));
@@ -132,6 +145,17 @@ class PoliteFetcher {
     }
 
     /** The run may last at most {@code budget} from now (ADR-0014 demo runs); returns this. */
+    /**
+     * Instead of {@link #loadRobots()}, for one file the brand itself linked on a host that is not
+     * its site (ADR-0017, addendum 2026-12-02 (4)): e.g. my.prom.ua forbids every bot in its
+     * robots.txt, yet the export link is the brand's own file, not a crawl of that host. The
+     * address checks, caps, pauses and timeouts stay.
+     */
+    PoliteFetcher withoutRobots() {
+        robots = RobotsRules.allowAll();
+        return this;
+    }
+
     PoliteFetcher withTimeBudget(Duration budget) {
         deadlineNanos = System.nanoTime() + Math.max(1, budget.toNanos());
         return this;

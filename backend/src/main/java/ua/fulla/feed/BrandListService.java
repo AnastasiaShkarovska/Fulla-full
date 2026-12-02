@@ -20,10 +20,11 @@ import ua.fulla.feed.BrandListRepository.BrandRow;
  * may be shown with its materials:
  * <ul>
  *   <li>a registered brand: only with consent (state CONSENTED, US-22.2) — without it null; the
- *       logo of its profile, else (only with {@code fulla.brands.source-logos}, i.e. dev) the
- *       logo of its own site found by the brand site import (ADR-0017);</li>
- *   <li>an imported brand (ADR-0014): the source site's logo, only for a single-brand source or a
- *       marketplace, which is one brand itself (ADR-0020), and
+ *       logo it uploaded in its profile first, else (only with {@code fulla.brands.source-logos},
+ *       i.e. dev) the logo of its own site found by the brand site import (ADR-0017): the
+ *       downloaded picture ({@code /api/images/…}) before the URL;</li>
+ *   <li>an imported brand (ADR-0014): the source site's logo — the downloaded picture before the
+ *       URL — only for a single-brand source or a marketplace, which is one brand itself (ADR-0020), and
  *       only when {@code fulla.brands.source-logos} is on — set in {@code application-dev.yml}
  *       only, so {@code prod} and {@code ops} always get null.</li>
  * </ul>
@@ -93,18 +94,34 @@ class BrandListService {
     }
 
     /**
-     * The configured background of a shown source logo ({@code "dark"} or {@code "#rrggbb"});
-     * {@code "light"} for registered brands and without a logo.
+     * The background of the shown logo: a downloaded picture's own (found from its pixels);
+     * else for a source logo URL the configured one ({@code "dark"} or {@code "#rrggbb"});
+     * {@code "light"} for registered brands' own logos and without a logo.
      */
-    static String logoBackground(BrandRow logoOwner) {
-        return logoOwner != null && logoOwner.imported() && logoOwner.sourceLogoBackground() != null
+    String logoBackground(BrandRow logoOwner) {
+        if (logoOwner == null) {
+            return LIGHT;
+        }
+        boolean fetchedShown = logoOwner.fetchedLogoImageId() != null
+            && fetchedLogoUrl(logoOwner).equals(logoUrl(logoOwner));
+        if (fetchedShown && logoOwner.fetchedLogoBackground() != null) {
+            return logoOwner.fetchedLogoBackground();
+        }
+        return logoOwner.imported() && logoOwner.sourceLogoBackground() != null
             ? logoOwner.sourceLogoBackground() : LIGHT;
+    }
+
+    private static String fetchedLogoUrl(BrandRow row) {
+        return "/api/images/" + row.fetchedLogoImageId();
     }
 
     /** The logo this owner may show, as {@code logoDisplayUrl} of the profile does it; or null. */
     String logoUrl(BrandRow row) {
         if (row.imported()) {
-            return sourceLogos && row.ownsSourceLogo() ? row.sourceLogoUrl() : null;
+            if (!sourceLogos || !row.ownsSourceLogo()) {
+                return null;
+            }
+            return row.fetchedLogoImageId() != null ? fetchedLogoUrl(row) : row.sourceLogoUrl();
         }
         if (!row.consented()) {
             return null;
@@ -115,6 +132,9 @@ class BrandListService {
         if (row.logoUrl() != null) {
             return row.logoUrl();
         }
-        return sourceLogos ? row.siteLogoUrl() : null;
+        if (!sourceLogos) {
+            return null;
+        }
+        return row.fetchedLogoImageId() != null ? fetchedLogoUrl(row) : row.siteLogoUrl();
     }
 }

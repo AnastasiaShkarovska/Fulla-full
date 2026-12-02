@@ -31,7 +31,7 @@ import {
   type Language,
 } from "./language";
 import logoPng from "../assets/brand/fulla-logo.png";
-import hedgehogPng from "../assets/brand/fulla-hedgehog-icon.png";
+import { HedgehogIcon } from "./HedgehogIcon";
 import { BuyerAvatar } from "./BuyerAvatar/BuyerAvatar";
 import { SearchButton } from "../features/search/SearchBox";
 import {
@@ -368,14 +368,7 @@ export function CompactBarView({
           onClick={onLogo}
         >
           {/* Only the hedgehog (256×256) in the thin bar. */}
-          <img
-            className={styles.barLogoImage}
-            src={hedgehogPng}
-            width={256}
-            height={256}
-            alt=""
-            decoding="async"
-          />
+          <HedgehogIcon className={styles.barLogoImage} />
         </Link>
       </div>
     </div>

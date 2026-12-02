@@ -1,12 +1,8 @@
 package ua.fulla.buyer;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
-import java.util.Base64;
-import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -20,81 +16,75 @@ import ua.fulla.common.SessionAccount;
 import ua.fulla.common.StrictEmailValidator;
 
 /**
- * «Забули пароль?» of a buyer (api.md §2.3, ADR-0026): a one-time link by email, valid for
- * {@code fulla.password-reset.token-ttl} (30 minutes). The answer never says whether the email
- * has an account. Brands keep the stub page: this is buyers only.
+ * «Забули пароль?» of a buyer (api.md §2.3): a 6-digit one-time code, valid for
+ * {@code fulla.password-reset.code-ttl} (15 minutes), at most 5 wrong tries. DEMO: no email is
+ * sent ({@link DemoPasswordResetMailer} logs the code) and, with
+ * {@code fulla.password-reset.demo-code-in-response}, the code comes back in the answer. Brands
+ * keep the stub page: this is buyers only.
  */
 @Service
 class PasswordResetService {
 
-    /** 32 random bytes = 256 bits: the link can't be guessed. */
-    private static final int TOKEN_BYTES = 32;
-
     private final BuyerAccountRepository accounts;
-    private final PasswordResetTokenRepository tokens;
+    private final PasswordResetCodeRepository codes;
     private final PasswordResetMailer mailer;
     private final PasswordEncoder passwordEncoder;
     private final AccountSessions accountSessions;
     private final Duration ttl;
-    private final String linkBase;
+    private final boolean demoCodeInResponse;
     private final SecureRandom random = new SecureRandom();
 
-    PasswordResetService(BuyerAccountRepository accounts, PasswordResetTokenRepository tokens,
+    PasswordResetService(BuyerAccountRepository accounts, PasswordResetCodeRepository codes,
             PasswordResetMailer mailer, PasswordEncoder passwordEncoder, AccountSessions accountSessions,
-            @Value("${fulla.password-reset.token-ttl}") Duration ttl,
-            @Value("${fulla.password-reset.link-base}") String linkBase) {
+            @Value("${fulla.password-reset.code-ttl}") Duration ttl,
+            @Value("${fulla.password-reset.demo-code-in-response}") boolean demoCodeInResponse) {
         this.accounts = accounts;
-        this.tokens = tokens;
+        this.codes = codes;
         this.mailer = mailer;
         this.passwordEncoder = passwordEncoder;
         this.accountSessions = accountSessions;
         this.ttl = ttl;
-        this.linkBase = linkBase.endsWith("/") ? linkBase.substring(0, linkBase.length() - 1) : linkBase;
+        this.demoCodeInResponse = demoCodeInResponse;
     }
 
     /**
-     * Sends a new link if the (already format-checked) email belongs to a buyer; otherwise does
-     * nothing. The open links of that buyer end, so only the newest one works.
+     * Creates a new code if the (already format-checked) email belongs to a buyer and "sends" it;
+     * the buyer's open code ends, so only the newest one works. Returns the code only in DEMO mode
+     * and only for an existing account; otherwise empty, the same as for an unknown email.
      */
     @Transactional
-    void requestReset(String rawEmail) {
+    Optional<String> requestReset(String rawEmail) {
         String email = StrictEmailValidator.normalize(rawEmail);
-        accounts.findByEmail(email).ifPresent(buyer -> {
-            String token = newToken();
-            tokens.endOpen(buyer.id());
-            tokens.insert(buyer.id(), hash(token), ttl);
-            mailer.sendResetLink(email, linkBase + "/reset-password?token=" + token);
+        return accounts.findByEmail(email).flatMap(buyer -> {
+            String code = "%06d".formatted(random.nextInt(1_000_000));
+            codes.endOpen(buyer.id());
+            codes.insert(buyer.id(), passwordEncoder.encode(code), ttl);
+            mailer.sendResetCode(email, code);
+            return demoCodeInResponse ? Optional.of(code) : Optional.empty();
         });
     }
 
     /**
-     * Sets the new password (format checked on the request) if the token is valid, and ends every
-     * session of the buyer: whoever had the old password is logged out. Unknown, expired or used
-     * token → {@code 400 RESET_TOKEN_INVALID}.
+     * Sets the new password (format checked on the request) if the code is right, and ends every
+     * session of the buyer. Unknown email, no open code (expired, used, replaced, 5 wrong tries) or
+     * a wrong code → {@code 400 RESET_CODE_INVALID}; a wrong code is counted (no rollback for it).
      */
-    @Transactional
-    void confirmReset(String token, String newPassword) {
-        UUID buyerId = tokens.use(hash(token.strip()))
-            .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.RESET_TOKEN_INVALID,
-                "The reset link is unknown, expired or already used"));
+    @Transactional(noRollbackFor = ApiException.class)
+    void confirmReset(String rawEmail, String code, String newPassword) {
+        String email = StrictEmailValidator.normalize(rawEmail);
+        UUID buyerId = accounts.findByEmail(email).map(BuyerAccount::id).orElseThrow(PasswordResetService::invalid);
+        PasswordResetCodeRepository.OpenCode open = codes.lockOpen(buyerId).orElseThrow(PasswordResetService::invalid);
+        if (!passwordEncoder.matches(code.strip(), open.codeHash())) {
+            codes.countFailure(open.id());
+            throw invalid();
+        }
+        codes.markUsed(open.id());
         accounts.updatePasswordHash(buyerId, passwordEncoder.encode(newPassword));
-        tokens.endOpen(buyerId);
         accountSessions.endOthers(SessionAccount.AccountType.BUYER, buyerId, null);
     }
 
-    private String newToken() {
-        byte[] bytes = new byte[TOKEN_BYTES];
-        random.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    /** SHA-256 of the token as 64 lower-case hex characters (the stored form). */
-    static String hash(String token) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is part of every JDK", e);
-        }
+    private static ApiException invalid() {
+        return new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.RESET_CODE_INVALID,
+            "The reset code is wrong, expired, already used or tried too many times");
     }
 }

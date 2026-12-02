@@ -86,6 +86,46 @@ class ImportPropertiesTest {
     }
 
     @Test
+    void vsisvoiHasNoCapInTheDevConfigAndTheOtherSourcesKeep300() {
+        List<PropertySource<?>> yaml;
+        try {
+            yaml = new YamlPropertySourceLoader().load("dev", new ClassPathResource("application-dev.yml"));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        ImportProperties dev = new Binder(ConfigurationPropertySources.from(yaml))
+            .bindOrCreate("fulla.import", ImportProperties.class);
+
+        assertThat(dev.maxProductsPerSource("vsisvoi")).isZero();
+        assertThat(dev.maxProductsPerSourceOverrides()).containsOnlyKeys("vsisvoi");
+        for (ImportProperties.Source source : dev.sources()) {
+            if (!source.code().equals("vsisvoi")) {
+                assertThat(dev.maxProductsPerSource(source.code())).as(source.code()).isEqualTo(300);
+            }
+        }
+    }
+
+    @Test
+    void anOverrideIsTheCapOfItsSourceOnly() {
+        ImportProperties properties = bind(Map.of(
+            "fulla.import.max-products-per-source", "50",
+            "fulla.import.max-products-per-source-overrides.vsisvoi", "0",
+            "fulla.import.max-products-per-source-overrides.onebyone", "120"));
+
+        assertThat(properties.maxProductsPerSource("vsisvoi")).isZero();
+        assertThat(properties.maxProductsPerSource("onebyone")).isEqualTo(120);
+        assertThat(properties.maxProductsPerSource("cher17")).isEqualTo(50);
+        assertThat(bind(Map.of("fulla.import.enabled", "true")).maxProductsPerSource("vsisvoi")).isEqualTo(300);
+    }
+
+    @Test
+    void negativeOverrideStopsTheStart() {
+        assertThatThrownBy(() -> bind(Map.of("fulla.import.max-products-per-source-overrides.vsisvoi", "-1")))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("max-products-per-source-overrides.vsisvoi");
+    }
+
+    @Test
     void negativeCapStopsTheStart() {
         assertThatThrownBy(() -> bind(Map.of("fulla.import.max-products-per-source", "-1")))
             .isInstanceOf(BindException.class)

@@ -40,7 +40,7 @@ export type ErrorCode =
   // Brand CSV import (ADR-0017, addendum (3))
   | "CSV_INVALID"
   // Buyer password reset (ADR-0026)
-  | "RESET_TOKEN_INVALID"
+  | "RESET_CODE_INVALID"
   | "TOO_MANY_REQUESTS"
   | "SERVICE_UNAVAILABLE";
 
@@ -173,19 +173,25 @@ export interface BuyerProfileRequest {
 }
 
 /**
- * POST /api/buyer/password-reset (api.md §2.3, ADR-0026): always 204, whether or not the email
- * has an account; a link to /reset-password is sent if it has.
+ * POST /api/buyer/password-reset/request (api.md §2.3): always 200. A 6-digit code is created if
+ * the email has an account (15 min, one use, 5 wrong tries).
  */
 export interface BuyerPasswordResetRequest {
   email: string;
 }
 
+/** The answer: DEMO (no email is sent) — the code for an existing account, otherwise null. */
+export interface BuyerPasswordResetRequested {
+  demoCode: string | null;
+}
+
 /**
- * POST /api/buyer/password-reset/confirm (ADR-0026): 204; the password is changed and every
- * session of the buyer ends. Unknown, expired or used token → 400 RESET_TOKEN_INVALID.
+ * POST /api/buyer/password-reset/confirm: 204; the password is changed and every session of the
+ * buyer ends. Wrong, expired, used or replaced code, or an unknown email → 400 RESET_CODE_INVALID.
  */
 export interface BuyerPasswordResetConfirmRequest {
-  token: string;
+  email: string;
+  code: string;
   newPassword: string;
 }
 
@@ -546,6 +552,13 @@ export interface ImportStatus {
   verificationRequired: boolean;
   /** `!verificationRequired`. */
   demoMode: boolean;
+  /**
+   * The last run asked the feed with If-None-Match / If-Modified-Since and got 304: nothing was
+   * read or re-imported (ADR-0017, addendum 2026-12-02 (4)).
+   */
+  feedNotModified: boolean;
+  /** With `feedNotModified`: when the feed was last downloaded and imported; else null. */
+  feedUnchangedSince: string | null;
 }
 
 /** POST /api/brand/products — exactly one of photoImageId / photoUrl is set (api.md §4.1). */

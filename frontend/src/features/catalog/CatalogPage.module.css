@@ -708,9 +708,27 @@
   outline-offset: var(--focus-ring-width);
 }
 
-/* «Інші розміри»: a second list under XS…XXL, a little closer to it than to what follows. */
-.sizeListMore {
-  margin-top: calc(-1 * var(--space-1));
+/* «Інші розміри» in groups: a small muted title over each list, a little air between groups. */
+.sizeGroups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-1)) 0 var(--space-2);
+}
+
+.sizeGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Like the panel's other small titles («Застосовані фільтри»). */
+.sizeGroupTitle {
+  composes: appliedTitle;
+}
+
+.sizeGroupList {
+  margin: 0;
 }
 
 /* Its sizes: the same toggles one step smaller (the card's size dot, the small font). */

@@ -4,7 +4,9 @@ import { pollInterval, POLL_MS } from "./api";
 import {
   formatDateTime,
   importStep,
+  feedUrlProblem,
   isFeedUrlOnSite,
+  isSiteVerified,
   verificationFileText,
   verificationMetaTag,
   verificationRequired,
@@ -36,6 +38,8 @@ const idleStatus: ImportStatus = {
   errorCode: null,
   verificationRequired: true,
   demoMode: false,
+  feedNotModified: false,
+  feedUnchangedSince: null,
 };
 
 describe("importStep", () => {
@@ -141,5 +145,57 @@ describe("waitUntil", () => {
 describe("formatDateTime", () => {
   it("shows Kyiv time", () => {
     expect(formatDateTime("2026-11-25T16:20:00Z")).toBe("25.11.2026, 18:20");
+  });
+});
+
+describe("feedUrlProblem (ADR-0017, addendum 2026-12-02 (4))", () => {
+  const prom =
+    "https://my.prom.ua/cabinet/export_products/xml/1234567?hash_tag=0f1e&languages=uk";
+
+  it("before the site is verified: only the website's domain", () => {
+    expect(feedUrlProblem("", "goldi.ua", false)).toBeNull();
+    expect(
+      feedUrlProblem("https://goldi.ua/feed.xml", "goldi.ua", false),
+    ).toBeNull();
+    expect(feedUrlProblem(prom, "goldi.ua", false)).toBe("needs-verified-site");
+  });
+
+  it("after the verification: any https host, e.g. a Prom export", () => {
+    expect(feedUrlProblem(prom, "goldi.ua", true)).toBeNull();
+    expect(
+      feedUrlProblem(
+        "https://cdn.horoshop.ua/export/goldi.xml",
+        "goldi.ua",
+        true,
+      ),
+    ).toBeNull();
+  });
+
+  it("https only, verified or not", () => {
+    for (const verified of [false, true]) {
+      expect(
+        feedUrlProblem(prom.replace("https", "http"), "goldi.ua", verified),
+      ).toBe("not-https");
+      expect(feedUrlProblem("prom.ua/feed.xml", "goldi.ua", verified)).toBe(
+        "not-https",
+      );
+    }
+  });
+});
+
+describe("isSiteVerified", () => {
+  const base = {
+    websiteUrl: "https://www.goldi.ua",
+    siteDomain: "goldi.ua",
+    siteVerifiedAt: "2026-11-24T10:00:00Z",
+  };
+  it("verified, and the website still on that domain", () => {
+    expect(isSiteVerified(base as never)).toBe(true);
+    expect(isSiteVerified({ ...base, siteVerifiedAt: null } as never)).toBe(
+      false,
+    );
+    expect(
+      isSiteVerified({ ...base, websiteUrl: "https://other.ua" } as never),
+    ).toBe(false);
   });
 });

@@ -437,6 +437,29 @@ describe("logo background (logoBackground of GET /api/brands)", () => {
     expect(rule).not.toContain("offwhite");
   });
 
+  it("a wide logo is not cut: contain inside the same 14% air on every side", () => {
+    const css = readFileSync(
+      "src/features/catalog/BrandTiles.module.css",
+      "utf8",
+    );
+    const box = /\.logoBox \{[^}]*\}/.exec(css)?.[0] ?? "";
+    const logo = /\.logo \{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(box).toContain("padding: 14%;");
+    expect(logo).toContain("object-fit: contain;");
+    expect(logo).not.toContain("cover");
+    // A wide logo (Andre Tan's 2043×174) keeps the tile's markup: the same img, no crop class.
+    const markup = renderToString(
+      <MemoryRouter>
+        <BrandTile
+          option={{ key: "andre tan", label: "Andre Tan", count: 3 }}
+          logoUrl="/api/images/0b7c2f4e-9a1d-4c3e-8f5a-2d6b9e1c7a40"
+        />
+      </MemoryRouter>,
+    );
+    expect(markup).toMatch(/<img[^>]*class="[^"]*_logo_/);
+    expect(markup).not.toContain(">AT</span>");
+  });
+
   it("logoBackgroundsByKey keeps dark and valid colours of brands with a logo, by brandKey", () => {
     const backgrounds = logoBackgroundsByKey([
       {

@@ -54,6 +54,8 @@ const idle: ImportStatus = {
   errorCode: null,
   verificationRequired: true,
   demoMode: false,
+  feedNotModified: false,
+  feedUnchangedSince: null,
 };
 
 const noop = () => undefined;
@@ -82,11 +84,35 @@ function render(overrides: Partial<SiteImportViewProps> = {}): string {
   );
 }
 
-/** The text of an element with role="status" (React escapes quotes in the HTML). */
+/** The inner HTML of the <div role="status">, nested divs included (React escapes quotes). */
 function statusRegion(html: string): string {
-  const match = html.match(/<div[^>]*role="status"[^>]*>([\s\S]*?)<\/div>/);
-  return match?.[1] ?? "";
+  const open = html.match(/<div[^>]*role="status"[^>]*>/);
+  if (!open || open.index === undefined) return "";
+  const from = open.index + open[0].length;
+  const tags = /<div\b[^>]*>|<\/div>/g;
+  tags.lastIndex = from;
+  let depth = 1;
+  for (let tag = tags.exec(html); tag !== null; tag = tags.exec(html)) {
+    depth += tag[0] === "</div>" ? -1 : 1;
+    if (depth === 0) return html.slice(from, tag.index);
+  }
+  return "";
 }
+
+/** A folded block by its summary text: whether it is rendered open. */
+function disclosure(html: string, summary: string): "open" | "closed" | null {
+  const match = html.match(
+    new RegExp(
+      `<details([^>]*)><summary[^>]*><span>${summary.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</span>`,
+    ),
+  );
+  if (!match) return null;
+  return match[1]!.includes('open=""') ? "open" : "closed";
+}
+
+/** A number tile of the last import: «Знайдено» + its value. */
+const stat = (label: string, value: number) =>
+  new RegExp(`<dt[^>]*>${label}</dt><dd[^>]*>${value}</dd>`);
 
 const button = (text: string) =>
   new RegExp(
@@ -159,10 +185,18 @@ describe("«Імпорт з сайту»: site verified", () => {
     expect(html).toContain("Horoshop");
     expect(html).toContain("Prom");
     expect(html).toContain("Shopify");
-    expect(html).toContain("оновлюються автоматично");
-    // nothing synced yet: no «Оновлено: …»
-    expect(html).not.toContain("Оновлено:");
+    // a verified site: the feed may also be a platform's export (ADR-0017, addendum (4))
+    expect(html).toContain(
+      "Посилання на домені вашого сайту або експорт платформи, наприклад Prom",
+    );
+    expect(html).not.toContain("можна додати після підтвердження");
+    // nothing synced yet: no «Оновлено …», no numbers, no «Переглянути чернетки»
+    expect(html).not.toContain("Оновлено");
+    expect(html).not.toContain("<dl");
+    expect(html).not.toContain("Переглянути чернетки");
     expect(statusRegion(html)).toBe("");
+    // the long line about the automatic updates is not in the card any more
+    expect(html).not.toContain("оновлюються автоматично");
   });
 
   it("shows the saved feed URL and a server error on it", () => {
@@ -171,7 +205,8 @@ describe("«Імпорт з сайту»: site verified", () => {
       feed: { ...action("PROFILE_INVALID"), saved: false, onSave: noop },
     });
     expect(html).toContain('value="https://goldi.ua/feed.xml"');
-    expect(html).toContain("Вкажіть посилання https:// на домені goldi.ua");
+    // a verified site may use any https host, so the server's refusal is about https://
+    expect(html).toContain("Вкажіть посилання, що починається з https://");
   });
 
   it("shows the progress while the import runs, without blocking the page", () => {
@@ -180,7 +215,8 @@ describe("«Імпорт з сайту»: site verified", () => {
     expect(statusRegion(html)).toContain("Імпорт триває");
     expect(html).toMatch(disabledButton("Імпортувати товари з goldi.ua"));
     // the rest of the card stays usable
-    expect(html).not.toMatch(disabledButton("Зберегти посилання на фід"));
+    expect(html).not.toMatch(disabledButton("Зберегти"));
+    expect(html).toMatch(button("Зберегти"));
   });
 
   it("a feed import says how many products the feed has, how many are in FULLA and why the rest are not", () => {
@@ -204,8 +240,15 @@ describe("«Імпорт з сайту»: site verified", () => {
       },
     });
     const region = statusRegion(html);
-    expect(region).toContain("У фіді 3000 товарів, імпортовано 2950");
-    expect(region).toContain("Не імпортовано:");
+    expect(region).toMatch(stat("Знайдено", 3000));
+    expect(region).toMatch(stat("Імпортовано", 2950));
+    expect(region).toMatch(stat("Пропущено", 50));
+    expect(region).toContain("Формат: Google Merchant / Facebook (XML)");
+    // the reasons: a folded block under the buttons, closed at first
+    expect(disclosure(html, "Чому 50 товарів не імпортовано?")).toBe("closed");
+    expect(html.indexOf("Чому 50 товарів")).toBeGreaterThan(
+      html.indexOf("Переглянути чернетки"),
+    );
     for (const line of [
       "не одяг (сумки, взуття, прикраси…) — 30",
       "нові товари, яких немає в наявності — 12",
@@ -213,7 +256,7 @@ describe("«Імпорт з сайту»: site verified", () => {
       "без фото за посиланням https:// — 4",
       "інше (немає назви, ціни чи посилання) — 1",
     ]) {
-      expect(region).toContain(line);
+      expect(html).toContain(line);
     }
   });
 
@@ -228,8 +271,8 @@ describe("«Імпорт з сайту»: site verified", () => {
         created: 5,
       },
     });
-    expect(statusRegion(html)).toContain("У фіді 5 товарів, імпортовано 5");
-    expect(statusRegion(html)).not.toContain("Не імпортовано");
+    expect(statusRegion(html)).toMatch(stat("Пропущено", 0));
+    expect(html).not.toContain("не імпортовано?");
   });
 
   it("an unsupported feed format is explained", () => {
@@ -267,18 +310,30 @@ describe("«Імпорт з сайту»: site verified", () => {
       },
     });
     const region = statusRegion(html);
-    expect(region).toContain("Формат: YML (Rozetka/Prom)");
-    expect(region).toContain("У фіді 120 товарів, імпортовано 95");
-    expect(region).toContain("не одяг (сумки, взуття, прикраси…) — 20");
-    expect(region).toContain("ціна не в гривнях — 2");
+    expect(region).toContain(
+      "Оновлено 02.12.2026 о 12:00 · Формат: YML (Rozetka/Prom)",
+    );
+    expect(region).toMatch(stat("Знайдено", 120));
+    expect(region).toMatch(stat("Імпортовано", 95));
+    expect(region).toMatch(stat("Пропущено", 25));
+    expect(html).toContain("Чому 25 товарів не імпортовано?");
+    expect(html).toContain("не одяг (сумки, взуття, прикраси…) — 20");
+    expect(html).toContain("ціна не в гривнях — 2");
   });
 
-  it("«Де знайти посилання на фід?» names Rozetka / Prom YML from Horoshop, Prom and KeyCRM", () => {
-    const hint = siteImportTexts.feedHint;
-    expect(hint).toContain("Rozetka / Prom (YML)");
-    for (const source of ["Horoshop", "Prom", "KeyCRM"]) {
-      expect(hint).toContain(source);
-    }
+  it("«Де взяти посилання на фід?»: a folded list of the sources and one line of formats", () => {
+    expect(siteImportTexts.feedSources).toEqual([
+      "Horoshop — Маркетинг → Експорт",
+      "Prom — Налаштування → Експорт товарів",
+      "KeyCRM та інші CRM — експорт для Rozetka/Prom (YML)",
+      "Shopify — нічого не потрібно, каталог знайдемо самі",
+    ]);
+    const html = render();
+    expect(disclosure(html, "Де взяти посилання на фід?")).toBe("closed");
+    expect(html).toContain("<li>Horoshop — Маркетинг → Експорт</li>");
+    expect(html).toContain(
+      "Підтримувані формати: Google Merchant / Facebook (XML), YML (Rozetka/Prom), Shopify-каталог.",
+    );
   });
 
   it("shows the report and «Переглянути чернетки» after the import", () => {
@@ -308,15 +363,25 @@ describe("«Імпорт з сайту»: site verified", () => {
       },
     });
     const region = statusRegion(html);
-    expect(region).toContain("На сайті знайдено 35 товарів, імпортовано 32");
-    expect(region).toContain("Нових чернеток: 28, оновлено: 4");
+    expect(region).toMatch(stat("Знайдено", 35));
+    expect(region).toMatch(stat("Імпортовано", 32));
+    expect(region).toMatch(stat("Пропущено", 3));
+    expect(region).toContain("+28 нових чернеток, 4 оновлено");
     expect(region).toContain("Знято з публікації 2");
-    expect(region).toMatch(
-      /<a[^>]*href="\/brand\/products"[^>]*>Переглянути чернетки<\/a>/,
+    expect(region).toContain(
+      "Оновлено сьогодні о 17:55 · Формат: Shopify-каталог",
     );
-    // after the first import the same button is «Оновити з сайту»
-    expect(html).toContain("Оновлено: сьогодні о 17:55");
-    expect(html).toMatch(button("Оновити з сайту"));
+    // the long line about the updates is the hint of the «i» (a keyboard-focusable button)
+    expect(region).toMatch(
+      /<button[^>]*aria-label="Як оновлюються товари"[^>]*aria-describedby="([^"]+)"/,
+    );
+    expect(region).toMatch(
+      /<span[^>]*role="tooltip"[^>]*>Ціни, розміри й наявність оновлюються автоматично/,
+    );
+    // after the first import: «Оновити з сайту» (gold) and «Переглянути чернетки» in one row
+    expect(html).toMatch(
+      /<div class="[^"]*actions[^"]*"><button[^>]*>Оновити з сайту<\/button><a[^>]*href="\/brand\/products"[^>]*>Переглянути чернетки<\/a><\/div>/,
+    );
   });
 
   it("shows why the import failed", () => {
@@ -379,14 +444,12 @@ describe("«Імпорт з сайту»: demo mode (verificationRequired = fals
     expect(html).toMatch(button("Імпортувати товари з goldi.ua"));
   });
 
-  it("has the grey demo note above the import", () => {
+  it("has a small «Демо» badge by the title instead of the grey note", () => {
     const html = render({ ...demo, profile: unverified });
-    const note = html.indexOf(
-      "Демо-режим: товари імпортуються лише локально для розробки і не публікуються для покупців",
+    expect(html).toMatch(
+      /<\/h2><span[^>]*title="Товари імпортуються лише локально і не публікуються для покупців"[^>]*>Демо/,
     );
-    expect(note).toBeGreaterThan(-1);
-    expect(note).toBeLessThan(html.indexOf("Посилання на товарний фід"));
-    expect(note).toBeLessThan(html.indexOf("Імпортувати товари з goldi.ua"));
+    expect(html).not.toContain("Демо-режим");
   });
 
   it("uses the website's domain, not a verified one", () => {
@@ -411,8 +474,8 @@ describe("«Імпорт з сайту»: demo mode (verificationRequired = fals
   });
 
   it("outside demo mode there is no demo note", () => {
-    expect(render({ profile: unverified })).not.toContain("Демо-режим");
-    expect(render()).not.toContain("Демо-режим");
+    expect(render({ profile: unverified })).not.toContain(">Демо<");
+    expect(render()).not.toContain(">Демо<");
   });
 });
 
@@ -422,5 +485,157 @@ describe("«Імпорт з сайту»: before the status is loaded", () => {
     expect(html).toContain("Завантаження…");
     expect(html).not.toContain("Крок 1");
     expect(html).not.toContain("Імпортувати товари");
+  });
+});
+
+describe("«Імпорт з сайту»: the new layout", () => {
+  const done: ImportStatus = {
+    ...idle,
+    status: "DONE",
+    method: "SHOPIFY",
+    total: 117,
+    imported: 50,
+    created: 0,
+    updated: 0,
+    skippedBy: { notClothing: 60, soldOut: 7, notUah: 0, noPhoto: 0, other: 0 },
+    lastSuccessAt: "2026-11-25T11:16:00Z",
+  };
+
+  it("the header: the title and one short line", () => {
+    const html = render();
+    expect(html).toMatch(/<h2[^>]*>Імпорт з сайту<\/h2>/);
+    expect(html).toContain(
+      "Товари з вашого сайту з&#x27;являються як чернетки — ви вирішуєте, що публікувати.",
+    );
+  });
+
+  it("no new or changed cards: no «нові чернетки / оновлено» line", () => {
+    const html = render({ status: done });
+    expect(statusRegion(html)).not.toContain("+");
+    expect(statusRegion(html)).not.toContain(" оновлено");
+    expect(siteImportTexts.changes(3, 5)).toBe("+3 нові чернетки, 5 оновлено");
+    expect(siteImportTexts.changes(1, 0)).toBe("+1 нова чернетка");
+    expect(siteImportTexts.changes(0, 2)).toBe("2 оновлено");
+  });
+
+  it("the reasons block is hidden when nothing was skipped", () => {
+    const html = render({
+      status: {
+        ...done,
+        total: 50,
+        imported: 50,
+        skippedBy: {
+          notClothing: 0,
+          soldOut: 0,
+          notUah: 0,
+          noPhoto: 0,
+          other: 0,
+        },
+      },
+    });
+    expect(statusRegion(html)).toMatch(stat("Пропущено", 0));
+    expect(html).not.toContain("Чому");
+    expect(html).not.toContain("не імпортовано");
+  });
+
+  it("the reasons block: «Чому 67 товарів не імпортовано?», closed", () => {
+    const html = render({ status: done });
+    expect(disclosure(html, "Чому 67 товарів не імпортовано?")).toBe("closed");
+  });
+
+  it("«Налаштування фіду» is open when no format was found and no feed is saved", () => {
+    expect(disclosure(render(), "Налаштування фіду")).toBe("open");
+    expect(
+      disclosure(
+        render({
+          status: {
+            ...idle,
+            status: "FAILED",
+            errorCode: "NO_PRODUCTS_FOUND",
+          },
+        }),
+        "Налаштування фіду",
+      ),
+    ).toBe("open");
+  });
+
+  it("«Налаштування фіду» is closed once a format was found or a feed is saved", () => {
+    expect(disclosure(render({ status: done }), "Налаштування фіду")).toBe(
+      "closed",
+    );
+    expect(
+      disclosure(
+        render({
+          profile: { ...verified, feedUrl: "https://goldi.ua/feed.xml" },
+        }),
+        "Налаштування фіду",
+      ),
+    ).toBe("closed");
+  });
+});
+
+describe("«Імпорт з сайту»: a feed on another host and an unchanged feed (ADR-0017, addendum (4))", () => {
+  it("without a verified site it explains why a foreign feed is not accepted yet", () => {
+    const html = render({
+      required: false,
+      status: { ...idle, verificationRequired: false, demoMode: true },
+      profile: unverified,
+    });
+    expect(html).toContain("Посилання має бути на домені вашого сайту");
+    expect(html).toContain(
+      "Посилання з іншого домену (наприклад, експорт Prom) можна додати після підтвердження, що сайт ваш",
+    );
+  });
+
+  it("a verified site keeps a saved Prom export in the field", () => {
+    const prom =
+      "https://my.prom.ua/cabinet/export_products/xml/1234567?hash_tag=abc&amp;languages=uk";
+    const html = render({
+      profile: {
+        ...verified,
+        feedUrl:
+          "https://my.prom.ua/cabinet/export_products/xml/1234567?hash_tag=abc&languages=uk",
+      },
+    });
+    expect(html).toContain(`value="${prom}"`);
+    expect(html).not.toContain('role="alert"');
+  });
+
+  it("304: «Фід не змінювався з …», the old report stays, no «нові чернетки»", () => {
+    const html = render({
+      status: {
+        ...idle,
+        status: "DONE",
+        method: "YML",
+        total: 12,
+        imported: 10,
+        created: 4,
+        updated: 2,
+        hidden: 1,
+        lastSuccessAt: "2026-11-25T15:55:00Z",
+        feedNotModified: true,
+        feedUnchangedSince: "2026-11-24T10:00:00Z",
+      },
+    });
+    const region = statusRegion(html);
+    expect(region).toContain("Фід не змінювався з 24.11.2026, 12:00");
+    expect(region).toMatch(stat("Імпортовано", 10));
+    expect(region).not.toContain("нових чернеток");
+    expect(region).not.toContain("Знято з публікації");
+  });
+
+  it("a fresh import shows no «не змінювався» line", () => {
+    const html = render({
+      status: {
+        ...idle,
+        status: "DONE",
+        method: "YML",
+        total: 1,
+        imported: 1,
+        created: 1,
+        lastSuccessAt: "2026-11-25T15:55:00Z",
+      },
+    });
+    expect(html).not.toContain("не змінювався");
   });
 });

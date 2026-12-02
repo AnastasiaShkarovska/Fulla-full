@@ -26,6 +26,7 @@ import ua.fulla.common.ErrorCode;
 import ua.fulla.common.NameMatch;
 import ua.fulla.common.SiteDomain;
 import ua.fulla.common.WebsiteUrlValidator;
+import ua.fulla.images.ImageService;
 
 @Service
 public class BrandProfileService {
@@ -59,9 +60,11 @@ public class BrandProfileService {
     private static final Pattern TOO_LONG = Pattern.compile("character varying\\((\\d+)\\)");
 
     private final BrandProfileRepository repository;
+    private final ImageService images;
 
-    BrandProfileService(BrandProfileRepository repository) {
+    BrandProfileService(BrandProfileRepository repository, ImageService images) {
         this.repository = repository;
+        this.images = images;
     }
 
     /**
@@ -101,9 +104,11 @@ public class BrandProfileService {
      * {@code consentGiven=false} after consent was given is refused with {@code 409 CONSENT_LOCKED}
      * and nothing is saved. Only the operator ({@code ops}) withdraws consent (T-6).
      *
-     * <p>The logo is not implemented yet (final-review №3): instead of answering 200 and silently
-     * dropping it, any logo is refused with {@code 400 PROFILE_INVALID}, {@code fields.logo}, and
-     * nothing is saved. Remove this check when the logo is stored.
+     * <p>The logo (US-22.1, «Логотип»): an image the brand uploaded ({@code POST /api/images}),
+     * replaced like the name — {@code null} clears it. An image the brand did not upload, or an
+     * unknown one, → {@code 404 NOT_FOUND} (T-8, api.md). An external {@code logoUrl} is still
+     * refused ({@code 400 PROFILE_INVALID}, {@code fields.logo}): the profile only uploads. The
+     * brand's own logo comes before the one the import finds on its site (BrandListService).
      *
      * <p>The contact person ({@code contactName}, «Контактна особа»): {@code null} keeps the stored
      * value, so callers that do not edit it (consent, feed) and old clients never clear it; a
@@ -128,10 +133,13 @@ public class BrandProfileService {
                 "give either logoImageId or logoUrl, not both",
                 Map.of("logoImageId", ErrorCode.PROFILE_INVALID, "logoUrl", ErrorCode.PROFILE_INVALID));
         }
-        if (logoImageId != null || (logoUrl != null && !logoUrl.isEmpty())) {
+        if (logoUrl != null && !logoUrl.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.PROFILE_INVALID,
-                "the logo is not supported yet; send logoImageId and logoUrl as null",
+                "an external logo URL is not supported; upload the logo and send logoImageId",
                 Map.of("logo", ErrorCode.PROFILE_INVALID));
+        }
+        if (logoImageId != null && !images.isOwnedBy(logoImageId, brandId)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "No such image of this brand");
         }
         if (Boolean.FALSE.equals(consentGiven) && get(brandId).consentGivenAt() != null) {
             throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CONSENT_LOCKED,
@@ -141,15 +149,18 @@ public class BrandProfileService {
         boolean giveConsent = Boolean.TRUE.equals(consentGiven);
         String website = WebsiteUrlValidator.normalize(websiteUrl);
         String feed = feedUrl == null || feedUrl.isBlank() ? null : feedUrl.strip();
-        // ADR-0017: the feed is read only from the brand's own (verified) domain.
-        if (feed != null && (website == null || !SiteDomain.covers(SiteDomain.of(website), hostOf(feed)))) {
+        // ADR-0017: the feed is on the website's domain; on another host (a Prom export, a
+        // platform's CDN) only once the site is verified and stays on the verified domain
+        // (addendum 2026-12-02 (4)). The address checks happen when it is read.
+        if (feed != null && !feedAllowed(feed, website, get(brandId))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.PROFILE_INVALID,
-                "feedUrl must be on the domain of websiteUrl", Map.of("feedUrl", ErrorCode.PROFILE_INVALID));
+                "feedUrl must be on the domain of websiteUrl; another host only after the site is verified",
+                Map.of("feedUrl", ErrorCode.PROFILE_INVALID));
         }
         // The website and the feed are replaced like the name; null clears them (optional in the
         // profile). A website on another domain clears the site verification (ADR-0017).
         BrandProfile saved = writing(() -> repository.updateNameAndConsent(brandId, contactName, name, website, feed,
-                giveConsent, CONSENT_TEXT))
+                logoImageId, giveConsent, CONSENT_TEXT))
             .orElseThrow(() -> missingProfile(brandId));
         // null keeps the stored cities (the consent and feed saves don't send them); [] = online only.
         if (cities != null) {
@@ -186,6 +197,22 @@ public class BrandProfileService {
     @Transactional
     public Optional<BrandProfile> markSiteVerified(UUID brandId, String websiteUrl) {
         return repository.markSiteVerified(brandId, websiteUrl, SiteDomain.of(websiteUrl));
+    }
+
+    /**
+     * The feed's host is the website's domain (or a subdomain), or any host when the stored
+     * profile has a verified site on the domain of the website being saved.
+     */
+    static boolean feedAllowed(String feed, String website, BrandProfile stored) {
+        String host = hostOf(feed);
+        if (website == null || host == null) {
+            return false;
+        }
+        String domain = SiteDomain.of(website);
+        if (SiteDomain.covers(domain, host)) {
+            return true;
+        }
+        return stored.siteVerifiedAt() != null && stored.siteDomain() != null && stored.siteDomain().equals(domain);
     }
 
     private static String hostOf(String url) {

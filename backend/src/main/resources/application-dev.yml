@@ -9,6 +9,9 @@ fulla:
     # visitors arrive from 127.0.0.1 and would share the limit of 10. Without the dev profile
     # the value from application.yml (10) applies.
     max-attempts-per-minute: 1000
+  password-reset:
+    # DEMO (no mail service yet): /forgot-password shows the code on the page.
+    demo-code-in-response: true
   brands:
     # GET /api/brands may show the logo URL the demo import found on a single-brand source
     # site (ADR-0014, ADR-0015). Only here: prod and ops keep the default false.
@@ -27,6 +30,10 @@ fulla:
     # 0 = no cap: the whole catalogue (hours for One By One). Must be 0 or more, else the start stops.
     # Once: npm run import:full -- --fulla.import.max-products-per-source=0
     max-products-per-source: 300
+    # A source's own cap instead (code: cap; 0 = no cap). Всі. Свої needs its whole catalogue:
+    # with 300 its brand page lost most collections (ADR-0014, addendum 2026-12-02 (5)).
+    max-products-per-source-overrides:
+      vsisvoi: 0
     initial-delay: 10s
     check-interval: 10m
     continue-interval: 10m       # while a pass goes on; never below 10 min

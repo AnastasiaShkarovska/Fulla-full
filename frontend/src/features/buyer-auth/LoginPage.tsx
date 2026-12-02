@@ -44,7 +44,7 @@ function BrandPanel() {
   );
 }
 
-/** /login?reset=done: the buyer has just set a new password by the email link. */
+/** /login?reset=done: the buyer has just set a new password with the code of /forgot-password. */
 export function passwordChanged(search: URLSearchParams): boolean {
   return search.get("reset") === "done";
 }
@@ -81,7 +81,7 @@ export function LoginPage() {
   return (
     <div className={auth.page}>
       <h1 className={styles.visuallyHidden}>{t.title}</h1>
-      {/* After a password reset by email (ADR-0026, /reset-password → /login?reset=done). */}
+      {/* After a password reset by code (/forgot-password → /login?reset=done). */}
       {passwordChanged(searchParams) && (
         <p role="status" className={`${auth.notice} ${auth.success}`}>
           {t.passwordChanged}

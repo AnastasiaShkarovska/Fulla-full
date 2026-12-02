@@ -68,7 +68,7 @@ class GenericSiteImporter implements CatalogImporter {
     /** The sitemap read in step 3: {@code /sitemap.xml} unless the source config names another path. */
     private final String sitemapPath;
 
-    /** A brand's own site (ADR-0017). @param feedUrl the brand's feed on its own domain, or null */
+    /** A brand's own site (ADR-0017). @param feedUrl the brand's feed (its domain, or another host once verified), or null */
     GenericSiteImporter(URI baseUrl, String feedUrl, String brandName) {
         this(CODE, baseUrl, feedUrl, brandName, null);
     }
@@ -200,10 +200,21 @@ class GenericSiteImporter implements CatalogImporter {
 
     /** One brand import (ADR-0017): at most {@code maxProducts} products, from the first source that has some. */
     public ImportBatch fetch(PoliteFetcher fetcher, int maxProducts) throws IOException {
+        return fetch(fetcher, fetcher, FeedValidators.NONE, maxProducts);
+    }
+
+    /**
+     * The same, the feed read by {@code feedFetcher} (the site's own fetcher, or for a feed on
+     * another host {@link SiteFetcherFactory#forExternalFeed}) as a conditional request with
+     * {@code validators} (ADR-0017, addendum 2026-12-02 (4)). A {@code 304} answer is
+     * {@link ImportBatch#notModified()}: the site is not read either.
+     */
+    ImportBatch fetch(PoliteFetcher fetcher, PoliteFetcher feedFetcher, FeedValidators validators, int maxProducts)
+            throws IOException {
         IOException lastError = null;
         if (feedUrl != null) {
             try {
-                ImportBatch feed = fromFeed(fetcher);
+                ImportBatch feed = fromFeed(feedFetcher, validators);
                 if (feed != null) {
                     return feed;
                 }
@@ -250,18 +261,23 @@ class GenericSiteImporter implements CatalogImporter {
      * gone (404) or disallowed; {@link UnsupportedFeedException} when it was read but is not a
      * Google Merchant / Facebook XML feed (Rozetka/Prom YML, CSV, an HTML page).
      */
-    private ImportBatch fromFeed(PoliteFetcher fetcher) throws IOException {
+    private ImportBatch fromFeed(PoliteFetcher fetcher, FeedValidators validators) throws IOException {
         // Read once (one polite request); the format is told by the XML root (ADR-0017, addendum
         // 2026-12-02 (2)): <yml_catalog> = Rozetka / Prom YML, <rss> / <feed> = Google / Facebook.
-        byte[] body;
+        PoliteFetcher.Fetched<byte[]> fetched;
         try {
-            body = fetcher.getStream(feedUrl, FEED_MAX_BYTES, InputStream::readAllBytes);
+            fetched = fetcher.getConditional(feedUrl, FEED_MAX_BYTES, validators.etag(), validators.lastModified(),
+                InputStream::readAllBytes);
         } catch (PoliteFetcher.ContentTypeException e) {
             throw new UnsupportedFeedException("The feed is not XML: " + e.getMessage(), null);
         }
-        if (body == null) {
+        if (fetched == null) {
             return null;
         }
+        if (fetched.notModified()) {
+            return ImportBatch.feedNotModified(feedUrl, validators);
+        }
+        byte[] body = fetched.body();
         boolean yml = YmlFeed.ROOT.equals(FeedFormat.root(body));
         MerchantFeed.Parsed parsed;
         try {
@@ -286,7 +302,7 @@ class GenericSiteImporter implements CatalogImporter {
         Set<String> listed = parsed.links().stream().map(GenericSiteImporter::externalIdFor)
             .collect(Collectors.toCollection(LinkedHashSet::new));
         return new ImportBatch(rekey(parsed.items()), true, listed, yml ? "yml" : "feed", feedUrl,
-            parsed.skipped(), parsed.report());
+            parsed.skipped(), parsed.report(), new FeedValidators(fetched.etag(), fetched.lastModified()), false);
     }
 
     // ---------- 2. Shopify ----------

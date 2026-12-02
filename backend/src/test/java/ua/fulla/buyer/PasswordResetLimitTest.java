@@ -15,8 +15,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * The reset endpoints count toward the login attempt limit of the IP (ADR-0006, ADR-0026): above
- * it → 429, for an unknown email too and for guessed tokens.
+ * The reset endpoints count toward the login attempt limit of the IP (ADR-0006): above
+ * it → 429, for an unknown email too and for guessed codes.
  */
 @SpringBootTest(properties = "fulla.auth.max-attempts-per-minute=3")
 @AutoConfigureMockMvc
@@ -29,22 +29,22 @@ class PasswordResetLimitTest {
     @Test
     void theFourthTryInAMinuteGets429() throws Exception {
         for (int i = 0; i < 2; i++) {
-            request("nobody-" + i + "@example.com").andExpect(status().isNoContent());
+            request("nobody-" + i + "@example.com").andExpect(status().isOk());
         }
         mvc.perform(post("/api/buyer/password-reset/confirm").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"guess\",\"newPassword\":\"new-secret-1\"}"))
+                .content("{\"email\":\"nobody@example.com\",\"code\":\"123456\",\"newPassword\":\"new-secret-1\"}"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("RESET_TOKEN_INVALID"));
+            .andExpect(jsonPath("$.error.code").value("RESET_CODE_INVALID"));
         request("nobody-3@example.com")
             .andExpect(status().isTooManyRequests())
             .andExpect(jsonPath("$.error.code").value("TOO_MANY_REQUESTS"));
         mvc.perform(post("/api/buyer/password-reset/confirm").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"guess\",\"newPassword\":\"new-secret-1\"}"))
+                .content("{\"email\":\"nobody@example.com\",\"code\":\"123456\",\"newPassword\":\"new-secret-1\"}"))
             .andExpect(status().isTooManyRequests());
     }
 
     private org.springframework.test.web.servlet.ResultActions request(String email) throws Exception {
-        return mvc.perform(post("/api/buyer/password-reset").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post("/api/buyer/password-reset/request").with(csrf()).contentType(MediaType.APPLICATION_JSON)
             .content("{\"email\":\"" + email + "\"}"));
     }
 }

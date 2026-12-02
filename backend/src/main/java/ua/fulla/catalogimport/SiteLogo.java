@@ -1,27 +1,61 @@
 package ua.fulla.catalogimport;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.imageio.ImageIO;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.jsoup.select.Elements;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.json.JsonReadFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import ua.fulla.images.ImageService;
 
 /**
- * The logo of a source site, read from its home page (ADR-0014, ADR-0015). Only the URL is kept;
- * the image itself is never fetched or copied. Order: JSON-LD {@code Organization.logo} →
- * {@code <link rel="apple-touch-icon">} → {@code og:image} → favicon ({@code <link rel="icon">},
- * else {@code /favicon.ico}). Only absolute {@code https://} URLs are returned.
+ * The logo of a brand's or a source's site, from its home page (ADR-0014, ADR-0015, ADR-0017).
+ * Candidates, best first:
+ * <ol>
+ *   <li>a logo {@code <img>} in the header (class, id, alt or file name with "logo", or an image
+ *       in the link to the home page);</li>
+ *   <li>an SVG logo in the header (an {@code <img>} of an {@code .svg} file; an inline
+ *       {@code <svg>} has no URL and is skipped);</li>
+ *   <li>JSON-LD {@code Organization.logo};</li>
+ *   <li>{@code apple-touch-icon}, then a favicon of ≥ 128 px (declared so, or without
+ *       {@code sizes} and measured once opened);</li>
+ *   <li>{@code og:image} — only a PNG/WEBP that is square or wide (a JPEG there is a photo);</li>
+ *   <li>a favicon declared smaller and {@code /favicon.ico}, if the picture is ≥ 128 px.</li>
+ * </ol>
+ * {@link #download} opens them in this order and keeps the first PNG/JPEG/WEBP that passes its
+ * rules: its bytes are stored in {@code images} (ADR-0007) and served from {@code /api/images/…}.
+ * An SVG is never stored (ADR-0007): the first one that really is an SVG is kept as a URL, as
+ * before. Only absolute {@code https://} URLs are opened, through the import's polite fetcher
+ * (robots.txt, public addresses only, ≤ 5 MB).
  */
 final class SiteLogo {
 
     /** The home page is read with the same cap as a product page. */
     static final long HOME_MAX_BYTES = JsonLdSitemapImporter.PAGE_MAX_BYTES;
+
+    /** At most this many pictures are opened per search (each one is a polite request). */
+    static final int MAX_DOWNLOADS = 6;
+
+    /** A favicon is a logo only from this size (both sides, px). */
+    static final int MIN_ICON_PX = 128;
+
+    /** Smaller pictures are spacers or tracking pixels. */
+    static final int MIN_LOGO_PX = 16;
 
     private static final JsonMapper LENIENT_JSON = JsonMapper.builder()
         .enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
@@ -32,35 +66,331 @@ final class SiteLogo {
     private static final Set<String> ORGANIZATION_TYPES = Set.of(
         "Organization", "Corporation", "Brand", "Store", "OnlineStore", "ClothingStore", "LocalBusiness");
 
+    private static final String HEADER = "header, [role=banner], [class~=(?i)header], [id~=(?i)header]";
+    private static final String LOGO_IMAGES = "img[class~=(?i)logo], img[id~=(?i)logo], img[alt~=(?i)logo], "
+        + "img[src~=(?i)logo], [class~=(?i)logo] img, [id~=(?i)logo] img";
+    /** The home page link: "/", or a language root ("/uk/", "/en"). */
+    private static final Pattern HOME_PATH = Pattern.compile("/?((uk|ua|ru|en)/?)?");
+    private static final Pattern SIZES = Pattern.compile("(\\d+)x(\\d+)", Pattern.CASE_INSENSITIVE);
+
+    /** Where a candidate was found: decides the rules its picture must pass. */
+    enum Kind { HEADER_IMG, HEADER_SVG, JSON_LD, TOUCH_ICON, BIG_ICON, OG_IMAGE, ICON }
+
+    record Candidate(String url, Kind kind) {}
+
+    /**
+     * What the search found. {@code imageBytes} (PNG/JPEG/WEBP) with the URL it came from and the
+     * background it reads on ('light', 'dark', '#rrggbb'; null when it can't be told), and/or an
+     * SVG logo's URL ({@code svgUrl}, kept as a URL only). All null: nothing usable.
+     */
+    record Logo(String imageUrl, byte[] imageBytes, String background, String svgUrl) {
+
+        static final Logo NONE = new Logo(null, null, null, null);
+
+        /** The URL kept in {@code logo_url}: the stored picture's source, else the SVG. */
+        String url() {
+            return imageUrl != null ? imageUrl : svgUrl;
+        }
+    }
+
+    /** Opens one picture URL; null when it is gone or disallowed. */
+    @FunctionalInterface
+    interface Loader {
+        byte[] load(String url) throws IOException;
+    }
+
     private SiteLogo() {}
 
     /**
-     * One polite request for the home page (robots.txt, pause and request cap of the fetcher).
-     * Null when the page is disallowed, missing, or has nothing usable.
+     * One polite request for the home page, then the candidates in order through {@code loader}.
+     * {@link Logo#NONE} when the page is disallowed or missing. A 403/429 or bot challenge on the
+     * home page stops the source (thrown); on a picture it only ends the search.
      */
-    static String fetch(PoliteFetcher fetcher, URI baseUrl) throws IOException {
-        String html = fetcher.getText(baseUrl.resolve("/").toString(), HOME_MAX_BYTES);
-        return html == null ? null : find(html, baseUrl.resolve("/"));
+    static Logo fetch(PoliteFetcher fetcher, URI baseUrl, Loader loader) throws IOException {
+        URI home = baseUrl.resolve("/");
+        String html = fetcher.getText(home.toString(), HOME_MAX_BYTES);
+        return html == null ? Logo.NONE : download(candidates(html, home), loader);
     }
 
-    /** The logo URL of a home page, resolved against {@code pageUrl}; null when none is https. */
+    /** A loader on the import's fetcher: its host rules, robots.txt, pauses and caps. */
+    static Loader loaderOf(PoliteFetcher fetcher) {
+        return url -> fetcher.getStream(url, ImageService.MAX_BYTES, body -> body.readAllBytes());
+    }
+
+    /** The first candidate's URL (no download); null when none is https. */
     static String find(String html, URI pageUrl) {
+        List<Candidate> candidates = candidates(html, pageUrl);
+        return candidates.isEmpty() ? null : candidates.getFirst().url();
+    }
+
+    /** Every https candidate of the page, best first, each URL once. */
+    static List<Candidate> candidates(String html, URI pageUrl) {
         Document doc = Jsoup.parse(html, pageUrl.toString());
-        String[] candidates = {
-            jsonLdLogo(doc),
-            attr(doc.selectFirst("link[rel~=(?i)^apple-touch-icon(-precomposed)?$][href]"), "href"),
-            attr(doc.selectFirst("meta[property=og:image:secure_url][content]"), "content"),
-            attr(doc.selectFirst("meta[property=og:image][content]"), "content"),
-            attr(doc.selectFirst("link[rel~=(?i)(^|\\s)icon(\\s|$)][href]"), "href"),
-            "/favicon.ico",
+        List<Candidate> found = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+
+        List<String> headerImages = headerLogoImages(doc, pageUrl);
+        for (String url : headerImages) {
+            if (!isSvgUrl(url)) {
+                add(found, seen, url, Kind.HEADER_IMG, pageUrl);
+            }
+        }
+        for (String url : headerImages) {
+            if (isSvgUrl(url)) {
+                add(found, seen, url, Kind.HEADER_SVG, pageUrl);
+            }
+        }
+        add(found, seen, jsonLdLogo(doc), Kind.JSON_LD, pageUrl);
+        add(found, seen, largest(doc.select("link[rel~=(?i)^apple-touch-icon(-precomposed)?$][href]")),
+            Kind.TOUCH_ICON, pageUrl);
+        Elements icons = doc.select("link[rel~=(?i)(^|\\s)icon(\\s|$)][href]");
+        // A favicon declared at ≥ 128 px, or not declared at all (its size is checked once opened).
+        for (Element icon : icons) {
+            int declared = declaredSize(icon);
+            if (declared == 0 || declared >= MIN_ICON_PX) {
+                add(found, seen, icon.attr("href"), Kind.BIG_ICON, pageUrl);
+            }
+        }
+        add(found, seen, attr(doc.selectFirst("meta[property=og:image:secure_url][content]"), "content"),
+            Kind.OG_IMAGE, pageUrl);
+        add(found, seen, attr(doc.selectFirst("meta[property=og:image][content]"), "content"), Kind.OG_IMAGE, pageUrl);
+        for (Element icon : icons) {
+            add(found, seen, icon.attr("href"), Kind.ICON, pageUrl);
+        }
+        add(found, seen, "/favicon.ico", Kind.ICON, pageUrl);
+        return found;
+    }
+
+    /**
+     * Opens the candidates in order (at most {@link #MAX_DOWNLOADS}) and returns the first
+     * picture that passes its rules; the first real SVG on the way is kept as {@code svgUrl}.
+     */
+    static Logo download(List<Candidate> candidates, Loader loader) {
+        String svgUrl = null;
+        int downloads = 0;
+        for (Candidate candidate : candidates) {
+            if (downloads >= MAX_DOWNLOADS) {
+                break;
+            }
+            downloads++;
+            byte[] bytes;
+            try {
+                bytes = loader.load(candidate.url());
+            } catch (SourceStoppedException e) {
+                break; // a 403/429 on a picture: no more requests to that site in this search
+            } catch (IOException | RuntimeException e) {
+                continue; // unsafe URL, too big, wrong content type, timeout …
+            }
+            if (bytes == null || bytes.length == 0) {
+                continue;
+            }
+            if (accepts(candidate.kind(), bytes)) {
+                return new Logo(candidate.url(), bytes, background(bytes), svgUrl);
+            }
+            if (svgUrl == null && canBeSvgLogo(candidate.kind()) && isSvg(bytes)) {
+                svgUrl = candidate.url();
+            }
+        }
+        return svgUrl == null ? Logo.NONE : new Logo(null, null, null, svgUrl);
+    }
+
+    /** Whether the picture may be stored as this kind's logo. */
+    static boolean accepts(Kind kind, byte[] bytes) {
+        String type = ImageService.contentTypeOf(bytes).orElse(null);
+        if (type == null || bytes.length > ImageService.MAX_BYTES) {
+            return false;
+        }
+        int[] size = size(bytes);
+        if (size != null && Math.min(size[0], size[1]) < MIN_LOGO_PX) {
+            return false;
+        }
+        return switch (kind) {
+            case HEADER_IMG, HEADER_SVG, JSON_LD, TOUCH_ICON -> true;
+            case BIG_ICON, ICON -> size != null && Math.min(size[0], size[1]) >= MIN_ICON_PX;
+            // A product photo or a banner is a JPEG; a logo shared as og:image is a square or wide PNG/WEBP.
+            case OG_IMAGE -> !"image/jpeg".equals(type) && size != null && size[0] >= size[1];
         };
-        for (String candidate : candidates) {
-            String url = absoluteHttps(candidate, pageUrl);
-            if (url != null) {
-                return url;
+    }
+
+    private static boolean canBeSvgLogo(Kind kind) {
+        return kind == Kind.HEADER_IMG || kind == Kind.HEADER_SVG || kind == Kind.JSON_LD;
+    }
+
+    /** An SVG document: {@code <svg} in its first kilobyte (after an XML prolog or a comment). */
+    static boolean isSvg(byte[] bytes) {
+        String head = new String(bytes, 0, Math.min(bytes.length, 1024), StandardCharsets.UTF_8)
+            .toLowerCase(Locale.ROOT);
+        return head.contains("<svg");
+    }
+
+    /**
+     * The background the picture reads on. Transparent corners: 'dark' for a light logo (mean
+     * luminance of its visible pixels > 0.75), else 'light'. Opaque corners: the picture's own
+     * colour '#rrggbb' (white → 'light'), so the whole logo area is one colour. Null when the
+     * picture can't be decoded here (WEBP).
+     */
+    static String background(byte[] bytes) {
+        BufferedImage image = decode(bytes);
+        if (image == null) {
+            return null;
+        }
+        int w = image.getWidth();
+        int h = image.getHeight();
+        int[] corners = {image.getRGB(0, 0), image.getRGB(w - 1, 0), image.getRGB(0, h - 1), image.getRGB(w - 1, h - 1)};
+        boolean transparent = true;
+        for (int corner : corners) {
+            transparent &= (corner >>> 24) < 16;
+        }
+        if (!transparent) {
+            int rgb = corners[0] & 0xFFFFFF;
+            int r = rgb >> 16 & 0xFF;
+            int g = rgb >> 8 & 0xFF;
+            int b = rgb & 0xFF;
+            return r >= 245 && g >= 245 && b >= 245 ? "light" : String.format(Locale.ROOT, "#%06x", rgb);
+        }
+        double sum = 0;
+        int count = 0;
+        int step = Math.max(1, Math.max(w, h) / 128);
+        for (int y = 0; y < h; y += step) {
+            for (int x = 0; x < w; x += step) {
+                int argb = image.getRGB(x, y);
+                if ((argb >>> 24) >= 128) {
+                    sum += luminance(argb);
+                    count++;
+                }
+            }
+        }
+        return count > 0 && sum / count > 0.75 ? "dark" : "light";
+    }
+
+    private static double luminance(int argb) {
+        return (0.2126 * (argb >> 16 & 0xFF) + 0.7152 * (argb >> 8 & 0xFF) + 0.0722 * (argb & 0xFF)) / 255;
+    }
+
+    /** {width, height} in px, or null when unknown: PNG/JPEG decoded by the JDK, WEBP from its header. */
+    static int[] size(byte[] bytes) {
+        BufferedImage image = decode(bytes);
+        if (image != null) {
+            return new int[] {image.getWidth(), image.getHeight()};
+        }
+        return webpSize(bytes);
+    }
+
+    private static BufferedImage decode(byte[] bytes) {
+        try {
+            return ImageIO.read(new ByteArrayInputStream(bytes));
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The canvas of a WEBP: VP8X, VP8L (lossless) or VP8 (lossy) chunk. */
+    private static int[] webpSize(byte[] b) {
+        if (b.length < 30 || !"WEBP".equals(new String(b, 8, 4, StandardCharsets.US_ASCII))) {
+            return null;
+        }
+        String chunk = new String(b, 12, 4, StandardCharsets.US_ASCII);
+        return switch (chunk) {
+            case "VP8X" -> new int[] {1 + u24(b, 24), 1 + u24(b, 27)};
+            case "VP8L" -> {
+                int bits = (b[21] & 0xFF) | (b[22] & 0xFF) << 8 | (b[23] & 0xFF) << 16 | (b[24] & 0xFF) << 24;
+                yield new int[] {1 + (bits & 0x3FFF), 1 + (bits >> 14 & 0x3FFF)};
+            }
+            case "VP8 " -> new int[] {((b[26] & 0xFF) | (b[27] & 0xFF) << 8) & 0x3FFF,
+                ((b[28] & 0xFF) | (b[29] & 0xFF) << 8) & 0x3FFF};
+            default -> null;
+        };
+    }
+
+    private static int u24(byte[] b, int at) {
+        return (b[at] & 0xFF) | (b[at + 1] & 0xFF) << 8 | (b[at + 2] & 0xFF) << 16;
+    }
+
+    /** Logo images of the header; without a header element, logo-marked images of the whole page. */
+    private static List<String> headerLogoImages(Document doc, URI pageUrl) {
+        Elements headers = doc.select(HEADER);
+        List<Element> images = new ArrayList<>();
+        if (headers.isEmpty()) {
+            images.addAll(doc.select(LOGO_IMAGES));
+        } else {
+            images.addAll(headers.select(LOGO_IMAGES));
+            for (Element link : headers.select("a[href]")) {
+                if (isHomeLink(link, pageUrl)) {
+                    images.addAll(link.select("img"));
+                }
+            }
+        }
+        List<String> urls = new ArrayList<>();
+        for (Element img : images) {
+            String src = imageSource(img);
+            if (src != null) {
+                urls.add(src);
+            }
+        }
+        return urls;
+    }
+
+    private static boolean isHomeLink(Element link, URI pageUrl) {
+        String href = link.attr("href").strip();
+        if (href.isEmpty() || href.startsWith("#") || href.toLowerCase(Locale.ROOT).startsWith("javascript:")) {
+            return false;
+        }
+        URI uri = ImportText.parse(href);
+        if (uri == null) {
+            return false;
+        }
+        URI resolved = pageUrl.resolve(uri);
+        String path = resolved.getPath() == null ? "" : resolved.getPath();
+        return pageUrl.getHost() != null && pageUrl.getHost().equalsIgnoreCase(resolved.getHost())
+            && resolved.getQuery() == null && HOME_PATH.matcher(path).matches();
+    }
+
+    /** {@code src}, or the lazy-loading attribute when {@code src} is empty or a data: placeholder. */
+    private static String imageSource(Element img) {
+        for (String name : new String[] {"src", "data-src", "data-lazy-src", "data-original"}) {
+            String value = img.attr(name).strip();
+            if (!value.isEmpty() && !value.toLowerCase(Locale.ROOT).startsWith("data:")) {
+                return value;
             }
         }
         return null;
+    }
+
+    private static boolean isSvgUrl(String url) {
+        String path = url.toLowerCase(Locale.ROOT);
+        int cut = path.indexOf('?');
+        return (cut >= 0 ? path.substring(0, cut) : path).endsWith(".svg");
+    }
+
+    /** The {@code href} of the link with the largest {@code sizes}; the first one when none says. */
+    private static String largest(Elements links) {
+        Element best = null;
+        int bestSize = -1;
+        for (Element link : links) {
+            int size = declaredSize(link);
+            if (size > bestSize) {
+                best = link;
+                bestSize = size;
+            }
+        }
+        return best == null ? null : best.attr("href");
+    }
+
+    /** The largest side declared in {@code sizes} ("180x180", "32x32 64x64"); 0 when none. */
+    private static int declaredSize(Element link) {
+        int max = 0;
+        Matcher m = SIZES.matcher(link.attr("sizes"));
+        while (m.find()) {
+            max = Math.max(max, Math.min(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))));
+        }
+        return max;
+    }
+
+    private static void add(List<Candidate> found, Set<String> seen, String candidate, Kind kind, URI pageUrl) {
+        String url = absoluteHttps(candidate, pageUrl);
+        if (url != null && seen.add(url)) {
+            found.add(new Candidate(url, kind));
+        }
     }
 
     private static String jsonLdLogo(Document doc) {

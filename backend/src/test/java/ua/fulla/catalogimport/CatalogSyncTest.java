@@ -172,6 +172,57 @@ class CatalogSyncTest {
         assertThat(rows()).extracting(row -> row.get("external_id")).doesNotContain("N1", "N2");
     }
 
+    /** The source's cap as the job takes it: 3 for every source, 0 (none) for {@code uncapped}. */
+    static int capOf(String source, String uncapped) {
+        ImportProperties properties = new org.springframework.boot.context.properties.bind.Binder(
+            new org.springframework.boot.context.properties.source.MapConfigurationPropertySource(Map.of(
+                "fulla.import.max-products-per-source", "3",
+                "fulla.import.max-products-per-source-overrides." + uncapped, "0")))
+            .bindOrCreate("fulla.import", ImportProperties.class);
+        return properties.maxProductsPerSource(source);
+    }
+
+    @Test
+    void aSourceWithOverrideZeroHasNoCapAndTheOthersStayCapped() {
+        String capped = code;
+        UUID cappedId = sourceId;
+        code = "t-" + UUID.randomUUID().toString().substring(0, 8);
+        sourceId = sync.registerSource(code, "https://" + code + ".example.com");
+        String uncapped = code;
+        List<String> catalogue = List.of("A", "B", "C", "D", "E");
+
+        // Like Всі. Свої before the exception: the cap of 3 hid two of its cards.
+        run(3, crawl -> {
+            for (String id : catalogue) {
+                crawl.store(item(id, 1000, true), pageOf(id), null);
+            }
+            crawl.completePass();
+        });
+        assertThat(published()).isEqualTo(3);
+
+        // With the override 0 the next pass takes the whole catalogue and republishes them.
+        run(capOf(uncapped, uncapped), crawl -> {
+            for (String id : catalogue) {
+                crawl.store(item(id, 1000, true), pageOf(id), null);
+            }
+            assertThat(crawl.capReached()).isFalse();
+            crawl.completePass();
+        });
+        assertThat(published()).as("no cap for the source with override 0").isEqualTo(5);
+
+        // Any other source keeps the cap as before.
+        code = capped;
+        sourceId = cappedId;
+        run(capOf(capped, uncapped), crawl -> {
+            for (String id : catalogue) {
+                crawl.store(item(id, 1000, true), pageOf(id), null);
+            }
+            crawl.completePass();
+        });
+        assertThat(published()).as("capped at 3").isEqualTo(3);
+        assertThat(rows()).hasSize(3);
+    }
+
     @Test
     void aCardGoneFromTheSiteMakesRoomForTheNextNewItem() {
         run(2, crawl -> {

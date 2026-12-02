@@ -5,19 +5,31 @@ import type { ProductSize } from "../api/types";
  * filter (features/catalog) and of the product card (shared/ProductCard, CatalogTile).
  */
 
-/** All the ways a «one size» item is written by the sources. */
+/**
+ * All the ways a «one size» item is written by the sources (compared lower-case, without spaces
+ * and hyphens): One size, ONE SIZE, UN, Universal, БР, безрозмірний … are ONE size, «One size»,
+ * so one circle of the filter finds every spelling. «ONE SIZE PLUS» is a size of its own.
+ */
 const ONE_SIZE_WORDS = new Set([
   "onesize",
   "os",
+  "un",
   "universal",
   "універсальний",
   "універсальна",
+  "універсальнийрозмір",
   "єдиний",
+  "єдинийрозмір",
   "одинрозмір",
+  "бр",
+  "безрозмірний",
+  "безрозмірна",
+  "безрозміру",
 ]);
 export const ONE_SIZE = "One size";
 /** Letter sizes in their natural order (2XL = XXL, 3XL = XXXL). */
 const LETTER_SIZES = [
+  "XXXS",
   "XXS",
   "XS",
   "S",
@@ -31,6 +43,7 @@ const LETTER_SIZES = [
   "6XL",
 ];
 const LETTER_ALIASES: Record<string, string> = {
+  "3XS": "XXXS",
   "2XS": "XXS",
   "2XL": "XXL",
   XXXL: "3XL",
@@ -48,16 +61,17 @@ export function sizeKey(label: string): string {
   const text = label
     .trim()
     .replace(/\s+/g, " ")
-    // «2XL\3XL» from a source is «2XL/3XL»: one spelling for the same composite.
-    .replace(/\s*[/\\]\s*/g, "/");
+    // «2XL\3XL» from a source is «2XL/3XL»: one spelling for the same composite; «S - M» = «S-M».
+    .replace(/\s*[/\\]\s*/g, "/")
+    .replace(/\s*-\s*/g, "-");
   if (text === "") return "";
   const compact = text.toLocaleLowerCase("uk").replace(/[\s-]/g, "");
   if (ONE_SIZE_WORDS.has(compact)) return ONE_SIZE;
   const upper = text.toLocaleUpperCase("uk");
   return upper
-    .split("/")
+    .split(/([/-])/)
     .map((part) => LETTER_ALIASES[part] ?? part)
-    .join("/");
+    .join("");
 }
 
 /** Where a single size goes: letters by LETTER_SIZES, numbers by value; null = neither. */
@@ -93,6 +107,141 @@ export function compareSizes(a: string, b: string): number {
   const [ga, va, ka] = sizeRank(a);
   const [gb, vb, kb] = sizeRank(b);
   return ga - gb || va - vb || ka.localeCompare(kb, "uk");
+}
+
+/* ---------- «Інші розміри» of the size filter, in groups ---------- */
+
+/** The groups of «Інші розміри», in the order they are shown. */
+export const EXTRA_SIZE_GROUPS = [
+  "extended",
+  "intermediate",
+  "eu",
+  "jeans",
+  "kids",
+  "universal",
+  "other",
+] as const;
+export type ExtraSizeGroup = (typeof EXTRA_SIZE_GROUPS)[number];
+
+/** The letter sizes outside XS…XXL: «Розширені». */
+const EXTENDED_SIZES = ["XXXS", "XXS", "3XL", "4XL", "5XL", "6XL"];
+/** EU sizes: even numbers in this range. */
+const EU_MIN = 32;
+const EU_MAX = 56;
+/** Jeans waist (W): numbers in this range that are not EU sizes (so 32 is EU, 33 a waist). */
+const JEANS_MIN = 23;
+const JEANS_MAX = 33;
+/** Children's height in cm: one number, or a range «80-86» whose first number is ≥ KIDS_RANGE_MIN. */
+const KIDS_MIN = 62;
+const KIDS_MAX = 176;
+const KIDS_RANGE_MIN = 50;
+/** «ONE SIZE PLUS», «Free size» … : universal sizes that are not «One size» itself. */
+const UNIVERSAL_PREFIXES = ["onesize", "freesize", "універсальн", "безрозмір"];
+
+/** A group and the position inside it (compared item by item); null = not this kind. */
+type Placed = { group: ExtraSizeGroup; order: (number | string)[] };
+
+function letterIndex(part: string): number {
+  return LETTER_SIZES.indexOf(LETTER_ALIASES[part] ?? part);
+}
+
+/**
+ * The group of one size key (sizeKey) of «Інші розміри» and its place inside the group. The
+ * rules go top down, so a number that could be both is decided by the first range it is in.
+ */
+function placeExtraSize(key: string): Placed {
+  const extended = EXTENDED_SIZES.indexOf(key);
+  if (extended >= 0) return { group: "extended", order: [extended] };
+
+  // «XS-S», «XS/S», «XL-3XL»: two letter sizes; «-» and «/» of the same pair side by side.
+  const pair = /^([^/-]+)([/-])([^/-]+)$/.exec(key);
+  if (pair) {
+    const [, first = "", separator, second = ""] = pair;
+    const a = letterIndex(first);
+    const b = letterIndex(second);
+    if (a >= 0 && b >= 0) {
+      return {
+        group: "intermediate",
+        order: [a, b, separator === "-" ? 0 : 1],
+      };
+    }
+    const from = Number(first);
+    const to = Number(second);
+    if (
+      separator === "-" &&
+      /^\d+$/.test(first) &&
+      /^\d+$/.test(second) &&
+      from >= KIDS_RANGE_MIN &&
+      to > from &&
+      to <= KIDS_MAX
+    ) {
+      return { group: "kids", order: [from, 1, to] };
+    }
+  }
+
+  if (/^\d+$/.test(key)) {
+    const n = Number(key);
+    if (n % 2 === 0 && n >= EU_MIN && n <= EU_MAX) {
+      return { group: "eu", order: [n] };
+    }
+    if (n >= JEANS_MIN && n <= JEANS_MAX) return { group: "jeans", order: [n] };
+    if (n >= KIDS_MIN && n <= KIDS_MAX) return { group: "kids", order: [n, 0] };
+  }
+
+  if (key === ONE_SIZE) return { group: "universal", order: [0, ""] };
+  const compact = key.toLocaleLowerCase("uk").replace(/[\s-]/g, "");
+  if (UNIVERSAL_PREFIXES.some((prefix) => compact.startsWith(prefix))) {
+    return { group: "universal", order: [1, compact] };
+  }
+  return { group: "other", order: [] };
+}
+
+function compareOrder(
+  a: readonly (number | string)[],
+  b: readonly (number | string)[],
+): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x === y) continue;
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    if (typeof x === "number" && typeof y === "number") return x - y;
+    return String(x).localeCompare(String(y), "uk");
+  }
+  return 0;
+}
+
+/** The group of a size key of «Інші розміри» (see groupExtraSizes). */
+export function extraSizeGroup(key: string): ExtraSizeGroup {
+  return placeExtraSize(key).group;
+}
+
+/**
+ * «Інші розміри» in groups, in the order of EXTRA_SIZE_GROUPS, empty groups left out:
+ * Розширені (XXXS … 6XL), Проміжні (XS-S, XS/S, S/M … by the first size, «-» and «/» side by
+ * side), EU (even 32–56), Джинси (W 23–33), Дитячі (62–176 cm and ranges such as 80-86, by the
+ * first number), Універсальні (One size first, then ONE SIZE PLUS …), Інше (by compareSizes).
+ * Options are matched by `key` (sizeKey); a pure function, so the filter only renders it.
+ */
+export function groupExtraSizes<T extends { key: string }>(
+  options: readonly T[],
+): { group: ExtraSizeGroup; options: T[] }[] {
+  const placed = options.map((option) => ({
+    option,
+    place: placeExtraSize(option.key),
+  }));
+  return EXTRA_SIZE_GROUPS.map((group) => ({
+    group,
+    options: placed
+      .filter(({ place }) => place.group === group)
+      .sort(
+        (a, b) =>
+          compareOrder(a.place.order, b.place.order) ||
+          (group === "other" ? compareSizes(a.option.key, b.option.key) : 0),
+      )
+      .map(({ option }) => option),
+  })).filter(({ options: list }) => list.length > 0);
 }
 
 /** The card's sizes in the filter's order (sizeKey, compareSizes); labels stay as written. */

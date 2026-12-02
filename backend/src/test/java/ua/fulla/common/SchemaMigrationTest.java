@@ -36,7 +36,7 @@ class SchemaMigrationTest {
             "brand_store_cities",
             // popularity of brands (data-model.md §2.8)
             "brand_clicks",
-            // buyer password reset links, ADR-0026 (data-model.md §2.9)
-            "buyer_password_reset_tokens");
+            // buyer password reset codes, DEMO (data-model.md §2.9)
+            "buyer_password_reset_codes");
     }
 }
