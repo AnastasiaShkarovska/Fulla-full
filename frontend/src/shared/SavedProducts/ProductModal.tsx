@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, type Ref } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CloseIcon, HeartIcon } from "../icons";
+import { recordBrandClick } from "../brandClicks";
 import { withUtm } from "../links";
 import { savedProductsTexts as t } from "../messages.uk";
 import { handleCancelEvent, lockPageScroll } from "../modalControl";
 import { ProductCard } from "../ProductCard/ProductCard";
 import type { DetailedProduct } from "../productLists";
 import styles from "./ProductModal.module.css";
+import { PurchaseNote } from "../PurchaseNote/PurchaseNote";
 
 interface ProductModalProps {
   /** The product to show; null keeps the modal closed. */
@@ -107,7 +109,7 @@ export function ProductModalView({
               </div>
             )}
             <div className={styles.cardBox}>
-              <ProductCard card={product} titleId={titleId} />
+              <ProductCard card={product} titleId={titleId} stockNote />
             </div>
             {href !== null && (
               <a
@@ -116,10 +118,12 @@ export function ProductModalView({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={t.goToBrandSiteLabel(product.name)}
+                onClick={() => recordBrandClick(product.brandName)}
               >
                 {t.goToBrandSite}
               </a>
             )}
+            {href !== null && <PurchaseNote variant="short" tone="onDark" />}
           </motion.div>
         )}
       </AnimatePresence>

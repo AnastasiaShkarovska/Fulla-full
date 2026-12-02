@@ -1,26 +1,46 @@
 {
   "items": [
     { "id": "beanie-hat", "slot": "head" },
-    { "id": "scarf", "slot": "neck" },
-    { "id": "hoodie-bear", "slot": "costume" },
-    { "id": "hoodie-frog", "slot": "costume" }
+    { "id": "bow", "slot": "head" },
+    { "id": "crown", "slot": "head" },
+    { "id": "mushroom-hat", "slot": "head" },
+    { "id": "wizard-hat", "slot": "head" },
+    { "id": "sunglasses", "slot": "eyes" },
+    { "id": "heart-glasses", "slot": "eyes" },
+    { "id": "hoodie-fulla", "slot": "body" }
   ],
-  "incompatibleSlots": [["head", "costume"]],
   "sets": [
     { "itemIds": [], "valid": true },
     { "itemIds": ["beanie-hat"], "valid": true },
-    { "itemIds": ["scarf"], "valid": true },
-    { "itemIds": ["hoodie-bear"], "valid": true },
-    { "itemIds": ["hoodie-frog"], "valid": true },
-    { "itemIds": ["beanie-hat", "scarf"], "valid": true },
-    { "itemIds": ["scarf", "hoodie-bear"], "valid": true },
-    { "itemIds": ["hoodie-frog", "scarf"], "valid": true },
-    { "itemIds": ["crown"], "valid": false },
-    { "itemIds": ["scarf", "crown"], "valid": false },
+    { "itemIds": ["bow"], "valid": true },
+    { "itemIds": ["crown"], "valid": true },
+    { "itemIds": ["mushroom-hat"], "valid": true },
+    { "itemIds": ["wizard-hat"], "valid": true },
+    { "itemIds": ["sunglasses"], "valid": true },
+    { "itemIds": ["sunglasses", "beanie-hat"], "valid": true },
+    { "itemIds": ["sunglasses", "bow"], "valid": true },
+    { "itemIds": ["crown", "sunglasses"], "valid": true },
+    { "itemIds": ["sunglasses", "mushroom-hat"], "valid": true },
+    { "itemIds": ["wizard-hat", "sunglasses"], "valid": true },
+    { "itemIds": ["heart-glasses"], "valid": true },
+    { "itemIds": ["hoodie-fulla"], "valid": true },
+    { "itemIds": ["heart-glasses", "crown"], "valid": true },
+    { "itemIds": ["hoodie-fulla", "beanie-hat"], "valid": true },
+    { "itemIds": ["hoodie-fulla", "heart-glasses"], "valid": true },
+    { "itemIds": ["hoodie-fulla", "sunglasses", "wizard-hat"], "valid": true },
+    { "itemIds": ["crown", "heart-glasses", "hoodie-fulla"], "valid": true },
+    { "itemIds": ["scarf"], "valid": false },
+    { "itemIds": ["hoodie-bear"], "valid": false },
+    { "itemIds": ["sunglasses", "hoodie-frog"], "valid": false },
     { "itemIds": [""], "valid": false },
-    { "itemIds": ["scarf", "scarf"], "valid": false },
-    { "itemIds": ["hoodie-bear", "hoodie-frog"], "valid": false },
-    { "itemIds": ["beanie-hat", "hoodie-bear"], "valid": false },
-    { "itemIds": ["hoodie-frog", "beanie-hat", "scarf"], "valid": false }
+    { "itemIds": ["crown", "bow"], "valid": false },
+    { "itemIds": ["sunglasses", "sunglasses"], "valid": false },
+    { "itemIds": ["sunglasses", "heart-glasses"], "valid": false },
+    { "itemIds": ["hoodie-fulla", "hoodie-fulla"], "valid": false },
+    {
+      "itemIds": ["hoodie-fulla", "heart-glasses", "sunglasses"],
+      "valid": false
+    },
+    { "itemIds": ["wizard-hat", "sunglasses", "mushroom-hat"], "valid": false }
   ]
 }

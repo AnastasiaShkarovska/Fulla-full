@@ -14,14 +14,36 @@ import java.util.Set;
  * {@code skipped}, products read but not imported (not clothing, another currency, invalid).
  */
 record ImportBatch(List<ImportedItem> items, boolean complete, Set<String> listedIds, String method,
-        String sourceUrl, int skipped) {
+        String sourceUrl, int skipped,
+        /** The brand feed's own counts (ADR-0017, addendum 2026-12-02); null for every other listing. */
+        MerchantFeed.Report report,
+        /** The feed's ETag / Last-Modified for the next conditional request (addendum (4)). */
+        FeedValidators validators,
+        /** The feed answered 304: nothing was read, nothing is to be stored (addendum (4)). */
+        boolean notModified) {
 
     ImportBatch {
         items = List.copyOf(items);
         listedIds = Set.copyOf(listedIds);
+        validators = validators == null ? FeedValidators.NONE : validators;
+    }
+
+    ImportBatch(List<ImportedItem> items, boolean complete, Set<String> listedIds, String method, String sourceUrl,
+            int skipped, MerchantFeed.Report report) {
+        this(items, complete, listedIds, method, sourceUrl, skipped, report, FeedValidators.NONE, false);
+    }
+
+    /** The brand's feed did not change since {@code validators} were stored (304 Not Modified). */
+    static ImportBatch feedNotModified(String feedUrl, FeedValidators validators) {
+        return new ImportBatch(List.of(), false, Set.of(), null, feedUrl, 0, null, validators, true);
     }
 
     ImportBatch(List<ImportedItem> items, boolean complete) {
-        this(items, complete, Set.of(), null, null, 0);
+        this(items, complete, Set.of(), null, null, 0, null);
+    }
+
+    ImportBatch(List<ImportedItem> items, boolean complete, Set<String> listedIds, String method, String sourceUrl,
+            int skipped) {
+        this(items, complete, listedIds, method, sourceUrl, skipped, null);
     }
 }

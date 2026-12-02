@@ -1,0 +1,159 @@
+/* «Фільтри» in the buyer header (HeaderFiltersButton.tsx), next to «Категорії» and in the same
+   style (shared/CategoryMenu/CategoryMenu.module.css .trigger — keep the two in step): no frame,
+   no fill; gold text (--color-gold on the black header 8.0:1) with the icon on the left and a
+   thin half-transparent gold underline under the whole button. Hover and open: the underline
+   fully gold, the text a little lighter.
+   Mobile-first: the icon alone (44 px to tap), its name in aria-label. From --bp-tablet the
+   underline and, left of the button, the thin gold divider from «Категорії» (this button is
+   only ever rendered next to it in the full header). From --bp-desktop also the word (on a
+   tablet the left cell is too narrow for both words next to the logo). In the thin bar of the
+   scrolled header: the small icon, smaller text and gaps, no divider.
+   Selectors are doubled (.button.button) to win over the global <button> styles of index.css. */
+
+.button.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color var(--transition-fast);
+}
+
+/* The underline: under the icon and the word together, half-transparent gold. Hidden on a phone
+   (icons only there). */
+.button.button::after {
+  position: absolute;
+  right: 0;
+  bottom: var(--space-1);
+  left: 0;
+  display: none;
+  height: var(--border-width);
+  background-color: color-mix(in srgb, var(--color-gold) 45%, transparent);
+  content: "";
+  transition: background-color var(--transition-fast);
+}
+
+.button.button:hover:not(:disabled),
+.button.button[aria-expanded="true"] {
+  border: none;
+  background-color: transparent;
+  color: color-mix(in srgb, var(--color-gold) 80%, var(--color-white));
+}
+
+.button.button:hover:not(:disabled)::after,
+.button.button[aria-expanded="true"]::after {
+  background-color: var(--color-gold);
+}
+
+.button.button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold);
+  outline-offset: var(--focus-ring-width);
+}
+
+.icon {
+  flex: none;
+  font-size: var(--icon-size);
+}
+
+/* Phone, tablet and the thin bar: the word stays for screen readers (aria-label names it). */
+.text,
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Icon only: the badge sits on the icon's top right corner. */
+.badge {
+  position: absolute;
+  top: var(--space-half);
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--filters-badge-size);
+  height: var(--filters-badge-size);
+  padding: 0 var(--space-half);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: normal;
+  line-height: 1;
+}
+
+/* The thin bar: a little smaller icon, text and gaps, the same 44 px to tap. */
+.button.button[data-compact] {
+  gap: var(--space-half);
+  font-size: var(--font-size-xs);
+}
+
+.button[data-compact] .icon {
+  font-size: var(--icon-size-sm);
+}
+
+/* --bp-tablet, the full header: the underline, and the divider from «Категорії» with the same
+   space on both sides (--space-2 + the left cell's --space-1 gap, split in half). */
+@media (min-width: 768px) {
+  .button.button:not([data-compact]) {
+    margin-left: var(--space-2);
+  }
+
+  .button.button:not([data-compact])::after {
+    display: block;
+  }
+
+  .button.button:not([data-compact])::before {
+    position: absolute;
+    top: 50%;
+    left: calc(
+      -1 * (var(--space-1) + var(--space-2) + var(--border-width)) / 2
+    );
+    width: var(--border-width);
+    height: var(--icon-size);
+    background-color: color-mix(in srgb, var(--color-gold) 45%, transparent);
+    content: "";
+    transform: translateY(-50%);
+  }
+}
+
+/* --bp-desktop, the full header: the word, the badge in the row. */
+@media (min-width: 1024px) {
+  .button:not([data-compact]) .text {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .button:not([data-compact]) .badge {
+    position: static;
+    font-size: var(--font-size-xs);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button.button,
+  .button.button::after {
+    transition: none;
+  }
+}

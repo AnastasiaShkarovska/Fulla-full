@@ -16,6 +16,7 @@ import {
   withSizeToggled,
   withoutFilter,
   withoutFilters,
+  withOfferedCollection,
   withPriceRange,
   type CatalogFilters,
   type PriceRange,
@@ -42,6 +43,13 @@ interface Options {
   remember: boolean;
   /** After every change made here; `scroll` = the list should start at its top. */
   onChange?: (scroll: boolean) => void;
+  /**
+   * The whole loaded catalogue, for ?collection= (ADR-0020, addendum 2026-12-02): a collection
+   * that is not offered (collectionOptions) is dropped from the filters and the URL, so the brand
+   * shows «Усі». Null while the catalogue is still loading (default): the URL is kept as it is.
+   */
+  collectionItems?:
+    readonly { brandName: string; collectionName?: string }[] | null;
 }
 
 /**
@@ -56,14 +64,26 @@ export function useCatalogFilters({
   nearbyAvailable = false,
   remember,
   onChange,
+  collectionItems = null,
 }: Options) {
   const [searchParams, setSearchParams] = useSearchParams();
   // «Сторінка бренду» (exactly one brand, nothing else) keeps even an unknown brand, so it
   // shows its own empty page; otherwise unknown brands are dropped once the catalogue is known.
   const rawFilters = parseFilters(searchParams);
-  const parsed: CatalogFilters = isSingleBrandView(rawFilters)
+  const parsedFromUrl: CatalogFilters = isSingleBrandView(rawFilters)
     ? rawFilters
     : parseFilters(searchParams, knownBrands, knownSizes);
+  // A collection that is not offered (too small): the brand's «Усі», and the URL loses it.
+  const parsed = withOfferedCollection(parsedFromUrl, collectionItems);
+  const collectionDropped =
+    parsedFromUrl.collection !== undefined && parsed.collection === undefined;
+  useEffect(() => {
+    if (collectionDropped) {
+      setSearchParams((current) => withCollection(current, null), {
+        replace: true,
+      });
+    }
+  }, [collectionDropped, setSearchParams]);
   // «Уся Україна»: the switch is hidden, so ?nearby=1 left in the URL changes nothing.
   const filters: CatalogFilters =
     nearbyAvailable || parsed.nearby !== true ? parsed : withoutNearby(parsed);

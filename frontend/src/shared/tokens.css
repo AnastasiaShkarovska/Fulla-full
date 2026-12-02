@@ -22,6 +22,10 @@
   /* Warning red: a size's own badge with 1–4 items left; white text on it 5.6:1. */
   --color-danger: #c62828;
   --color-on-danger: var(--color-white);
+  /* A size with 1–2 items left (shared/ProductCard): its small count, the restrained accent —
+     white on olive 6.4:1 — not the warning red. */
+  --color-low-stock: var(--color-olive);
+  --color-on-low-stock: var(--color-white);
   /* States, muted to sit with the olive palette (both ≥ 5:1 on --color-offwhite). */
   /* Muted olive green for the price slider and its «Показати …» button: 5.4:1 on white,
      4.9:1 on --color-offwhite (≥ 3:1 for the line and thumb rings, ≥ 4.5:1 under white text). */
@@ -36,11 +40,30 @@
   --color-brown: #6f5543; /* white text 6.9:1 */
   --color-beige: #e8dfcf; /* black text 14.7:1 */
   --color-warm-gray: #c2bcb2; /* black text 10.3:1 */
-  /* Gold accent («Редагувати» on /account): dark text on it — 6.9:1 on gold, 4.9:1 on the
-     darker hover gold (WCAG AA); white text would be only 2.8:1. */
-  --color-gold: #b8963e;
-  --color-gold-hover: #9c7c2e;
+  /* Gold accent («Редагувати» and «Перейти у вподобане» on /account): a muted old gold, not
+     yellow. Black text on it 8.2:1, on the darker hover gold 6.2:1 (WCAG AA). As text on white
+     a gold this light is below 3:1, so gold TEXT uses --color-gold-text: deeper — 5.0:1 on
+     white, AA for any text size («Мій кабінет»). */
+  --color-gold: #c9a44c;
+  --color-gold-hover: #b08d3c;
   --color-on-gold: var(--color-black);
+  --color-gold-text: #8c6b00;
+  /* The buyer's cabinet (/account and its pages): a warm milky page background that goes with
+     the gold (black text on it 18:1, --color-text-muted 5.0:1, --color-gold-text 4.6:1), and a
+     thin warm frame for the white cards on it, instead of the gray one. */
+  --color-cream: #faf6ec;
+  --color-cream-border: #e2d3ad;
+  /* «Вийти» on hover/focus: a very light gold fill under a deeper gold text and frame —
+     5.3:1 on the fill, 6.1:1 on white (WCAG AA for the 14px text). */
+  --color-gold-tint: #f7edd3;
+  /* The chosen / hovered line of a list outside the cabinets (search suggestions): a neutral
+     light gray (≈ #f1f1ef), muted text on it ≥ 4.5:1. */
+  --color-option-active: color-mix(
+    in srgb,
+    var(--color-gray-border) 35%,
+    var(--color-white)
+  );
+  --color-gold-text-deep: #7a5e00;
   --color-error: #a63d2f;
   --color-success: #4f6b3a;
 
@@ -90,6 +113,8 @@
 
   /* Headings h1–h3: fluid, so wide Unbounded words never overflow a 320 px screen. */
   --font-size-h1: clamp(1.5rem, 6.5vw, 2.5rem);
+  /* One step above h1: the brand page's name (catalog BrandHeader). Fluid like h1. */
+  --font-size-display: clamp(1.75rem, 7vw, 3rem);
   --font-size-h2: clamp(1.25rem, 4.8vw, 1.75rem);
   --font-size-h3: clamp(1.0625rem, 3.6vw, 1.25rem);
 
@@ -169,8 +194,16 @@
   --account-card-width: var(--auth-card-width);
   --account-card-max-width: calc(var(--container-narrow) * 1.2);
   /* «Гардероб їжачка» on /account: the hanger on the avatar and its transparent hit area. */
-  --wardrobe-icon-size: 26px;
-  --wardrobe-hit-size: 40px;
+  /* «Редагувати» in «Особисті дані»: 47px tall, 17px text (~9% larger than 43px / 16px). */
+  --account-edit-height: 47px;
+  --account-edit-font-size: 1.0625rem;
+  /* «FULLA не продає товари» (shared/PurchaseNote): the «i» beside the 12px text; over the
+     dimmed page of the product modal the text gets a dark halo. */
+  --purchase-note-icon-size: 0.875rem;
+  --shadow-text-on-dark:
+    0 0 3px rgb(13 13 13 / 0.9), 0 0 8px rgb(13 13 13 / 0.6);
+  --wardrobe-icon-size: 32px; /* +25% (was 26px) */
+  --wardrobe-hit-size: 44px; /* WCAG 2.5.5 */
   --auth-control-height: 52px;
   --auth-font-size: 1.125rem; /* 18px */
   /* Space between the header and the card: comfortable, never a big empty band. */
@@ -237,6 +270,16 @@
   --color-header-highlight: var(--color-white);
   /* Hover and keyboard focus on the header's icons, logo and selects. */
   --color-header-hover: var(--color-olive-light);
+  /* The hedgehog (shared/HedgehogIcon) in the buyer's thin bar and in the brand cabinet's bar. */
+  --header-logo-icon-size: 38px;
+  /* The brand cabinet's bar (index.css .layout-header) is the buyer's black one with the
+     cabinet's gold: gold text and lines on black 8.2:1; «Вийти» on hover / keyboard focus gets a
+     light gold fill under the same gold text (≥ 6:1). */
+  --color-gold-on-dark-hover: color-mix(
+    in srgb,
+    var(--color-gold) 18%,
+    var(--color-header-background)
+  );
   --color-header-divider: rgb(244 244 242 / 0.16);
   --font-size-2xs: 0.625rem; /* 10px — the count badge on the header icons */
   --icon-size: 22px;
@@ -246,6 +289,10 @@
   /* Underline of the active header icon. */
   --indicator-width: 2px;
   --header-menu-width: 240px;
+  /* «Категорія одягу» panel under the header (shared/CategoryMenu): the quick-links column. */
+  --category-menu-quick-width: 9rem;
+  --category-menu-column-gap: 48px;
+  --category-menu-row-height: 36px;
   /* Side padding of the buyer header from --bp-desktop: 32px at 1024, 41 at 1280,
      46 at 1440, 61 at 1920, 64 from ~2000 px. */
   --header-padding-wide: clamp(var(--space-4), 3.2vw, 64px);
@@ -332,6 +379,10 @@
   /* The full product card over the page: the page behind is dimmed and blurred. */
   --modal-backdrop-blur: 6px;
   --z-product-modal: 30;
+  /* The search box of the header (features/search): over the page, under the product modal it opens. */
+  --z-search: 25;
+  --search-panel-width: 640px;
+  --search-thumb-size: 48px;
 
   /* Brand tiles (catalog/BrandTiles): monogram background / text, see brandColor(). */
   --monogram-brown-bg: var(--color-brown);

@@ -87,43 +87,19 @@ class JsonLdSitemapImporter implements CatalogImporter {
         return baseUrl;
     }
 
+    /**
+     * The whole catalogue over several runs (ADR-0014, addendum 2026-12-01): the sitemap's product
+     * pages, walked by {@link SitemapCrawl} from the cursor on, within the fetcher's budget.
+     */
     @Override
-    public ImportBatch fetch(PoliteFetcher fetcher, int maxProducts) throws IOException {
+    public void crawl(PoliteFetcher fetcher, Crawl crawl) throws IOException {
         String sitemap = fetcher.getText(baseUrl.resolve(SITEMAP_PATH).toString(), SITEMAP_MAX_BYTES);
         if (sitemap == null) {
             throw new IOException("sitemap.xml is missing or disallowed by robots.txt");
         }
-        // The whole source is one brand, so the per-brand cap is the source's cap too.
-        int limit = Math.min(maxProducts, ImportProperties.MAX_PRODUCTS_PER_BRAND);
-        List<ImportedItem> items = new ArrayList<>();
-        DuplicateFilter duplicates = new DuplicateFilter();
-        boolean complete = true;
-        for (String url : productUrls(sitemap)) {
-            if (items.size() >= limit || !fetcher.hasRequestBudget()) {
-                break;
-            }
-            try {
-                String html = fetcher.getText(url, PAGE_MAX_BYTES);
-                Optional<Read> read = html == null ? Optional.empty() : read(html, url);
-                if (read.isPresent()) {
-                    Read page = read.get();
-                    if (duplicates.firstTime(page.item().externalId(), page.canonicalUrl(), page.sku())) {
-                        items.add(page.item());
-                    } else {
-                        log.info("{}: {} skipped: the same product as an earlier page", code, url);
-                    }
-                }
-            } catch (SourceStoppedException e) {
-                log.warn("{}: source stopped the run: {}", code, e.getMessage());
-                complete = false;
-                break;
-            } catch (IOException | RuntimeException e) {
-                // One broken page doesn't stop the source, but the run is no longer complete (T-16).
-                log.warn("{}: page {} skipped: {}", code, url, e.getMessage());
-                complete = false;
-            }
-        }
-        return new ImportBatch(items, complete);
+        SitemapCrawl.run(fetcher, productEntries(sitemap), true, crawl,
+            (html, url) -> read(html, url).map(page -> new SitemapCrawl.Page(page.item(), page.canonicalUrl(), page.sku())),
+            code);
     }
 
     /**
@@ -131,6 +107,11 @@ class JsonLdSitemapImporter implements CatalogImporter {
      * {@code https} URLs of the source host and only the shop's product pages.
      */
     List<String> productUrls(String sitemapXml) throws IOException {
+        return productEntries(sitemapXml).stream().map(SitemapCrawl.Entry::url).toList();
+    }
+
+    /** {@link #productUrls} with each page's {@code <lastmod>} (null when the sitemap has none). */
+    List<SitemapCrawl.Entry> productEntries(String sitemapXml) throws IOException {
         record Entry(String url, String lastmod, int order) {}
         XMLInputFactory factory = XMLInputFactory.newFactory();
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
@@ -176,7 +157,7 @@ class JsonLdSitemapImporter implements CatalogImporter {
         }
         return entries.values().stream()
             .sorted(Comparator.comparing(Entry::lastmod).reversed().thenComparing(Entry::order))
-            .map(Entry::url)
+            .map(entry -> new SitemapCrawl.Entry(entry.url(), entry.lastmod().isEmpty() ? null : entry.lastmod()))
             .toList();
     }
 

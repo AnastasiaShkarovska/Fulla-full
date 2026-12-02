@@ -64,6 +64,21 @@ describe("/account: no horizontal overflow", () => {
   });
 });
 
+describe("/account: the card starts right under the header", () => {
+  it("a small gap only on /account; other pages keep the header margin", () => {
+    expect(ruleBody(accountCss, ".accountHome")).toMatch(
+      /margin-top:\s*var\(--space-2\);/,
+    );
+    expect(
+      ruleBody(accountCss, ":global(.layout):has(.accountHome) > header"),
+    ).toMatch(/margin-bottom:\s*0;/);
+    // The shared .page (also /account/hedgehog) keeps its offset.
+    expect(ruleBody(accountCss, ".page")).toMatch(
+      /margin:\s*var\(--auth-page-offset\) auto 0;/,
+    );
+  });
+});
+
 describe("/account: «Гардероб їжачка» on the avatar", () => {
   it("is a bare icon over the avatar: no circle, border or shadow", () => {
     const link = ruleBody(accountCss, ".wardrobe");
@@ -74,12 +89,12 @@ describe("/account: «Гардероб їжачка» on the avatar", () => {
     expect(ruleBody(accountCss, ".card")).not.toMatch(/position/);
   });
 
-  it("the icon is 24–28px, the transparent hit area at least 40×40px", () => {
+  it("the icon is ~25% larger than 26px (31–34px), the transparent hit area at least 44×44px", () => {
     const icon = Number(/--wardrobe-icon-size:\s*(\d+)px/.exec(tokensCss)?.[1]);
     const hit = Number(/--wardrobe-hit-size:\s*(\d+)px/.exec(tokensCss)?.[1]);
-    expect(icon).toBeGreaterThanOrEqual(24);
-    expect(icon).toBeLessThanOrEqual(28);
-    expect(hit).toBeGreaterThanOrEqual(40);
+    expect(icon).toBeGreaterThanOrEqual(31);
+    expect(icon).toBeLessThanOrEqual(34);
+    expect(hit).toBeGreaterThanOrEqual(44);
     const link = ruleBody(accountCss, ".wardrobe");
     expect(link).toMatch(/width:\s*var\(--wardrobe-hit-size\);/);
     expect(link).toMatch(/height:\s*var\(--wardrobe-hit-size\);/);

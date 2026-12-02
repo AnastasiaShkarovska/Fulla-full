@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -41,12 +42,15 @@ class AvatarTest {
 
     record SetExample(List<String> itemIds, boolean valid) {}
 
-    record Examples(List<Item> items, List<List<String>> incompatibleSlots, List<SetExample> sets) {}
+    record Examples(List<Item> items, List<SetExample> sets) {}
 
     static final Examples EXAMPLES = read();
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    JdbcClient jdbc;
 
     @Test
     void aNewBuyerWearsNothing() throws Exception {
@@ -59,10 +63,10 @@ class AvatarTest {
     void theSetIsSavedAndComesBackAfterANewLogin() throws Exception {
         String login = "buyer-" + UUID.randomUUID() + "@example.com";
         MockHttpSession first = register(login);
-        wear(first, List.of("beanie-hat", "scarf"))
+        wear(first, List.of("sunglasses", "wizard-hat"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.itemIds[0]").value("beanie-hat"))
-            .andExpect(jsonPath("$.itemIds[1]").value("scarf"));
+            .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"))
+            .andExpect(jsonPath("$.itemIds[1]").value("wizard-hat"));
 
         // «after a reload»: a new session of the same account reads the saved set
         MockHttpSession second = (MockHttpSession) mvc.perform(post("/api/buyer/login").with(csrf())
@@ -73,57 +77,126 @@ class AvatarTest {
         mvc.perform(get("/api/me/avatar").session(second))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.itemIds.length()").value(2))
-            .andExpect(jsonPath("$.itemIds[0]").value("beanie-hat"))
-            .andExpect(jsonPath("$.itemIds[1]").value("scarf"));
+            .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"))
+            .andExpect(jsonPath("$.itemIds[1]").value("wizard-hat"));
 
-        // the whole set is replaced: a hoodie with the scarf, then nothing at all
-        wear(second, List.of("hoodie-frog", "scarf")).andExpect(status().isOk())
+        // the whole set is replaced: the crown with the glasses, then nothing at all
+        wear(second, List.of("crown", "sunglasses")).andExpect(status().isOk())
             .andExpect(jsonPath("$.itemIds.length()").value(2));
         wear(second, List.of()).andExpect(status().isOk())
             .andExpect(jsonPath("$.itemIds.length()").value(0));
     }
 
     @Test
-    void twoCompatibleIdsAreBothSaved() throws Exception {
+    void everyNewItemGoesOnAndTheGlassesGoWithAnyHat() throws Exception {
         MockHttpSession buyer = register("g");
-        wear(buyer, List.of("beanie-hat", "scarf"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.itemIds.length()").value(2));
-        wear(buyer, List.of("scarf", "hoodie-bear"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.itemIds.length()").value(2));
+        for (String id : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "sunglasses",
+                "heart-glasses", "hoodie-fulla")) {
+            wear(buyer, List.of(id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemIds.length()").value(1))
+                .andExpect(jsonPath("$.itemIds[0]").value(id));
+        }
+        for (String hat : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat")) {
+            wear(buyer, List.of("sunglasses", hat))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemIds.length()").value(2));
+        }
         mvc.perform(get("/api/me/avatar").session(buyer))
-            .andExpect(jsonPath("$.itemIds[0]").value("scarf"))
-            .andExpect(jsonPath("$.itemIds[1]").value("hoodie-bear"));
+            .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"))
+            .andExpect(jsonPath("$.itemIds[1]").value("wizard-hat"));
+    }
 
-        // incompatible: 400 and the saved pair stays
-        wear(buyer, List.of("hoodie-bear", "scarf", "beanie-hat")).andExpect(status().isBadRequest());
+    @Test
+    void theHoodieGoesWithAnyHatAndEitherPairOfGlasses() throws Exception {
+        MockHttpSession buyer = register("h");
+        for (String hat : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat")) {
+            for (String glasses : List.of("sunglasses", "heart-glasses")) {
+                wear(buyer, List.of("hoodie-fulla", glasses, hat))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.itemIds.length()").value(3));
+            }
+        }
+        wear(buyer, List.of("hoodie-fulla", "hoodie-fulla"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.fields.itemIds").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void onePairOfGlassesAtATime() throws Exception {
+        MockHttpSession buyer = register("p");
+        wear(buyer, List.of("sunglasses")).andExpect(status().isOk());
+        wear(buyer, List.of("sunglasses", "heart-glasses"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        // the heart glasses replace the sunglasses (the client sends the new set), and back
+        wear(buyer, List.of("heart-glasses")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds[0]").value("heart-glasses"));
+        wear(buyer, List.of("sunglasses")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"));
+    }
+
+    @Test
+    void oneThingOnTheHeadAtATime() throws Exception {
+        MockHttpSession buyer = register("c");
+        wear(buyer, List.of("bow", "sunglasses")).andExpect(status().isOk());
+        // two things for the head: 400 and the saved pair stays
+        wear(buyer, List.of("crown", "bow"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.error.fields.itemIds").value("VALIDATION_FAILED"));
         mvc.perform(get("/api/me/avatar").session(buyer))
-            .andExpect(jsonPath("$.itemIds.length()").value(2));
+            .andExpect(jsonPath("$.itemIds[0]").value("bow"))
+            .andExpect(jsonPath("$.itemIds[1]").value("sunglasses"));
+        // the crown replaces the bow (the client sends the new set)
+        wear(buyer, List.of("crown", "sunglasses"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds[0]").value("crown"));
     }
 
     @Test
     void anUnknownIdIsA400AndNothingChanges() throws Exception {
         MockHttpSession buyer = register("b");
-        wear(buyer, List.of("scarf")).andExpect(status().isOk());
+        wear(buyer, List.of("sunglasses")).andExpect(status().isOk());
 
-        wear(buyer, List.of("crown"))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
-            .andExpect(jsonPath("$.error.fields.itemIds").value("VALIDATION_FAILED"));
+        for (String removed : List.of("scarf", "hoodie-bear", "hoodie-frog", "tiara")) {
+            wear(buyer, List.of(removed))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.itemIds").value("VALIDATION_FAILED"));
+        }
 
         mvc.perform(get("/api/me/avatar").session(buyer))
-            .andExpect(jsonPath("$.itemIds[0]").value("scarf"));
+            .andExpect(jsonPath("$.itemIds.length()").value(1))
+            .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"));
     }
 
     @Test
-    void aHatAndAHoodieOrTwoHoodiesAreA400() throws Exception {
-        MockHttpSession buyer = register("c");
-        wear(buyer, List.of("beanie-hat", "hoodie-bear"))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
-        wear(buyer, List.of("hoodie-bear", "hoodie-frog"))
-            .andExpect(status().isBadRequest());
+    void oldIdsStillStoredAreIgnoredOnReadAndDroppedByTheNextSave() throws Exception {
+        String login = "buyer-old-" + UUID.randomUUID() + "@example.com";
+        MockHttpSession buyer = register(login);
+        // saved before 2026-12-02, when the scarf and the hoodies were in the catalogue
+        jdbc.sql("UPDATE buyer_accounts SET avatar_items = ARRAY['scarf', 'hoodie-frog', 'beanie-hat'] WHERE email = :email")
+            .param("email", login).update();
+
+        mvc.perform(get("/api/me/avatar").session(buyer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds.length()").value(1))
+            .andExpect(jsonPath("$.itemIds[0]").value("beanie-hat"));
+
+        // only old IDs: an empty set, no error
+        jdbc.sql("UPDATE buyer_accounts SET avatar_items = ARRAY['scarf', 'hoodie-bear'] WHERE email = :email")
+            .param("email", login).update();
+        mvc.perform(get("/api/me/avatar").session(buyer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds.length()").value(0));
+
+        wear(buyer, List.of("crown")).andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT avatar_items FROM buyer_accounts WHERE email = :email")
+                .param("email", login)
+                .query((rs, rowNum) -> List.of((String[]) rs.getArray("avatar_items").getArray()))
+                .single())
+            .containsExactly("crown");
     }
 
     @Test
@@ -139,14 +212,13 @@ class AvatarTest {
     void theCatalogueMatchesTheFrontendOne() {
         Map<String, String> shared = EXAMPLES.items().stream().collect(Collectors.toMap(Item::id, Item::slot));
         assertThat(AvatarCatalog.SLOTS).isEqualTo(shared);
-        assertThat(AvatarCatalog.INCOMPATIBLE_SLOTS)
-            .containsExactlyInAnyOrderElementsOf(EXAMPLES.incompatibleSlots().stream().map(Set::copyOf).toList());
+        assertThat(Set.copyOf(AvatarCatalog.SLOTS.values())).containsExactlyInAnyOrder("body", "head", "eyes");
     }
 
     @Test
     void tooManyIdsOrNoListAreA400() throws Exception {
         MockHttpSession buyer = register("e");
-        wear(buyer, List.of("scarf", "scarf", "scarf", "scarf", "scarf", "scarf", "scarf", "scarf", "scarf", "scarf", "scarf"))
+        wear(buyer, java.util.Collections.nCopies(11, "sunglasses"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
         mvc.perform(put("/api/me/avatar").with(csrf()).session(buyer)

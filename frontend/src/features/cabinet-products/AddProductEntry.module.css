@@ -1,34 +1,29 @@
-/* «Додати товар»: a link drawn as an olive button, the main action of the cabinet.
-   White on olive: 6.4:1 (WCAG AA). */
+/* «Додати товар»: a link drawn as a button, the main action of the cabinet. The size and
+   layout are here; the look is the variant's (.filled / .outline). */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: var(--border-width) solid var(--color-olive);
   border-radius: var(--radius-md);
-  background-color: var(--color-olive);
-  color: var(--color-white);
   font-family: var(--font-body);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-wide);
   text-decoration: none;
-  text-transform: uppercase;
   transition:
     background-color var(--transition-fast),
     border-color var(--transition-fast),
     color var(--transition-fast);
 }
 
-.button:hover {
-  border-color: var(--color-primary);
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
+/* «Додати товар»: the cabinets' gold button (shared/goldButton.module.css): black text 8.2:1,
+   hover 6.2:1. */
+.filled {
+  composes: gold from "../../shared/goldButton.module.css";
 }
 
 /* Shown instead of the button while the brand has no name. */
 .hint {
   margin: 0;
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
 }
@@ -41,21 +36,25 @@
 }
 
 /* «Додати вручну» (/brand/products): the secondary button with a frame, the same size as the
-   green «Оновити з сайту»; on hover the frame and the text turn green. */
+   gold «Оновити з сайту»; on hover and keyboard focus the light gold of «Вийти» on /account
+   (deep gold text and frame on a very light gold fill, 5.3:1). */
 .button.outline {
-  border-color: var(--color-text);
+  border: var(--border-width) solid var(--color-text);
   background-color: var(--color-surface);
   color: var(--color-text);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
 }
 
-.button.outline:hover {
-  border-color: var(--color-green);
-  background-color: var(--color-surface);
-  color: var(--color-green);
+.button.outline:hover,
+.button.outline:focus-visible {
+  border-color: var(--color-gold-text-deep);
+  background-color: var(--color-gold-tint);
+  color: var(--color-gold-text-deep);
 }
 
 .button.outline:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-green);
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
   outline-offset: var(--focus-ring-width);
 }
 

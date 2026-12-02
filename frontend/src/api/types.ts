@@ -33,9 +33,14 @@ export type ErrorCode =
   | "SITE_UNREACHABLE"
   | "SITE_ROBOTS_DISALLOWED"
   | "NO_PRODUCTS_FOUND"
+  | "FEED_FORMAT_UNSUPPORTED"
   | "IMPORT_TOO_FREQUENT"
   | "IMPORT_FAILED"
   | "PRODUCT_NOT_ON_SITE"
+  // Brand CSV import (ADR-0017, addendum (3))
+  | "CSV_INVALID"
+  // Buyer password reset (ADR-0026)
+  | "RESET_CODE_INVALID"
   | "TOO_MANY_REQUESTS"
   | "SERVICE_UNAVAILABLE";
 
@@ -102,11 +107,18 @@ export interface BuyerMe {
   name: string;
   email: string | null;
   phone: string | null;
+  /** Optional (ADR-0027): the date of birth "YYYY-MM-DD"; null = not given. Shown on /account as an age. */
+  birthDate: string | null;
   createdAt: string;
 }
 
 /** POST /api/me/favorites (api.md §2.3): the only write of a registered buyer's favourites. */
 export interface FavoritesRequest {
+  productIds: string[];
+}
+
+/** Answer of GET /api/me/favorites: the buyer's saved product IDs, oldest like first. */
+export interface FavoritesResponse {
   productIds: string[];
 }
 
@@ -155,7 +167,32 @@ export interface BuyerProfileRequest {
   name: string;
   email: string | null;
   phone: string | null;
+  /** "YYYY-MM-DD", from 1900-01-01 to today; null clears it (ADR-0027). No password needed. */
+  birthDate: string | null;
   currentPassword: string | null;
+}
+
+/**
+ * POST /api/buyer/password-reset/request (api.md §2.3): always 200. A 6-digit code is created if
+ * the email has an account (15 min, one use, 5 wrong tries).
+ */
+export interface BuyerPasswordResetRequest {
+  email: string;
+}
+
+/** The answer: DEMO (no email is sent) — the code for an existing account, otherwise null. */
+export interface BuyerPasswordResetRequested {
+  demoCode: string | null;
+}
+
+/**
+ * POST /api/buyer/password-reset/confirm: 204; the password is changed and every session of the
+ * buyer ends. Wrong, expired, used or replaced code, or an unknown email → 400 RESET_CODE_INVALID.
+ */
+export interface BuyerPasswordResetConfirmRequest {
+  email: string;
+  code: string;
+  newPassword: string;
 }
 
 /** POST /api/me/password (api.md §2.3): 204; the buyer's other sessions end. */
@@ -284,11 +321,69 @@ export type FeedCard = PublicCard & {
   colors?: ProductColor[];
   material?: string;
   description?: string;
+  /**
+   * When the card was (last) published, ISO-8601 UTC (api.md §2.2, 2026-12-01): «Спочатку
+   * нові» in the catalogue. Left out for a card that isn't published.
+   */
+  publishedAt?: string;
 };
 
-/** GET /api/feed (api.md §2.2). */
+/** GET /api/feed?limit=&cursor= (api.md §2.2 «Feed pages»): one page of the feed. */
+export interface FeedPageResponse {
+  items: FeedCard[];
+  /** The `cursor` of the next page; null on the last one. */
+  nextCursor: string | null;
+  /** All Published cards when the page was read. */
+  total: number;
+}
+
+/** `sort` of GET /api/search (api.md §2.2 «Search», ADR-0025). */
+export type SearchSort = "relevance" | "price_asc" | "price_desc" | "newest";
+
+/** What the filter panel offers for a search: over every match, before the filters. */
+export interface SearchFacets {
+  /** `key` = brandKey (the ?brand= value), `label` = the most frequent spelling. */
+  brands: { key: string; label: string; count: number }[];
+  categories: { key: ProductCategory; count: number }[];
+  /** `key` = sizeKey of a size in stock. */
+  sizes: { key: string; count: number }[];
+  colors: { name: string; hex: string | null; count: number }[];
+  price: { min: number; max: number } | null;
+}
+
+/** GET /api/search: a page of matching Published cards, in the feed's card format. */
+export interface SearchPageResponse {
+  items: FeedCard[];
+  nextCursor: string | null;
+  /** Cards that match the query and the filters. */
+  total: number;
+  facets: SearchFacets;
+}
+
+/** GET /api/search/suggest: what the search box offers while the buyer types. */
+export interface SearchSuggestions {
+  /** ≤ 3; `collection` is set for a collection of a marketplace brand (ADR-0020). */
+  brands: {
+    key: string;
+    name: string;
+    collection: string | null;
+    productCount: number;
+  }[];
+  /** ≤ 3, most matches first. */
+  categories: { key: ProductCategory; count: number }[];
+  /** ≤ 5, best first. */
+  products: FeedCard[];
+}
+
+/**
+ * The whole feed as the client keeps it (the ["feed"] query): every card read so far. While the
+ * pages are still coming, `complete` is false and `total` says how many there will be. Data
+ * without these fields (tests, saved data) counts as complete.
+ */
 export interface FeedResponse {
   items: FeedCard[];
+  total?: number;
+  complete?: boolean;
 }
 
 /**
@@ -309,6 +404,18 @@ export interface BrandSummary {
    * 2026-11-30); else `"light"` (white). Missing = `"light"`.
    */
   logoBackground?: LogoBackground;
+  /**
+   * Clicks of the last 30 days: taps on the brand's tile and «Перейти на сайт бренду»
+   * (POST /api/brands/clicks). Missing (an older server) = 0.
+   */
+  clicks30d?: number;
+  /** When the brand appeared in FULLA (registration / first import), ISO-8601 UTC. */
+  firstSeenAt?: string;
+}
+
+/** POST /api/brands/clicks: one click on a brand (its key or name; the server normalises it). */
+export interface BrandClickRequest {
+  key: string;
 }
 
 /** Background of a brand logo on its tile (GET /api/brands): white, dark or `#rrggbb`. */
@@ -329,7 +436,59 @@ export type BrandCard = PublicCard & {
    * brand's site. Left out while the site lists it. Such a card is a DRAFT that can't be published.
    */
   notOnSiteSince?: string;
+  /**
+   * Where an imported card comes from: the brand's site (ADR-0017) or its CSV file (addendum
+   * (3)); left out for a hand-made card. On a CSV card `notOnSiteSince` means «Немає у файлі».
+   */
+  importSource?: "SITE" | "CSV";
 };
+
+/** Why a row of the brand's CSV file was not imported (api.md §2.1, POST /api/brand/import/csv). */
+export type CsvRowCode =
+  | "MISSING_COLUMN"
+  | "NO_SKU"
+  | "SKU_TOO_LONG"
+  | "DUPLICATE_SKU"
+  | "NO_NAME"
+  | "NAME_TOO_LONG"
+  | "NO_CATEGORY"
+  | "UNKNOWN_CATEGORY"
+  | "NO_PRICE"
+  | "BAD_PRICE"
+  | "BAD_OLD_PRICE"
+  | "OLD_PRICE_NOT_HIGHER"
+  | "NO_LINK"
+  | "BAD_LINK"
+  | "NO_PHOTO"
+  | "PHOTO_NOT_HTTPS"
+  | "PHOTO_NOT_IMAGE"
+  | "DESCRIPTION_TOO_LONG"
+  | "NOT_SAVED";
+
+/** One problem of the file: the spreadsheet row (1 = the header) and the column's title. */
+export interface CsvRowError {
+  row: number;
+  column: string | null;
+  code: CsvRowCode;
+}
+
+/** 200 of POST /api/brand/import/csv: what the upload did. */
+export interface CsvImportReport {
+  /** Product rows in the file (blank rows not counted). */
+  rows: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  /** Rows with problems: not imported. */
+  skipped: number;
+  /** The brand's CSV cards the file left out: now «Немає у файлі». */
+  notInFile: number;
+  /** Of them, how many were published (out of the feed now). */
+  unpublished: number;
+  /** Photos accepted without the check (the time ran out). */
+  photosUnchecked: number;
+  errors: CsvRowError[];
+}
 
 /** A field of an imported card that the brand edited by hand (api.md §2.1). */
 export type EditedField = "name" | "priceUah" | "photo" | "productUrl";
@@ -357,9 +516,19 @@ export interface SiteVerifyResponse {
 }
 
 /** GET /api/brand/import/status and POST /api/brand/import (ADR-0017, api.md §2.1). */
+/** The reasons of `total − imported` of an import (api.md ImportStatus, ADR-0017). */
+export interface ImportSkippedBy {
+  notClothing: number;
+  soldOut: number;
+  notUah: number;
+  noPhoto: number;
+  other: number;
+}
+
 export interface ImportStatus {
   status: "IDLE" | "RUNNING" | "DONE" | "FAILED";
-  method: "FEED" | "SHOPIFY" | "SITEMAP" | null;
+  /** YML (2026-12-02): a Rozetka / Prom YML feed (ADR-0017, addendum (2)). */
+  method: "FEED" | "YML" | "SHOPIFY" | "SITEMAP" | null;
   startedAt: string | null;
   finishedAt: string | null;
   lastSuccessAt: string | null;
@@ -372,11 +541,24 @@ export interface ImportStatus {
   updated: number;
   skipped: number;
   hidden: number;
+  /** Products the listing (the brand's feed) names in all (2026-12-02). */
+  total: number;
+  /** Of them, in FULLA now: new, changed or unchanged cards. */
+  imported: number;
+  /** Why the rest were not imported. */
+  skippedBy: ImportSkippedBy;
   errorCode: ErrorCode | null;
   /** False only in demo mode (profile dev): no ownership check, no verification step. */
   verificationRequired: boolean;
   /** `!verificationRequired`. */
   demoMode: boolean;
+  /**
+   * The last run asked the feed with If-None-Match / If-Modified-Since and got 304: nothing was
+   * read or re-imported (ADR-0017, addendum 2026-12-02 (4)).
+   */
+  feedNotModified: boolean;
+  /** With `feedNotModified`: when the feed was last downloaded and imported; else null. */
+  feedUnchangedSince: string | null;
 }
 
 /** POST /api/brand/products — exactly one of photoImageId / photoUrl is set (api.md §4.1). */

@@ -11,8 +11,10 @@ import {
 /**
  * «Вподобане»: the one list of liked products, kept only in this browser (localStorage)
  * under a versioned key. A like in the swipe feed and the heart in the catalogue both add
- * here; a product is never stored twice. The server is not involved yet.
- * Tabs stay in sync through the `storage` event.
+ * here; a product is never stored twice. Tabs stay in sync through the `storage` event.
+ * For a logged-in buyer the list is a copy of the server's (shared/favoritesSync.ts): every
+ * add and remove made here is reported to `onLocalChange` and sent; `replace` puts the
+ * server's list in without being reported back.
  */
 export const FAVORITES_STORAGE_KEY = "fulla.favorites.v1";
 /**
@@ -118,6 +120,10 @@ function parseList(raw: string | null): readonly SavedProduct[] {
   }
 }
 
+/** One change the buyer made to a list in this tab. */
+export type ListChange =
+  { type: "add"; product: SavedProduct } | { type: "remove"; id: string };
+
 export interface ProductList {
   readonly storageKey: string;
   /** The saved items, oldest first. The same array is returned until the data changes. */
@@ -127,6 +133,13 @@ export interface ProductList {
   add(product: SavedProduct): readonly SavedProduct[];
   /** Removes a product by ID. Returns the new list. */
   remove(id: string): readonly SavedProduct[];
+  /**
+   * Puts these items in place of the whole list (the server's list, or [] after logout).
+   * Subscribers are told; `onLocalChange` listeners are not (it is not the buyer's action).
+   */
+  replace(items: readonly SavedProduct[]): readonly SavedProduct[];
+  /** Called on every `add` / `remove` in this tab that changed the list (not on `replace`). */
+  onLocalChange(listener: (change: ListChange) => void): () => void;
   /** Called on every change: in this tab and, via the `storage` event, in other tabs. */
   subscribe(listener: () => void): () => void;
 }
@@ -136,6 +149,7 @@ export function createProductList(
   getStorage: () => KeyValueStorage | undefined = browserStorage,
 ): ProductList {
   const listeners = new Set<() => void>();
+  const changeListeners = new Set<(change: ListChange) => void>();
   let lastRaw: string | null = null;
   let lastItems: readonly SavedProduct[] = EMPTY;
   // If the storage is blocked, the list still works for this page view.
@@ -168,12 +182,34 @@ export function createProductList(
     add(product) {
       const items = read();
       if (items.some((item) => item.id === product.id)) return items;
-      return write([...items, savedFields(product)]);
+      const saved = savedFields(product);
+      const next = write([...items, saved]);
+      changeListeners.forEach((listener) =>
+        listener({ type: "add", product: saved }),
+      );
+      return next;
     },
     remove(id) {
       const items = read();
       if (!items.some((item) => item.id === id)) return items;
-      return write(items.filter((item) => item.id !== id));
+      const next = write(items.filter((item) => item.id !== id));
+      changeListeners.forEach((listener) => listener({ type: "remove", id }));
+      return next;
+    },
+    replace(items) {
+      const seen = new Set<string>();
+      const unique = items.filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      });
+      return write(unique.map(savedFields));
+    },
+    onLocalChange(listener) {
+      changeListeners.add(listener);
+      return () => {
+        changeListeners.delete(listener);
+      };
     },
     subscribe(listener) {
       listeners.add(listener);

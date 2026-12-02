@@ -12,6 +12,7 @@ import { brandProfileQueryKey } from "../../shared/brandProfile";
 import { importStatusKey } from "../cabinet-import/api";
 import { messages } from "../../shared/messages.uk";
 import { productsDocumentTitle } from "./productsTitle";
+import { PUBLISH_CHUNK, publishInChunks } from "./queries";
 import {
   BrandProductsPage,
   ProductsListView,
@@ -180,7 +181,7 @@ describe("/brand/products: imported cards", () => {
     expect(selectors.filter((tag) => tag.includes('checked=""'))).toHaveLength(
       1,
     );
-    // the selected row is marked for the green frame
+    // the selected row is marked for the gold frame
     expect(html).toMatch(/<tr class="[^"]*_selected[^"]*"/);
   });
 
@@ -316,9 +317,14 @@ function importStatus(lastSyncedAt: string | null): ImportStatus {
     updated: 0,
     skipped: 0,
     hidden: 0,
+    total: 0,
+    imported: 0,
+    skippedBy: { notClothing: 0, soldOut: 0, notUah: 0, noPhoto: 0, other: 0 },
     errorCode: null,
     verificationRequired: true,
     demoMode: false,
+    feedNotModified: false,
+    feedUnchangedSince: null,
   };
 }
 
@@ -348,7 +354,7 @@ function pageWithSite(
 }
 
 describe("/brand/products: the top of the page", () => {
-  it("names the brand in the title, in its own green span", () => {
+  it("names the brand in the title, in its own gold span", () => {
     const html = pageWithSite(importStatus(null));
     expect(html).toMatch(
       /<h1 class="[^"]*_title[^"]*">Товари бренду <span class="[^"]*_brandName[^"]*">BEVZA \(demo\)<\/span><\/h1>/,
@@ -677,5 +683,49 @@ describe("a publish refreshes the brand tiles and the catalogue (no reload)", ()
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(
       [["brand", "products"], ["feed"], ["brands"]],
     );
+  });
+});
+
+describe("«Опублікувати всі чернетки»: asks first, publishes any number", () => {
+  it("the question names how many drafts go live", () => {
+    const asking = view({ confirmingPublishAll: 3 });
+    expect(asking).toContain(
+      "Опублікувати всі чернетки (3)? Покупці одразу побачать їх у стрічці й каталозі.",
+    );
+    expect(asking).toMatch(/<button[^>]*>Опублікувати<\/button>/);
+    expect(view()).not.toContain("(3)? Покупці");
+  });
+
+  it("thousands of drafts go in requests of at most 500, the answers added up", async () => {
+    const ids = Array.from({ length: 1201 }, (_, i) => `id-${i}`);
+    const publish = vi.fn(async (chunk: string[]) => ({
+      publishedIds: chunk.filter((id) => id !== "id-7"),
+      skippedIds: chunk.filter((id) => id === "id-7"),
+    }));
+
+    const result = await publishInChunks(ids, publish);
+
+    expect(publish.mock.calls.map(([chunk]) => chunk.length)).toEqual([
+      PUBLISH_CHUNK,
+      PUBLISH_CHUNK,
+      201,
+    ]);
+    expect(result.publishedIds).toHaveLength(1200);
+    expect(result.skippedIds).toEqual(["id-7"]);
+  });
+
+  it("a refusal stops the rest (e.g. no consent): nothing more is sent", async () => {
+    const publish = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("CONSENT_REQUIRED"))
+      .mockResolvedValue({ publishedIds: [], skippedIds: [] });
+
+    await expect(
+      publishInChunks(
+        Array.from({ length: 900 }, (_, i) => `${i}`),
+        publish,
+      ),
+    ).rejects.toThrow("CONSENT_REQUIRED");
+    expect(publish).toHaveBeenCalledTimes(1);
   });
 });

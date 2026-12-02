@@ -291,9 +291,14 @@ const importStatus: ImportStatus = {
   updated: 0,
   skipped: 0,
   hidden: 0,
+  total: 0,
+  imported: 0,
+  skippedBy: { notClothing: 0, soldOut: 0, notUah: 0, noPhoto: 0, other: 0 },
   errorCode: null,
   verificationRequired: true,
   demoMode: false,
+  feedNotModified: false,
+  feedUnchangedSince: null,
 };
 
 describe("/brand: «Імпорт з сайту» (ADR-0017)", () => {
@@ -324,14 +329,14 @@ describe("/brand: «Імпорт з сайту» (ADR-0017)", () => {
     expect(html).toContain("Імпортувати товари з lileya.com.ua");
   });
 
-  it("in demo mode offers the import at once, with the demo note", () => {
+  it("in demo mode offers the import at once, with the «Демо» badge", () => {
     const html = render(consentedProfile, [], {
       ...importStatus,
       verificationRequired: false,
       demoMode: true,
     });
     expect(html).not.toContain("Підтвердіть, що сайт ваш");
-    expect(html).toContain("Демо-режим");
+    expect(html).toContain(">Демо<");
     expect(html).toContain("Імпортувати товари з lileya.com.ua");
   });
 

@@ -95,7 +95,7 @@ class StoreCitiesTest {
         mvc.perform(post("/api/brand/products/" + id + "/publish").with(csrf()).session(brand))
             .andExpect(status().isOk());
 
-        mvc.perform(get("/api/feed"))
+        mvc.perform(get("/api/feed?limit=1000"))
             .andExpect(jsonPath("$.items[?(@.id == '" + id + "')].brandStoreCities[0]").value(contains("lviv")))
             .andExpect(jsonPath("$.items[?(@.id == '" + id + "')].brandStoreCities[1]").value(contains("drohobych")));
         mvc.perform(get("/api/brands"))

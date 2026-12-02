@@ -22,6 +22,7 @@ import ua.fulla.brandprofile.BrandProfileService;
 import ua.fulla.common.ApiException;
 import ua.fulla.common.ErrorCode;
 import ua.fulla.common.SiteDomain;
+import ua.fulla.images.ImageService;
 import ua.fulla.products.BrandImportedCard;
 import ua.fulla.products.ProductService;
 
@@ -44,6 +45,7 @@ class BrandImportService {
     private final BrandImportProperties properties;
     private final Executor executor;
     private final SiteVerificationPolicy verification;
+    private final ImageService images;
     /**
      * {@code fulla.brands.source-logos} (only {@code application-dev.yml}): the site logo is
      * only shown in dev, so only then is the home page read for it (one more polite request).
@@ -52,9 +54,10 @@ class BrandImportService {
 
     BrandImportService(BrandImportRepository repository, BrandProfileService profiles, ProductService products,
             SiteFetcherFactory fetchers, BrandImportProperties properties, ExecutorService brandImportExecutor,
-            SiteVerificationPolicy verification,
+            SiteVerificationPolicy verification, ImageService images,
             @Value("${fulla.brands.source-logos:false}") boolean siteLogos) {
         this.verification = verification;
+        this.images = images;
         this.siteLogos = siteLogos;
         this.repository = repository;
         this.profiles = profiles;
@@ -154,14 +157,37 @@ class BrandImportService {
         String host = URI.create(profile.websiteUrl()).getHost();
         // The fetcher's SSRF guards apply in demo mode too; only the ownership check is skipped.
         PoliteFetcher fetcher = fetchers.forSite(domain, host, properties.requestCap());
+        String feedUrl = profile.feedUrl();
+        PoliteFetcher feedFetcher = fetcher;
+        if (feedUrl != null && !SiteDomain.covers(domain, URI.create(feedUrl).getHost())) {
+            // A feed on another host (a Prom export, a platform's CDN) only for a verified site,
+            // also in demo mode (ADR-0017, addendum 2026-12-02 (4)); otherwise it is not read.
+            if (profile.siteVerified()) {
+                feedFetcher = fetchers.forExternalFeed(URI.create(feedUrl));
+            } else {
+                log.info("Brand import of {}: feed on another host ignored, the site is not verified", brandId);
+                feedUrl = null;
+            }
+        }
+        FeedValidators validators = status(brandId).feed().validatorsFor(feedUrl);
         ImportBatch batch;
         try {
             fetcher.loadRobots();
-            batch = new GenericSiteImporter(fetcher.baseUrl(), profile.feedUrl(), profile.name())
-                .fetch(fetcher, properties.productCap());
+            batch = new GenericSiteImporter(fetcher.baseUrl(), feedUrl, profile.name())
+                .fetch(fetcher, feedFetcher, validators, properties.productCap());
+        } catch (UnsupportedFeedException e) {
+            log.info("Brand import of {}: feed format not supported: {}", brandId, e.getMessage());
+            fail(brandId, "feed", BrandImportState.Counts.NONE, ErrorCode.FEED_FORMAT_UNSUPPORTED);
+            return;
         } catch (SourceStoppedException | IOException e) {
             log.info("Brand import of {}: site unreachable: {}", brandId, e.getMessage());
             fail(brandId, null, BrandImportState.Counts.NONE, ErrorCode.SITE_UNREACHABLE);
+            return;
+        }
+        if (batch.notModified()) {
+            // 304: nothing read, nothing re-imported; only the time of the check moves.
+            repository.finishNotModified(brandId);
+            log.info("Brand import of {}: the feed has not changed", brandId);
             return;
         }
         if (batch.items().isEmpty()) {
@@ -172,9 +198,11 @@ class BrandImportService {
         }
         BrandImportState.Counts counts = apply(brandId, batch);
         if (siteLogos) {
-            repository.saveSiteLogo(brandId, siteLogo(fetcher, brandId));
+            saveSiteLogo(brandId, siteLogo(fetcher, domain, host, brandId));
         }
         repository.finish(brandId, true, batch.method(), counts, null);
+        boolean fromFeed = "feed".equals(batch.method()) || "yml".equals(batch.method());
+        repository.saveFeedFetch(brandId, fromFeed ? batch.sourceUrl() : null, batch.validators());
         log.info("Brand import of {} done via {}: {}", brandId, batch.method(), counts);
     }
 
@@ -189,6 +217,9 @@ class BrandImportService {
         List<String> soldOut = new ArrayList<>();
         int created = 0;
         int updated = 0;
+        int unchanged = 0;
+        int newSoldOut = 0;
+        int refused = 0;
         int skipped = batch.skipped();
         for (ImportedItem item : batch.items()) {
             if (!seen.add(item.externalId())) {
@@ -201,8 +232,16 @@ class BrandImportService {
             switch (products.storeBrandImported(card, item.available())) {
                 case CREATED -> created++;
                 case UPDATED -> updated++;
-                case UNCHANGED -> { }
-                case NOT_CREATED -> skipped++;
+                case UNCHANGED -> unchanged++;
+                case NOT_CREATED -> {
+                    skipped++;
+                    // A new item is not added while sold out; anything else (no brand name) is «other».
+                    if (item.available()) {
+                        refused++;
+                    } else {
+                        newSoldOut++;
+                    }
+                }
             }
             if (!item.available()) {
                 soldOut.add(item.externalId());
@@ -214,17 +253,57 @@ class BrandImportService {
             hidden += products.markMissingBrandImported(brandId, batch.listedIds());
         }
         int found = batch.items().size() + batch.skipped();
-        return new BrandImportState.Counts(found, created, updated, skipped, hidden);
+        return new BrandImportState.Counts(found, created, updated, skipped, hidden,
+            report(batch, newSoldOut, refused).total(), created + updated + unchanged,
+            report(batch, newSoldOut, refused).skips());
     }
 
-    /** The site's logo URL from its home page (SiteLogo, like the demo import); null on any trouble. */
-    private static String siteLogo(PoliteFetcher fetcher, UUID brandId) {
+    private record Report(int total, BrandImportState.Skips skips) {}
+
+    /**
+     * «У фіді N товарів, імпортовано M» and why the rest were not (ADR-0017, addendum
+     * 2026-12-02). For a feed the feed's own counts; a shop or sitemap listing has no reasons
+     * for its skipped products beyond sold out, so they count as «other».
+     */
+    private static Report report(ImportBatch batch, int newSoldOut, int refused) {
+        MerchantFeed.Report feed = batch.report();
+        if (feed != null) {
+            return new Report(feed.total(), new BrandImportState.Skips(feed.notClothing(), newSoldOut,
+                feed.notUah(), feed.noPhoto(), feed.other() + feed.overCap() + refused));
+        }
+        return new Report(batch.items().size() + batch.skipped(),
+            new BrandImportState.Skips(0, newSoldOut, 0, 0, batch.skipped() + refused));
+    }
+
+    /**
+     * The site's logo from its home page (SiteLogo, like the demo import): the page through the
+     * run's fetcher, the pictures through one for images on the same domain (robots.txt, pauses,
+     * public addresses, ≤ 5 MB). {@link SiteLogo.Logo#NONE} on any trouble.
+     */
+    private SiteLogo.Logo siteLogo(PoliteFetcher fetcher, String domain, String host, UUID brandId) {
         try {
-            return SiteLogo.fetch(fetcher, fetcher.baseUrl());
+            PoliteFetcher pictures = fetchers.forSiteImages(domain, host);
+            pictures.loadRobots();
+            return SiteLogo.fetch(fetcher, fetcher.baseUrl(), SiteLogo.loaderOf(pictures));
         } catch (SourceStoppedException | IOException e) {
             log.info("Brand import of {}: no site logo: {}", brandId, e.getMessage());
-            return null;
+            return SiteLogo.Logo.NONE;
         }
+    }
+
+    /**
+     * A found PNG/JPEG/WEBP goes to {@code images} with its background (the same bytes reuse the
+     * stored picture); {@code site_logo_url} gets its URL or an SVG's, as before (null = none).
+     * A run that finds no picture keeps the stored one.
+     */
+    private void saveSiteLogo(UUID brandId, SiteLogo.Logo logo) {
+        if (logo.imageBytes() != null) {
+            UUID imageId = images.saveFetchedLogo(logo.imageBytes(), repository.siteLogoImageId(brandId));
+            if (imageId != null) {
+                repository.saveSiteLogoImage(brandId, imageId, logo.background());
+            }
+        }
+        repository.saveSiteLogo(brandId, logo.url());
     }
 
     private void fail(UUID brandId, String method, BrandImportState.Counts counts, ErrorCode code) {

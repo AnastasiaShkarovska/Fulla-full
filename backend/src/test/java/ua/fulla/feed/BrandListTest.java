@@ -41,6 +41,9 @@ class BrandListTest {
     @Autowired
     BrandListRepository repository;
 
+    @Autowired
+    BrandClickRepository clicks;
+
     @Test
     void consentedBrandIsListedWithItsLogoUrlAndCount() throws Exception {
         String name = unique("Lileya");
@@ -55,7 +58,7 @@ class BrandListTest {
             .andReturn().getResponse().getContentAsString();
 
         assertThat(entry(json, name)).containsOnlyKeys("key", "name", "logoUrl", "productCount", "storeCities",
-                "logoBackground")
+                "logoBackground", "clicks30d", "firstSeenAt")
             .containsEntry("key", name.toLowerCase())
             .containsEntry("logoBackground", "light")
             .containsEntry("logoUrl", "https://brand-site.ua/logo.png")
@@ -112,7 +115,7 @@ class BrandListTest {
         assertThat(entry(json(), single)).containsEntry("logoUrl", null).containsEntry("productCount", 1);
 
         // With the flag of application-dev.yml: the logo of a single-brand source only.
-        List<BrandSummary> dev = new BrandListService(repository, true).brands();
+        List<BrandSummary> dev = new BrandListService(repository, clicks, true).brands();
         assertThat(summary(dev, single).logoUrl()).isEqualTo("https://solo.example.com/logo.svg");
         assertThat(summary(dev, market).logoUrl()).as("a marketplace logo is not the brand's").isNull();
     }
@@ -131,7 +134,7 @@ class BrandListTest {
         MockHttpSession plain = brand(none, null);
         publish(plain, createCard(plain));
 
-        List<BrandSummary> dev = new BrandListService(repository, true).brands();
+        List<BrandSummary> dev = new BrandListService(repository, clicks, true).brands();
         assertThat(summary(dev, withBoth).logoUrl()).as("the profile logo first")
             .isEqualTo("https://brand-site.ua/profile-logo.png");
         assertThat(summary(dev, siteOnly).logoUrl()).as("then the site logo (dev)")
@@ -141,6 +144,47 @@ class BrandListTest {
         // Without the dev flag (prod, ops, these tests' own context) the site logo is never used.
         assertThat(entry(json(), siteOnly)).containsEntry("logoUrl", null);
         assertThat(entry(json(), withBoth)).containsEntry("logoUrl", "https://brand-site.ua/profile-logo.png");
+    }
+
+    @Test
+    void theLogoTheBrandUploadedBeatsTheDownloadedOneAndADownloadedLogoBeatsItsUrl() throws Exception {
+        // A registered brand with a downloaded site logo; then it uploads its own in the profile.
+        String name = unique("Uploaded");
+        MockHttpSession brand = brand(name, null);
+        publish(brand, createCard(brand));
+        siteLogo(name, "https://uploaded.example.com/logo.png");
+        UUID downloaded = image(null);
+        jdbc.sql("""
+                UPDATE brand_imports SET site_logo_image_id = :img, site_logo_image_background = 'dark'
+                WHERE brand_id = (SELECT brand_id FROM brand_profiles WHERE name = :name)
+                """).param("img", downloaded).param("name", name).update();
+        BrandListService dev = new BrandListService(repository, clicks, true);
+        assertThat(summary(dev.brands(), name).logoUrl()).as("the downloaded picture before the URL")
+            .isEqualTo("/api/images/" + downloaded);
+        assertThat(summary(dev.brands(), name).logoBackground()).isEqualTo("dark");
+
+        UUID uploaded = image(name);
+        jdbc.sql("UPDATE brand_profiles SET logo_image_id = :img WHERE name = :name")
+            .param("img", uploaded).param("name", name).update();
+        assertThat(summary(dev.brands(), name).logoUrl()).as("the brand's own upload first")
+            .isEqualTo("/api/images/" + uploaded);
+        assertThat(summary(dev.brands(), name).logoBackground()).isEqualTo("light");
+        assertThat(entry(json(), name)).containsEntry("logoUrl", "/api/images/" + uploaded);
+
+        // A single-brand source: its downloaded picture (with its own background) before the
+        // configured URL and background.
+        String single = unique("SoloPicture");
+        UUID source = source("https://solo.example.com/moved-logo.svg");
+        importedCard(source, single);
+        UUID sourcePicture = image(null);
+        jdbc.sql("""
+                UPDATE catalog_sources SET logo_background = 'dark', logo_image_id = :img,
+                    logo_image_background = 'light' WHERE id = :id
+                """).param("img", sourcePicture).param("id", source).update();
+        assertThat(summary(dev.brands(), single).logoUrl()).isEqualTo("/api/images/" + sourcePicture);
+        assertThat(summary(dev.brands(), single).logoBackground()).isEqualTo("light");
+        // Without the dev flag (prod, ops) no source logo at all: the client draws the monogram.
+        assertThat(entry(json(), single)).containsEntry("logoUrl", null);
     }
 
     @Test
@@ -178,6 +222,16 @@ class BrandListTest {
                 ON CONFLICT (brand_id) DO UPDATE SET site_logo_url = EXCLUDED.site_logo_url
                 """)
             .param("url", url).param("name", brandName).update();
+    }
+
+    /** A PNG in {@code images}: uploaded by the brand of this name, or downloaded (null). */
+    private UUID image(String uploadedByBrand) {
+        return jdbc.sql("""
+                INSERT INTO images (uploaded_by, content_type, size_bytes, bytes)
+                VALUES ((SELECT brand_id FROM brand_profiles WHERE name = CAST(:name AS varchar)), 'image/png', 4,
+                        decode('89504e47', 'hex'))
+                RETURNING id
+                """).param("name", uploadedByBrand).query(UUID.class).single();
     }
 
     private static String unique(String name) {

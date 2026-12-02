@@ -7,8 +7,9 @@ import { brandKey, type BrandOption } from "./catalog";
 export const BRAND_TILE_ROWS = 2;
 
 /**
- * Tiles per row: 3 on a phone, 4 from --bp-tablet, 6 from --bp-desktop, 8 from 1440 px
- * (the wide container of index.css). BrandTiles.module.css repeats the same numbers.
+ * Tiles per row: 3 on a phone and from --bp-tablet, 5 from --bp-desktop, 7 from 1440 px (the
+ * wide container of index.css); one column less than before 2026-12-02 from the tablet up, so
+ * the tiles are ~16–36% wider. BrandTiles.module.css repeats the same numbers.
  */
 export const BRAND_TILE_MEDIA = {
   tablet: "(min-width: 768px)",
@@ -21,9 +22,8 @@ export function brandTileColumns(matches: {
   desktop: boolean;
   wide: boolean;
 }): number {
-  if (matches.wide) return 8;
-  if (matches.desktop) return 6;
-  if (matches.tablet) return 4;
+  if (matches.wide) return 7;
+  if (matches.desktop) return 5;
   return 3;
 }
 

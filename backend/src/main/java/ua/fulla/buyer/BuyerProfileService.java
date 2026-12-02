@@ -1,5 +1,6 @@
 package ua.fulla.buyer;
 
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -9,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import ua.fulla.common.ApiException;
+import ua.fulla.common.BirthDate;
 import ua.fulla.common.DisplayName;
 import ua.fulla.common.ErrorCode;
 import ua.fulla.common.LoginId;
@@ -33,7 +35,8 @@ class BuyerProfileService {
     }
 
     /**
-     * Saves name, email and phone. Blank email or phone = none, but one of them must stay
+     * Saves name, email, phone and the optional date of birth (ADR-0027; null or blank clears it,
+     * the rule is checked by {@code @BirthDate} on the request; no password needed). Blank email or phone = none, but one of them must stay
      * (ADR-0016) → {@code 400 VALIDATION_FAILED} on both fields. A changed email or phone needs the
      * current password: missing → {@code 400 VALIDATION_FAILED}, wrong → {@code 401
      * WRONG_PASSWORD}, both on {@code fields.currentPassword}. A taken email or phone →
@@ -41,7 +44,7 @@ class BuyerProfileService {
      * may say which one.
      */
     BuyerAccount updateProfile(UUID buyerId, String rawName, String rawEmail, String rawPhone,
-            String currentPassword) {
+            String rawBirthDate, String currentPassword) {
         BuyerAccount account = find(buyerId);
         String name = DisplayName.Validator.normalize(rawName);
         String email = UnicodeText.isBlank(rawEmail) ? null : StrictEmailValidator.normalize(rawEmail);
@@ -58,7 +61,9 @@ class BuyerProfileService {
             requireCurrentPassword(account, currentPassword);
         }
         try {
-            repository.updateProfile(buyerId, name, email, phone);
+            LocalDate birthDate = UnicodeText.isBlank(rawBirthDate) ? null
+                : BirthDate.Validator.parse(rawBirthDate).orElseThrow();
+            repository.updateProfile(buyerId, name, email, phone, birthDate);
         } catch (DuplicateKeyException e) {
             // By the unique index's name (data-model.md §2.5); the SQL text in the message names both columns.
             String field = String.valueOf(e.getMessage()).contains("buyer_accounts_phone_uk") ? "phone" : "email";

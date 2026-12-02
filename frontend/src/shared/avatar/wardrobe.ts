@@ -1,42 +1,57 @@
 import baseHedgehog from "../../assets/avatar/hedgehog-avatar.png";
 import beanieHat from "../../assets/avatar/wardrobe/beanie-hat.png";
-import bearHoodie from "../../assets/avatar/wardrobe/hedgehog-bear-hoodie.png";
-import frogHoodie from "../../assets/avatar/wardrobe/hedgehog-frog-hoodie.png";
-import scarf from "../../assets/avatar/wardrobe/scarf.png";
+import bow from "../../assets/avatar/wardrobe/bow.png";
+import crown from "../../assets/avatar/wardrobe/crown.png";
+import heartGlasses from "../../assets/avatar/wardrobe/heart-glasses.png";
+import hoodieFulla from "../../assets/avatar/wardrobe/hoodie-fulla.png";
+import mushroomHat from "../../assets/avatar/wardrobe/mushroom-hat.png";
+import sunglasses from "../../assets/avatar/wardrobe/sunglasses.png";
+import wizardHat from "../../assets/avatar/wardrobe/wizard-hat.png";
 import { wardrobeTexts as t } from "../messages.uk";
 
 /**
  * «Гардероб їжачка» (ADR-0023): the static catalogue of items and the rules of wearing them.
- * The backend has the same IDs, slots and incompatible slots (AvatarCatalog.java); both are
+ * The backend has the same IDs and slots (AvatarCatalog.java); both are
  * checked against avatarItems.examples.json. A new item = an entry here + its picture (+ the
  * line in AvatarCatalog.java and its names in messages.uk.ts); a new slot = an entry in SLOTS.
+ *
+ * Two kinds of items (README, «Гардероб їжачка»):
+ * - overlay: a layer over the body (hat, glasses, hoodie). Its fit on each body (the plain hedgehog and
+ *   each costume) is in `fits`. A picture drawn on the same 512×512 canvas and pose as the
+ *   body needs no fitting: CANVAS_FIT (0/0/100%/0°). A picture of the item alone is moved,
+ *   scaled and turned onto the body by fixed numbers written here; nothing else changes them.
+ * - costume: a whole hedgehog already dressed; it replaces the body. None in the catalogue now;
+ *   the code keeps the kind so a costume can come back as one entry.
  */
 
-/** Where an item is worn. One item per slot. */
-export type SlotId = "head" | "neck" | "costume";
+/** Where an item is worn. One item per slot; different slots always combine. */
+export type SlotId = "body" | "head" | "eyes";
 
 /**
- * Slots in drawing order (the first is drawn lowest). The costume replaces the hedgehog
- * itself, so it is the body under every overlay.
+ * Slots in drawing order (the first is drawn lowest). The hoodie is under everything; the
+ * glasses are under the hat: the brims of the beanie and the mushroom hat (and the bow) cover
+ * the arm of the glasses.
  */
-export const SLOTS: readonly SlotId[] = ["costume", "neck", "head"];
-
-/** Slots that never combine: wearing one takes the other off (the hood leaves no room for a hat). */
-export const INCOMPATIBLE_SLOTS: readonly (readonly [SlotId, SlotId])[] = [
-  ["head", "costume"],
-];
+export const SLOTS: readonly SlotId[] = ["body", "eyes", "head"];
 
 /**
- * Place of an overlay on the avatar, in % of the square canvas (512×512 pictures), so it fits
- * any avatar size: left/top of the overlay's box, its width (height follows the square picture)
- * and its rotation in degrees.
+ * The fit of an overlay on one body, in % of the square canvas (512×512 pictures), so it works
+ * at any avatar size: shift x/y of the overlay's box from the top-left corner, its width
+ * (`scale`, 100 = the whole canvas; the height follows the square picture), its rotation in
+ * degrees around its centre and its layer among the overlays (higher = drawn over; equal layers
+ * keep the slot order of SLOTS).
  */
-export interface Frame {
-  left: number;
-  top: number;
-  width: number;
+export interface Fit {
+  x: number;
+  y: number;
+  scale: number;
   rotate: number;
+  /** 0 when not set; 1 = over the other items, −1 = under them. */
+  layer?: number;
 }
+
+/** The fit of a picture drawn on the body's own canvas and pose: no shift, no scaling. */
+export const CANVAS_FIT: Fit = { x: 0, y: 0, scale: 100, rotate: 0 };
 
 /** The body an overlay sits on: the plain hedgehog or a costume (its item ID). */
 export type BodyId = "base" | string;
@@ -50,10 +65,13 @@ interface ItemBase {
   priceUah: number | null;
 }
 
-/** Drawn over the body. Without a frame for the current body it is not drawn. */
+/** The fits of one overlay by body: fixed in the catalogue. */
+export type FitsByBody = Readonly<Partial<Record<BodyId, Fit>>>;
+
+/** Drawn over the body. Without a fit for the current body it is not drawn. */
 export interface OverlayItem extends ItemBase {
   kind: "overlay";
-  frames: Readonly<Partial<Record<BodyId, Frame>>>;
+  fits: FitsByBody;
 }
 
 /** Replaces the picture of the hedgehog (another pose, already dressed). */
@@ -73,36 +91,67 @@ export const WARDROBE: readonly WardrobeItem[] = [
     kind: "overlay",
     src: beanieHat,
     priceUah: null,
-    // On the head, over the ear, above the eye; tilted with the head. Not on the hoodies (the
-    // slots do not combine).
-    frames: { base: { left: 43, top: 8, width: 47, rotate: 14 } },
+    // On the head, over the ear, above the eye; tilted with the head.
+    fits: { base: { x: 43, y: 8, scale: 47, rotate: 14 } },
   },
   {
-    id: "scarf",
-    slot: "neck",
+    id: "bow",
+    slot: "head",
     kind: "overlay",
-    src: scarf,
+    src: bow,
     priceUah: null,
-    // Under the chin; each hoodie has its own pose, so its own place.
-    frames: {
-      base: { left: 37, top: 46, width: 46, rotate: -6 },
-      "hoodie-bear": { left: 30, top: 52, width: 48, rotate: 0 },
-      "hoodie-frog": { left: 25, top: 55, width: 52, rotate: 0 },
-    },
+    fits: { base: { x: 42, y: 22, scale: 30, rotate: -8 } },
   },
   {
-    id: "hoodie-bear",
-    slot: "costume",
-    kind: "costume",
-    src: bearHoodie,
+    id: "crown",
+    slot: "head",
+    kind: "overlay",
+    src: crown,
     priceUah: null,
+    fits: { base: { x: 51, y: 17, scale: 30, rotate: 14 } },
   },
   {
-    id: "hoodie-frog",
-    slot: "costume",
-    kind: "costume",
-    src: frogHoodie,
+    id: "mushroom-hat",
+    slot: "head",
+    kind: "overlay",
+    src: mushroomHat,
     priceUah: null,
+    fits: { base: { x: 43, y: 13, scale: 48, rotate: 14 } },
+  },
+  {
+    id: "wizard-hat",
+    slot: "head",
+    kind: "overlay",
+    src: wizardHat,
+    priceUah: null,
+    fits: { base: { x: 39, y: 4, scale: 54, rotate: 12 } },
+  },
+  {
+    id: "sunglasses",
+    slot: "eyes",
+    kind: "overlay",
+    src: sunglasses,
+    priceUah: null,
+    // Over the eye, the bridge on the muzzle; under any hat.
+    fits: { base: { x: 56, y: 30, scale: 36, rotate: 0 } },
+  },
+  {
+    id: "heart-glasses",
+    slot: "eyes",
+    kind: "overlay",
+    src: heartGlasses,
+    priceUah: null,
+    // The same slot as the sunglasses: one pair at a time.
+    fits: { base: { x: 55, y: 29, scale: 38, rotate: 0 } },
+  },
+  {
+    id: "hoodie-fulla",
+    slot: "body",
+    kind: "overlay",
+    src: hoodieFulla,
+    priceUah: null,
+    // Drawn on the hedgehog's own 512×512 canvas and pose (the head cut out): no fitting.
+    fits: { base: CANVAS_FIT },
   },
 ];
 
@@ -138,7 +187,7 @@ export function normalizeItems(ids: readonly string[]): string[] {
   });
 }
 
-/** The same rule as AvatarCatalog.problem on the backend: known IDs, one per slot, no conflicts. */
+/** The same rule as AvatarCatalog.problem on the backend: known IDs, one per slot. */
 export function isValidSet(ids: readonly string[]): boolean {
   const slots = new Set<SlotId>();
   for (const id of ids) {
@@ -146,81 +195,66 @@ export function isValidSet(ids: readonly string[]): boolean {
     if (!item || slots.has(item.slot)) return false;
     slots.add(item.slot);
   }
-  return !INCOMPATIBLE_SLOTS.some(([a, b]) => slots.has(a) && slots.has(b));
+  return true;
 }
 
-export interface WearResult {
-  items: string[];
-  /** Items taken off because their slot does not combine with the new one (for aria-live). */
-  removed: string[];
-}
-
-/** Puts the item on: replaces the item of its slot and takes off the ones it does not combine with. */
-export function wear(current: readonly string[], id: string): WearResult {
+/** Puts the item on: it replaces the item of its slot (a crown takes the bow off). */
+export function wear(current: readonly string[], id: string): string[] {
   const item = findItem(id);
-  if (!item) return { items: normalizeItems(current), removed: [] };
-  const clashing = new Set<SlotId>(
-    INCOMPATIBLE_SLOTS.flatMap(([a, b]) =>
-      a === item.slot ? [b] : b === item.slot ? [a] : [],
-    ),
+  if (!item) return normalizeItems(current);
+  const kept = normalizeItems(current).filter(
+    (worn) => findItem(worn)?.slot !== item.slot,
   );
-  const kept: string[] = [];
-  const removed: string[] = [];
-  for (const worn of normalizeItems(current)) {
-    const slot = findItem(worn)?.slot;
-    if (slot === item.slot) continue;
-    if (slot !== undefined && clashing.has(slot)) removed.push(worn);
-    else kept.push(worn);
-  }
-  return { items: normalizeItems([...kept, id]), removed };
+  return normalizeItems([...kept, id]);
 }
 
 /** A card click: on if it was off, off if it was on. */
-export function toggle(current: readonly string[], id: string): WearResult {
+export function toggle(current: readonly string[], id: string): string[] {
   if (current.includes(id)) {
-    return {
-      items: normalizeItems(current.filter((x) => x !== id)),
-      removed: [],
-    };
+    return normalizeItems(current.filter((x) => x !== id));
   }
   return wear(current, id);
 }
 
-/** What to draw: the body picture and the overlays on it, lowest first. */
+/** The body the items are worn on: the worn costume's ID, else "base". */
+export function bodyOf(ids: readonly string[]): BodyId {
+  const costume = normalizeItems(ids)
+    .map(findItem)
+    .find((item) => item?.kind === "costume");
+  return costume?.id ?? "base";
+}
+
+/** The fit of an overlay on a body, from the catalogue; undefined = not drawn on it. */
+export function fitOf(item: OverlayItem, bodyId: BodyId): Fit | undefined {
+  return item.fits[bodyId];
+}
+
+/** What to draw: the body picture and the overlays on it, lowest first (by layer, then slot). */
 export function avatarLayers(ids: readonly string[]): {
   body: string;
-  overlays: { item: OverlayItem; frame: Frame }[];
+  bodyId: BodyId;
+  overlays: { item: OverlayItem; fit: Fit }[];
 } {
   const items = normalizeItems(ids)
     .map(findItem)
     .filter((item): item is WardrobeItem => item !== undefined);
   const costume = items.find((item) => item.kind === "costume");
   const bodyId: BodyId = costume?.id ?? "base";
-  const overlays = items.flatMap((item) => {
-    if (item.kind !== "overlay") return [];
-    const frame = item.frames[bodyId];
-    return frame ? [{ item, frame }] : [];
-  });
-  return { body: costume?.src ?? BASE_HEDGEHOG, overlays };
+  const overlays = items
+    .flatMap((item) => {
+      if (item.kind !== "overlay") return [];
+      const fit = fitOf(item, bodyId);
+      return fit ? [{ item, fit }] : [];
+    })
+    // Array.prototype.sort is stable: equal layers keep the slot order.
+    .sort((a, b) => (a.fit.layer ?? 0) - (b.fit.layer ?? 0));
+  return { body: costume?.src ?? BASE_HEDGEHOG, bodyId, overlays };
 }
 
-/** The alt of the avatar: «Аватар: їжачок» or «Аватар: їжачок у худі-жабці та шарфі». */
+/** The alt of the avatar: «Аватар: їжачок» or «Аватар: їжачок у окулярах та короні». */
 export function avatarAlt(ids: readonly string[]): string {
   const worn = normalizeItems(ids).map(
     (id) => lookup(t.itemWornIn, id) ?? itemName(id),
   );
   return worn.length === 0 ? t.avatarAlt : t.avatarAltWearing(worn);
-}
-
-/** The aria-live line after a click: which item came off because of the new one. */
-export function removedMessage(removed: readonly string[]): string | null {
-  const slots = removed
-    .map((id) => findItem(id)?.slot)
-    .filter((slot): slot is SlotId => slot !== undefined);
-  if (slots.length === 0) return null;
-  const lines = slots.flatMap((slot) => {
-    const line = lookup(t.removedBecauseOf, slot);
-    return line === undefined ? [] : [line];
-  });
-  return lines.length === 0 ? null : lines.join(" ");
 }

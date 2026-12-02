@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -26,6 +27,8 @@ import {
   monogramStyle,
   visibleBrandTiles,
 } from "./brandGrid";
+import { brandOrderSeed, brandStatsByKey, orderBrands } from "./brandOrder";
+import { recordBrandClick } from "../../shared/brandClicks";
 import styles from "./BrandTiles.module.css";
 
 const TITLE_ID = "brand-tiles-title";
@@ -33,13 +36,18 @@ const LIST_ID = "brand-tiles-list";
 const NO_LOGOS: ReadonlyMap<string, string> = new Map();
 const NO_LOGO_BACKGROUNDS: ReadonlyMap<string, LogoBackground> = new Map();
 
-/** GET /api/brands: only for the logos; the tiles themselves come from the feed. */
+/**
+ * GET /api/brands: the logos and the popularity for the tile order; the tiles themselves come
+ * from the feed.
+ */
 export const brandsQueryKey = ["brands"] as const;
 
 /**
  * «Бренди» on the home page: a square tile per brand of the catalogue (brandOptions of
  * GET /api/feed, no logos: PublicCard has none). A tile opens the brand page /?brand=<key>.
  * CatalogPage renders it only on the clean home page (showBrandTiles).
+ * Order: alphabetical while GET /api/brands loads or after its error; then a weighted shuffle
+ * by popularity and newness (brandOrder.ts), the same for the whole visit (seed per tab).
  */
 export function BrandTiles({
   options,
@@ -60,10 +68,21 @@ export function BrandTiles({
   const logoBackgrounds = brands.data
     ? logoBackgroundsByKey(brands.data)
     : NO_LOGO_BACKGROUNDS;
+  // One seed per visit: «Назад» from a brand page shows the tiles in the same places. The time
+  // for the newcomer bonus is fixed with it, so a re-render never reshuffles.
+  const [seed] = useState(() => brandOrderSeed());
+  const [now] = useState(() => Date.now());
+  const ordered = useMemo(
+    () =>
+      options !== null && brands.data
+        ? orderBrands(options, brandStatsByKey(brands.data), seed, now)
+        : options,
+    [options, brands.data, seed, now],
+  );
 
   return (
     <BrandTilesView
-      options={options}
+      options={ordered}
       logos={logos}
       logoBackgrounds={logoBackgrounds}
       columns={columns}
@@ -267,8 +286,11 @@ export function BrandTileView({
         className={styles.tile}
         style={monogramStyle(option.key) as CSSProperties}
         aria-label={t.brandTileLabel(option.label, option.count)}
-        // The brand page starts at its top, like «← Весь одяг».
-        onClick={() => window.scrollTo({ top: 0 })}
+        // The brand page starts at its top, like «← Увесь каталог».
+        onClick={() => {
+          recordBrandClick(option.key);
+          window.scrollTo({ top: 0 });
+        }}
       >
         {logoUrl !== null ? (
           <span

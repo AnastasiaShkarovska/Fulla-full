@@ -18,6 +18,7 @@ import {
   withSelectedSizes,
   withSizeToggled,
 } from "./catalog";
+import { extraSizeGroup, groupExtraSizes } from "../../shared/sizes";
 import { FilterPanel } from "./FilterPanel";
 import { withFilters } from "./filterState";
 import { SizeFilter } from "./SizeFilter";
@@ -220,6 +221,8 @@ describe("the «Розмір» group", () => {
         options={options}
         selected={["M"]}
         onToggle={() => {}}
+        expanded
+        onToggleExpanded={() => {}}
       />,
     );
     const button = (label: string) =>
@@ -234,7 +237,14 @@ describe("the «Розмір» group", () => {
 
   it("a click toggles that size, inside a fieldset named «Розмір»", () => {
     const onToggle = vi.fn();
-    const tree = SizeFilter({ id: "f-size", options, selected: [], onToggle });
+    const tree = SizeFilter({
+      id: "f-size",
+      options,
+      selected: [],
+      onToggle,
+      expanded: true,
+      onToggleExpanded: () => {},
+    });
     const all = elements(tree);
     expect(all[0]?.type).toBe("fieldset");
     expect(all.find((e) => e.type === "legend")?.props.children).toBe("Розмір");
@@ -246,6 +256,7 @@ describe("the «Розмір» group", () => {
   it("is open with «Розмір · 2» when sizes are chosen, and no longer «Скоро»", () => {
     const markup = renderToString(
       <FilterPanel
+        applied={{ chips: [], onRemove: () => undefined }}
         id="f"
         isDrawer={false}
         onClose={() => {}}
@@ -255,13 +266,9 @@ describe("the «Розмір» group", () => {
         brandOptions={[]}
         selectedBrands={[]}
         onToggleBrand={() => {}}
-        categoryOptions={[]}
-        selectedCategories={[]}
-        onToggleCategory={() => {}}
         sizeOptions={options}
         selectedSizes={["M", "One size"]}
         onToggleSize={() => {}}
-        activeCount={2}
         onResetAll={() => {}}
         resultCount={3}
         announcement={null}
@@ -273,7 +280,144 @@ describe("the «Розмір» group", () => {
   });
 });
 
-describe("«Фільтри» button look (CatalogPage.module.css)", () => {
+describe("«Розмір»: XS…XXL always, the rest under «Інші розміри»", () => {
+  const opt = (key: string, count = 3) => ({ key, label: key, count });
+  // In size order, as sizeOptions gives them.
+  const options = [
+    opt("XXS"),
+    opt("XS"),
+    opt("S"),
+    opt("M"),
+    opt("L"),
+    opt("XL"),
+    opt("XXL"),
+    opt("3XL"),
+    opt("XS/S"),
+    opt("S/M", 438),
+    opt("One size"),
+  ];
+  const render = (
+    selected: string[] = [],
+    expanded = false,
+    list: typeof options = options,
+  ) =>
+    renderToString(
+      <SizeFilter
+        id="f-size"
+        options={list}
+        selected={selected}
+        onToggle={() => {}}
+        expanded={expanded}
+        onToggleExpanded={() => {}}
+      />,
+    );
+  const labels = (markup: string) =>
+    [
+      ...markup.matchAll(/<button[^>]*aria-pressed[^>]*>([^<]*)<\/button>/g),
+    ].map((match) => match[1]);
+
+  it("shows XS, S, M, L, XL, XXL in that order, always", () => {
+    expect(labels(render())).toEqual(["XS", "S", "M", "L", "XL", "XXL"]);
+    expect(labels(render([], true)).slice(0, 6)).toEqual([
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL",
+    ]);
+  });
+
+  it("hides the other sizes behind «Інші розміри (5) ▾» until the click", () => {
+    const closed = render();
+    expect(closed).not.toContain(">S/M</button>");
+    expect(closed).not.toContain('id="f-size-more"');
+    expect(closed).toMatch(
+      /<button[^>]*aria-expanded="false"[^>]*aria-controls="f-size-more"[^>]*>Інші розміри \(5\)/,
+    );
+
+    const open = render([], true);
+    expect(labels(open).slice(6)).toEqual([
+      "XXS",
+      "3XL",
+      "XS/S",
+      "S/M",
+      "One size",
+    ]);
+    expect(open).toMatch(/aria-expanded="true"[^>]*>Згорнути/);
+    // The same tooltip and name as before.
+    expect(open).toContain('title="Розмір S/M, 438 товарів"');
+    // One step smaller than the base sizes.
+    expect(open).toMatch(/class="[^"]*_sizeSmall[^"]*"[^>]*>S\/M</);
+    expect(open).not.toMatch(/class="[^"]*_sizeSmall[^"]*"[^>]*>M</);
+  });
+
+  it("the button toggles through the panel's state", () => {
+    const onToggleExpanded = vi.fn();
+    const tree = SizeFilter({
+      id: "f-size",
+      options,
+      selected: [],
+      onToggle: () => {},
+      expanded: false,
+      onToggleExpanded,
+    });
+    const more = elements(tree).find(
+      (e) => e.type === "button" && e.props["aria-controls"] === "f-size-more",
+    );
+    (more?.props.onClick as () => void)();
+    expect(onToggleExpanded).toHaveBeenCalledOnce();
+  });
+
+  it("a chosen other size keeps the block open, so it never disappears", () => {
+    const markup = render(["S/M"], false);
+    expect(markup).toContain('id="f-size-more"');
+    expect(markup).toMatch(/aria-pressed="true"[^>]*>S\/M<\/button>/);
+    // Nothing to collapse while a size there is chosen.
+    expect(markup).not.toContain("Згорнути");
+    expect(markup).not.toContain("Інші розміри (");
+  });
+
+  it("without other sizes there is no button", () => {
+    const markup = render([], false, options.slice(1, 7));
+    expect(labels(markup)).toEqual(["XS", "S", "M", "L", "XL", "XXL"]);
+    expect(markup).not.toContain("Інші розміри");
+    expect(markup).not.toContain("aria-expanded");
+  });
+
+  it("only other sizes: the button alone, the base list is not rendered empty", () => {
+    const markup = render([], false, [opt("42"), opt("44")]);
+    expect(markup).not.toContain('id="f-size-list"');
+    expect(markup).toContain("Інші розміри (2)");
+  });
+
+  it("the panel counts every chosen size, the other ones too", () => {
+    const markup = renderToString(
+      <FilterPanel
+        applied={{ chips: [], onRemove: () => undefined }}
+        id="f"
+        isDrawer={false}
+        onClose={() => {}}
+        appliedPrice={{ min: null, max: null }}
+        onApplyPrice={() => {}}
+        onResetPrice={() => {}}
+        brandOptions={[]}
+        selectedBrands={[]}
+        onToggleBrand={() => {}}
+        sizeOptions={options}
+        selectedSizes={["M", "XL", "S/M", "One size"]}
+        onToggleSize={() => {}}
+        onResetAll={() => {}}
+        resultCount={3}
+        announcement={null}
+      />,
+    );
+    expect(markup).toMatch(/Розмір<span[^>]*>· 4<\/span>/);
+    expect(markup).toContain('id="f-size-more"');
+  });
+});
+
+describe("filter panel look (CatalogPage.module.css)", () => {
   // Vitest does not load CSS: the rules are read as text, from the file the app uses.
   const css = readFileSync(
     "src/features/catalog/CatalogPage.module.css",
@@ -284,17 +428,9 @@ describe("«Фільтри» button look (CatalogPage.module.css)", () => {
     return start < 0 ? "" : css.slice(start, css.indexOf("}", start));
   };
 
-  it("is black by default, with a short colour transition", () => {
-    const base = rule(".filtersButton");
-    expect(base).toContain("background-color: var(--color-black)");
-    expect(base).toContain("transition:");
-  });
-
-  it("turns green on hover and on keyboard focus", () => {
-    const hover = rule(
-      '.filtersButton:hover:not(:disabled),\n.filtersButton:focus-visible,\n.filtersButton[aria-expanded="true"]',
-    );
-    expect(hover).toContain("background-color: var(--color-green)");
+  it("«Фільтри» is no longer a page button: its look is the header's", () => {
+    expect(rule(".filtersButton")).toBe("");
+    expect(css).not.toContain(".filtersBadge");
   });
 
   it("group titles and «+/−» turn green on hover", () => {
@@ -304,5 +440,232 @@ describe("«Фільтри» button look (CatalogPage.module.css)", () => {
     expect(rule(".groupToggle:hover:not(:disabled) .groupIcon")).toContain(
       "color: var(--color-green)",
     );
+  });
+});
+
+describe("groupExtraSizes: «Інші розміри» in groups", () => {
+  const keys = (labels: readonly string[]) =>
+    labels.map((label) => ({ key: sizeKey(label) }));
+  const grouped = (labels: readonly string[]) =>
+    groupExtraSizes(keys(labels)).map(({ group, options }) => [
+      group,
+      options.map((option) => option.key),
+    ]);
+
+  it.each([
+    ["extended", ["XXXS", "XXS", "3XL", "4XL", "5XL", "6XL", "xxxl", "3xs"]],
+    [
+      "intermediate",
+      [
+        "XXXS-XXS",
+        "XS-S",
+        "XS/S",
+        "S-M",
+        "S/M",
+        "M-L",
+        "M/L",
+        "L-XL",
+        "L/XL",
+        "XL-XXL",
+        "XL/XXL",
+        "XL-3XL",
+        "XXL/3XL",
+        "3XL/4XL",
+      ],
+    ],
+    [
+      "eu",
+      [
+        "32",
+        "34",
+        "36",
+        "38",
+        "40",
+        "42",
+        "44",
+        "46",
+        "48",
+        "50",
+        "52",
+        "54",
+        "56",
+      ],
+    ],
+    ["jeans", ["23", "25", "26", "27", "29", "30", "31", "33"]],
+    [
+      "kids",
+      [
+        "80",
+        "86",
+        "92",
+        "98",
+        "104",
+        "80-86",
+        "92-98",
+        "104-110",
+        "116-122",
+        "128-134",
+      ],
+    ],
+    ["universal", ["One size", "ONE SIZE PLUS", "UN", "БР"]],
+    ["other", ["57", "35", "XXL-M2", "Petite", "36.5", "200"]],
+  ])("%s: every example lands in it", (group, labels) => {
+    for (const label of labels) {
+      expect(extraSizeGroup(sizeKey(label)), label).toBe(group);
+    }
+  });
+
+  it("keeps the groups in order and leaves empty ones out", () => {
+    expect(
+      grouped(["One size", "42", "XS/S", "Petite", "3XL", "98", "27"]).map(
+        ([group]) => group,
+      ),
+    ).toEqual([
+      "extended",
+      "intermediate",
+      "eu",
+      "jeans",
+      "kids",
+      "universal",
+      "other",
+    ]);
+    expect(grouped(["42", "One size"]).map(([group]) => group)).toEqual([
+      "eu",
+      "universal",
+    ]);
+    expect(groupExtraSizes([])).toEqual([]);
+  });
+
+  it("sorts inside each group", () => {
+    expect(grouped(["6XL", "XXS", "3XL", "XXXS", "5XL", "4XL"])).toEqual([
+      ["extended", ["XXXS", "XXS", "3XL", "4XL", "5XL", "6XL"]],
+    ]);
+    // By the first size; the «-» and «/» spellings of one pair side by side.
+    expect(
+      grouped([
+        "XL/XXL",
+        "S/M",
+        "XS-S",
+        "3XL/4XL",
+        "S-M",
+        "XL-3XL",
+        "XS/S",
+        "XL-XXL",
+        "XXXS-XXS",
+      ]),
+    ).toEqual([
+      [
+        "intermediate",
+        [
+          "XXXS-XXS",
+          "XS-S",
+          "XS/S",
+          "S-M",
+          "S/M",
+          "XL-XXL",
+          "XL/XXL",
+          "XL-3XL",
+          "3XL/4XL",
+        ],
+      ],
+    ]);
+    expect(grouped(["56", "34", "40"])).toEqual([["eu", ["34", "40", "56"]]]);
+    expect(grouped(["29", "25", "33"])).toEqual([
+      ["jeans", ["25", "29", "33"]],
+    ]);
+    // By the first number: a height, then the range that starts with it.
+    expect(grouped(["104-110", "92", "80-86", "104", "80", "86"])).toEqual([
+      ["kids", ["80", "80-86", "86", "92", "104", "104-110"]],
+    ]);
+    // «One size» first.
+    expect(grouped(["ONE SIZE PLUS", "One size"])).toEqual([
+      ["universal", ["One size", "ONE SIZE PLUS"]],
+    ]);
+  });
+
+  it("a number that could be EU or jeans goes by the ranges: even 32–56 is EU, 23–33 a waist", () => {
+    expect(extraSizeGroup("32")).toBe("eu");
+    expect(extraSizeGroup("33")).toBe("jeans");
+    expect(extraSizeGroup("30")).toBe("jeans");
+    expect(extraSizeGroup("34")).toBe("eu");
+  });
+
+  it("an unknown size goes to «Інше»", () => {
+    expect(grouped(["Petite", "XXL-M2"])).toEqual([
+      ["other", ["PETITE", "XXL-M2"]],
+    ]);
+  });
+
+  it.each([
+    "One size",
+    "ONE SIZE",
+    "one-size",
+    "UN",
+    "Universal",
+    "БР",
+    "бр",
+    "Безрозмірний",
+  ])("%j is the one «One size» circle", (label) => {
+    expect(sizeKey(label)).toBe("One size");
+  });
+
+  it("synonyms of One size merge into one circle that filters every spelling; ONE SIZE PLUS stays apart", () => {
+    const items = [
+      card("one", [size("One size")]),
+      card("caps", [size("ONE SIZE")]),
+      card("un", [size("UN")]),
+      card("universal", [size("Universal")]),
+      card("br", [size("БР")]),
+      card("bez", [size("безрозмірний")]),
+      card("plus", [size("ONE SIZE PLUS")]),
+      card("m", [size("M")]),
+    ];
+    const options = sizeOptions(items);
+    expect(options.filter((o) => o.key === "One size")).toEqual([
+      { key: "One size", label: "One size", count: 6 },
+    ]);
+    expect(options.some((o) => o.key === "ONE SIZE PLUS")).toBe(true);
+    expect(
+      filterCatalog(items, { ...NO_FILTERS, sizes: ["One size"] }).map(
+        (i) => i.id,
+      ),
+    ).toEqual(["one", "caps", "un", "universal", "br", "bez"]);
+  });
+
+  it("the open «Інші розміри» shows each group under its small title", () => {
+    const opt = (key: string) => ({ key, label: key, count: 2 });
+    const markup = renderToString(
+      <SizeFilter
+        id="f-size"
+        options={[
+          opt("M"),
+          opt("3XL"),
+          opt("S/M"),
+          opt("42"),
+          opt("One size"),
+          opt("Petite"),
+        ]}
+        selected={[]}
+        onToggle={() => {}}
+        expanded
+        onToggleExpanded={() => {}}
+      />,
+    );
+    const titles = [
+      ...markup.matchAll(/<p id="f-size-more-([a-z]+)"[^>]*>([^<]*)<\/p>/g),
+    ].map((match) => [match[1], match[2]]);
+    expect(titles).toEqual([
+      ["extended", "Розширені"],
+      ["intermediate", "Проміжні"],
+      ["eu", "Європейські (EU)"],
+      ["universal", "Універсальні"],
+      ["other", "Інше"],
+    ]);
+    // Each list is named by its title; the sizes stay the smaller circles.
+    expect(markup).toMatch(
+      /<ul[^>]*aria-labelledby="f-size-more-eu"[^>]*><li><button[^>]*class="[^"]*_sizeSmall[^"]*"[^>]*>42<\/button>/,
+    );
+    expect(markup).not.toContain("Джинси");
+    expect(markup).toMatch(/aria-expanded="true"[^>]*>Згорнути/);
   });
 });

@@ -25,11 +25,13 @@ import {
   filterCatalog,
   filterChips,
   isSingleBrandView,
+  MIN_COLLECTION_SIZE,
   parseFilters,
   withBrandToggled,
   withCollection,
   withoutFilter,
   withoutFilters,
+  withOfferedCollection,
 } from "./catalog";
 import { filterParams, withFiltersApplied } from "./filterState";
 
@@ -64,21 +66,37 @@ const card = (
   ...(collectionName === undefined ? {} : { collectionName }),
 });
 
+/** `count` cards of one collection of the marketplace: ids prefix1…prefixN. */
+const many = (
+  prefix: string,
+  count: number,
+  name: (i: number) => string,
+): FeedCard[] =>
+  Array.from({ length: count }, (_, i) =>
+    card(`${prefix}${i + 1}`, MARKET, name(i + 1)),
+  );
+
+/**
+ * Only collections with MORE than 20 cards are offered (ADR-0020, addendum 2026-12-02): SIL' (22,
+ * two spellings) and Tim Faden (21) are; Lucky Humanoid (exactly 20) and Mini (2) are not.
+ */
 const FEED: FeedCard[] = [
-  card("s1", MARKET, "SIL'"),
-  card("s2", MARKET, "SIL’"),
-  card("t1", MARKET, "Tim Faden"),
-  card("l1", MARKET, "Lucky Humanoid"),
+  ...many("s", 22, (i) => (i % 2 === 1 ? "SIL'" : "SIL’")),
+  ...many("t", 21, () => "Tim Faden"),
+  ...many("l", 20, () => "Lucky Humanoid"),
+  ...many("m", 2, () => "Mini"),
   // The importer's fallback: a card of the marketplace without a collection.
   card("v1", MARKET),
   card("g1", "Gunia"),
 ];
+/** Every card of the marketplace: «Усі · 66». */
+const MARKET_TOTAL = 66;
 
 const params = (query: string) => new URLSearchParams(query);
 
-function page(url: string) {
+function page(url: string, items: FeedCard[] = FEED) {
   const client = new QueryClient();
-  client.setQueryData(feedQueryKey, { items: FEED });
+  client.setQueryData(feedQueryKey, { items });
   return renderToString(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[url]}>
@@ -89,11 +107,31 @@ function page(url: string) {
 }
 
 describe("collectionOptions", () => {
-  it("lists the collections of one brand with counts, by name; spellings are one", () => {
+  it("lists the offered collections of one brand with counts, by name; spellings are one", () => {
     expect(collectionOptions(FEED, KEY)).toEqual([
-      { key: "lucky humanoid", label: "Lucky Humanoid", count: 1 },
-      { key: "sil'", label: "SIL'", count: 2 },
-      { key: "tim faden", label: "Tim Faden", count: 1 },
+      { key: "sil'", label: "SIL'", count: 22 },
+      { key: "tim faden", label: "Tim Faden", count: 21 },
+    ]);
+  });
+
+  it("offers a collection with 21 cards, not one with 20 or fewer (MIN_COLLECTION_SIZE = 20)", () => {
+    expect(MIN_COLLECTION_SIZE).toBe(20);
+    const keys = collectionOptions(FEED, KEY).map((option) => option.key);
+    expect(keys).toContain("tim faden");
+    expect(keys).not.toContain("lucky humanoid");
+    expect(keys).not.toContain("mini");
+    // One more card and the 20 become 21: offered.
+    const grown = [...FEED, card("l21", MARKET, "Lucky Humanoid")];
+    expect(collectionOptions(grown, KEY).map((option) => option.key)).toContain(
+      "lucky humanoid",
+    );
+  });
+
+  it("counts only the given cards (the loaded catalogue)", () => {
+    // A card that is not Published any more is not in the feed: SIL' drops to 20.
+    const fewer = FEED.filter((c) => c.id !== "s1" && c.id !== "s2");
+    expect(collectionOptions(fewer, KEY).map((option) => option.key)).toEqual([
+      "tim faden",
     ]);
   });
 
@@ -102,10 +140,44 @@ describe("collectionOptions", () => {
   });
 });
 
+describe("small collections stay in the catalogue", () => {
+  it("their cards are under «Усі» of the brand", () => {
+    const all = filterCatalog(FEED, parseFilters(params(`brand=${KEY}`)));
+    expect(all).toHaveLength(MARKET_TOTAL);
+    expect(all.map((c) => c.id)).toEqual(
+      expect.arrayContaining(["l1", "l20", "m1", "m2"]),
+    );
+  });
+
+  it("?collection= of a small collection falls back to «Усі» (withOfferedCollection)", () => {
+    const filters = parseFilters(params(`brand=${KEY}&collection=mini`));
+    const offered = withOfferedCollection(filters, FEED);
+    expect(offered.collection).toBeUndefined();
+    expect(offered.brands).toEqual([KEY]);
+    expect(isSingleBrandView(offered)).toBe(true);
+    expect(filterCatalog(FEED, offered)).toHaveLength(MARKET_TOTAL);
+    // No chip for it: the filters no longer have a collection.
+    const chips = filterChips(
+      offered,
+      brandOptions(FEED),
+      undefined,
+      collectionOptions(FEED, KEY),
+    );
+    expect(chips.some((chip) => chip.id === "collection")).toBe(false);
+  });
+
+  it("an offered collection stays; while the catalogue is loading nothing is dropped", () => {
+    const filters = parseFilters(params(`brand=${KEY}&collection=sil'`));
+    expect(withOfferedCollection(filters, FEED).collection).toBe("sil'");
+    const small = parseFilters(params(`brand=${KEY}&collection=mini`));
+    expect(withOfferedCollection(small, null).collection).toBe("mini");
+  });
+});
+
 describe("the «Бренд» filter: a marketplace is one entry", () => {
   it("has «Всі. Свої» once with all its cards and no collection entries", () => {
     expect(brandOptions(FEED)).toEqual([
-      { key: KEY, label: MARKET, count: 5 },
+      { key: KEY, label: MARKET, count: MARKET_TOTAL },
       { key: "gunia", label: "Gunia", count: 1 },
     ]);
   });
@@ -126,9 +198,11 @@ describe("?collection= in the URL", () => {
 
   it("filters the grid to that collection", () => {
     const filters = parseFilters(params(`brand=${KEY}&collection=sil'`));
-    expect(filterCatalog(FEED, filters).map((c) => c.id)).toEqual(["s1", "s2"]);
+    expect(filterCatalog(FEED, filters).map((c) => c.id)).toEqual(
+      Array.from({ length: 22 }, (_, i) => `s${i + 1}`),
+    );
     const all = parseFilters(params(`brand=${KEY}`));
-    expect(filterCatalog(FEED, all)).toHaveLength(5);
+    expect(filterCatalog(FEED, all)).toHaveLength(MARKET_TOTAL);
   });
 
   it("keeps the brand page a brand page and counts as a filter", () => {
@@ -180,31 +254,32 @@ describe("?collection= in the URL", () => {
 });
 
 describe("brand page: the «Колекції» block", () => {
-  it("is collapsed by default: no pills, only «Колекції (3)» (without «Усі»)", () => {
+  it("is collapsed by default: no pills, only «Колекції (2)» (without «Усі»)", () => {
     const markup = page(`/?brand=${encodeURIComponent(KEY)}`);
     expect(markup).toMatch(/<h2 id="collections-title"[^>]*>Колекції<\/h2>/);
     expect(markup).toMatch(
-      /<button[^>]*aria-expanded="false" aria-controls="collections-list"[^>]*>Колекції \(3\)<svg/,
+      /<button[^>]*aria-expanded="false" aria-controls="collections-list"[^>]*>Колекції \(2\)<svg/,
     );
     expect(markup).toContain('id="collections-list"');
-    expect(markup).not.toContain("Усі · 5");
-    expect(markup).not.toContain("Tim Faden · 1");
+    expect(markup).not.toContain(`Усі · ${MARKET_TOTAL}`);
+    expect(markup).not.toContain("Tim Faden · 21");
   });
 
   it("opened with ?collection=: still collapsed, the chosen pill with ✕ next to the button", () => {
     const markup = page(
       `/?brand=${encodeURIComponent(KEY)}&collection=${encodeURIComponent("sil'")}`,
     );
-    expect(markup).toMatch(/aria-expanded="false"[^>]*>Колекції \(3\)/);
+    expect(markup).toMatch(/aria-expanded="false"[^>]*>Колекції \(2\)/);
     expect(markup).toMatch(
-      /<button[^>]*aria-label="Скинути фільтр: колекція SIL&#x27;"[^>]*><span[^>]*>SIL&#x27; · 2<\/span><svg/,
+      /<button[^>]*aria-label="Скинути фільтр: колекція SIL&#x27;"[^>]*><span[^>]*>SIL&#x27; · 22<\/span><svg/,
     );
-    expect(markup).not.toContain("Усі · 5");
+    expect(markup).not.toContain(`Усі · ${MARKET_TOTAL}`);
     expect(markup).toContain("Товар s1");
     expect(markup).toContain("Товар s2");
     expect(markup).not.toContain("Товар t1");
-    // The chip above the grid stays too; the brand itself has no chip on its own page.
-    expect(markup).toMatch(
+    // No chip row above the grid (the chips are in the filter panel); the brand itself has no
+    // chip on its own page.
+    expect(markup).not.toMatch(
       /<button[^>]*aria-label="Скинути фільтр: колекція SIL&#x27;"[^>]*>Колекція: SIL&#x27;/,
     );
     expect(markup).not.toContain("Скинути фільтр: бренд");
@@ -216,6 +291,28 @@ describe("brand page: the «Колекції» block", () => {
     expect(markup).not.toContain("Колекції (");
     expect(markup).not.toContain("Усі · ");
   });
+
+  it("is not shown when every collection of the brand is small; its cards are all there", () => {
+    const small = [
+      ...many("l", 20, () => "Lucky Humanoid"),
+      ...many("m", 2, () => "Mini"),
+    ];
+    const markup = page(`/?brand=${encodeURIComponent(KEY)}`, small);
+    expect(markup).not.toContain("collections-title");
+    expect(markup).not.toContain("Колекції (");
+    expect(markup).toContain("Товар l1");
+    expect(markup).toContain("Товар m2");
+  });
+
+  it("?collection= of a small collection shows the brand's «Усі», with no chosen pill", () => {
+    const markup = page(
+      `/?brand=${encodeURIComponent(KEY)}&collection=${encodeURIComponent("lucky humanoid")}`,
+    );
+    expect(markup).toMatch(/aria-expanded="false"[^>]*>Колекції \(2\)/);
+    expect(markup).not.toContain("Скинути фільтр: колекція");
+    // «Усі»: the first cards of the brand (SIL'), not only Lucky Humanoid.
+    expect(markup).toContain("Товар s1");
+  });
 });
 
 describe("«Колекції (N)» / «Сховати колекції»", () => {
@@ -225,7 +322,7 @@ describe("«Колекції (N)» / «Сховати колекції»", () =>
     selected: string | undefined = undefined,
   ) => ({
     collections,
-    total: 5,
+    total: MARKET_TOTAL,
     selected,
     onSelect: vi.fn<(key: string | null) => void>(),
     expanded,
@@ -243,10 +340,9 @@ describe("«Колекції (N)» / «Сховати колекції»", () =>
   it("expanded: the same pills as before, «Усі · N» first, and «Сховати колекції»", () => {
     const markup = html(true);
     expect(pillsOf(markup)).toEqual([
-      "true:Усі · 5",
-      "false:Lucky Humanoid · 1",
-      "false:SIL&#x27; · 2",
-      "false:Tim Faden · 1",
+      "true:Усі · 66",
+      "false:SIL&#x27; · 22",
+      "false:Tim Faden · 21",
     ]);
     expect(markup).toMatch(
       /aria-expanded="true" aria-controls="collections-list"[^>]*>Сховати колекції<svg[^>]*data-open="true"/,
@@ -259,7 +355,7 @@ describe("«Колекції (N)» / «Сховати колекції»", () =>
     const markup = html(false);
     expect(pillsOf(markup)).toEqual([]);
     expect(markup).toMatch(
-      /aria-expanded="false"[^>]*>Колекції \(3\)<svg[^>]*data-open="false"/,
+      /aria-expanded="false"[^>]*>Колекції \(2\)<svg[^>]*data-open="false"/,
     );
   });
 
@@ -283,7 +379,7 @@ describe("«Колекції (N)» / «Сховати колекції»", () =>
     const open = props(true);
     const tree = CollectionPillsView(open);
     const sil = buttons(tree).find(
-      (button) => button.props.children === "SIL' · 2",
+      (button) => button.props.children === "SIL' · 22",
     );
     (sil?.props.onClick as () => void)();
     expect(open.onSelect).toHaveBeenCalledWith("sil'");
@@ -302,7 +398,7 @@ describe("«Колекції (N)» / «Сховати колекції»", () =>
     // Open: the chosen one is a pressed pill in the list, not a pill with ✕.
     const markup = html(true, "sil'");
     expect(markup).not.toContain("Скинути фільтр");
-    expect(pillsOf(markup)).toContain("true:SIL&#x27; · 2");
+    expect(pillsOf(markup)).toContain("true:SIL&#x27; · 22");
   });
 
   it("no collections: nothing", () => {
@@ -315,7 +411,7 @@ describe("«Колекції (N)» / «Сховати колекції»", () =>
 describe("«Бренди» on the home page: a marketplace is one tile", () => {
   it("«Всі. Свої» is one tile with all its cards; its collections are not tiles", () => {
     const markup = page("/");
-    expect(markup).toContain('aria-label="Бренд Всі. Свої, 5 товарів"');
+    expect(markup).toContain('aria-label="Бренд Всі. Свої, 66 товарів"');
     expect(markup).not.toContain("Бренд SIL");
     expect(markup).not.toContain("Бренд Tim Faden");
     expect(markup).not.toContain("collections-title");

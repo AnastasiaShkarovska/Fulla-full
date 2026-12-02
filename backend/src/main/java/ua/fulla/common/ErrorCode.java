@@ -38,10 +38,22 @@ public enum ErrorCode {
     SITE_UNREACHABLE,
     SITE_ROBOTS_DISALLOWED,
     NO_PRODUCTS_FOUND,
+    /** ADR-0017 (2026-12-02): the brand feed is not a Google Merchant / Facebook XML feed (YML, CSV, HTML). */
+    FEED_FORMAT_UNSUPPORTED,
     IMPORT_TOO_FREQUENT,
     IMPORT_FAILED,
     /** Publish of a card the brand's site no longer lists («Немає на сайті», ADR-0017). */
     PRODUCT_NOT_ON_SITE,
+    /**
+     * Brand CSV import (ADR-0017, addendum (3)): the upload is not a usable table — no file, over
+     * 1 MB, not text, no header or product rows, more than 1000 rows.
+     */
+    CSV_INVALID,
+    /**
+     * Buyer password reset by code (api.md §2.3): the code is wrong, expired (15 min), already
+     * used or replaced, or tried 5 times; also for an email without an account.
+     */
+    RESET_CODE_INVALID,
     TOO_MANY_REQUESTS,
     SERVICE_UNAVAILABLE
 }

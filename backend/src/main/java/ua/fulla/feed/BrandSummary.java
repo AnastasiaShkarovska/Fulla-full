@@ -12,4 +12,8 @@ record BrandSummary(String key, String name, String logoUrl, int productCount,
          * logo's own colour {@code "#rrggbb"} ({@code logo-background} of the demo import config),
          * else {@code "light"} (white; registered brands always).
          */
-        String logoBackground) {}
+        String logoBackground,
+        /** Clicks of the last 30 days (tile + «Перейти на сайт бренду»), for the tile order. */
+        int clicks30d,
+        /** When the brand appeared in FULLA (registration / first import), ISO-8601 UTC. */
+        java.time.Instant firstSeenAt) {}

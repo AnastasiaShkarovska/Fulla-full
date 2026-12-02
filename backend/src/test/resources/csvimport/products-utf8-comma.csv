@@ -1,0 +1,5 @@
+﻿Артикул*,Назва*,Опис,Категорія*,Ціна (грн)*,Стара ціна (грн),Розміри в наявності,Усі розміри,Колір,Посилання*,Фото 1*,Фото 2,Фото 3,Фото 4,Фото 5
+LY-001,Сукня льняна міді,"Льон 100%, шиття в Києві.
+Довжина 115 см.",Сукні,2400,2900,"S, M","XS, S, M, L",бежевий,https://lileya.example/dress-1,https://cdn.lileya.example/img/dress-1.jpg,https://cdn.lileya.example/img/dress-1-back.jpg,,,
+LY-002,Сорочка оверсайз,,Сорочки й блузи,1800,,M,,"білий, блакитний",instagram.com/lileya.brand,https://cdn.lileya.example/img/shirt-2.webp,,,,
+LY-003,Штани палаццо,,штани й джинси,2100,,,,,https://t.me/lileya_shop,https://cdn.lileya.example/img/trousers-3.png,,,,

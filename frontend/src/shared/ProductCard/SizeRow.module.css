@@ -154,9 +154,9 @@
   position: relative;
 }
 
-/* 1–4 items left in THIS size (shared/sizes.ts lowStockQuantity): a red count over the top right
-   corner of its circle (white on red 5.6:1). Never struck through with a sold-out circle: a
-   sold-out size has no badge. */
+/* 1–2 items left in THIS size (shared/sizes.ts lowStockQuantity): a small count over the top
+   right corner of its circle in the restrained accent (white on olive 6.4:1). Never struck
+   through with a sold-out circle: a sold-out size has no badge. */
 .badge {
   position: absolute;
   top: calc(var(--size-count-badge) / -3);
@@ -169,12 +169,45 @@
   height: var(--size-count-badge);
   padding: 0 calc(var(--size-count-badge) / 6);
   border-radius: var(--radius-pill);
-  background-color: var(--color-danger);
-  color: var(--color-on-danger);
+  background-color: var(--color-low-stock);
+  color: var(--color-on-low-stock);
   font-size: 0.6875rem;
   font-weight: var(--font-weight-bold);
   line-height: 1;
   text-decoration: none;
+}
+
+/* «Залишилось 1 шт.» over a low-stock circle on hover, focus and a tap (the circle takes focus). */
+.tip {
+  position: absolute;
+  bottom: calc(100% + var(--space-half));
+  left: 50%;
+  z-index: 2;
+  display: none;
+  padding: var(--space-half) var(--space-1);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-black);
+  color: var(--color-offwhite);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.dot[data-low-stock]:hover .tip,
+.dot[data-low-stock]:focus .tip {
+  display: block;
+}
+
+.dot[data-low-stock] {
+  cursor: help;
+}
+
+.dot[data-low-stock]:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
 }
 
 /* Everything sold out: a small grey text instead of the circles. */

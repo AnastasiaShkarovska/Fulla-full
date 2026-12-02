@@ -54,6 +54,28 @@ function shuffleRank(seed: number, id: string): number {
 }
 
 /**
+ * `previous` order kept (with the cards' fresh data, cards no longer there dropped), the cards
+ * that are new go after it in the order of `shuffleBySeed`: a page of the feed that arrives
+ * later (shared/feedQuery.ts) never moves the tiles already on screen.
+ */
+export function appendBySeed<T extends { id: string }>(
+  previous: readonly { id: string }[],
+  items: readonly T[],
+  seed: number,
+): T[] {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const kept: T[] = [];
+  for (const { id } of previous) {
+    const item = byId.get(id);
+    if (item !== undefined) {
+      kept.push(item);
+      byId.delete(id);
+    }
+  }
+  return [...kept, ...shuffleBySeed([...byId.values()], seed)];
+}
+
+/**
  * The catalogue in a random order fixed by `seed`: the same seed always gives the same order,
  * so «Показати ще», the filters and a refetch on focus never move the tiles already shown
  * (a newly published product just takes its own place). Only the tiles of the catalogue page —
@@ -637,8 +659,16 @@ export function collectionKey(name: string): string {
 }
 
 /**
- * The collections of one brand (its key), sorted by name (Ukrainian rules), with their card
- * counts. [] for a brand without collections — every brand except a marketplace.
+ * A collection is offered as a filter only with MORE than this many cards (ADR-0020, addendum
+ * 2026-12-02). Its cards stay in the catalogue and under «Усі»; only the option is not offered.
+ */
+export const MIN_COLLECTION_SIZE = 20;
+
+/**
+ * The collections of one brand (its key) that are offered as filters: more than
+ * MIN_COLLECTION_SIZE of the given cards (the loaded catalogue), sorted by name (Ukrainian rules),
+ * with their card counts. [] for a brand without such collections — every brand except a
+ * marketplace. The one rule for every place that offers collections.
  */
 export function collectionOptions(
   items: readonly { brandName: string; collectionName?: string }[],
@@ -660,12 +690,34 @@ export function collectionOptions(
     found.set(key, entry);
   }
   return [...found]
+    .filter(([, entry]) => entry.count > MIN_COLLECTION_SIZE)
     .map(([key, entry]) => ({
       key,
       label: mostFrequent(entry.spellings),
       count: entry.count,
     }))
     .sort((a, b) => a.label.localeCompare(b.label, "uk"));
+}
+
+/**
+ * ?collection= that is not offered (ADR-0020, addendum 2026-12-02: too small, or unknown): the
+ * filters without it, so the brand page shows «Усі». `items` null (the catalogue still loading)
+ * keeps the collection: it may grow past the limit with the next page.
+ */
+export function withOfferedCollection(
+  filters: CatalogFilters,
+  items: readonly { brandName: string; collectionName?: string }[] | null,
+): CatalogFilters {
+  const key = filters.collection;
+  const brand = filters.brands.length === 1 ? filters.brands[0] : undefined;
+  if (key === undefined || brand === undefined || items === null)
+    return filters;
+  if (collectionOptions(items, brand).some((option) => option.key === key)) {
+    return filters;
+  }
+  const rest = { ...filters };
+  delete rest.collection;
+  return rest;
 }
 
 function mostFrequent(spellings: ReadonlyMap<string, number>): string {
@@ -952,6 +1004,11 @@ export function withoutFilters(params: URLSearchParams): URLSearchParams {
 export interface FilterChip {
   id: string;
   label: string;
+  /**
+   * The value alone, for the «Застосовані фільтри» block of the panel («3XL», «0 – 999 грн»);
+   * none when `label` is already just the value (a category, a brand).
+   */
+  short?: string;
   /** aria-label of the chip: what its ✕ resets. */
   removeLabel: string;
 }
@@ -996,6 +1053,7 @@ export function filterChips(
     chips.push({
       id: "collection",
       label: t.collectionChip(label),
+      short: label,
       removeLabel: t.collectionChipLabel(label),
     });
   }
@@ -1003,6 +1061,7 @@ export function filterChips(
     chips.push({
       id: `size:${key}`,
       label: t.sizeChip(key),
+      short: key,
       removeLabel: t.sizeChipLabel(key),
     });
   }
@@ -1012,6 +1071,7 @@ export function filterChips(
     chips.push({
       id: "price",
       label: t.priceChip(range),
+      short: range,
       removeLabel: t.priceChipLabel(range),
     });
   }
@@ -1050,25 +1110,4 @@ export function withoutFilter(
     params,
     brandsInUrl(params).filter((item) => item !== key),
   );
-}
-
-export type FilterPanelAction =
-  | { type: "toggle" }
-  | { type: "close" }
-  /** A key pressed while the panel is open: only Escape closes it. */
-  | { type: "key"; key: string };
-
-/** Open/closed state of the filter panel: «Фільтри» toggles; ✕, Escape and the backdrop close. */
-export function filterPanelReducer(
-  open: boolean,
-  action: FilterPanelAction,
-): boolean {
-  switch (action.type) {
-    case "toggle":
-      return !open;
-    case "close":
-      return false;
-    case "key":
-      return action.key === "Escape" ? false : open;
-  }
 }

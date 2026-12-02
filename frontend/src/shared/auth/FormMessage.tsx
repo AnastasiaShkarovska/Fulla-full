@@ -81,16 +81,19 @@ export function SubmitButton({
   disabled = false,
   label,
   busyLabel,
+  tone = "accent",
 }: {
   busy: boolean;
   /** Inactive without the spinner, e.g. after success while the next page opens. */
   disabled?: boolean;
   label: string;
   busyLabel: string;
+  /** `gold`: the buyer's cabinet (/account/profile), like its gold buttons on /account. */
+  tone?: "accent" | "gold";
 }) {
   return (
     <button
-      className={styles.submit}
+      className={tone === "gold" ? styles.submitGold : styles.submit}
       type="submit"
       disabled={busy || disabled}
       aria-busy={busy || undefined}

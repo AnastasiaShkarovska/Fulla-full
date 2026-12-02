@@ -246,6 +246,173 @@ class BrandSiteImportTest {
         assertThat(repository.claim(brand.id(), Duration.ofMinutes(10), Duration.ofHours(1))).isFalse();
     }
 
+    // ---------- 2b. the brand's feed: whole, with a report (ADR-0017, addendum 2026-12-02) ----------
+
+    /** A Google Merchant feed of {@code count} dresses in stock, each in sizes S and M. */
+    private static String bigFeed(String domain, int count) {
+        StringBuilder items = new StringBuilder();
+        for (int i = 1; i <= count; i++) {
+            for (String size : new String[] {"S", "M"}) {
+                items.append("""
+                    <item><g:id>D%1$d-%2$s</g:id><g:item_group_id>D%1$d</g:item_group_id>
+                    <g:title>Сукня лляна %1$d</g:title><g:link>https://%3$s/p/dress-%1$d</g:link>
+                    <g:image_link>https://%3$s/img/%1$d.jpg</g:image_link>
+                    <g:availability>in_stock</g:availability><g:price>2400 UAH</g:price>
+                    <g:size>%2$s</g:size></item>
+                    """.formatted(i, size, domain));
+            }
+        }
+        return "<rss xmlns:g=\"http://base.google.com/ns/1.0\" version=\"2.0\"><channel>" + items + "</channel></rss>";
+    }
+
+    private ResultActions waitForLongImport(Brand brand) throws Exception {
+        for (int i = 0; i < 1200; i++) {
+            String json = mvc.perform(get("/api/brand/import/status").session(brand.session()))
+                .andReturn().getResponse().getContentAsString();
+            if (!"RUNNING".equals(JsonPath.read(json, "$.status"))) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        return mvc.perform(get("/api/brand/import/status").session(brand.session())).andExpect(status().isOk());
+    }
+
+    @Test
+    void aFeedOf3000ProductsIsImportedWhole() throws Exception {
+        Brand brand = verifiedBrand();
+        String feed = "https://" + brand.domain() + "/google.xml";
+        WEB.page(feed, "application/xml", bigFeed(brand.domain(), 3000));
+        saveProfile(brand, "https://" + brand.domain(), feed, false).andExpect(status().isOk());
+
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+
+        waitForLongImport(brand)
+            .andExpect(jsonPath("$.status").value("DONE"))
+            .andExpect(jsonPath("$.method").value("FEED"))
+            .andExpect(jsonPath("$.total").value(3000))
+            .andExpect(jsonPath("$.imported").value(3000))
+            .andExpect(jsonPath("$.created").value(3000))
+            .andExpect(jsonPath("$.skippedBy.notClothing").value(0))
+            .andExpect(jsonPath("$.skippedBy.other").value(0));
+        assertThat(jdbc.sql("SELECT count(*) FROM products WHERE brand_id = :b AND status = 'draft'")
+            .param("b", brand.id()).query(Integer.class).single()).as("every product, as Drafts").isEqualTo(3000);
+        assertThat(WEB.requestedUrls()).filteredOn(u -> u.equals(feed)).as("one request for the whole feed")
+            .hasSize(1);
+    }
+
+    @Test
+    void theReportCountsEveryReasonAProductWasNotImported() throws Exception {
+        Brand brand = verifiedBrand();
+        String d = brand.domain();
+        String feed = "https://" + d + "/google.xml";
+        String item = """
+            <item><g:id>%1$s</g:id><g:title>%2$s</g:title><g:link>https://%5$s/p/%1$s</g:link>
+            <g:image_link>%3$s</g:image_link><g:availability>%6$s</g:availability>
+            <g:price>%4$s</g:price><g:size>M</g:size></item>
+            """;
+        String items = String.join("",
+            item.formatted("ok1", "Сукня міді", "https://" + d + "/1.jpg", "2400 UAH", d, "in_stock"),
+            item.formatted("ok2", "Сорочка лляна", "https://" + d + "/2.jpg", "1800 UAH", d, "in_stock"),
+            item.formatted("bag", "Сумка шкіряна", "https://" + d + "/3.jpg", "3000 UAH", d, "in_stock"),
+            item.formatted("mug", "Чашка з лого", "https://" + d + "/4.jpg", "300 UAH", d, "in_stock"),
+            item.formatted("usd", "Сукня вечірня", "https://" + d + "/5.jpg", "120 USD", d, "in_stock"),
+            item.formatted("nophoto", "Спідниця міді", "http://" + d + "/6.jpg", "1900 UAH", d, "in_stock"),
+            item.formatted("sold", "Жакет вовняний", "https://" + d + "/7.jpg", "4200 UAH", d, "out_of_stock"),
+            item.formatted("noprice", "Штани палаццо", "https://" + d + "/8.jpg", "", d, "in_stock"));
+        WEB.page(feed, "application/xml",
+            "<rss xmlns:g=\"http://base.google.com/ns/1.0\"><channel>" + items + "</channel></rss>");
+        saveProfile(brand, "https://" + d, feed, false).andExpect(status().isOk());
+
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+
+        waitForImport(brand)
+            .andExpect(jsonPath("$.status").value("DONE"))
+            .andExpect(jsonPath("$.total").value(8))
+            .andExpect(jsonPath("$.imported").value(2))
+            .andExpect(jsonPath("$.skippedBy.notClothing").value(2))
+            .andExpect(jsonPath("$.skippedBy.soldOut").value(1))
+            .andExpect(jsonPath("$.skippedBy.notUah").value(1))
+            .andExpect(jsonPath("$.skippedBy.noPhoto").value(1))
+            .andExpect(jsonPath("$.skippedBy.other").value(1));
+
+        // The same feed again: nothing new, the two cards are still «imported».
+        jdbc.sql("UPDATE brand_imports SET started_at = now() - interval '1 hour' WHERE brand_id = :b")
+            .param("b", brand.id()).update();
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+        waitForImport(brand)
+            .andExpect(jsonPath("$.imported").value(2))
+            .andExpect(jsonPath("$.created").value(0));
+    }
+
+    @Test
+    void aRozetkaPromYmlFeedIsImportedWithItsFormatAndReport() throws Exception {
+        // ADR-0017, addendum 2026-12-02 (2): <yml_catalog> is read like a Google feed; the method
+        // is YML, the report counts its products and the reasons some were not imported.
+        Brand brand = verifiedBrand();
+        String d = brand.domain();
+        String feed = "https://" + d + "/rozetka.xml";
+        String offer = """
+            <offer id="%1$s"%2$s available="%3$s"><url>https://%4$s/p/%1$s</url><price>%5$s</price>
+            <currencyId>%6$s</currencyId><categoryId>%7$s</categoryId><picture>https://%4$s/%1$s.jpg</picture>
+            <name_ua>%8$s</name_ua><param name="Розмір">%9$s</param></offer>
+            """;
+        WEB.page(feed, "application/xml", """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <yml_catalog date="2026-12-02 10:00"><shop>
+            <currencies><currency id="UAH" rate="1"/><currency id="USD" rate="41"/></currencies>
+            <categories><category id="1">Жінкам</category><category id="2" parentId="1">Сукні</category>
+            <category id="3" parentId="1">Аксесуари</category></categories>
+            <offers>""" + String.join("",
+                offer.formatted("d1-s", " group_id=\"d1\"", "true", d, "2400", "UAH", "2", "Сукня лляна", "S"),
+                offer.formatted("d1-m", " group_id=\"d1\"", "false", d, "2400", "UAH", "2", "Сукня лляна", "M"),
+                offer.formatted("bag", "", "true", d, "1800", "UAH", "3", "Сумка шкіряна", "One size"),
+                offer.formatted("usd", "", "true", d, "120", "USD", "2", "Сукня вечірня", "M"))
+            + "</offers></shop></yml_catalog>");
+        // The site has a Shopify catalogue too: the feed is what is read.
+        WEB.fixture("https://" + d + "/products.json?limit=250", "application/json", "shopify-products.json");
+        saveProfile(brand, "https://" + d, feed, false).andExpect(status().isOk());
+
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+
+        waitForImport(brand)
+            .andExpect(jsonPath("$.status").value("DONE"))
+            .andExpect(jsonPath("$.method").value("YML"))
+            .andExpect(jsonPath("$.total").value(3))
+            .andExpect(jsonPath("$.imported").value(1))
+            .andExpect(jsonPath("$.skippedBy.notClothing").value(1))
+            .andExpect(jsonPath("$.skippedBy.notUah").value(1));
+        mvc.perform(get("/api/brand/products").session(brand.session()))
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].name").value("Сукня лляна"))
+            .andExpect(jsonPath("$[0].priceUah").value(2400));
+    }
+
+    @Test
+    void anXmlThatIsNeitherGoogleNorYmlIsStillUnsupported() throws Exception {
+        Brand brand = verifiedBrand();
+        String feed = "https://" + brand.domain() + "/catalog.xml";
+        WEB.page(feed, "application/xml", "<?xml version=\"1.0\"?><catalog><product id=\"1\"/></catalog>");
+        saveProfile(brand, "https://" + brand.domain(), feed, false).andExpect(status().isOk());
+
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+
+        waitForImport(brand)
+            .andExpect(jsonPath("$.status").value("FAILED"))
+            .andExpect(jsonPath("$.errorCode").value("FEED_FORMAT_UNSUPPORTED"));
+    }
+
+    @Test
+    void aCsvFeedIsUnsupportedToo() throws Exception {
+        Brand brand = verifiedBrand();
+        String feed = "https://" + brand.domain() + "/products.csv";
+        WEB.page(feed, "text/csv", "id,title,price\n1,Сукня,2400\n");
+        saveProfile(brand, "https://" + brand.domain(), feed, false).andExpect(status().isOk());
+
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+
+        waitForImport(brand).andExpect(jsonPath("$.errorCode").value("FEED_FORMAT_UNSUPPORTED"));
+    }
+
     // ---------- 3. storing and re-importing ----------
 
     @Test
@@ -423,7 +590,7 @@ class BrandSiteImportTest {
             .andExpect(jsonPath("$[-1].notOnSiteSince").isString())
             .andExpect(jsonPath("$[0].notOnSiteSince").doesNotExist());
         // the buyers: not in the feed
-        mvc.perform(get("/api/feed"))
+        mvc.perform(get("/api/feed?limit=1000"))
             .andExpect(jsonPath("$.items[?(@.id == '" + gone + "')]").isEmpty());
         // publishing it is refused, one card or many
         expectError(postAs(brand, "/api/brand/products/" + gone + "/publish"), 409, "PRODUCT_NOT_ON_SITE");
@@ -531,6 +698,236 @@ class BrandSiteImportTest {
                 .param("id", UUID.fromString(idOf(brand, "/p/b"))).update())
             .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
             .hasMessageContaining("products_missing_is_draft");
+    }
+
+    // ---------- 2c. a feed on another host; conditional requests (ADR-0017, addendum 2026-12-02 (4)) ----------
+
+    /** The shape of a Prom «Експорт товарів» link (the ID and hash_tag are made up). */
+    private static String promExportUrl() {
+        long id = 1_000_000 + Math.abs(UUID.randomUUID().getMostSignificantBits() % 9_000_000);
+        return "https://my.prom.ua/cabinet/export_products/xml/" + id + "?hash_tag=0f1e2d3c4b5a69788796a5b4c3d2e1f0"
+            + "&sales_notes=&product_ids=&label_ids=&exclude_fields=&html_description=0&yandex_cpa="
+            + "&process_presence_sure=&languages=uk&group_ids=";
+    }
+
+    /** A Rozetka / Prom YML with one linen dress (S, M) whose pages are on the brand's Prom shop. */
+    private static String promYml(String name) {
+        return """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <yml_catalog date="2026-12-02 10:00"><shop>
+            <currencies><currency id="UAH" rate="1"/></currencies>
+            <categories><category id="1">Сукні</category></categories>
+            <offers>
+            <offer id="p1-s" group_id="p1" available="true"><url>https://lileya.prom.ua/p1-dress.html</url>
+            <price>2400</price><currencyId>UAH</currencyId><categoryId>1</categoryId>
+            <picture>https://images.prom.ua/p1.jpg</picture><name_ua>%1$s</name_ua><param name="Розмір">S</param></offer>
+            <offer id="p1-m" group_id="p1" available="true"><url>https://lileya.prom.ua/p1-dress.html</url>
+            <price>2400</price><currencyId>UAH</currencyId><categoryId>1</categoryId>
+            <picture>https://images.prom.ua/p1.jpg</picture><name_ua>%1$s</name_ua><param name="Розмір">M</param></offer>
+            </offers></shop></yml_catalog>
+            """.formatted(name);
+    }
+
+    @Test
+    void aFeedOnAnotherHostIsAllowedOnlyAfterTheSiteIsVerified() throws Exception {
+        String domain = newDomain();
+        Brand brand = brand("info@" + domain, domain);
+        String prom = promExportUrl();
+
+        // Not verified: refused, on the feed field (the cabinet explains why).
+        expectError(saveProfile(brand, "https://" + domain, prom, false), 400, "PROFILE_INVALID")
+            .andExpect(jsonPath("$.error.fields.feedUrl").value("PROFILE_INVALID"));
+
+        verify(brand).andExpect(status().isOk());
+        saveProfile(brand, "https://" + domain, prom, false)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.feedUrl").value(prom));
+        // Still https only.
+        expectError(saveProfile(brand, "https://" + domain, prom.replace("https://", "http://"), false), 400,
+            "PROFILE_INVALID");
+        // A website on another domain ends the verification: the foreign feed can't come along.
+        expectError(saveProfile(brand, "https://" + newDomain(), prom, false), 400, "PROFILE_INVALID");
+    }
+
+    @Test
+    void aPromExportIsReadWithoutItsRobotsTxt() throws Exception {
+        Brand brand = verifiedBrand();
+        String prom = promExportUrl();
+        // my.prom.ua forbids every bot; the export link is the brand's own file, not a crawl.
+        WEB.page("https://my.prom.ua/robots.txt", "text/plain", "User-agent: *\nDisallow: /\n");
+        WEB.page(prom, "application/xml", promYml("Сукня лляна"));
+        saveProfile(brand, "https://" + brand.domain(), prom, false).andExpect(status().isOk());
+
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+
+        waitForImport(brand)
+            .andExpect(jsonPath("$.status").value("DONE"))
+            .andExpect(jsonPath("$.method").value("YML"))
+            .andExpect(jsonPath("$.imported").value(1))
+            .andExpect(jsonPath("$.feedNotModified").value(false))
+            .andExpect(jsonPath("$.feedUnchangedSince").doesNotExist());
+        assertThat(rows(brand)).singleElement()
+            .satisfies(row -> assertThat(row.get("source_url")).isEqualTo(prom));
+        assertThat(WEB.requestedUrls()).contains(prom).doesNotContain("https://my.prom.ua/robots.txt");
+    }
+
+    @Test
+    void aFeedOnAnotherHostBehindAPrivateAddressIsNeverContacted() throws Exception {
+        for (String ip : new String[] {"127.0.0.1", "10.0.0.7", "192.168.1.10", "169.254.169.254"}) {
+            Brand brand = verifiedBrand();
+            String host = "feeds-" + UUID.randomUUID().toString().substring(0, 8) + ".example.com";
+            String feed = "https://" + host + "/export.xml";
+            WEB.dns(host, ip);
+            WEB.page(feed, "application/xml", promYml("Сукня"));
+            saveProfile(brand, "https://" + brand.domain(), feed, false).andExpect(status().isOk());
+
+            postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+
+            waitForImport(brand)
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.errorCode").value("SITE_UNREACHABLE"));
+            assertThat(WEB.requestedUrls()).as(ip).noneMatch(url -> url.contains(host));
+        }
+    }
+
+    @Test
+    void aRedirectOfAForeignFeedIsCheckedAgain() throws Exception {
+        Brand brand = verifiedBrand();
+        String cdn = "cdn-" + UUID.randomUUID().toString().substring(0, 8) + ".example.net";
+        String internal = "int-" + UUID.randomUUID().toString().substring(0, 8) + ".example.net";
+        String feed = promExportUrl();
+        WEB.dns(internal, "10.1.2.3");
+        // A public CDN is followed …
+        WEB.redirect(feed, "https://" + cdn + "/export.xml");
+        WEB.page("https://" + cdn + "/export.xml", "application/xml", promYml("Сукня з CDN"));
+        saveProfile(brand, "https://" + brand.domain(), feed, false).andExpect(status().isOk());
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+        waitForImport(brand).andExpect(jsonPath("$.status").value("DONE"));
+        assertThat(rows(brand)).singleElement().satisfies(row -> assertThat(row.get("name")).isEqualTo("Сукня з CDN"));
+
+        // … an internal address is not.
+        WEB.redirect(feed, "https://" + internal + "/export.xml");
+        jdbc.sql("UPDATE brand_imports SET started_at = now() - interval '1 hour' WHERE brand_id = :b")
+            .param("b", brand.id()).update();
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+        waitForImport(brand).andExpect(jsonPath("$.errorCode").value("SITE_UNREACHABLE"));
+        assertThat(WEB.requestedUrls()).noneMatch(url -> url.contains(internal));
+    }
+
+    @Test
+    void anUnchangedFeedIsNotDownloadedOrImportedAgain() throws Exception {
+        Brand brand = verifiedBrand();
+        String feed = promExportUrl();
+        String etag = "\"v1-" + brand.id() + "\"";
+        String lastModified = "Tue, 01 Dec 2026 10:00:00 GMT";
+        WEB.answer(feed, 200, Map.of("content-type", List.of("application/xml"), "etag", List.of(etag),
+            "last-modified", List.of(lastModified)), promYml("Сукня лляна"));
+        saveProfile(brand, "https://" + brand.domain(), feed, false).andExpect(status().isOk());
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+        waitForImport(brand).andExpect(jsonPath("$.created").value(1));
+        String firstSync = JsonPath.read(mvc.perform(get("/api/brand/import/status").session(brand.session()))
+            .andReturn().getResponse().getContentAsString(), "$.lastSyncedAt");
+
+        // The next sync asks with the validators; the server answers 304.
+        WEB.answer(feed, 304, Map.of("etag", List.of(etag)), "");
+        rerun(brand);
+
+        waitForImport(brand)
+            .andExpect(jsonPath("$.status").value("DONE"))
+            .andExpect(jsonPath("$.feedNotModified").value(true))
+            .andExpect(jsonPath("$.feedUnchangedSince").isString())
+            // the report of the import that was not repeated stays
+            .andExpect(jsonPath("$.method").value("YML"))
+            .andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.imported").value(1))
+            .andExpect(jsonPath("$.created").value(1))
+            .andExpect(jsonPath("$.lastSyncedAt").value(org.hamcrest.Matchers.not(firstSync)));
+        java.net.http.HttpRequest conditional = lastRequestTo(feed);
+        assertThat(conditional.headers().firstValue("If-None-Match")).contains(etag);
+        assertThat(conditional.headers().firstValue("If-Modified-Since")).contains(lastModified);
+        assertThat(rows(brand)).singleElement().satisfies(row -> assertThat(row.get("name")).isEqualTo("Сукня лляна"));
+
+        // Changed again: read and imported in full, new validators.
+        WEB.answer(feed, 200, Map.of("content-type", List.of("application/xml"), "etag", List.of("\"v2\"")),
+            promYml("Сукня лляна нова"));
+        rerun(brand);
+        waitForImport(brand)
+            .andExpect(jsonPath("$.feedNotModified").value(false))
+            .andExpect(jsonPath("$.feedUnchangedSince").doesNotExist())
+            .andExpect(jsonPath("$.updated").value(1));
+        assertThat(jdbc.sql("SELECT feed_etag FROM brand_imports WHERE brand_id = :b").param("b", brand.id())
+            .query(String.class).single()).isEqualTo("\"v2\"");
+        assertThat(jdbc.sql("SELECT feed_last_modified FROM brand_imports WHERE brand_id = :b")
+            .param("b", brand.id()).query(String.class).optional()).isEmpty();
+    }
+
+    @Test
+    void aServerWithoutValidatorsIsReadInFullEveryTime() throws Exception {
+        Brand brand = verifiedBrand();
+        String feed = "https://" + brand.domain() + "/rozetka.xml";
+        WEB.page(feed, "application/xml", promYml("Сукня лляна"));
+        saveProfile(brand, "https://" + brand.domain(), feed, false).andExpect(status().isOk());
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+        waitForImport(brand).andExpect(jsonPath("$.status").value("DONE"));
+
+        rerun(brand);
+        waitForImport(brand)
+            .andExpect(jsonPath("$.status").value("DONE"))
+            .andExpect(jsonPath("$.feedNotModified").value(false))
+            .andExpect(jsonPath("$.imported").value(1));
+        java.net.http.HttpRequest second = lastRequestTo(feed);
+        assertThat(second.headers().firstValue("If-None-Match")).isEmpty();
+        assertThat(second.headers().firstValue("If-Modified-Since")).isEmpty();
+    }
+
+    @Test
+    void validatorsOfAnotherFeedUrlAreNotSent() throws Exception {
+        Brand brand = verifiedBrand();
+        String first = "https://" + brand.domain() + "/feed-a.xml";
+        String second = "https://" + brand.domain() + "/feed-b.xml";
+        WEB.answer(first, 200, Map.of("content-type", List.of("application/xml"), "etag", List.of("\"a\"")),
+            promYml("Сукня"));
+        WEB.answer(second, 200, Map.of("content-type", List.of("application/xml"), "etag", List.of("\"b\"")),
+            promYml("Сукня"));
+        saveProfile(brand, "https://" + brand.domain(), first, false).andExpect(status().isOk());
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+        waitForImport(brand).andExpect(jsonPath("$.status").value("DONE"));
+
+        saveProfile(brand, "https://" + brand.domain(), second, false).andExpect(status().isOk());
+        rerun(brand);
+        waitForImport(brand).andExpect(jsonPath("$.status").value("DONE"));
+        assertThat(lastRequestTo(second).headers().firstValue("If-None-Match")).isEmpty();
+    }
+
+    @Test
+    void theFeedColumnsStartEmptyAndValidatorsNeedAUrl() throws Exception {
+        Brand brand = verifiedBrand();
+        BrandImportRepository repository = new BrandImportRepository(jdbc);
+        assertThat(repository.claim(brand.id(), Duration.ofMinutes(10), Duration.ofHours(1))).isTrue();
+
+        BrandImportState.Feed feed = repository.find(brand.id()).orElseThrow().feed();
+        assertThat(feed).isEqualTo(BrandImportState.Feed.NONE);
+        assertThat(feed.validatorsFor("https://x.ua/feed.xml")).isEqualTo(FeedValidators.NONE);
+        assertThatThrownBy(() -> jdbc.sql("UPDATE brand_imports SET feed_etag = 'x' WHERE brand_id = :b")
+                .param("b", brand.id()).update())
+            .hasMessageContaining("brand_imports_feed_validators");
+        assertThatThrownBy(() -> jdbc.sql("UPDATE brand_imports SET feed_validated_url = 'http://x.ua/f.xml' "
+                + "WHERE brand_id = :b").param("b", brand.id()).update())
+            .hasMessageContaining("brand_imports_feed_validated_url_https");
+    }
+
+    /** The next run of the same brand, past the 10-minute limit. */
+    private void rerun(Brand brand) throws Exception {
+        jdbc.sql("UPDATE brand_imports SET started_at = now() - interval '1 hour' WHERE brand_id = :b")
+            .param("b", brand.id()).update();
+        postAs(brand, "/api/brand/import").andExpect(status().isAccepted());
+    }
+
+    private static java.net.http.HttpRequest lastRequestTo(String url) {
+        List<java.net.http.HttpRequest> to = WEB.requests().stream()
+            .filter(request -> request.uri().toString().equals(url)).toList();
+        assertThat(to).isNotEmpty();
+        return to.get(to.size() - 1);
     }
 
     // ---------- helpers ----------

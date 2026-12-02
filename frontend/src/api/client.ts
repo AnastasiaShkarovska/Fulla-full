@@ -1,4 +1,5 @@
 import type {
+  CsvImportReport,
   ApiErrorBody,
   BrandCard,
   BulkPublishResponse,
@@ -6,10 +7,13 @@ import type {
   ImportStatus,
   SiteVerifyResponse,
   UpdateProductRequest,
+  BrandClickRequest,
   BrandSummary,
   CreateProductRequest,
   ErrorCode,
-  FeedResponse,
+  FeedPageResponse,
+  SearchPageResponse,
+  SearchSuggestions,
   ImageUploadResponse,
 } from "./types";
 
@@ -71,7 +75,7 @@ function redirectToLogin(path: string): void {
 }
 
 async function request<T>(
-  method: "GET" | "POST" | "PUT" | "PATCH",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
 ): Promise<T> {
@@ -118,19 +122,55 @@ export function apiPatch<T>(path: string, body: unknown): Promise<T> {
   return request<T>("PATCH", path, body);
 }
 
+/** DELETE without a body; a 204 resolves to undefined. */
+export function apiDelete<T>(path: string): Promise<T> {
+  return request<T>("DELETE", path);
+}
+
 /** Multipart POST (image upload). */
 export function apiUpload<T>(path: string, form: FormData): Promise<T> {
   return request<T>("POST", path, form);
 }
 
-/** Published cards, oldest first; an empty list is valid (api.md §2.2). */
-export function getFeed(): Promise<FeedResponse> {
-  return apiGet<FeedResponse>("/api/feed");
+/** POST /api/brand/import/csv (ADR-0017 addendum (3)): the brand's products as a table. */
+export function uploadProductsCsv(file: File): Promise<CsvImportReport> {
+  const form = new FormData();
+  form.append("file", file);
+  return apiUpload<CsvImportReport>("/api/brand/import/csv", form);
+}
+
+/** One page of the Published cards in the feed order (api.md §2.2 «Feed pages»). */
+export function getFeedPage(
+  cursor: string | null,
+  limit: number,
+): Promise<FeedPageResponse> {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (cursor !== null) query.set("cursor", cursor);
+  return apiGet<FeedPageResponse>(`/api/feed?${query.toString()}`);
+}
+
+/** A page of search results (api.md §2.2 «Search»); `query` holds q, filters, sort, cursor. */
+export function getSearchPage(
+  query: URLSearchParams,
+): Promise<SearchPageResponse> {
+  return apiGet<SearchPageResponse>(`/api/search?${query.toString()}`);
+}
+
+/** Suggestions while typing: ≤ 3 brands, ≤ 3 categories, ≤ 5 products (api.md §2.2). */
+export function getSearchSuggestions(q: string): Promise<SearchSuggestions> {
+  return apiGet<SearchSuggestions>(
+    `/api/search/suggest?${new URLSearchParams({ q }).toString()}`,
+  );
 }
 
 /** Brands of the catalogue with their logos (api.md §2.2, ADR-0015). */
 export function getBrands(): Promise<BrandSummary[]> {
   return apiGet<BrandSummary[]>("/api/brands");
+}
+
+/** One click on a brand for the order of the «Бренди» tiles (api.md §2.2); 204, no body. */
+export function postBrandClick(body: BrandClickRequest): Promise<void> {
+  return apiPost<void>("/api/brands/clicks", body);
 }
 
 export function getBrandProducts(): Promise<BrandCard[]> {

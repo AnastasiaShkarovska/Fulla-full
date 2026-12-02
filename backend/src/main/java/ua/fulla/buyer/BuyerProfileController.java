@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ua.fulla.buyer.BuyerAuthController.MeResponse;
 import ua.fulla.common.AccountSessions;
 import ua.fulla.common.AttemptLimiter;
+import ua.fulla.common.BirthDate;
 import ua.fulla.common.DisplayName;
 import ua.fulla.common.OptionalEmail;
 import ua.fulla.common.OptionalPhone;
@@ -26,19 +27,21 @@ import ua.fulla.common.SessionLogin;
 class BuyerProfileController {
 
     /**
-     * PATCH /api/me/profile, fields in form order. All three data fields are sent every time: a
-     * blank or null email / phone removes it (one must stay). {@code currentPassword} only when
-     * the email or phone changes.
+     * PATCH /api/me/profile, fields in form order. All data fields are sent every time: a
+     * blank or null email / phone removes it (one must stay); a null or blank date of birth
+     * ({@code YYYY-MM-DD}) clears it (ADR-0027). {@code currentPassword} only when the email or phone changes.
      */
     record ProfileRequest(
             @DisplayName(required = true) String name,
             @OptionalEmail String email,
             @OptionalPhone String phone,
+            @BirthDate String birthDate,
             String currentPassword) {
 
         @Override
         public String toString() {
-            return "ProfileRequest[name=" + name + ", email=" + email + ", phone=" + phone + ", currentPassword=***]";
+            return "ProfileRequest[name=" + name + ", email=" + email + ", phone=" + phone + ", birthDate="
+                + birthDate + ", currentPassword=***]";
         }
     }
 
@@ -73,10 +76,10 @@ class BuyerProfileController {
             attemptLimiter.check(request);
         }
         BuyerAccount buyer = service.updateProfile(principal.accountId(), body.name(), body.email(), body.phone(),
-            body.currentPassword());
+            body.birthDate(), body.currentPassword());
         sessionLogin.updatePrincipal(request, response,
             new SessionAccount(SessionAccount.AccountType.BUYER, buyer.id(), buyer.login()));
-        return new MeResponse(buyer.id(), buyer.displayName(), buyer.email(), buyer.phone(), buyer.createdAt());
+        return MeResponse.of(buyer);
     }
 
     /** New password; every other session of this buyer ends, this one stays. */

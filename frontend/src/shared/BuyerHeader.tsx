@@ -37,8 +37,9 @@ import {
   type Language,
 } from "./language";
 import logoPng from "../assets/brand/fulla-logo.png";
-import hedgehogPng from "../assets/brand/fulla-hedgehog-icon.png";
+import { HedgehogIcon } from "./HedgehogIcon";
 import { BuyerAvatar } from "./BuyerAvatar/BuyerAvatar";
+import { SearchButton } from "../features/search/SearchBox";
 import {
   saveCitySelection,
   useCitySelection,
@@ -60,6 +61,8 @@ import {
   type HeaderMode,
   type HeaderState,
 } from "./headerState";
+import { CategoryMenu } from "./CategoryMenu/CategoryMenu";
+import { HeaderFiltersButton } from "./HeaderFiltersButton";
 
 const languageOptions: readonly DropdownOption<Language>[] = LANGUAGES.map(
   (code) => ({ value: code, label: code }),
@@ -224,6 +227,12 @@ function HeaderContent({
 
   return (
     <div className={`${styles.container} ${styles.inner}`}>
+      {/* «Категорія одягу» (a burger on a phone) and, on pages with filters, «Фільтри»: left,
+          opposite the icons. */}
+      <div className={styles.cats}>
+        <CategoryMenu pathname={pathname} />
+        <HeaderFiltersButton />
+      </div>
       <Link
         ref={reveal ? logoRef : undefined}
         to={withFilterParams("/", search)}
@@ -294,7 +303,7 @@ function HeaderContent({
       </div>
 
       <nav className={styles.nav} aria-label={t.navLabel}>
-        {/* One group, left to right: Свайпати, Вподобане, Профіль. */}
+        {/* One group, left to right: Свайпати, Пошук, Вподобане, Профіль. */}
         <ul
           ref={reveal ? iconsRef : undefined}
           className={`${styles.group} ${styles.groupShop}`}
@@ -307,6 +316,7 @@ function HeaderContent({
           >
             <SwipeIcon className={styles.icon} />
           </IconLink>
+          <SearchButton className={styles.iconLink} />
           <IconLink
             to="/favorites"
             label={t.favorites}
@@ -370,6 +380,10 @@ export function CompactBarView({
       }}
     >
       <div className={`${styles.container} ${styles.barInner}`}>
+        {/* Left of the hedgehog, on pages with filters: the small «Фільтри» icon. */}
+        <span className={styles.barFilters}>
+          <HeaderFiltersButton compact />
+        </span>
         <Link
           to={withFilterParams("/", search)}
           className={styles.barLogo}
@@ -377,16 +391,14 @@ export function CompactBarView({
           title={t.logoLabel}
           onClick={onLogo}
         >
-          {/* Only the hedgehog (256×256) in the thin bar. */}
-          <motion.img
+          {/* Only the hedgehog (256×256) in the thin bar; the wrapper grows it into place with
+              the bar (barLogoVariants). */}
+          <motion.span
             variants={barLogoVariants}
-            className={styles.barLogoImage}
-            src={hedgehogPng}
-            width={256}
-            height={256}
-            alt=""
-            decoding="async"
-          />
+            className={styles.barLogoMotion}
+          >
+            <HedgehogIcon className={styles.barLogoImage} />
+          </motion.span>
         </Link>
       </div>
     </div>

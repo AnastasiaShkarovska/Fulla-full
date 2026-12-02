@@ -23,7 +23,10 @@ public final class ValidationExamples {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ExamplesFile(List<Example> httpUrl, List<Example> httpsUrl, List<Example> websiteUrl,
             List<NormalizedExample> websiteUrlNormalized, List<LoginExample> loginId,
-            List<Example> optionalEmail, List<Example> optionalPhone) {}
+            List<Example> optionalEmail, List<Example> optionalPhone, BirthDateExamples birthDate) {}
+
+    /** @BirthDate (ADR-0027): the examples hold for {@code today} (YYYY-MM-DD), pinned in the file. */
+    public record BirthDateExamples(String today, List<Example> examples) {}
 
     /** What the website becomes before it is checked and saved (WebsiteUrlValidator.normalize). */
     public record NormalizedExample(String value, String normalized) {}
@@ -53,6 +56,11 @@ public final class ValidationExamples {
     /** Examples for @OptionalEmail (the email on /account/profile; blank = none). */
     public static Stream<String> optionalEmail(boolean valid) {
         return values(EXAMPLES.optionalEmail(), valid);
+    }
+
+    /** Examples for @BirthDate (the optional date of birth on /account/profile; blank = none). */
+    public static BirthDateExamples birthDate() {
+        return EXAMPLES.birthDate();
     }
 
     /** Examples for @OptionalPhone (the phone on /account/profile; blank = none). */

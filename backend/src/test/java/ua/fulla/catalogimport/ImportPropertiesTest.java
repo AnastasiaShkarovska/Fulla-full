@@ -62,6 +62,82 @@ class ImportPropertiesTest {
         assertThat(properties.minRunInterval()).isEqualTo(Duration.ofMinutes(10));
     }
 
+    // ---------- the cap per source (ADR-0014, addendum 2026-12-02) ----------
+
+    @Test
+    void capIs300InTheDevConfigAndWhenNotSet() {
+        List<PropertySource<?>> yaml;
+        try {
+            yaml = new YamlPropertySourceLoader().load("dev", new ClassPathResource("application-dev.yml"));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        ImportProperties dev = new Binder(ConfigurationPropertySources.from(yaml))
+            .bindOrCreate("fulla.import", ImportProperties.class);
+
+        assertThat(dev.maxProductsPerSource()).isEqualTo(300);
+        assertThat(bind(Map.of("fulla.import.enabled", "true")).maxProductsPerSource()).isEqualTo(300);
+    }
+
+    @Test
+    void capZeroMeansNoCapAndIsKept() {
+        assertThat(bind(Map.of("fulla.import.max-products-per-source", "0")).maxProductsPerSource()).isZero();
+        assertThat(bind(Map.of("fulla.import.max-products-per-source", "50")).maxProductsPerSource()).isEqualTo(50);
+    }
+
+    @Test
+    void vsisvoiHasNoCapInTheDevConfigAndTheOtherSourcesKeep300() {
+        List<PropertySource<?>> yaml;
+        try {
+            yaml = new YamlPropertySourceLoader().load("dev", new ClassPathResource("application-dev.yml"));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        ImportProperties dev = new Binder(ConfigurationPropertySources.from(yaml))
+            .bindOrCreate("fulla.import", ImportProperties.class);
+
+        assertThat(dev.maxProductsPerSource("vsisvoi")).isZero();
+        assertThat(dev.maxProductsPerSourceOverrides()).containsOnlyKeys("vsisvoi");
+        for (ImportProperties.Source source : dev.sources()) {
+            if (!source.code().equals("vsisvoi")) {
+                assertThat(dev.maxProductsPerSource(source.code())).as(source.code()).isEqualTo(300);
+            }
+        }
+    }
+
+    @Test
+    void anOverrideIsTheCapOfItsSourceOnly() {
+        ImportProperties properties = bind(Map.of(
+            "fulla.import.max-products-per-source", "50",
+            "fulla.import.max-products-per-source-overrides.vsisvoi", "0",
+            "fulla.import.max-products-per-source-overrides.onebyone", "120"));
+
+        assertThat(properties.maxProductsPerSource("vsisvoi")).isZero();
+        assertThat(properties.maxProductsPerSource("onebyone")).isEqualTo(120);
+        assertThat(properties.maxProductsPerSource("cher17")).isEqualTo(50);
+        assertThat(bind(Map.of("fulla.import.enabled", "true")).maxProductsPerSource("vsisvoi")).isEqualTo(300);
+    }
+
+    @Test
+    void negativeOverrideStopsTheStart() {
+        assertThatThrownBy(() -> bind(Map.of("fulla.import.max-products-per-source-overrides.vsisvoi", "-1")))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("max-products-per-source-overrides.vsisvoi");
+    }
+
+    @Test
+    void negativeCapStopsTheStart() {
+        assertThatThrownBy(() -> bind(Map.of("fulla.import.max-products-per-source", "-1")))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("max-products-per-source");
+    }
+
+    @Test
+    void capThatIsNotANumberStopsTheStart() {
+        assertThatThrownBy(() -> bind(Map.of("fulla.import.max-products-per-source", "many")))
+            .isInstanceOf(BindException.class);
+    }
+
     // ---------- sources ----------
 
     @Test
@@ -111,6 +187,10 @@ class ImportPropertiesTest {
             "VsiSvoiFeedImporter", "JsonLdSitemapImporter", "JsonLdSitemapImporter", "GenericSiteImporter",
             "GenericSiteImporter", "JsonLdSitemapImporter", "GenericSiteImporter");
         assertThat(importers.get(0).marketplaceName()).isEqualTo("Всі. Свої");
+        assertThat(properties.maxRequests()).as("max-requests-per-run").isEqualTo(300);
+        assertThat(properties.maxRunDuration()).isEqualTo(Duration.ofMinutes(15));
+        assertThat(properties.continueInterval()).isEqualTo(Duration.ofMinutes(10));
+        assertThat(properties.minRunInterval()).isEqualTo(Duration.ofHours(1));
         assertThat(importers.subList(1, importers.size())).allSatisfy(i -> assertThat(i.marketplaceName()).isNull());
     }
 

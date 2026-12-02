@@ -63,8 +63,18 @@ erDiagram
         varchar phone UK "E.164, null if email"
         varchar display_name "required for new rows"
         text_array avatar_items "ADR-0023"
+        date birth_date "optional, ADR-0027"
         varchar password_hash
         timestamptz created_at
+    }
+    buyer_password_reset_codes {
+        uuid id PK
+        uuid buyer_id FK
+        varchar code_hash "BCrypt"
+        int failed_attempts "0..5"
+        timestamptz created_at
+        timestamptz expires_at "created_at + 15 min"
+        timestamptz used_at "null = open"
     }
     favorites {
         uuid buyer_id PK,FK
@@ -157,6 +167,16 @@ Clothing categories (ADR-0019, migrations `V20261203_1200` + Java data migration
 
 The same list lives in the Java enum `ProductCategory` and in `frontend/src/shared/categories.ts` (names in `messages.uk.ts`). Adding a category: see ADR-0019.
 
+Brand CSV import (ADR-0017 addendum (3), migration `V20261217_1200`, confirmed by the product owner before it, 2026-12-02):
+
+| Column | Type | Null | Constraint / default | Source |
+|---|---|---|---|---|
+| `import_kind` | `varchar(10)` | yes | `CHECK (import_kind IS NULL OR import_kind IN ('site', 'csv'))` (`products_import_kind_known`); existing brand cards with `external_id` were set to `'site'` | Where a brand's imported card comes from: its site (`external_id` = the product URL path) or its CSV file (`external_id` = «Артикул»). NULL for hand-made and demo-imported cards. «Немає у файлі» (`missing_since`) touches only `'csv'` cards, «Немає на сайті» and the automatic site sync only `'site'` ones |
+| `old_price_uah` | `integer` | yes | `CHECK (old_price_uah IS NULL OR (old_price_uah > 0 AND old_price_uah <= 1000000))` (`products_old_price_range`) | «Стара ціна» of the file. «Higher than the price» is checked by the import, not by a CHECK (a later hand edit of the price must not fail). Stored, not shown to buyers |
+| `extra_photo_urls` | `text[]` | no | default `'{}'`; `CHECK (cardinality(extra_photo_urls) <= 4)` (`products_extra_photo_urls_count`); each `https://`, checked by the import | «Фото 2…5» of the file. `photo_url` stays the card's one photo («Фото 1»). Stored, not shown to buyers |
+
+Changed by the same migration: `products_import_columns` — a brand's card has `external_id`, `import_kind` and `last_synced_at` all set or all NULL, and `source_url` exactly when `import_kind = 'site'` (a demo-imported card has `import_kind` NULL); `products_brand_external_uk` is now `UNIQUE (brand_id, import_kind, external_id)`, so an «Артикул» never collides with a site path. A CSV card takes every field from the file on each upload (the file wins: `edited_fields` stays empty, `category_set_manually = true`).
+
 ### 2.4. `images` (ADR-0007)
 
 | Column | Type | Null | Constraint / default | Source |
@@ -181,8 +201,9 @@ The columns and checks of `brand_accounts` (§2.1), and since migration `V202611
 | `display_name` | `varchar(50)` | yes (column) | `CHECK (char_length(btrim(display_name)) BETWEEN 1 AND 50)`; since `V20261128_1200` also `CHECK (display_name IS NOT NULL) NOT VALID` — required for every new or changed row, while accounts created when the name was optional (NULL) are left as they are | ADR-0016 |
 | — | | | `CHECK (email IS NOT NULL OR phone IS NOT NULL)` — at least one way to log in; both are allowed, so a phone can later be added to an email account | ADR-0016 |
 | `avatar_items` | `text[]` | no | `DEFAULT '{}'`; IDs of the items the avatar wears, checked by the service against the static catalogue (`AvatarCatalog`: known IDs, one per slot, `head` ✕ `costume`) before every write; replaced as a whole | ADR-0023 (migration `V20261208_1200`) |
+| `birth_date` | `date` | yes | `CONSTRAINT buyer_accounts_birth_date_ck CHECK (birth_date >= DATE '1900-01-01')`; "not in the future" moves daily and is enforced by the service (`@BirthDate`) and the zod schema. NULL = not given; never asked at registration. Replaces `birth_year` (ADR-0024): migration `V20261216_1400` set every saved year to 1 January of that year and dropped the old column | ADR-0027 (migration `V20261216_1400`) |
 
-Nothing else about a buyer is stored (NFR-19, amended by ADR-0023): the login, the password hash, the name, the liked product IDs and the IDs of the avatar's items.
+Nothing else about a buyer is stored (NFR-19, amended by ADR-0023, ADR-0026 and ADR-0027): the login, the password hash, the name, the liked product IDs, the IDs of the avatar's items, only if the buyer enters it the date of birth, and the hashes of their password reset codes (§2.9).
 
 ### 2.6. `favorites` (US-02, US-03, US-09)
 
@@ -216,6 +237,36 @@ Directory order (regions as listed, cities inside each) is the order of `storeCi
 
 The buyer's chosen place (all of Ukraine, a region or a city) is **not** stored on the server: it lives in the browser (`fulla.city.v1`, `shared/cities.ts`), never in the URL (NFR-19).
 
+### 2.8. `brand_clicks` — popularity of brands (2026-12-02)
+
+Daily click counters per brand, for the order of the «Бренди» tiles on the home page (`api.md` §2.2, `POST /api/brands/clicks`, `clicks30d` of `GET /api/brands`). A click = a tap on a brand tile or «Перейти на сайт бренду». Migration `V20261215_1200__brand_clicks.sql`.
+
+| Column | Type | Null | Constraint / default | Source |
+|---|---|---|---|---|
+| `brand_key` | `varchar(100)` | no | PK `(brand_key, day)`; the catalogue's brand key (`BrandKey`, the same as `key` of `GET /api/brands`), only of a brand listed there (checked by `BrandListService`, not by a FK: a key covers registered and source brands alike) | `POST /api/brands/clicks` `key`, normalised |
+| `day` | `date` | no | the UTC date of the database clock | |
+| `clicks` | `integer` | no | `0`; `CHECK (clicks >= 0)` | |
+
+**No personal data:** no session, IP address, email or buyer ID — only the brand, the day and a count (NFR-19). A click is one statement: `INSERT … ON CONFLICT (brand_key, day) DO UPDATE SET clicks = brand_clicks.clicks + 1`. Rows are never deleted (no `DELETE` on business tables); `clicks30d` sums the days `day > today − 30` (today and the 29 days before it). Repeated clicks are dropped by the browser (one per brand and day per tab session, `shared/brandClicks.ts`); the server limits the requests per IP address in memory (`fulla.brands.max-clicks-per-minute`, 30), like the search.
+
+`firstSeenAt` of `GET /api/brands` needs no column: it is `brand_accounts.created_at` for a registered brand, `source_brands.created_at` for an imported brand and `catalog_sources.created_at` for a marketplace source (ADR-0020); owners with the same brand key take the earliest.
+
+### 2.9. `buyer_password_reset_codes` (2026-12-02, DEMO: the email is not sent)
+
+One row per 6-digit reset code of a buyer (migration `V20261218_1200`, which also drops `buyer_password_reset_tokens` of `V20261216_1410` / ADR-0026: the links are replaced by codes). **DEMO:** no email is sent; `DemoPasswordResetMailer` writes the code to the backend log, and in profile `dev` the API returns it (api.md §2.3). The code itself is never stored; rows are never deleted.
+
+| Column | Type | Null | Constraint / default | Source |
+|---|---|---|---|---|
+| `id` | `uuid` | no | PK, `gen_random_uuid()` | |
+| `buyer_id` | `uuid` | no | FK → `buyer_accounts(id)`; partial index `buyer_password_reset_codes_buyer_idx ON (buyer_id) WHERE used_at IS NULL` | |
+| `code_hash` | `varchar(100)` | no | BCrypt hash of the code (the app's `PasswordEncoder`) | |
+| `failed_attempts` | `integer` | no | `0`; `CHECK (failed_attempts BETWEEN 0 AND 5)`; at 5 the code no longer works | |
+| `created_at` | `timestamptz` | no | `now()` | |
+| `expires_at` | `timestamptz` | no | `now() + 15 min` (`fulla.password-reset.code-ttl`); `CHECK (expires_at > created_at)` | |
+| `used_at` | `timestamptz` | yes | NULL = open; set when the code is used, when a newer code is asked for | |
+
+**T-19 (code-enforced):** a code works once, for 15 minutes and for at most 5 wrong tries — in one transaction the buyer's open code (`used_at IS NULL AND expires_at > now() AND failed_attempts < 5`) is read `FOR UPDATE`; a wrong code → `failed_attempts + 1` (committed) and `400 RESET_CODE_INVALID`; the right one → `used_at = now()`, the new password hash, every session of the buyer ends. No open code or unknown email → `400 RESET_CODE_INVALID`.
+
 ## 3. Unique constraints and indexes
 
 | Table | Index | Kind | Serves |
@@ -225,9 +276,57 @@ The buyer's chosen place (all of Ukraine, a region or a city) is **not** stored 
 | `favorites` | `(buyer_id, product_id)` | PK | No duplicates, `ON CONFLICT DO NOTHING`; `GET /api/me/favorites` by prefix |
 | `products` | `(published_at, id) WHERE status = 'published'` | partial B-tree | `GET /api/feed` order (ADR-0009) |
 | `products` | `(brand_id, created_at DESC)` | B-tree | Cabinet product list (US-25.1 S1, US-21.1 S1) |
+| `products` | `search_vector` | GIN | Product search, full text (ADR-0025, migration `V20261211_1200`) |
+| `products` | `search_text gin_trgm_ops` | GIN (pg_trgm) | Product search, misspelt words by trigram word similarity (ADR-0025) |
 | `images` | `uploaded_by` | B-tree | Ownership check when a card/profile references an image (Q-03) |
+| `brand_clicks` | `(brand_key, day)` | PK | One counter per brand and day (upsert); `clicks30d` (2026-12-02) |
 
 `GET /api/products?ids=…` uses the PK. At demo scale (A-20) nothing else is needed.
+
+---
+
+### 3.3. Search columns of `products` (ADR-0025, 2026-12-01)
+
+Extensions `pg_trgm` and `unaccent` (PostgreSQL contrib; in the embedded Postgres and in Neon). Two derived columns, never shown to anyone:
+
+| Column | Type | Null | Content |
+|---|---|---|---|
+| `search_vector` | `tsvector` | yes | `'simple'` config over normalised words (`common/SearchText`): weight **A** the name and its Latin transliteration skeleton, **B** the category's names and synonyms (`SearchSynonyms.CATEGORY_WORDS`), **C** colour names and material, **D** the description (first 3 000 characters) |
+| `search_text` | `text` | yes | Normalised name + skeleton + category words + colours + material, for pg_trgm word similarity |
+
+Written by `ProductRepository` after every statement that may change name, category, colours, material or description (create/edit draft, both brand-import statements, the demo-import upsert) — no trigger. Filled for existing rows by the Java migration `V20261211_1210`. The brand and collection names are not copied (INV-03): the search matches them at query time.
+
+### 3.4. Report columns of `brand_imports` (ADR-0017, addendum 2026-12-02)
+
+Migration `V20261212_1200` (confirmed by the product owner before it) adds to `brand_imports` (the per-brand import state of `V20261129_1200`), all `integer NOT NULL DEFAULT 0`, `CHECK (… >= 0)` (`brand_imports_report_counts`), written when a run ends (since `V20261218_1300` no longer reset when it starts: a `304` keeps the last report):
+
+| Column | Meaning |
+|---|---|
+| `total_count` | Products the listing names (the feed: every product group, clothing or not) |
+| `imported_count` | Of them, in FULLA now: new, changed or unchanged cards |
+| `skipped_not_clothing` | Not clothing (bags, shoes, jewellery, underwear …) |
+| `skipped_sold_out` | New but not in stock: never added |
+| `skipped_not_uah` | Price not in UAH |
+| `skipped_no_photo` | No `https://` photo |
+| `skipped_other` | Anything else: no name, price or link, an ID too long, a database refusal |
+
+Migration `V20261213_1200` (ADR-0017 addendum (2), confirmed by the product owner before it) widens `brand_imports_method` to `CHECK (method IS NULL OR method IN ('feed', 'yml', 'shopify', 'sitemap'))`: `yml` = the brand's feed was a Rozetka / Prom YML. No new column.
+
+The old counts (`found_count`, `created_count`, `updated_count`, `skipped_count`, `hidden_count`) stay as they were. `error_code` may also be `FEED_FORMAT_UNSUPPORTED` (no schema change).
+
+### 3.5. Conditional requests of the brand's feed (ADR-0017, addendum 2026-12-02 (4))
+
+Migration `V20261218_1300` (confirmed by the product owner before it, 2026-12-02) adds to `brand_imports`:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `feed_etag` | `varchar(300) NULL` | `ETag` of the feed as last downloaded and imported in full; sent back as `If-None-Match` |
+| `feed_last_modified` | `varchar(100) NULL` | `Last-Modified` of it, the HTTP date as received; sent back as `If-Modified-Since` |
+| `feed_validated_url` | `varchar(2048) NULL` | The feed URL both belong to; another `feedUrl` in the profile → nothing is sent |
+| `feed_fetched_at` | `timestamptz NULL` | When that feed was downloaded and imported («Фід не змінювався з …») |
+| `feed_not_modified` | `boolean NOT NULL DEFAULT false` | The last run got `304 Not Modified`: nothing read or re-imported |
+
+`CHECK`s: `brand_imports_feed_validated_url_https` (`feed_validated_url LIKE 'https://%'`) and `brand_imports_feed_validators` (no validators or fetch time without `feed_validated_url`). Written only after a successful import from the feed (a run that read Shopify or the sitemap clears them); a failed run leaves them. `304` sets `status = 'done'`, `finished_at` and `last_success_at` to now and `feed_not_modified = true`; `method` and the counts stay those of the last import, the cards are not touched (`last_synced_at` unchanged, nothing marked «Немає на сайті»). Every other finish sets `feed_not_modified = false`. Since this migration a run's start no longer resets `method` or the counts.
 
 ---
 
@@ -251,6 +350,7 @@ These are enforced in the service/repository code, **inside one transaction** wh
 | T-12 | **Exact formats** (US-21, US-02, US-26) | Regex CHECKs are coarse | Bean Validation is the authority: email `name@domain.tld`, `@HttpUrl` = `java.net.URI` parses, scheme `http`/`https`, non-empty host. The DB CHECKs are a safety net only. |
 | T-13 | **Image type by magic bytes, size ≤ 5 MB** (ADR-0007) | The DB sees only the declared `content_type` | `images` service sniffs the first bytes (PNG `89 50 4E 47`, JPEG `FF D8 FF`, WEBP `RIFF….WEBP`) and sets `content_type` itself; multipart limit 5 MB. |
 | T-14 | **Like/skip once per card on a device** (INV-05, US-10 S2) | Not server data at all | Frontend reducer in `features/feed/session.ts`, keyed by card ID. |
+| T-19 | **A password reset code works once, for 15 minutes and for at most 5 wrong tries** (DEMO reset by code) | Expiry is relative to now; "used" and the counter are state changes | `SELECT … FROM buyer_password_reset_codes WHERE buyer_id = :b AND used_at IS NULL AND expires_at > now() AND failed_attempts < 5 … FOR UPDATE`, then either `failed_attempts + 1` (wrong code, committed despite the 400) or `used_at = now()` + the new password hash, in one transaction (`PasswordResetService.confirmReset`); the row lock makes two parallel confirms with one code wait, and the second finds no open code. → `400 RESET_CODE_INVALID`. |
 
 ---
 
@@ -296,6 +396,7 @@ One row for One By One ("One By One") and one for Cher'17 ("CHER'17"). Всі. �
 | `source_brand_id` | `uuid` | yes | FK `(source_brand_id, source_id)` → `source_brands(id, source_id)` (the brand must belong to the same source) | Importer |
 | `external_id` | `varchar(100)` | yes | `UNIQUE (source_id, external_id)` | Importer: Всі. Свої `g:item_group_id`; One By One / Cher'17 canonical product URL path |
 | `last_synced_at` | `timestamptz` | yes | — | Importer, every successful upsert |
+| `stock_checked_at` | `timestamptz` | yes | — | Since `V20261214_1200` (ADR-0014 addendum (3)): when the demo import last read the items left per size from the card's product page (Всі. Свої). NULL = never: the card's `sizes[].quantity` then follows its source exactly; set = a quantity the feed doesn't state is kept while the size is in stock (T-15). Not in the API |
 | `sizes` | `jsonb` | yes | `CHECK (sizes IS NULL OR jsonb_typeof(sizes) = 'array')`; shape `[{"label":"M","available":true}]`, in site order; optional `"quantity": n` (integer ≥ 0, 2026-11-26) only when the source states the exact number of items left in that size — absent = unknown, never stored as `null` or guessed; `0` implies `available: false`; an unavailable size never keeps a positive count; a label repeated on the page gets no count. No migration: rows without the key read as unknown (`ProductSize`) | Importer (Всі. Свої: one feed item per size; others: HTML via Jsoup) |
 | `colors` | `jsonb` | yes | `CHECK (colors IS NULL OR jsonb_typeof(colors) = 'array')`; shape `[{"name":"бежевий","hex":"#D9C4A5"}]`; `hex` is `null` when the name isn't in the importer's fixed name → hex table | Importer |
 | `material` | `varchar(500)` | yes | plain text, e.g. «Віскоза 95%, Еластан 5%» | Importer |

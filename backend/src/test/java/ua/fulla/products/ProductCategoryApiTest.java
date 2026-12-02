@@ -100,7 +100,7 @@ class ProductCategoryApiTest {
         mvc.perform(post("/api/brand/products/" + id + "/publish").with(csrf()).session(brand))
             .andExpect(status().isOk());
 
-        mvc.perform(get("/api/feed"))
+        mvc.perform(get("/api/feed?limit=1000"))
             .andExpect(jsonPath("$.items[?(@.id == '" + id + "')].category").value("jumpsuits"));
     }
 

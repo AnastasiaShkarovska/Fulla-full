@@ -3,13 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyDocumentTitle } from "../../shared/documentTitle";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { ApiError } from "../../api/client";
 import type { BuyerMe } from "../../api/types";
 import { BuyerHeaderView } from "../../shared/BuyerHeader";
 import { createProductList } from "../../shared/productLists";
 import { buyerRouteDecision } from "../../shared/RequireBuyer";
 import { memoryStorage } from "../../shared/testStorage";
-import { clearList, mergeGuestFavorites } from "../buyer-auth/api";
+import {
+  createPendingStore,
+  forgetLocalFavorites,
+} from "../../shared/favoritesSync";
 import { buyerProfileTexts } from "../../shared/messages.uk";
 import { AccountView } from "./AccountPage";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
@@ -39,6 +41,7 @@ const buyer: BuyerMe = {
   name: "Софія",
   email: "sofia@mail.com",
   phone: null,
+  birthDate: null,
   createdAt: "2026-11-30T10:00:00Z",
 };
 
@@ -132,6 +135,25 @@ describe("/account", () => {
     );
   });
 
+  it("the greeting uses the name in the vocative when the page has it", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <AccountView
+          buyer={buyer}
+          greetingName="Софіє"
+          favoritesCount={0}
+          skipped={0}
+          busy={false}
+          error={null}
+          onLogout={noop}
+        />
+      </MemoryRouter>,
+    );
+    expect(html).toMatch(/<h2[^>]*>Привіт, Софіє!<\/h2>/);
+    // «Особисті дані» still shows the name as entered.
+    expect(html).toContain("<dd>Софія</dd>");
+  });
+
   it("greets the buyer under the big hedgehog, with «Вподобане» N з 100 and «Вийти»", () => {
     const html = renderToString(
       <MemoryRouter>
@@ -177,51 +199,6 @@ describe("/account", () => {
   });
 });
 
-describe("merging the guest «Вподобане» after login or registration (ADR-0012)", () => {
-  it("sends the local IDs and keeps the ones the account holds", async () => {
-    const list = listWith("a", "b", "c");
-    const send = vi.fn(() =>
-      Promise.resolve({ productIds: ["x", "a", "b"], skippedIds: ["c"] }),
-    );
-    await expect(mergeGuestFavorites(list, send)).resolves.toEqual({
-      skipped: 1,
-    });
-    expect(send).toHaveBeenCalledWith(["a", "b", "c"]);
-    expect(list.read().map((item) => item.id)).toEqual(["a", "b"]);
-  });
-
-  it("sends nothing when the guest liked nothing", async () => {
-    const send = vi.fn();
-    await expect(mergeGuestFavorites(listWith(), send)).resolves.toEqual({
-      skipped: 0,
-    });
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("an account already at 100 (409): every local product is counted as not fitted", async () => {
-    const list = listWith("a", "b");
-    const send = () =>
-      Promise.reject(new ApiError(409, "FAVORITES_LIMIT_REACHED"));
-    await expect(mergeGuestFavorites(list, send)).resolves.toEqual({
-      skipped: 2,
-    });
-    expect(list.read()).toHaveLength(2);
-  });
-
-  it("posts to /api/me/favorites by default", async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ productIds: ["a"], skippedIds: [] }), {
-        status: 200,
-      }),
-    );
-    vi.stubGlobal("fetch", fetchSpy);
-    await mergeGuestFavorites(listWith("a"));
-    const [path, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-    expect(path).toBe("/api/me/favorites");
-    expect(JSON.parse(String(init.body))).toEqual({ productIds: ["a"] });
-  });
-});
-
 describe("logout", () => {
   it("asks first: «Ви точно хочете вийти з профілю?»", () => {
     expect(buyerProfileTexts.logoutConfirmTitle).toBe(
@@ -241,10 +218,14 @@ describe("logout", () => {
     expect(onLogout).toHaveBeenCalledTimes(1);
   });
 
-  it("empties the local «Вподобане» (it stays on the server)", () => {
+  it("empties the local «Вподобане» and its queue (it stays on the server)", () => {
     const list = listWith("a", "b");
-    clearList(list);
+    const storage = memoryStorage();
+    const pending = createPendingStore(() => storage);
+    pending.add("b");
+    forgetLocalFavorites(list, pending);
     expect(list.read()).toEqual([]);
+    expect(pending.read()).toEqual({ adds: [], removes: [] });
   });
 });
 
@@ -285,7 +266,7 @@ describe("/account: clearly the buyer's cabinet", () => {
     expect(buyerProfileTexts).not.toHaveProperty("buyerProfileCaption");
   });
 
-  it("«Мій кабінет» is centred, on one line, and larger from the tablet breakpoint", () => {
+  it("«Мій кабінет» is centred, deep gold, on one line, and larger from the tablet breakpoint", () => {
     const css = readFileSync(
       decodeURIComponent(
         new URL("./AccountPage.module.css", import.meta.url).pathname,
@@ -295,6 +276,7 @@ describe("/account: clearly the buyer's cabinet", () => {
     const heading = /\n\.pageHeading\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(heading).toMatch(/text-align:\s*center;/);
     expect(heading).toMatch(/white-space:\s*nowrap;/);
+    expect(heading).toMatch(/color:\s*var\(--color-gold-text\);/);
     expect(heading).toMatch(/font-size:\s*var\(--font-size-lg\);/);
     expect(css).toMatch(
       /@media \(min-width: 768px\) \{\s*\.pageHeading \{\s*font-size: var\(--font-size-xl\);/,

@@ -6,6 +6,7 @@ import {
   brandNameInvalidMessage,
   buyerAuthTexts,
   buyerProfileTexts,
+  forgotPasswordTexts,
   loginTexts,
   messages,
   websiteUrlInvalidMessage,
@@ -200,6 +201,84 @@ export function normalizedContacts(email: string, phone: string) {
   };
 }
 
+/** The earliest date of birth (ADR-0027): the same bound as @BirthDate and the DB CHECK. */
+export const BIRTH_DATE_MIN = "1900-01-01";
+
+/** Today as "YYYY-MM-DD" in the browser's own time zone (the `max` of the date field). */
+export function todayIso(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * A real calendar date written "YYYY-MM-DD" (what <input type="date"> sends), or null: 2001-02-30
+ * and 2001-13-01 are not dates.
+ */
+function parseIsoDate(
+  text: string,
+): { y: number; m: number; d: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (match === null) return null;
+  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y &&
+    date.getUTCMonth() === m - 1 &&
+    date.getUTCDate() === d
+    ? { y, m, d }
+    : null;
+}
+
+/**
+ * The optional date of birth (ADR-0027): the same rule as @BirthDate on the server — empty, or
+ * a real date from 1900-01-01 to `today`. ISO dates of one format compare as text.
+ */
+export function isOptionalBirthDate(
+  value: string,
+  today = todayIso(),
+): boolean {
+  const text = value.trim();
+  if (text === "") return true;
+  return parseIsoDate(text) !== null && text >= BIRTH_DATE_MIN && text <= today;
+}
+
+/** The form's text as the API value: empty → null (not given / cleared). */
+export function birthDateValue(value: string): string | null {
+  const text = value.trim();
+  return text === "" ? null : text;
+}
+
+/**
+ * The date of birth of the account as something to show, or null: anything that is not a real
+ * date up to `today` — missing (an older server: undefined), null, a number, a broken string —
+ * is «Не вказано», never «NaN років».
+ */
+export function knownBirthDate(
+  value: unknown,
+  today = todayIso(),
+): string | null {
+  return typeof value === "string" &&
+    parseIsoDate(value) !== null &&
+    value <= today
+    ? value
+    : null;
+}
+
+/**
+ * The age shown on /account from the full date: the years between the date of birth and
+ * `today`, one less while this year's birthday has not come yet (29 February counts from
+ * 1 March in other years).
+ */
+export function ageFromBirthDate(
+  birthDate: string,
+  today = todayIso(),
+): number {
+  const born = parseIsoDate(birthDate);
+  const now = parseIsoDate(today);
+  if (born === null || now === null) return 0;
+  const hadBirthday = now.m > born.m || (now.m === born.m && now.d >= born.d);
+  return now.y - born.y - (hadBirthday ? 0 : 1);
+}
+
 /**
  * «Особисті дані» on /account/profile (PATCH /api/me/profile): the name as at registration, an
  * optional email and phone of which one must stay (ADR-0016), and «Поточний пароль», required
@@ -214,6 +293,12 @@ export function buyerProfileSchema(saved: {
       name: personName,
       email: z.string().refine(isOptionalEmail, buyerProfileTexts.emailInvalid),
       phone: z.string().refine(isOptionalPhone, buyerProfileTexts.phoneInvalid),
+      birthDate: z
+        .string()
+        .refine(
+          (value) => isOptionalBirthDate(value),
+          buyerProfileTexts.birthDateInvalid,
+        ),
       currentPassword: z.string(),
     })
     .superRefine(({ email, phone, currentPassword }, context) => {
@@ -275,8 +360,8 @@ export const brandNameSchema = z.object({
 });
 
 /**
- * «Забули пароль?» (/forgot-password): the brand's email (strict format) or, for a buyer,
- * «Email або номер телефону» (parseLoginId, the same rule as /register).
+ * «Забули пароль?» (/forgot-password): the email of the account, strict format, for both tabs
+ * (the buyer's link is sent by email, ADR-0026).
  */
 export const forgotPasswordSchemas = {
   brand: z.object({
@@ -288,17 +373,49 @@ export const forgotPasswordSchemas = {
       .max(EMAIL_MAX, buyerAuthTexts.emailInvalid)
       .regex(EMAIL, buyerAuthTexts.emailInvalid),
   }),
+  // The link goes by email (ADR-0026): the strict email rule, like the brand.
   buyer: z.object({
     login: z
       .string()
       .trim()
-      .min(1, { message: buyerAuthTexts.loginRequired, abort: true })
-      .refine(
-        (login) => parseLoginId(login) !== null,
-        buyerAuthTexts.loginInvalid,
-      ),
+      .toLowerCase()
+      .min(1, { message: buyerAuthTexts.emailRequired, abort: true })
+      .max(EMAIL_MAX, buyerAuthTexts.emailInvalid)
+      .regex(EMAIL, buyerAuthTexts.emailInvalid),
   }),
 } as const;
+
+/**
+ * Step 2 of /forgot-password (POST /api/buyer/password-reset/confirm): the 6-digit code, the new
+ * password with the registration rules and its repeat.
+ */
+export const resetPasswordSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(1, { message: forgotPasswordTexts.codeRequired, abort: true })
+      .regex(/^\d{6}$/, forgotPasswordTexts.codeInvalid),
+    newPassword: newAccountPassword,
+    confirmPassword: z.string().min(1, buyerAuthTexts.confirmRequired),
+  })
+  .refine(
+    ({ newPassword, confirmPassword }) =>
+      confirmPassword === "" || newPassword === confirmPassword,
+    {
+      message: buyerAuthTexts.passwordsMismatch,
+      path: ["confirmPassword"],
+      when: (payload) => {
+        const value = payload.value as Partial<Record<string, unknown>>;
+        return (
+          typeof value.newPassword === "string" &&
+          typeof value.confirmPassword === "string"
+        );
+      },
+    },
+  );
+
+export type ResetPasswordForm = z.infer<typeof resetPasswordSchema>;
 
 export type ForgotPasswordForm = { login: string };
 

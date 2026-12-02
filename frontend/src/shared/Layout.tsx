@@ -5,12 +5,16 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { BuyerHeader } from "./BuyerHeader";
 import { FavoritesLimitDialog } from "./FavoritesLimitDialog";
 import { errorMessage } from "./errors";
-import { confirmTexts } from "./messages.uk";
+import { HedgehogIcon } from "./HedgehogIcon";
+import { cabinetHeaderTexts as h, confirmTexts } from "./messages.uk";
+import { useFavoritesSync } from "./favoritesSync";
 import { useSession } from "./session";
 
 export function Layout() {
   // Loaded on every page: the first POST of a form needs the CSRF cookie it sets.
   const session = useSession();
+  // A logged-in buyer's «Вподобане» comes from the server and every change goes there.
+  useFavoritesSync();
   const logout = useLogoutBrand();
   // «Вийти» only asks; the logout runs after the confirmation in the dialog.
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -18,7 +22,7 @@ export function Layout() {
   // ADR-0002: the cabinet (/brand/...) is desktop-first and gets the wide container,
   // buyer pages stay in the narrow one. Widths are tokens in tokens.css.
   const { pathname } = useLocation();
-  const isCabinet = pathname === "/brand" || pathname.startsWith("/brand/");
+  const isCabinet = isBrandCabinetPath(pathname);
   // The catalogue home page, the feed (buttons beside the card) and the «Вподобане» grid need the room on a laptop;
   // the pages themselves keep their content narrow where needed.
   const isWide =
@@ -26,6 +30,8 @@ export function Layout() {
     pathname === "/" ||
     pathname === "/feed" ||
     pathname === "/favorites" ||
+    // Search results: the catalogue's grid, so the catalogue's width.
+    pathname === "/search" ||
     // The auth card is up to 880px wide (--auth-card-width): more than the narrow column.
     pathname === "/login" ||
     pathname === "/register" ||
@@ -36,31 +42,37 @@ export function Layout() {
 
   return (
     <div className={layoutClassName(pathname, isWide)}>
-      {/* Buyer pages get the new header; the cabinet keeps its own, unchanged. */}
+      {/* Buyer pages get the buyer header; the brand cabinet its own black bar (logo + menu only). */}
       {!isCabinet && <BuyerHeader />}
       {/* «Вподобане заповнене»: one dialog for the feed, the catalogue hearts and the rest. */}
       {!isCabinet && <FavoritesLimitDialog />}
       {isCabinet && (
         <header className="layout-header">
           <div className="layout-header-inner">
-            <Link className="layout-logo" to="/brand">
-              FULLA
+            {/* The buyer's thin-bar hedgehog (the same component and image) on the same black. */}
+            <Link
+              className="layout-logo"
+              to="/brand"
+              aria-label={h.logoLabel}
+              title={h.logoLabel}
+            >
+              <HedgehogIcon className="layout-logo-image" />
             </Link>
             {session.data?.accountType === "BRAND" && (
-              <nav className="layout-nav" aria-label="Кабінет бренду">
+              <nav className="layout-nav" aria-label={h.nav}>
                 {/* end: «Головна» is not highlighted on /brand/profile and /brand/products. */}
                 <NavLink to="/brand" end>
-                  Головна
+                  {h.home}
                 </NavLink>
-                <NavLink to="/brand/profile">Профіль</NavLink>
-                <NavLink to="/brand/products">Товари</NavLink>
+                <NavLink to="/brand/profile">{h.profile}</NavLink>
+                <NavLink to="/brand/products">{h.products}</NavLink>
                 <button
                   type="button"
                   className="layout-logout"
                   disabled={logout.isPending}
                   onClick={() => setConfirmLogout(true)}
                 >
-                  Вийти
+                  {h.logout}
                 </button>
               </nav>
             )}
@@ -95,16 +107,30 @@ export function isAccountPath(pathname: string): boolean {
   return pathname === "/account" || pathname.startsWith("/account/");
 }
 
+/** The brand cabinet: /brand and every page inside it (/brand/profile, /brand/products …). */
+export function isBrandCabinetPath(pathname: string): boolean {
+  return pathname === "/brand" || pathname.startsWith("/brand/");
+}
+
 /**
- * The layout's classes. `layout--account` gives the cabinet pages at least a screen of height
- * (index.css), so they can always scroll past the full header and it folds into the bar and
- * back like on the home page; their own content is often shorter than a laptop screen.
+ * The layout's classes:
+ * - `layout--account` gives the buyer's cabinet at least a screen of height (index.css), so
+ *   they can always scroll past the full header and it folds into the bar and back like on the
+ *   home page; their own content is often shorter than a laptop screen;
+ * - `layout--cabinet` (both cabinets, the buyer's and the brand's): the warm milky background,
+ *   on this element only — never on body or :root, so it can't stay behind on another page
+ *   after a client-side navigation (the class goes with the route);
+ * - `layout--brand` (the brand cabinet only): the buyer cabinet's gold accent on the cabinet's
+ *   own bar, links and focus rings (index.css), so both cabinets look alike.
  */
 export function layoutClassName(pathname: string, isWide: boolean): string {
   return [
     "layout",
     isWide && "layout--wide",
     isAccountPath(pathname) && "layout--account",
+    (isAccountPath(pathname) || isBrandCabinetPath(pathname)) &&
+      "layout--cabinet",
+    isBrandCabinetPath(pathname) && "layout--brand",
   ]
     .filter(Boolean)
     .join(" ");

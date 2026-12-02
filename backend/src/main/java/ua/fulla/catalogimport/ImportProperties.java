@@ -6,14 +6,20 @@ import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * {@code fulla.import.*} from application-dev.yml (ADR-0014). The hard limits of the ADR are
- * applied on top of whatever is configured: ≥ 2 s between requests, ≤ 50 products and
- * ≤ 100 requests per source per run, ≥ 10 min between two runs of one source (6 h by default).
+ * {@code fulla.import.*} from application-dev.yml (ADR-0014, addenda 2026-12-01 and 2026-12-02).
+ * A source's catalogue is walked over several runs, each run within a budget of requests and time,
+ * and the next run goes on where the last one stopped — until the source has
+ * {@code max-products-per-source} Published cards (300 by default; 0 = the whole catalogue), or
+ * the source's own value in {@code max-products-per-source-overrides} (e.g. {@code vsisvoi: 0}).
+ * The politeness limits are applied on top of whatever is configured: ≥ 2 s between requests,
+ * ≤ {@value #MAX_REQUESTS_HARD} requests and ≤ 30 min per source and run, ≥ 10 min between two runs
+ * of one source (6 h by default once a pass is done, {@code continue-interval} while one is going).
  * The sources are a list in the config only, never entered through the API or UI; an invalid
  * source stops the start (the constructor throws while Spring binds the settings).
  */
@@ -21,24 +27,27 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 record ImportProperties(
         boolean enabled,
         Duration delayBetweenRequests,
-        Integer maxProductsPerSource,
-        Integer maxRequestsPerSource,
+        Integer maxRequestsPerRun,
+        Duration maxRunDuration,
         Duration minRunInterval,
+        Duration continueInterval,
+        Integer maxProductsPerSource,
+        Map<String, Integer> maxProductsPerSourceOverrides,
         List<Source> sources) {
 
     static final Duration MIN_DELAY = Duration.ofSeconds(2);
-    static final int MAX_PRODUCTS = 50;
-    static final int MAX_REQUESTS = 100;
-    /** T-18: a source runs at most once per this interval unless configured otherwise. */
+    /** Requests of one source in one run when not configured. */
+    static final int DEFAULT_REQUESTS = 300;
+    /** Never more requests of one source in one run, whatever is configured. */
+    static final int MAX_REQUESTS_HARD = 1000;
+    /** Time of one source's run when not configured. */
+    static final Duration DEFAULT_RUN_DURATION = Duration.ofMinutes(15);
+    /** Never a longer run of one source, whatever is configured. */
+    static final Duration MAX_RUN_DURATION = Duration.ofMinutes(30);
+    /** T-18: a source whose pass is done runs at most once per this interval unless configured otherwise. */
     static final Duration DEFAULT_RUN_INTERVAL = Duration.ofHours(6);
-    /** Lower bound of {@code min-run-interval}: a source is never fetched more often. */
+    /** Lower bound of both intervals: a source is never fetched more often. */
     static final Duration MIN_RUN_INTERVAL = Duration.ofMinutes(10);
-    /**
-     * At most this many products of one brand per source and run. Всі. Свої lists hundreds of
-     * items of one seller in a row, and One By One and Cher'17 are one brand each; without the
-     * cap the feed would be long runs of the same brand.
-     */
-    static final int MAX_PRODUCTS_PER_BRAND = 5;
 
     /** {@code catalog_sources.code}: the same rule as the DB {@code CHECK} and column length. */
     static final Pattern CODE = Pattern.compile("^[a-z0-9-]+$");
@@ -47,7 +56,25 @@ record ImportProperties(
     static final Pattern SITEMAP_PATH = Pattern.compile("^/[A-Za-z0-9._/-]+$");
     static final int SITEMAP_PATH_MAX = 100;
 
+    /**
+     * Published cards of one source when {@code max-products-per-source} is not set (ADR-0014,
+     * addendum 2026-12-02); {@code 0} = no cap, the whole catalogue (addendum 2026-12-01).
+     */
+    static final int DEFAULT_MAX_PRODUCTS = 300;
+
     ImportProperties {
+        if (maxProductsPerSource != null && maxProductsPerSource < 0) {
+            throw new IllegalArgumentException("fulla.import.max-products-per-source must be 0 (no cap) or more, got "
+                + maxProductsPerSource);
+        }
+        maxProductsPerSourceOverrides = maxProductsPerSourceOverrides == null
+            ? Map.of() : Map.copyOf(maxProductsPerSourceOverrides);
+        maxProductsPerSourceOverrides.forEach((code, cap) -> {
+            if (cap == null || cap < 0) {
+                throw new IllegalArgumentException("fulla.import.max-products-per-source-overrides." + code
+                    + " must be 0 (no cap) or more, got " + cap);
+            }
+        });
         sources = sources == null ? List.of() : List.copyOf(sources);
         Set<String> codes = new HashSet<>();
         for (Source source : sources) {
@@ -161,8 +188,9 @@ record ImportProperties(
     }
 
     /**
-     * {@code fulla.import.min-run-interval}: 6 h when not set, never below 10 min. Overrides the
-     * record accessor, so every caller gets the clamped value.
+     * {@code fulla.import.min-run-interval}: between two runs of a source whose pass is done (the
+     * update runs). 6 h when not set, never below 10 min. Overrides the record accessor, so every
+     * caller gets the clamped value.
      */
     @Override
     public Duration minRunInterval() {
@@ -172,11 +200,53 @@ record ImportProperties(
         return minRunInterval.compareTo(MIN_RUN_INTERVAL) < 0 ? MIN_RUN_INTERVAL : minRunInterval;
     }
 
-    int maxProducts() {
-        return maxProductsPerSource == null ? MAX_PRODUCTS : Math.min(Math.max(maxProductsPerSource, 0), MAX_PRODUCTS);
+    /**
+     * {@code fulla.import.continue-interval}: between two runs while a pass over the catalogue is
+     * not done yet. The update interval when not set; never below 10 min, never above it.
+     */
+    @Override
+    public Duration continueInterval() {
+        Duration update = minRunInterval();
+        if (continueInterval == null || continueInterval.compareTo(update) > 0) {
+            return update;
+        }
+        return continueInterval.compareTo(MIN_RUN_INTERVAL) < 0 ? MIN_RUN_INTERVAL : continueInterval;
     }
 
+    /**
+     * {@code fulla.import.max-products-per-source}: the most Published cards one source may have;
+     * 300 when not set, 0 = no cap. A negative value stops the start (checked above). Overrides the
+     * record accessor, so every caller gets the default.
+     */
+    @Override
+    public Integer maxProductsPerSource() {
+        return maxProductsPerSource == null ? DEFAULT_MAX_PRODUCTS : maxProductsPerSource;
+    }
+
+    /**
+     * The cap of one source (ADR-0014, addendum 2026-12-02 (5)): its value in
+     * {@code fulla.import.max-products-per-source-overrides} (e.g. {@code vsisvoi: 0} = no cap),
+     * else {@link #maxProductsPerSource()}.
+     */
+    int maxProductsPerSource(String code) {
+        Integer own = maxProductsPerSourceOverrides.get(code);
+        return own != null ? own : maxProductsPerSource();
+    }
+
+    /** {@code fulla.import.max-requests-per-run}: 300 when not set, 1 … 1000. */
     int maxRequests() {
-        return maxRequestsPerSource == null ? MAX_REQUESTS : Math.min(Math.max(maxRequestsPerSource, 1), MAX_REQUESTS);
+        return maxRequestsPerRun == null ? DEFAULT_REQUESTS : Math.min(Math.max(maxRequestsPerRun, 1), MAX_REQUESTS_HARD);
+    }
+
+    /** {@code fulla.import.max-run-duration}: 15 min when not set, 1 … 30 min. */
+    @Override
+    public Duration maxRunDuration() {
+        if (maxRunDuration == null) {
+            return DEFAULT_RUN_DURATION;
+        }
+        if (maxRunDuration.compareTo(Duration.ofMinutes(1)) < 0) {
+            return Duration.ofMinutes(1);
+        }
+        return maxRunDuration.compareTo(MAX_RUN_DURATION) > 0 ? MAX_RUN_DURATION : maxRunDuration;
     }
 }

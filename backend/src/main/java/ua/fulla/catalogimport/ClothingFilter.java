@@ -25,6 +25,8 @@ final class ClothingFilter {
         // верх
         "топ", "блуз", "блузк", "сорочк", "вишиванк", "футболк", "поло", "лонгслів", "тунік",
         "top", "blouse", "shirt", "tee", "longsleeve", "polo",
+        // корсети й боді: одяг (ADR-0028); боді-білизну відсіює EXCLUDED («білизна», «купальник»)
+        "корсет", "боді", "corset", "body", "bodysuit",
         // светри та худі
         "светр", "джемпер", "кофт", "гольф", "водолазк", "кардиган", "худі", "світшот",
         "sweater", "jumper", "cardigan", "hoodie", "sweatshirt",
@@ -73,6 +75,8 @@ final class ClothingFilter {
         // косметика
         "косметик", "крем", "парфум", "парфумован", "гел", "скраб", "бальзам", "сироватк", "мило",
         "шампун", "лосьйон", "помад", "cosmetics",
+        // «Body lotion», «Body mist»: «body» is clothing only without these
+        "lotion", "perfume", "fragrance", "mist", "scrub", "oil",
         // сертифікати, їжа, інше
         "сертифікат", "подарунков", "скретч", "шоколад", "цукерк", "кав", "чай", "набір",
         "certificate", "gift");

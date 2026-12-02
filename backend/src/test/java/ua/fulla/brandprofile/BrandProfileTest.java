@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -22,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
@@ -318,10 +320,10 @@ class BrandProfileTest {
             .andExpect(jsonPath("$.name").value("Test Brand"));
     }
 
-    // ---------- final-review №3: the logo is refused until it is stored ----------
+    // ---------- the logo: uploaded only (an external URL is refused) ----------
 
     @Test
-    void validLogoUrlIsRefusedUntilTheLogoIsImplemented() throws Exception {
+    void anExternalLogoUrlIsRefused() throws Exception {
         MockHttpSession session = registerBrand(uniqueEmail());
 
         putProfile(session, "{\"name\":\"Lileya\",\"logoImageId\":null,"
@@ -339,20 +341,52 @@ class BrandProfileTest {
     }
 
     @Test
-    void logoImageIdIsRefusedUntilTheLogoIsImplemented() throws Exception {
+    void anUploadedLogoIsSavedShownAndClearedWithNull() throws Exception {
+        MockHttpSession session = registerBrand(uniqueEmail());
+        String imageId = upload(session);
+
+        putProfile(session, "{\"name\":\"Lileya\",\"logoImageId\":\"" + imageId
+                + "\",\"logoUrl\":null,\"consentGiven\":false}")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.logoImageId").value(imageId))
+            .andExpect(jsonPath("$.logoDisplayUrl").value("/api/images/" + imageId));
+        mvc.perform(get("/api/brand/profile").session(session))
+            .andExpect(jsonPath("$.logoImageId").value(imageId));
+
+        // PUT replaces the profile: null removes the logo
+        putProfile(session, "{\"name\":\"Lileya\",\"logoImageId\":null,\"logoUrl\":null,\"consentGiven\":false}")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.logoImageId").value((Object) null))
+            .andExpect(jsonPath("$.logoDisplayUrl").value((Object) null));
+    }
+
+    @Test
+    void anotherBrandsOrAnUnknownImageIs404AndNothingIsSaved() throws Exception {
+        MockHttpSession other = registerBrand(uniqueEmail());
+        String foreign = upload(other);
         MockHttpSession session = registerBrand(uniqueEmail());
         putName(session, "\"Lileya\"").andExpect(status().isOk());
 
-        putProfile(session, "{\"name\":\"Lileya Nova\",\"logoImageId\":\"" + UUID.randomUUID()
-                + "\",\"logoUrl\":null,\"consentGiven\":false}")
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("PROFILE_INVALID"))
-            .andExpect(jsonPath("$.error.fields.logo").value("PROFILE_INVALID"))
-            .andExpect(jsonPath("$.error.fields.length()").value(1));
-
+        for (String id : List.of(foreign, UUID.randomUUID().toString())) {
+            putProfile(session, "{\"name\":\"Lileya Nova\",\"logoImageId\":\"" + id
+                    + "\",\"logoUrl\":null,\"consentGiven\":false}")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+        }
         mvc.perform(get("/api/brand/profile").session(session))
             .andExpect(jsonPath("$.name").value("Lileya"))
             .andExpect(jsonPath("$.logoImageId").value((Object) null));
+    }
+
+    /** POST /api/images with a tiny PNG; returns the new image ID. */
+    private String upload(MockHttpSession session) throws Exception {
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+        String body = mvc.perform(multipart("/api/images")
+                .file(new MockMultipartFile("file", "logo.png", "image/png", png))
+                .with(csrf()).session(session))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.read(body, "$.id");
     }
 
     @Test

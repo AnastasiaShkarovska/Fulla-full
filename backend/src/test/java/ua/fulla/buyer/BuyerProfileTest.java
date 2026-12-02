@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import ua.fulla.common.BirthDate;
 
 /** PATCH /api/me/profile and POST /api/me/password (api.md §2.3): the buyer edits own data. */
 @SpringBootTest(properties = "fulla.auth.max-attempts-per-minute=1000")
@@ -30,6 +32,9 @@ class BuyerProfileTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    javax.sql.DataSource dataSource;
 
     // ---------- PATCH /api/me/profile ----------
 
@@ -45,7 +50,8 @@ class BuyerProfileTest {
             .andExpect(jsonPath("$.phone").isEmpty())
             .andExpect(jsonPath("$.id").isString())
             .andExpect(jsonPath("$.createdAt").isString())
-            .andExpect(jsonPath("$.length()").value(5));
+            .andExpect(jsonPath("$.birthDate").isEmpty())
+            .andExpect(jsonPath("$.length()").value(6));
         mvc.perform(get("/api/buyer/me").session(session)).andExpect(jsonPath("$.name").value("Софія Петренко"));
     }
 
@@ -228,7 +234,70 @@ class BuyerProfileTest {
             .andExpect(status().isForbidden());
     }
 
+    // ---------- date of birth (ADR-0027) ----------
+
+    @Test
+    void theBirthDateIsSavedWithoutThePasswordAndCanBeCleared() throws Exception {
+        String email = email();
+        MockHttpSession session = register("Олена", email);
+
+        profileWithBirthDate(session, email, "\"2002-03-15\"")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.birthDate").value("2002-03-15"));
+        mvc.perform(get("/api/buyer/me").session(session)).andExpect(jsonPath("$.birthDate").value("2002-03-15"));
+
+        profileWithBirthDate(session, email, "null")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.birthDate").isEmpty());
+
+        profileWithBirthDate(session, email, "\"2002-03-15\"").andExpect(status().isOk());
+        // An empty value from the form also clears it.
+        profileWithBirthDate(session, email, "\"\"")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.birthDate").isEmpty());
+        mvc.perform(get("/api/buyer/me").session(session)).andExpect(jsonPath("$.birthDate").isEmpty());
+    }
+
+    @Test
+    void aFutureAnImpossibleOrATooEarlyDateIsRefusedOnItsField() throws Exception {
+        String email = email();
+        MockHttpSession session = register("Андрій", email);
+        LocalDate today = LocalDate.now(BirthDate.ZONE);
+
+        for (String date : new String[] {today.plusDays(1).toString(), "1899-12-31", "2001-02-30", "2001-13-01",
+                "15.03.2002", "abc"}) {
+            profileWithBirthDate(session, email, "\"" + date + "\"")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.birthDate").value("VALIDATION_FAILED"));
+        }
+        // The bounds themselves are allowed.
+        profileWithBirthDate(session, email, "\"1900-01-01\"").andExpect(status().isOk());
+        profileWithBirthDate(session, email, "\"" + today + "\"").andExpect(status().isOk());
+        mvc.perform(get("/api/buyer/me").session(session)).andExpect(jsonPath("$.birthDate").value(today.toString()));
+    }
+
+    @Test
+    void theDatabaseRefusesADateBefore1900() {
+        // The fixed CHECK of the migration (the moving «not in the future» bound is the service's).
+        var jdbc = org.springframework.jdbc.core.simple.JdbcClient.create(dataSource);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.sql("""
+                INSERT INTO buyer_accounts (email, password_hash, display_name, birth_date)
+                VALUES (:email, 'x', 'Тест', DATE '1899-12-31')
+                """).param("email", email()).update())
+            .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
     // ---------- helpers ----------
+
+    /** PATCH with the name and email unchanged and {@code birthDate} as raw JSON. */
+    private ResultActions profileWithBirthDate(MockHttpSession session, String email, String birthDateJson)
+            throws Exception {
+        return mvc.perform(patch("/api/me/profile").session(session).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Тест\",\"email\":" + json(email) + ",\"phone\":null,\"birthDate\":"
+                + birthDateJson + ",\"currentPassword\":null}"));
+    }
 
     private ResultActions profile(MockHttpSession session, String name, String email, String phone,
             String currentPassword) throws Exception {

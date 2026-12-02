@@ -1,3 +1,4 @@
+import { recordBrandClick } from "../../shared/brandClicks";
 import { withUtm } from "../../shared/links";
 
 export type FeedCommand = "like" | "skip" | "flip" | "open" | "undo";
@@ -64,7 +65,7 @@ export function feedCommandForKey(event: {
  * «На сайт бренду». Does nothing without a card or a product URL; never likes or skips.
  */
 export function openBrandSite(
-  card: { productUrl?: string | null } | null | undefined,
+  card: { productUrl?: string | null; brandName?: string } | null | undefined,
   open: (url: string) => void = (url) => {
     window.open(url, "_blank", "noopener,noreferrer");
   },
@@ -72,5 +73,6 @@ export function openBrandSite(
   const href = withUtm(card?.productUrl);
   if (href === null) return false;
   open(href);
+  if (card?.brandName !== undefined) recordBrandClick(card.brandName);
   return true;
 }

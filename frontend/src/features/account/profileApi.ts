@@ -18,18 +18,25 @@ import {
   messages,
 } from "../../shared/messages.uk";
 import { sessionQueryKey } from "../../shared/session";
+import { birthDateValue } from "../../shared/validation";
 
-/** PATCH /api/me/profile (api.md §2.3): blank email / phone → null (removed). */
-export function profileBody(form: {
+/** The form of «Особисті дані» as typed (all texts). */
+export interface ProfileFormValues {
   name: string;
   email: string;
   phone: string;
+  /** Optional (ADR-0027): "YYYY-MM-DD" from <input type="date">; empty = not given. */
+  birthDate: string;
   currentPassword: string;
-}): BuyerProfileRequest {
+}
+
+/** PATCH /api/me/profile (api.md §2.3): blank email / phone / date of birth → null (removed). */
+export function profileBody(form: ProfileFormValues): BuyerProfileRequest {
   return {
     name: form.name.trim(),
     email: form.email.trim() === "" ? null : form.email.trim(),
     phone: form.phone.trim() === "" ? null : form.phone.trim(),
+    birthDate: birthDateValue(form.birthDate),
     currentPassword: form.currentPassword === "" ? null : form.currentPassword,
   };
 }
@@ -64,7 +71,8 @@ export function useChangePassword() {
   });
 }
 
-export type ProfileField = "name" | "email" | "phone" | "currentPassword";
+export type ProfileField =
+  "name" | "email" | "phone" | "birthDate" | "currentPassword";
 export type PasswordField = "currentPassword" | "newPassword";
 
 /** Field texts and one message for the whole form, in Ukrainian; never a raw server text. */
@@ -98,6 +106,8 @@ function fieldText(
     return t.currentPasswordRequired;
   if (field === "name" && code === "VALIDATION_FAILED")
     return buyerAuthTexts.nameInvalid;
+  if (field === "birthDate" && code === "VALIDATION_FAILED")
+    return t.birthDateInvalid;
   return messages[code];
 }
 
@@ -113,6 +123,7 @@ export function profileErrors(error: unknown): FormErrorTexts<ProfileField> {
     name: "name",
     email: "email",
     phone: "phone",
+    birthDate: "birthDate",
     currentPassword: "currentPassword",
   } as const);
   const result: FormErrorTexts<ProfileField> = { fields: {} };
@@ -155,7 +166,7 @@ export type SubmitOutcome<Field extends string, Value> =
 
 /** Sends «Особисті дані» (`send` = the mutation) and turns the answer into what the form shows. */
 export async function submitProfile(
-  form: { name: string; email: string; phone: string; currentPassword: string },
+  form: ProfileFormValues,
   send: (body: BuyerProfileRequest) => Promise<BuyerMe>,
 ): Promise<SubmitOutcome<ProfileField, BuyerMe>> {
   try {

@@ -1,4 +1,4 @@
-import type { ErrorCode, ProductCategory } from "../api/types";
+import type { CsvRowCode, ErrorCode, ProductCategory } from "../api/types";
 
 /**
  * Names of the fixed clothing categories (ADR-0019), keyed like the backend's ProductCategory.
@@ -90,9 +90,17 @@ export const messages: Record<ErrorCode, string> = {
     "Файл robots.txt вашого сайту забороняє FULLA-bot читати сторінки товарів",
   NO_PRODUCTS_FOUND:
     "На сайті не знайдено одягу: немає товарного фіду, Shopify-каталогу чи розмітки товарів. Додайте посилання на товарний фід",
+  FEED_FORMAT_UNSUPPORTED:
+    "Формат вашого фіду не підтримується. Потрібен XML-фід для Google Merchant / Facebook (з полями g:id, g:title, g:price) або для Rozetka / Prom (YML). CSV поки не підтримується",
   IMPORT_TOO_FREQUENT: "Імпорт можна запускати не частіше ніж раз на 10 хвилин",
   IMPORT_FAILED: "Імпорт перервався. Спробуйте запустити його ще раз",
   PRODUCT_NOT_ON_SITE: "Цього товару більше немає на сайті бренду",
+  // PROVISIONAL (ADR-0017 addendum (3)): no story gives this text.
+  CSV_INVALID:
+    "Не вдалося прочитати файл. Збережіть таблицю як CSV (до 1 МБ, до 1000 товарів) за шаблоном і спробуйте ще раз",
+  // PROVISIONAL: no story gives this text (DEMO password reset by code).
+  RESET_CODE_INVALID:
+    "Код неправильний або застарів. Перевірте його або запросіть новий",
   // From the task text (ADR-0012 limits), no story yet.
   FAVORITES_LIMIT_REACHED:
     "Вподобане заповнене (100 з 100). Видаліть кілька товарів, щоб додати нові.",
@@ -149,6 +157,29 @@ export const savedProductsTexts = {
   closeCard: "Закрити картку",
 } as const;
 
+/**
+ * FULLA doesn't sell: a small hint (shared/PurchaseNote) on /account, /favorites and, short,
+ * by «Перейти на сайт бренду» in the full product card.
+ */
+export const purchaseNoteTexts = {
+  full: "FULLA не продає товари. Щоб купити річ, перейдіть на сайт бренду — кнопка «На сайт бренду» в картці товару.",
+  short: "Покупка — на сайті бренду",
+} as const;
+
+/**
+ * The product order (shared/productSort.ts): the same labels in the filter panel of the
+ * catalogue and the search and in the search's «Сортування» list. «Спочатку дешевші» is the
+ * default.
+ */
+export const sortTexts = {
+  label: "Сортування",
+  options: {
+    price_asc: "Спочатку дешевші",
+    price_desc: "Спочатку дорожчі",
+    newest: "Спочатку нові",
+  },
+} as const;
+
 /** «Вподобане» (/favorites): likes from the swipe feed and hearts from the catalogue. */
 export const favoritesTexts = {
   title: "Вподобане",
@@ -178,6 +209,53 @@ export const favoritesLimitTexts = {
 } as const;
 
 /** Texts of the buyer header (BuyerHeader.tsx). */
+/** The product search (ADR-0025): the box in the header and the page /search. */
+export const searchTexts = {
+  /** The header's magnifier button. */
+  open: "Пошук",
+  close: "Закрити пошук",
+  dialogLabel: "Пошук товарів",
+  placeholder: "Пошук: бренд, річ, колір…",
+  inputLabel: "Що шукаєте?",
+  clear: "Очистити",
+  suggestionsLabel: "Підказки пошуку",
+  brands: "Бренди",
+  categories: "Категорії",
+  products: "Товари",
+  recent: "Нещодавні запити",
+  removeRecent: (query: string) => `Видалити «${query}» з нещодавніх`,
+  showAll: "Показати всі результати",
+  showAllFor: (query: string) => `Показати всі результати за «${query}»`,
+  tooShort: "Введіть щонайменше 2 символи",
+  noSuggestions: "Нічого не знайшли — натисніть Enter, щоб шукати всюди",
+  loading: "Шукаємо…",
+  brandCount: (count: number) => productsCount(count),
+  /** The page /search. */
+  pageTitle: (query: string) => `«${query}» — пошук FULLA`,
+  heading: "Пошук",
+  resultsFor: (query: string) => `Результати за запитом «${query}»`,
+  found: (count: number) => `Знайдено ${productsCount(count)}`,
+  sortLabel: sortTexts.label,
+  sorts: sortTexts.options,
+  colors: "Колір",
+  colorLabel: (name: string, count: number) =>
+    `${name}, ${productsCount(count)}`,
+  colorChipLabel: (name: string) => `Скинути фільтр: ${name}`,
+  emptyTitle: (query: string) => `Нічого не знайдено за запитом «${query}»`,
+  emptyHints: [
+    "Перевірте написання",
+    "Спробуйте ширший запит або інше слово",
+    "Приберіть частину фільтрів",
+  ],
+  popularBrands: "Популярні бренди",
+  popularCategories: "Популярні категорії",
+  noQuery: "Введіть запит у поле пошуку вгорі",
+  loadMore: "Показати ще",
+  loadingMore: "Завантажуємо ще…",
+  error: "Не вдалося виконати пошук. Спробуйте ще раз.",
+  retry: "Спробувати ще раз",
+} as const;
+
 export const headerTexts = {
   logoLabel: "FULLA — на головну",
   navLabel: "Навігація покупця",
@@ -203,6 +281,21 @@ export const headerTexts = {
   compactCollapse: "Згорнути меню",
 } as const;
 
+/** «Категорія одягу» in the buyer header (shared/CategoryMenu): the catalogue's categories. */
+export const categoryMenuTexts = {
+  /** The header button (shortened; the panel's heading keeps the full words). */
+  trigger: "Категорії",
+  title: "Категорія одягу",
+  label: "Категорії одягу",
+  quickLinks: "Швидкі посилання",
+  newest: "Новинки",
+  all: "Всі товари",
+  categories: "Категорії",
+  loading: "Завантажуємо категорії…",
+  error: "Не вдалося завантажити категорії",
+  close: "Закрити меню «Категорія одягу»",
+} as const;
+
 /**
  * The swipe card (shared/ProductCard): feed, «Вподобане», brand preview.
  * The stories call the buttons «Подобається» / «Пропустити» (US-08.1, US-09, US-10);
@@ -222,13 +315,26 @@ export const productCardTexts = {
   /** A sold-out size circle: «M — немає в наявності». */
   soldOutSizeLabel: (label: string) => `${label} — немає в наявності`,
   /**
-   * A size with its red badge (1–4 items left, shared/sizes.ts lowStockQuantity), for screen
-   * readers: «M, залишилось 2 шт.». Wording pending the team lead's confirmation.
+   * A size with its badge (1–2 items left, shared/sizes.ts lowStockQuantity), for screen
+   * readers: «M, залишилось 2 шт.».
    */
   lowStockSizeLabel: (label: string, count: number) =>
     `${label}, залишилось ${count} шт.`,
-  /** The note next to such a size on the back side: «Залишилось 2 шт.». Same pending wording. */
+  /** The hint of such a size on hover and on a tap: «Залишилось 1 шт.». */
   lowStockNote: (count: number) => `Залишилось ${count} шт.`,
+  /**
+   * The back side, under the sizes: «Залишилось мало: XS, S — по 1 шт.» (several sizes with the
+   * same count take «по»), groups joined with «; »: «…; M — 2 шт.».
+   */
+  lowStockSummary: (
+    groups: readonly { count: number; labels: readonly string[] }[],
+  ) =>
+    `Залишилось мало: ${groups
+      .map(
+        ({ count, labels }) =>
+          `${labels.join(", ")} — ${labels.length > 1 ? "по " : ""}${count} шт.`,
+      )
+      .join("; ")}`,
   colors: "Колір",
   material: "Матеріал",
   description: "Опис",
@@ -241,6 +347,16 @@ export const productCardTexts = {
   noDetails: "Бренд ще не додав деталей до цього товару.",
   /** The small grey text instead of the circles when every size is sold out. */
   stockNone: "Немає в наявності",
+  /**
+   * On the back of the full card (product modal), only when many sizes are in stock: the stock
+   * is a copy from the last import. With few sizes the card says which ones instead.
+   */
+  stockMayChange: "Наявність на сайті бренду може змінитися",
+  /** One size left in stock (shared/sizes.ts fewSizesInStock): «Залишився лише розмір M». */
+  onlySizeLeft: (label: string) => `Залишився лише розмір ${label}`,
+  /** Two sizes left in stock: «Лише 2 розміри в наявності». */
+  fewSizesLeft: (count: number) =>
+    `Лише ${count} ${pluralUk(count, ["розмір", "розміри", "розмірів"])} в наявності`,
   /** The label of the size circles: «Доступні розміри: S, M.» (the sizes in stock). */
   sizesInStockLabel: (labels: readonly string[]) =>
     `Доступні розміри: ${labels.join(", ")}.`,
@@ -322,11 +438,21 @@ export const catalogTexts = {
   /** The button-styled text at the bottom of the banner link. */
   bannerCta: "Почати свайпати",
   title: "Усі товари",
+  /** The heading over the grid for ?sort=newest («Новинки» of the header menu). */
+  newest: "Новинки",
   count: (count: number) => productsCount(count),
+  /** While the rest of the catalogue arrives page by page (shared/feedQuery.ts). */
+  loadingMore: (loaded: number, total: number) =>
+    `Завантажуємо каталог: ${loaded} з ${total}…`,
   filters: "Фільтри",
   filtersClose: "Закрити фільтри",
   /** Panel order of the filter groups. */
-  filterGroups: ["Категорія одягу", "Розмір", "Ціна", "Бренд"],
+  /** The categories are in the header («Одяг», shared/CategoryMenu), not in the panel. */
+  filterGroups: ["Розмір", "Ціна", "Бренд"],
+  /** The top block of the filter panel on /feed (features/catalog/AppliedFilters). */
+  appliedFilters: "Застосовані фільтри",
+  /** «×» next to the chosen category's name over the grid. */
+  categoryReset: (label: string) => `Скинути категорію: ${label}`,
   categoryGroup: "Категорія одягу",
   /** A category pill's accessible name: «Сукні, 5 товарів». */
   categoryLabel: (label: string, count: number) =>
@@ -350,6 +476,20 @@ export const catalogTexts = {
   sizeChipLabel: (size: string) => `Скинути фільтр: розмір ${size}`,
   sizeListLabel: "Розміри в наявності",
   sizeEmpty: "Розмірів у наявності поки немає",
+  /** Under XS…XXL: the button that shows the other sizes, «Інші розміри (14)». */
+  sizeShowMore: (count: number) => `Інші розміри (${count})`,
+  sizeCollapse: "Згорнути",
+  sizeMoreListLabel: "Інші розміри в наявності",
+  /** The small titles of the groups of «Інші розміри» (shared/sizes.ts groupExtraSizes). */
+  sizeGroups: {
+    extended: "Розширені",
+    intermediate: "Проміжні",
+    eu: "Європейські (EU)",
+    jeans: "Джинси (талія, W)",
+    kids: "Дитячі (зріст, см)",
+    universal: "Універсальні",
+    other: "Інше",
+  },
   /** Next to «Бренд» in the panel: «Бренд · 2». */
   brandSelected: (count: number) => `· ${count}`,
   brandLoading: "Завантаження…",
@@ -373,9 +513,7 @@ export const catalogTexts = {
   brandLogoAlt: (name: string) => `Логотип ${name}`,
   brandTileLabel: (name: string, count: number) =>
     `Бренд ${name}, ${productsCount(count)}`,
-  /** «Сторінка бренду»: the home page with exactly one brand and no other filter. */
-  brandPageKicker: "Бренд",
-  backToAll: "Весь одяг",
+  backToAll: "Увесь каталог",
   brandPageEmpty: "Товарів цього бренду поки немає",
   brandPageTitle: (name: string) => `${name} — FULLA`,
   /** ADR-0020: «Колекції» of a marketplace brand under its header («Усі · 12», «SIL' · 4»). */
@@ -463,6 +601,8 @@ export const loginTexts = {
   noAccount: "Немає акаунту?",
   registerBuyer: "Зареєструватися",
   registerBrand: "Зареєструвати бренд",
+  /** /login?reset=done: after a password reset by code (/forgot-password). */
+  passwordChanged: "Пароль змінено. Увійдіть з новим паролем",
 } as const;
 
 /** Brand registration (/brand/register, US-21). */
@@ -519,11 +659,25 @@ export const buyerProfileTexts = {
   nameLabel: "Імʼя",
   emailLabel: "Email",
   phoneLabel: "Номер телефону",
+  /** /account «Особисті дані»: the short labels and the text of an empty field. */
+  phoneShortLabel: "Телефон",
+  ageLabel: "Вік",
+  notSet: "Не вказано",
+  /** «24 роки» (ADR-0024: the age from the birth year). */
+  age: (years: number) =>
+    `${years} ${pluralUk(years, ["рік", "роки", "років"])}`,
+  /** /account/profile: the optional date of birth (ADR-0027). */
+  birthDateLabel: "Дата народження",
+  birthDateHint: "Необовʼязково",
+  birthDateInvalid: "Вкажіть дату від 01.01.1900 до сьогодні",
   edit: "Редагувати",
   editPageTitle: "Профіль — FULLA",
   editTitle: "Редагування профілю",
-  passwordTitle: "Зміна пароля",
+  /** The collapsed block of /account/profile (POST /api/me/password). */
+  passwordTitle: "Змінити пароль",
   currentPassword: "Поточний пароль",
+  /** Under «Поточний пароль»: to /forgot-password with the buyer's email (ADR-0026). */
+  forgotCurrentPassword: "Забули поточний пароль?",
   currentPasswordHint: "Потрібен, якщо змінюєте email або номер телефону",
   newPassword: "Новий пароль",
   confirmNewPassword: "Повторіть новий пароль",
@@ -553,27 +707,30 @@ export const buyerProfileTexts = {
 /** «Гардероб їжачка» (/account/hedgehog, ADR-0023): items, their states and messages. */
 export const wardrobeTexts = {
   avatarAlt: "Аватар: їжачок",
-  /** «Аватар: їжачок у худі-жабці та шарфі». */
+  /** «Аватар: їжачок у окулярах та короні». */
   avatarAltWearing: (worn: readonly string[]) =>
     `Аватар: їжачок у ${worn.length > 1 ? `${worn.slice(0, -1).join(", ")} та ${worn[worn.length - 1]}` : (worn[0] ?? "")}`,
   /** The names on the item cards, by item ID (shared/avatar/wardrobe.ts). */
   itemNames: {
     "beanie-hat": "Шапка",
-    scarf: "Шарф",
-    "hoodie-bear": "Худі-ведмедик",
-    "hoodie-frog": "Худі-жабка",
+    bow: "Бантик",
+    crown: "Корона",
+    "mushroom-hat": "Шапка-грибочок",
+    "wizard-hat": "Шапка мага",
+    sunglasses: "Окуляри",
+    "heart-glasses": "Окуляри-сердечка",
+    "hoodie-fulla": "Худі FULLA",
   },
   /** «у …» in the avatar's alt, by item ID. */
   itemWornIn: {
     "beanie-hat": "шапці",
-    scarf: "шарфі",
-    "hoodie-bear": "худі-ведмедику",
-    "hoodie-frog": "худі-жабці",
-  },
-  /** aria-live after a click took an item off because its slot does not combine, by that slot. */
-  removedBecauseOf: {
-    head: "Шапку знято: під капюшон вона не влазить",
-    costume: "Худі знято: під капюшон шапка не влазить",
+    bow: "бантику",
+    crown: "короні",
+    "mushroom-hat": "шапці-грибочку",
+    "wizard-hat": "шапці мага",
+    sunglasses: "окулярах",
+    "heart-glasses": "окулярах-сердечках",
+    "hoodie-fulla": "худі FULLA",
   },
   itemsTitle: "Речі",
   worn: "Вдягнено",
@@ -623,18 +780,35 @@ export const buyerAuthTexts = {
 } as const;
 
 /**
- * /forgot-password: a stub without a server request until password reset exists (it is out
- * of the MVP, CLAUDE.md §1.2). PROVISIONAL texts, agreed in prompts/6.42.
+ * /forgot-password. A buyer gets a 6-digit code (DEMO: shown on the page); for a brand it is still a stub
+ * without a server request (password reset of brands is out of the MVP, CLAUDE.md §1.2).
+ * PROVISIONAL texts, agreed in prompts/6.42 and prompts/6.78.
  */
 export const forgotPasswordTexts = {
   title: "Відновлення пароля",
   intro: "Введіть пошту, яку ви вказували при реєстрації",
   emailLabel: "Email",
-  buyerLoginLabel: "Email або номер телефону",
   submit: "Надіслати",
   submitting: "Надсилаємо…",
+  /** Brand: the stub. */
   sent: "Скоро тут можна буде отримати лист для відновлення пароля. Поки що зверніться до команди FULLA.",
+  /** Buyer: the same answer whether or not the email has an account. */
+  buyerSent: "Якщо акаунт з такою поштою існує, код підтвердження вже створено",
+  /** Buyer: under the field; a phone-only account has no email for the code. */
+  buyerEmailOnly:
+    "Код підтвердження створюється для email акаунта. Якщо ви входите лише за номером телефону, зверніться до команди FULLA",
   backToLogin: "Повернутися до входу",
+  /** Step 2 (buyer): the code and the new password. */
+  demoCode: (code: string) =>
+    `DEMO: ваш код — ${code}. Справжній лист поки не надсилається`,
+  codeLabel: "Код",
+  codeRequired: "Введіть код",
+  codeInvalid: "Код складається з 6 цифр",
+  newPassword: "Новий пароль",
+  confirmNewPassword: "Повторіть пароль",
+  confirmSubmit: "Змінити пароль",
+  confirmSubmitting: "Змінюємо…",
+  requestAgain: "Отримати новий код",
 } as const;
 
 /** Brand cabinet home page (/brand) and the «Додати товар» entry it shares with /brand/products. */
@@ -708,12 +882,12 @@ export const confirmTexts = {
 export const siteImportTexts = {
   title: "Імпорт з сайту",
   intro:
-    "Перенесіть товари зі свого сайту в кабінет: вони з'являться як чернетки, і ви вирішите, що публікувати.",
+    "Товари з вашого сайту з'являються як чернетки — ви вирішуєте, що публікувати.",
   addWebsite: "Додайте сайт бренду в профілі",
   loading: "Завантаження…",
-  /** Demo mode (profile dev, ADR-0017): no ownership check. */
-  demoNote:
-    "Демо-режим: товари імпортуються лише локально для розробки і не публікуються для покупців",
+  /** Demo mode (profile dev, ADR-0017): no ownership check. A small badge by the title. */
+  demoBadge: "Демо",
+  demoHint: "Товари імпортуються лише локально і не публікуються для покупців",
   stepVerify: "Крок 1. Підтвердіть, що сайт ваш",
   verifyIntro: (domain: string) =>
     `Оберіть один зі способів для ${domain}, потім натисніть «Перевірити».`,
@@ -738,17 +912,43 @@ export const siteImportTexts = {
   importStarting: "Запускаємо імпорт…",
   running:
     "Імпорт триває: читаємо товари з вашого сайту. Сторінкою можна користуватися далі.",
-  summary: (s: {
-    found: number;
-    created: number;
-    updated: number;
-    skipped: number;
-  }) =>
-    `Знайдено ${s.found}, додано ${s.created} як чернетки, оновлено ${s.updated}, пропущено ${s.skipped} (не одяг або немає в наявності)`,
   hidden: (count: number) =>
     `Знято з публікації ${count} (розпродано або зникли з сайту)`,
+  /** The honest report (ADR-0017, 2026-12-02): how much of the feed (or the site) is in FULLA. */
+  /** The listing the last import read (ImportStatus.method). */
+  format: {
+    FEED: "Формат: Google Merchant / Facebook (XML)",
+    YML: "Формат: YML (Rozetka/Prom)",
+    SHOPIFY: "Формат: Shopify-каталог",
+    SITEMAP: "Формат: сторінки сайту",
+  },
+  /** The three numbers of the last import: the listing's total, in FULLA, the rest. */
+  statFound: "Знайдено",
+  statImported: "Імпортовано",
+  statSkipped: "Пропущено",
+  /** «+3 нові чернетки, 5 оновлено»; only the parts that are > 0. */
+  changes: (created: number, updated: number) =>
+    [
+      created > 0
+        ? `+${created} ${pluralUk(created, ["нова чернетка", "нові чернетки", "нових чернеток"])}`
+        : null,
+      updated > 0 ? `${updated} оновлено` : null,
+    ]
+      .filter((part) => part !== null)
+      .join(", "),
+  skippedTitle: (count: number) =>
+    `Чому ${productsCount(count)} не імпортовано?`,
+  skippedReasons: {
+    notClothing: (n: number) => `не одяг (сумки, взуття, прикраси…) — ${n}`,
+    soldOut: (n: number) => `нові товари, яких немає в наявності — ${n}`,
+    notUah: (n: number) => `ціна не в гривнях — ${n}`,
+    noPhoto: (n: number) => `без фото за посиланням https:// — ${n}`,
+    other: (n: number) => `інше (немає назви, ціни чи посилання) — ${n}`,
+  },
   failed: "Імпорт не вдався",
   viewDrafts: "Переглянути чернетки",
+  /** The tooltip of the «i» by «Оновлено …». */
+  autoRefreshLabel: "Як оновлюються товари",
   autoRefresh:
     "Ціни, розміри й наявність оновлюються автоматично. Нові товари з'являються як чернетки, а товари, яких більше немає на сайті, знімаються з публікації.",
   /** «Оновити з сайту зараз» (/brand/products and /brand): the same import, same rate limit. */
@@ -757,6 +957,8 @@ export const siteImportTexts = {
   /** /brand/products, a website that is not verified yet (outside demo mode). */
   verifyFirst: "Підтвердіть, що сайт ваш, на головній кабінету",
   syncedAt: (when: string) => `Оновлено: ${when}`,
+  /** The meta line of the import card: «Оновлено сьогодні о 13:16». */
+  updatedAt: (when: string) => `Оновлено ${when}`,
   neverSynced: "Ще не оновлювалося з сайту",
   syncFailed: "Останнє оновлення не вдалося",
   today: (time: string) => `сьогодні о ${time}`,
@@ -765,13 +967,41 @@ export const siteImportTexts = {
   /** Only in the title of the disabled button while the 10-minute limit lasts. */
   syncAgainAt: (time: string) => `Оновити знову можна о ${time}`,
   feedLabel: "Посилання на товарний фід (необов'язково)",
-  feedHint:
-    "Товарний фід — це XML-файл з усіма товарами для Google Merchant або Facebook. Він дає найточніші дані. Де взяти: Horoshop — «Маркетинг → Експорт → Google Merchant»; Prom — «Налаштування → Експорт товарів → XML для Google»; Shopify — застосунок Google & YouTube (або залиште поле порожнім: Shopify-каталог ми знайдемо самі). Посилання має бути на домені вашого сайту.",
+  feedSettings: "Налаштування фіду",
+  feedHint: "Посилання має бути на домені вашого сайту",
+  /** A verified site (ADR-0017, addendum 2026-12-02 (4)): a feed may be on another host. */
+  feedHintVerified:
+    "Посилання на домені вашого сайту або експорт платформи, наприклад Prom",
+  /** Why a feed on another domain is not accepted yet (no verified site). */
+  feedForeignLocked:
+    "Посилання з іншого домену (наприклад, експорт Prom) можна додати після підтвердження, що сайт ваш",
+  feedInvalidHttps: "Вкажіть посилання, що починається з https://",
+  /** 304 Not Modified (ADR-0017, addendum (4)): nothing was read or re-imported. */
+  feedUnchanged: (when: string) => `Фід не змінювався з ${when}`,
+  feedWhere: "Де взяти посилання на фід?",
+  feedSources: [
+    "Horoshop — Маркетинг → Експорт",
+    "Prom — Налаштування → Експорт товарів",
+    "KeyCRM та інші CRM — експорт для Rozetka/Prom (YML)",
+    "Shopify — нічого не потрібно, каталог знайдемо самі",
+  ],
+  feedFormats:
+    "Підтримувані формати: Google Merchant / Facebook (XML), YML (Rozetka/Prom), Shopify-каталог.",
   feedInvalid: (domain: string) =>
     `Вкажіть посилання https:// на домені ${domain}`,
-  saveFeed: "Зберегти посилання на фід",
+  saveFeed: "Зберегти",
   savingFeed: "Зберігаємо…",
   feedSaved: "Посилання на фід збережено",
+} as const;
+
+/** The brand cabinet's bar (shared/Layout.tsx). */
+export const cabinetHeaderTexts = {
+  logoLabel: "FULLA — кабінет бренду",
+  nav: "Кабінет бренду",
+  home: "Головна",
+  profile: "Профіль",
+  products: "Товари",
+  logout: "Вийти",
 } as const;
 
 /** The brand's product list (/brand/products) and the card editor (ADR-0017 additions). */
@@ -787,8 +1017,12 @@ export const brandProductsTexts = {
   statusDraft: "Чернетка",
   statusPublished: "Опубліковано",
   statusNotOnSite: "Немає на сайті",
+  /** A CSV card (ADR-0017 addendum (3)) that the last uploaded file did not list. */
+  statusNotInFile: "Немає у файлі",
   /** Next to the disabled publish button and selection circle of a «Немає на сайті» card. */
   notOnSiteHint: "Цього товару більше немає на сайті бренду",
+  notInFileHint:
+    "Цього товару немає в останньому завантаженому файлі. Додайте його у файл, щоб опублікувати знову",
   removeFromList: "Прибрати зі списку",
   removeFromListOf: (name: string) => `Прибрати «${name}» зі списку`,
   removing: "Прибираємо…",
@@ -799,6 +1033,10 @@ export const brandProductsTexts = {
   select: (name: string) => `Вибрати «${name}»`,
   publishSelected: (count: number) => `Опублікувати вибрані (${count})`,
   publishAll: (count: number) => `Опублікувати всі чернетки (${count})`,
+  /** The question before «Опублікувати всі чернетки» (2026-12-02). */
+  publishAllQuestion: (count: number) =>
+    `Опублікувати всі чернетки (${count})? Покупці одразу побачать їх у стрічці й каталозі.`,
+  publishAllConfirm: "Опублікувати",
   /** Published → Draft (US-31 CL), one card or the selected ones; both ask first. */
   unpublish: "Зняти з публікації",
   unpublishSelected: (count: number) => `Зняти вибрані з публікації (${count})`,
@@ -833,4 +1071,82 @@ export const editProductTexts = {
     "Вибрана вами категорія не змінюватиметься під час оновлення з сайту",
   save: "Зберегти зміни",
   saving: "Зберігаємо…",
+} as const;
+
+/**
+ * «Імпорт з таблиці (CSV)» in the brand cabinet (ADR-0017, addendum 2026-12-02 (3)): for brands
+ * without an online shop. PROVISIONAL texts: no story gives them.
+ */
+export const csvImportTexts = {
+  title: "Імпорт з таблиці (CSV)",
+  intro:
+    "Немає інтернет-магазину? Заповніть таблицю: один рядок — один товар. Нові товари з'являться чернетками, а повторне завантаження оновить їх за артикулом.",
+  downloadTemplate: "Завантажити шаблон",
+  downloadInstruction: "Інструкція (.txt)",
+  uploadFile: "Завантажити файл",
+  uploading: "Завантажуємо й перевіряємо…",
+  /** The download names. */
+  templateFileName: "fulla-shablon-tovariv.csv",
+  instructionFileName: "fulla-instrukciya-importu.txt",
+  howTo: "Як заповнити",
+  /** The report after an upload. */
+  reportTitle: "Результат імпорту",
+  created: (count: number) => `Нових чернеток: ${count}`,
+  updated: (count: number) => `Оновлено: ${count}`,
+  unchanged: (count: number) => `Без змін: ${count}`,
+  skipped: (count: number) => `Рядків з помилками пропущено: ${count}`,
+  notInFile: (count: number, unpublished: number) =>
+    `Немає у файлі: ${count}` +
+    (unpublished > 0 ? ` (знято з публікації: ${unpublished})` : "") +
+    " — нічого не видалено",
+  photosUnchecked: (count: number) =>
+    `Фото без перевірки (не вистачило часу): ${count}. Якщо фото не покажеться в картці, замініть посилання`,
+  errorsTitle: "Що виправити у файлі",
+  /** «рядок 12: немає ціни». */
+  rowError: (row: number, text: string) => `рядок ${row}: ${text}`,
+  nextStep:
+    "Перегляньте чернетки нижче й опублікуйте їх кнопкою «Опублікувати всі чернетки».",
+  goToProducts: "Перейти до товарів",
+  /** Why a row was not imported (CsvRowCode); {column} is the column's title. */
+  rowCodes: {
+    MISSING_COLUMN: (column: string) => `немає колонки «${column}»`,
+    NO_SKU: () => "немає артикула",
+    SKU_TOO_LONG: () => "артикул довший за 100 символів",
+    DUPLICATE_SKU: () => "цей артикул уже є вище у файлі",
+    NO_NAME: () => "немає назви",
+    NAME_TOO_LONG: () => "назва довша за 100 символів",
+    NO_CATEGORY: () => "немає категорії",
+    UNKNOWN_CATEGORY: () => "невідома категорія",
+    NO_PRICE: () => "немає ціни",
+    BAD_PRICE: () => "ціна має бути цілою сумою в гривнях від 1 до 1 000 000",
+    BAD_OLD_PRICE: () => "стара ціна має бути цілою сумою в гривнях",
+    OLD_PRICE_NOT_HIGHER: () => "стара ціна має бути більшою за ціну",
+    NO_LINK: () => "немає посилання на товар",
+    BAD_LINK: () => "посилання на товар має починатися з https://",
+    NO_PHOTO: () => "немає «Фото 1»",
+    PHOTO_NOT_HTTPS: (column: string) =>
+      `«${column}» має бути прямим посиланням https://`,
+    PHOTO_NOT_IMAGE: (column: string) =>
+      `«${column}»: фото не відкривається як зображення`,
+    DESCRIPTION_TOO_LONG: () => "опис довший за 5000 символів",
+    NOT_SAVED: () => "рядок не збережено, завантажте файл ще раз",
+  } satisfies Record<CsvRowCode, (column: string) => string>,
+} as const;
+
+/** The short instruction next to the CSV template (ADR-0017 addendum (3)); also the .txt file. */
+export const csvInstructionTexts = {
+  title: "Як заповнити шаблон FULLA",
+  rules: [
+    "Один рядок — один товар. Перший рядок — назви колонок, не змінюйте їх.",
+    "Колонки з * обов'язкові: Артикул, Назва, Категорія, Ціна (грн), Посилання, Фото 1.",
+    "Артикул — ваш код товару. За ним повторне завантаження оновлює товар; товари, яких немає в новому файлі, знімаються з публікації (не видаляються).",
+    "Ціна і Стара ціна — цілі гривні: «1200», «1 200» або «1200,00». Стара ціна необов'язкова й має бути більшою за ціну.",
+    "Розміри в наявності — через кому: «S, M, L». Усі розміри — необов'язково, теж через кому.",
+    "Колір — один або кілька через кому.",
+    "Посилання — сторінка товару, Instagram або Telegram.",
+    "Фото 1…Фото 5 — прямі посилання на зображення (https://…, JPG, PNG або WEBP). Фото 1 показується в картці.",
+    "Збережіть як CSV (UTF-8 або Windows-1251, роздільник «,» або «;»), до 1 МБ і до 1000 товарів.",
+    "Рядки з помилками пропускаються — звіт покаже номер рядка й що виправити. Нові товари з'являються чернетками.",
+  ],
+  categoriesTitle: "Категорія — одна з цих (як написано):",
 } as const;

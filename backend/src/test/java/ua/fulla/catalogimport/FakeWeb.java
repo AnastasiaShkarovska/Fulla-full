@@ -49,6 +49,12 @@ final class FakeWeb {
         return this;
     }
 
+    /** A binary answer, e.g. the first bytes of an image (the CSV import's photo check). */
+    FakeWeb bytes(String url, String contentType, byte[] body) {
+        answers.put(url, new Answer(200, Map.of("content-type", List.of(contentType)), body.clone()));
+        return this;
+    }
+
     FakeWeb html(String url, String body) {
         return page(url, "text/html; charset=utf-8", body);
     }
@@ -59,6 +65,12 @@ final class FakeWeb {
 
     FakeWeb redirect(String url, String location) {
         answers.put(url, new Answer(302, Map.of("location", List.of(location)), new byte[0]));
+        return this;
+    }
+
+    /** Any answer: status, headers (lower-case names) and body. */
+    FakeWeb answer(String url, int status, Map<String, List<String>> headers, String body) {
+        answers.put(url, new Answer(status, headers, body.getBytes(StandardCharsets.UTF_8)));
         return this;
     }
 
@@ -99,6 +111,14 @@ final class FakeWeb {
             }
             return result;
         };
+    }
+
+    /** A demo-import fetcher (ADR-0014 policy) with this pause between requests to a host. */
+    PoliteFetcher demoFetcher(String baseUrl, int maxRequests, Duration delay) {
+        java.net.URI base = java.net.URI.create(baseUrl);
+        return new PoliteFetcher(client(), base, delay, maxRequests,
+            new PoliteFetcher.Policy(PoliteFetcher.USER_AGENT, PoliteFetcher.AGENT_TOKEN, base.getHost(), false, null,
+                resolver()));
     }
 
     /** A fetcher for a brand site (ADR-0017 policy), no pause between requests. */

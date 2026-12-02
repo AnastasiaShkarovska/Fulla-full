@@ -408,6 +408,27 @@
   font-size: var(--font-size-xs);
 }
 
+/* The product modal's back, with many sizes in stock: «Наявність на сайті бренду може змінитися»,
+   quiet — small, grey (5.4:1 on white), regular weight, in italics. */
+.stockNote {
+  margin: var(--space-half) 0 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+  font-style: italic;
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-tight);
+}
+
+/* «Залишився лише розмір M» / «Лише 2 розміри в наявності»: small, in the accent (olive, 6.4:1 on
+   white), never red; only the text is coloured, no fill. */
+.fewSizes {
+  margin: var(--space-half) 0 0;
+  color: var(--color-accent);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
 /* 1–4 items left in this size: the same red badge as on the front (SizeRow.module.css .badge),
    on the top right corner of its own pill. The list gets room above for the first line, and
    pill and note a gap wider than the badge's 6px overhang, so the badge never covers the note. */
@@ -423,6 +444,14 @@
   position: relative;
 }
 
+/* «Залишилось мало: XS, S — по 1 шт.» under the sizes on the back: dark olive (10:1 on white). */
+.lowStock {
+  margin: var(--space-1) 0 0;
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
 .backSizeBadge {
   position: absolute;
   top: calc(var(--size-count-badge) / -3);
@@ -435,8 +464,8 @@
   height: var(--size-count-badge);
   padding: 0 calc(var(--size-count-badge) / 6);
   border-radius: var(--radius-pill);
-  background-color: var(--color-danger);
-  color: var(--color-on-danger);
+  background-color: var(--color-low-stock);
+  color: var(--color-on-low-stock);
   font-size: 0.6875rem;
   font-weight: var(--font-weight-bold);
   line-height: 1;

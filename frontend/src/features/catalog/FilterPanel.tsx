@@ -5,22 +5,23 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import type { ProductCategory } from "../../api/types";
 import { CloseIcon } from "../../shared/icons";
 import { catalogTexts as t } from "../../shared/messages.uk";
 import {
   formatPriceRange,
   hasPriceRange,
   type BrandOption,
-  type CategoryOption,
   type PriceRange,
   type SizeOption,
 } from "./catalog";
-import { CategoryFilter } from "./CategoryFilter";
 import { SizeFilter } from "./SizeFilter";
 import { BrandFilter } from "./BrandFilter";
 import { FilterGroup } from "./FilterGroup";
 import { PriceFilter } from "./PriceFilter";
+import { AppliedFilters } from "./AppliedFilters";
+import type { FilterChip } from "./catalog";
+import { DEFAULT_SORT, type ProductSort } from "../../shared/productSort";
+import { SortSelect } from "../../shared/SortSelect/SortSelect";
 import styles from "./CatalogPage.module.css";
 
 interface FilterPanelProps {
@@ -39,13 +40,6 @@ interface FilterPanelProps {
   brandOptions: readonly BrandOption[] | null;
   selectedBrands: readonly string[];
   onToggleBrand: (key: string) => void;
-  /**
-   * Categories with products (categoryOptions); null while loading. With none (and none
-   * chosen), the group is not shown.
-   */
-  categoryOptions: readonly CategoryOption[] | null;
-  selectedCategories: readonly ProductCategory[];
-  onToggleCategory: (key: ProductCategory) => void;
   /** Sizes in stock (sizeOptions); null while loading. */
   sizeOptions: readonly SizeOption[] | null;
   selectedSizes: readonly string[];
@@ -55,13 +49,29 @@ interface FilterPanelProps {
    * chosen in the header: the switch is not shown.
    */
   nearby?: { label: string; on: boolean; onToggle: () => void } | null;
-  /** Active filters (each brand + price as one); «Скинути все» shows when above 0. */
-  activeCount: number;
+  /** «Скинути все» of «Застосовані фільтри». */
   onResetAll: () => void;
   /** Products that pass the filters now: the drawer's «Показати N товарів». */
   resultCount: number;
   /** «Знайдено N товарів» after a change; inside the dialog so screen readers hear it. */
   announcement: ReactNode;
+  /** More groups after the catalogue's own (the search page's «Колір», ADR-0025). */
+  extraGroups?: ReactNode;
+  /**
+   * «Сортування» under the price slider (the catalogue and the search; not the swipe feed,
+   * whose order is the deck's). The value is ?sort=, shared with the search's list.
+   */
+  sort?: { value: ProductSort; onChange: (sort: ProductSort) => void } | null;
+  /**
+   * «Застосовані фільтри» at the top of the panel, on every page with filters (the catalogue,
+   * a brand or category page, the search, the swipe feed — none shows chips on the screen): the
+   * chips with ✕, «Скинути все» under them (it calls `onResetAll`) and a thin line. Nothing
+   * while no filter is applied.
+   */
+  applied: {
+    chips: readonly FilterChip[];
+    onRemove: (chipId: string) => void;
+  };
 }
 
 /**
@@ -80,22 +90,23 @@ export function FilterPanel({
   brandOptions,
   selectedBrands,
   onToggleBrand,
-  categoryOptions,
-  selectedCategories,
-  onToggleCategory,
   sizeOptions,
   selectedSizes,
   onToggleSize,
   nearby = null,
-  activeCount,
   onResetAll,
   resultCount,
   announcement,
+  extraGroups = null,
+  sort = null,
+  applied,
 }: FilterPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   // «Показати всі» in «Бренд»: on a laptop the column then stops being sticky (CSS, by
   // data-expanded); the panel unmounts on close, so the next opening starts collapsed again.
   const [brandsExpanded, setBrandsExpanded] = useState(false);
+  // «Інші розміри» in «Розмір»: collapsed on every opening, like «Показати всі».
+  const [sizesExpanded, setSizesExpanded] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   // Keyboard users land in the panel when it opens.
@@ -152,15 +163,6 @@ export function FilterPanel({
           <h2 id={`${id}-title`} className={styles.panelTitle}>
             {t.filters}
           </h2>
-          {activeCount > 0 && (
-            <button
-              type="button"
-              className={`${styles.textButton} ${styles.panelReset}`}
-              onClick={onResetAll}
-            >
-              {t.resetAll}
-            </button>
-          )}
           <button
             ref={closeRef}
             type="button"
@@ -171,6 +173,12 @@ export function FilterPanel({
             <CloseIcon />
           </button>
         </div>
+        <AppliedFilters
+          id={id}
+          chips={applied.chips}
+          onRemove={applied.onRemove}
+          onResetAll={onResetAll}
+        />
         {nearby !== null && (
           <div className={styles.nearbyRow}>
             <button
@@ -194,7 +202,10 @@ export function FilterPanel({
               id={`${id}-price`}
               title={group}
               summary={formatPriceRange(appliedPrice)}
-              initialOpen={hasPriceRange(appliedPrice)}
+              initialOpen={
+                hasPriceRange(appliedPrice) ||
+                (sort !== null && sort.value !== DEFAULT_SORT)
+              }
             >
               <PriceFilter
                 key={`${appliedPrice.min}-${appliedPrice.max}`}
@@ -203,6 +214,9 @@ export function FilterPanel({
                 onApply={onApplyPrice}
                 onReset={onResetPrice}
               />
+              {sort !== null && (
+                <SortSelect value={sort.value} onChange={sort.onChange} />
+              )}
             </FilterGroup>
           ) : group === t.brandGroup ? (
             brandOptions !== null && brandOptions.length === 0 ? null : (
@@ -244,35 +258,17 @@ export function FilterPanel({
                 options={sizeOptions}
                 selected={selectedSizes}
                 onToggle={onToggleSize}
+                expanded={sizesExpanded}
+                onToggleExpanded={() => setSizesExpanded((value) => !value)}
               />
             </FilterGroup>
-          ) : group === t.categoryGroup ? (
-            categoryOptions !== null && categoryOptions.length === 0 ? null : (
-              <FilterGroup
-                key={group}
-                id={`${id}-category`}
-                title={group}
-                summary={
-                  selectedCategories.length > 0
-                    ? t.brandSelected(selectedCategories.length)
-                    : undefined
-                }
-                initialOpen={selectedCategories.length > 0}
-              >
-                <CategoryFilter
-                  id={`${id}-category`}
-                  options={categoryOptions}
-                  selected={selectedCategories}
-                  onToggle={onToggleCategory}
-                />
-              </FilterGroup>
-            )
           ) : (
             <FilterGroup key={group} id={`${id}-group-${index}`} title={group}>
               <p className={styles.groupSoon}>{t.soon}</p>
             </FilterGroup>
           ),
         )}
+        {extraGroups}
         {announcement}
         {/* Sticky at the bottom on every size; the groups scroll between it and the header. */}
         <div className={styles.panelFooter}>

@@ -12,7 +12,7 @@ import ua.fulla.common.ErrorCode;
 public class ImageService {
 
     /** 5 MB, the same as {@code spring.servlet.multipart.max-file-size} and the DB CHECK. */
-    static final int MAX_BYTES = 5_242_880;
+    public static final int MAX_BYTES = 5_242_880;
 
     private final ImageStore store;
 
@@ -31,6 +31,32 @@ public class ImageService {
         String contentType = detectContentType(bytes)
             .orElseThrow(() -> invalidImage("image must be PNG, JPEG or WEBP"));
         return store.save(brandId, contentType, bytes);
+    }
+
+    /**
+     * A brand tile logo the dev import downloaded from a brand's or a source's own site (not an
+     * upload): no uploading brand, so no brand owns it (T-8). The same checks as an upload (1 byte
+     * to 5 MB, PNG/JPEG/WEBP by magic bytes); anything else → null, nothing stored. The same bytes
+     * as {@code currentId} → {@code currentId}: a run every few hours doesn't add a copy each time.
+     */
+    public UUID saveFetchedLogo(byte[] bytes, UUID currentId) {
+        if (bytes == null || bytes.length == 0 || bytes.length > MAX_BYTES) {
+            return null;
+        }
+        Optional<String> contentType = detectContentType(bytes);
+        if (contentType.isEmpty()) {
+            return null;
+        }
+        if (currentId != null && store.get(currentId)
+                .map(image -> java.util.Arrays.equals(image.bytes(), bytes)).orElse(false)) {
+            return currentId;
+        }
+        return store.save(null, contentType.get(), bytes);
+    }
+
+    /** {@link #detectContentType} for other features: whether these bytes could be stored. */
+    public static Optional<String> contentTypeOf(byte[] bytes) {
+        return detectContentType(bytes);
     }
 
     StoredImage get(UUID id) {

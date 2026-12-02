@@ -8,6 +8,9 @@ import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { errorMessage } from "../../shared/errors";
 import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
 import { useDocumentTitle } from "../../shared/documentTitle";
+import { useVocativeName } from "../../shared/vocative";
+import { PurchaseNote } from "../../shared/PurchaseNote/PurchaseNote";
+import { ageFromBirthDate, knownBirthDate } from "../../shared/validation";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
 import { HangerIcon, PencilIcon } from "../../shared/icons";
 import { favoriteList, useProductList } from "../../shared/productLists";
@@ -27,6 +30,7 @@ export function AccountPage() {
   const navigate = useNavigate();
   const logout = useBuyerLogout();
   const [confirming, setConfirming] = useState(false);
+  const greetingName = useVocativeName(buyer?.name ?? "");
   const skipped =
     (location.state as AccountLocationState | null)?.skippedFavorites ?? 0;
 
@@ -38,6 +42,7 @@ export function AccountPage() {
     <>
       <AccountView
         buyer={buyer}
+        greetingName={greetingName}
         favoritesCount={favorites.length}
         skipped={skipped}
         busy={logout.isPending}
@@ -50,6 +55,7 @@ export function AccountPage() {
         title={t.logoutConfirmTitle}
         confirmLabel={t.logoutConfirm}
         cancelLabel={t.logoutCancel}
+        cancelTone="gold"
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
@@ -64,6 +70,8 @@ export function AccountPage() {
 
 interface AccountViewProps {
   buyer: BuyerMe;
+  /** The name in the greeting: the vocative (shared/vocative.ts); the name as is by default. */
+  greetingName?: string;
   favoritesCount: number;
   /** Products of the guest «Вподобане» that did not fit after login (0 = no message). */
   skipped: number;
@@ -77,6 +85,7 @@ interface AccountViewProps {
 /** Hook-free markup of /account (rendered by the tests without a DOM). */
 export function AccountView({
   buyer,
+  greetingName = buyer.name,
   favoritesCount,
   skipped,
   busy,
@@ -85,7 +94,10 @@ export function AccountView({
   avatarItems = [],
 }: AccountViewProps) {
   return (
-    <section className={styles.page} aria-labelledby="account-title">
+    <section
+      className={`${styles.page} ${styles.accountHome}`}
+      aria-labelledby="account-title"
+    >
       <div className={`${styles.card} ${styles.accountCard}`}>
         <div className={styles.hero}>
           {/* «Мій кабінет» inside the card, above the avatar: the hanger badge sits on the
@@ -106,41 +118,39 @@ export function AccountView({
               <HangerIcon className={styles.wardrobeIcon} />
             </Link>
           </div>
-          <h2 className={styles.title}>{t.hello(buyer.name)}</h2>
+          <h2 className={styles.title}>{t.hello(greetingName)}</h2>
           <p className={styles.login}>{buyer.email ?? buyer.phone}</p>
         </div>
 
         <section
-          className={styles.favorites}
+          className={`${styles.favorites} ${styles.personalBlock}`}
           aria-labelledby="account-personal"
         >
-          <div className={styles.blockHeader}>
-            <h2 id="account-personal" className={styles.favoritesTitle}>
-              {t.personalTitle}
-            </h2>
+          <h2 id="account-personal" className={styles.favoritesTitle}>
+            {t.personalTitle}
+          </h2>
+          {/* The fields right under the title; «Редагувати» beside them on a wide screen,
+              under them (full width) on a phone. */}
+          <div className={styles.personalBody}>
+            <dl className={styles.personal}>
+              <div>
+                <dt>{t.nameLabel}</dt>
+                <dd>{buyer.name}</dd>
+              </div>
+              {/* Every field is shown; an empty one says «Не вказано», so the buyer sees it
+                  can be added. */}
+              <PersonalField label={t.emailLabel} value={buyer.email} />
+              <PersonalField label={t.phoneShortLabel} value={buyer.phone} />
+              <PersonalField
+                label={t.ageLabel}
+                value={ageText(buyer.birthDate)}
+              />
+            </dl>
             <Link to="/account/profile" className={styles.edit} title={t.edit}>
               <PencilIcon className={styles.editIcon} />
-              <span className={styles.editText}>{t.edit}</span>
+              <span>{t.edit}</span>
             </Link>
           </div>
-          <dl className={styles.personal}>
-            <div>
-              <dt>{t.nameLabel}</dt>
-              <dd>{buyer.name}</dd>
-            </div>
-            {buyer.email !== null && (
-              <div>
-                <dt>{t.emailLabel}</dt>
-                <dd>{buyer.email}</dd>
-              </div>
-            )}
-            {buyer.phone !== null && (
-              <div>
-                <dt>{t.phoneLabel}</dt>
-                <dd>{buyer.phone}</dd>
-              </div>
-            )}
-          </dl>
         </section>
 
         {skipped > 0 && (
@@ -159,9 +169,10 @@ export function AccountView({
           <p className={styles.count}>
             {t.favoritesCount(favoritesCount, FAVORITES_LIMIT_ACCOUNT)}
           </p>
-          <Link to="/favorites" className={styles.primary}>
+          <Link to="/favorites" className={styles.goldLink}>
             {t.toFavorites}
           </Link>
+          <PurchaseNote />
         </section>
 
         <button
@@ -180,4 +191,33 @@ export function AccountView({
       </div>
     </section>
   );
+}
+
+/** One line of «Особисті дані»: the value, or a muted «Не вказано» when there is none. */
+function PersonalField({
+  label,
+  value,
+}: {
+  label: string;
+  value: string | null;
+}) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      {value === null || value === "" ? (
+        <dd className={styles.notSet}>{t.notSet}</dd>
+      ) : (
+        <dd>{value}</dd>
+      )}
+    </div>
+  );
+}
+
+/**
+ * «24 роки» from the full date of birth (ADR-0027), or null («Не вказано») when it is missing or
+ * not a real date.
+ */
+function ageText(birthDate: unknown): string | null {
+  const date = knownBirthDate(birthDate);
+  return date === null ? null : t.age(ageFromBirthDate(date));
 }

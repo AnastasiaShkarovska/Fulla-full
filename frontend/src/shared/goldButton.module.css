@@ -1,0 +1,38 @@
+/* The gold button of the buyer's cabinet: «Редагувати» and «Перейти у вподобане» on /account,
+   «Зберегти» on /account/profile. Muted old gold (--color-gold), black text 8.2:1, hover
+   --color-gold-hover 6.2:1 (WCAG AA). Only the look: the size and layout stay with each user,
+   which puts this class next to its own with `composes: gold from "…/goldButton.module.css"`.
+   Not upper case like the plain <button>: the same text style on <a> and <button>. */
+.gold,
+.gold:hover:not(:disabled) {
+  border: var(--border-width) solid var(--color-gold);
+  border-radius: var(--radius-md);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  font-family: var(--font-body);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: normal;
+  text-decoration: none;
+  text-transform: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.gold:hover:not(:disabled) {
+  border-color: var(--color-gold-hover);
+  background-color: var(--color-gold-hover);
+}
+
+.gold:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-on-gold);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* While a form is sending: still gold (not the gray of a disabled button), with its spinner. */
+.gold[aria-busy="true"]:disabled {
+  border-color: var(--color-gold);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  cursor: progress;
+}

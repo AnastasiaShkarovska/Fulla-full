@@ -15,6 +15,7 @@ import {
   buyerProfileSchema,
   isOptionalEmail,
   isOptionalPhone,
+  todayIso,
 } from "../../shared/validation";
 import { AccountView } from "./AccountPage";
 import { BuyerProfileView } from "./BuyerProfilePage";
@@ -31,6 +32,7 @@ const buyer: BuyerMe = {
   name: "Софія",
   email: "sofia@mail.com",
   phone: null,
+  birthDate: null,
   createdAt: "2026-11-30T10:00:00Z",
 };
 
@@ -73,12 +75,13 @@ describe("/account: «Особисті дані»", () => {
     expect(block).toMatch(/<h2[^>]*>Особисті дані<\/h2>/);
     expect(block).toContain("<dd>Софія</dd>");
     expect(block).toContain("<dd>sofia@mail.com</dd>");
-    expect(block).not.toContain("Номер телефону");
-    // In the block's title row, right after «Особисті дані»: a pencil and the text.
+    // Every field is shown, an empty one as «Не вказано» (birthDate.test.tsx).
+    expect(block).toContain("<dt>Телефон</dt>");
+    // The fields right under the title (no row of their own for the button), then
+    // «Редагувати» with a pencil and the text, after the fields.
     expect(block).toMatch(
-      /<h2 id="account-personal"[^>]*>Особисті дані<\/h2><a[^>]*href="\/account\/profile"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span[^>]*>Редагувати<\/span><\/a><\/div>/,
+      /<h2 id="account-personal"[^>]*>Особисті дані<\/h2><div[^>]*><dl[^>]*>[\s\S]*?<\/dl><a[^>]*href="\/account\/profile"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span[^>]*>Редагувати<\/span><\/a><\/div>/,
     );
-    // The tooltip names it also where only the pencil is shown (narrow phones).
     expect(block).toMatch(
       /<a[^>]*title="Редагувати"[^>]*href="\/account\/profile"/,
     );
@@ -93,8 +96,7 @@ describe("/account: «Особисті дані»", () => {
 
   it("shows the phone when there is one", () => {
     const html = account({ ...buyer, email: null, phone: "+380671234567" });
-    expect(html).toContain("<dt>Номер телефону</dt><dd>+380671234567</dd>");
-    expect(html).not.toContain("<dt>Email</dt>");
+    expect(html).toContain("<dt>Телефон</dt><dd>+380671234567</dd>");
   });
 
   it("/account/profile is protected like /account (RequireBuyer)", () => {
@@ -131,7 +133,7 @@ describe("/account/profile: the page", () => {
   it("two forms with labelled fields", () => {
     expect(html).toMatch(/<h1[^>]*>Редагування профілю<\/h1>/);
     expect(html).toMatch(/<h2[^>]*>Особисті дані<\/h2>/);
-    expect(html).toMatch(/<h2[^>]*>Зміна пароля<\/h2>/);
+    expect(html).toMatch(/<h2[^>]*>Змінити пароль<\/h2>/);
     for (const id of [
       "profile-name",
       "profile-email",
@@ -151,6 +153,62 @@ describe("/account/profile: the page", () => {
     expect(html).toContain("Потрібен, якщо змінюєте email або номер телефону");
   });
 
+  it("«Змінити пароль» is a block collapsed by default: its title is the <summary>", () => {
+    const block = /<details[^>]*>[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
+    // closed: no `open` attribute
+    expect(block).toMatch(/^<details class="[^"]*"(?! open)>/);
+    expect(block).toMatch(
+      /^<details[^>]*><summary[^>]*><h2[^>]*>Змінити пароль<\/h2><\/summary>/,
+    );
+    for (const id of ["password-current", "password-new", "password-confirm"])
+      expect(block).toContain(`id="${id}"`);
+    // «Особисті дані» stays open, with its own «Поточний пароль» for the email / phone.
+    expect(block).not.toContain('id="profile-current-password"');
+  });
+
+  it("«Забули поточний пароль?» under both «Поточний пароль»: to /forgot-password with the email", () => {
+    const links = html.match(/<a[^>]*>Забули поточний пароль\?<\/a>/g) ?? [];
+    expect(links).toHaveLength(2);
+    for (const link of links)
+      expect(link).toContain(
+        'href="/forgot-password?for=buyer&amp;email=sofia%40mail.com"',
+      );
+    // each one right after its password field
+    for (const id of ["profile-current-password", "password-current"]) {
+      const field = html.indexOf(`id="${id}"`);
+      const next = html.indexOf("Забули поточний пароль?", field);
+      expect(next).toBeGreaterThan(field);
+    }
+  });
+
+  it("a phone-only buyer gets the link without an email", () => {
+    const phoneOnly = renderToString(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <BuyerProfileView
+            buyer={{ ...buyer, email: null, phone: "+380671234567" }}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(phoneOnly).toContain('href="/forgot-password?for=buyer"');
+  });
+
+  it("«Дата народження»: a native date field from 1900-01-01 to today, «Необовʼязково» under it", () => {
+    const input =
+      html.match(/<input[^>]*id="profile-birth-date"[^>]*>/)?.[0] ?? "";
+    expect(input).toContain('type="date"');
+    expect(input).toContain('min="1900-01-01"');
+    expect(input).toContain(`max="${todayIso()}"`);
+    expect(input).toContain('aria-describedby="profile-birth-date-hint"');
+    expect(html).toMatch(
+      /<label[^>]*for="profile-birth-date"[^>]*>Дата народження<\/label>/,
+    );
+    expect(html).toMatch(
+      /<p id="profile-birth-date-hint"[^>]*>Необовʼязково<\/p>/,
+    );
+  });
+
   it("«Зберегти» and «Скасувати» (back to /account) in both forms; no sizes here", () => {
     expect(
       html.match(/<button[^>]*type="submit"[^>]*>Зберегти<\/button>/g),
@@ -168,6 +226,7 @@ describe("/account/profile: validation (the rules of the server)", () => {
     name: "Софія",
     email: "sofia@mail.com",
     phone: "",
+    birthDate: "",
     currentPassword: "",
     ...patch,
   });
@@ -329,6 +388,7 @@ describe("/account/profile: server errors and success", () => {
         name: " Софія П. ",
         email: " ",
         phone: "0671234567",
+        birthDate: " 2002-03-15 ",
         currentPassword: "secret-123",
       },
       async (body) => {
@@ -341,6 +401,7 @@ describe("/account/profile: server errors and success", () => {
       name: "Софія П.",
       email: null,
       phone: "0671234567",
+      birthDate: "2002-03-15",
       currentPassword: "secret-123",
     });
 
@@ -374,7 +435,7 @@ describe("/account/profile: server errors and success", () => {
   });
 });
 
-describe("/account: «Редагувати» is a small gold button", () => {
+describe("/account: «Редагувати» and «Перейти у вподобане» are gold buttons", () => {
   const read = (path: string) =>
     readFileSync(
       decodeURIComponent(new URL(path, import.meta.url).pathname),
@@ -403,7 +464,8 @@ describe("/account: «Редагувати» is a small gold button", () => {
     new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`).exec(tokens)?.[1] ?? "";
 
   it("gold tokens with dark text pass WCAG AA (≥ 4.5:1), also on hover", () => {
-    expect(token("color-gold")).toBe("#b8963e");
+    expect(token("color-gold")).toBe("#c9a44c");
+    expect(token("color-gold-hover")).toBe("#b08d3c");
     expect(tokens).toMatch(/--color-on-gold:\s*var\(--color-black\);/);
     const black = token("color-black");
     expect(contrast(black, token("color-gold"))).toBeGreaterThanOrEqual(4.5);
@@ -412,18 +474,52 @@ describe("/account: «Редагувати» is a small gold button", () => {
     );
   });
 
-  it("small, gold, in the title row, never shrinking, with a visible focus ring", () => {
-    const edit = rule(".edit,\n.edit:hover");
-    expect(edit).toMatch(/background-color:\s*var\(--color-gold\);/);
-    expect(edit).toMatch(/color:\s*var\(--color-on-gold\);/);
+  it("gold (the shared class), 47px tall with 17px text, never shrinking", () => {
+    const edit = rule(".edit");
+    expect(edit).toMatch(
+      /composes:\s*gold from "\.\.\/\.\.\/shared\/goldButton\.module\.css";/,
+    );
+    expect(edit).toMatch(/min-height:\s*var\(--account-edit-height\);/);
+    expect(edit).toMatch(/font-size:\s*var\(--account-edit-font-size\);/);
+    expect(tokens).toMatch(/--account-edit-height:\s*47px;/);
+    expect(tokens).toMatch(/--account-edit-font-size:\s*1\.0625rem;/);
     expect(edit).toMatch(/flex:\s*none;/);
     expect(edit).not.toMatch(/width:\s*100%/);
-    // The hover rule of its own (not the shared «.edit,\n.edit:hover» one).
-    expect(css).toMatch(/\}\s*\n\.edit:hover \{[^}]*var\(--color-gold-hover\)/);
-    expect(rule(".edit:focus-visible")).toMatch(/outline:/);
-    const row = rule(".blockHeader");
-    expect(row).toMatch(/justify-content:\s*space-between;/);
-    // The title stays whole; the button goes under it only when both do not fit.
-    expect(rule(".blockHeader > h2")).toMatch(/white-space:\s*nowrap;/);
+  });
+
+  it("phone: the button full width under the fields; tablet+: beside them, 40px from the frame", () => {
+    expect(rule(".personalBody")).toMatch(/flex-direction:\s*column;/);
+    expect(rule(".personalBody > .edit")).toMatch(/width:\s*100%;/);
+    expect(css).toMatch(
+      /@media \(min-width: 768px\) \{\s*\.personalBody \{\s*flex-direction: row;\s*align-items: center;\s*justify-content: space-between;\s*\}\s*\.personalBody > \.edit \{\s*width: auto;\s*margin-inline-end: var\(--space-3\);/,
+    );
+    // No gap of its own between the title and the fields.
+    expect(rule(".personal")).toMatch(/margin:\s*0;/);
+    // The fields closer to the title than in the other blocks.
+    expect(rule(".personalBlock")).toMatch(/gap:\s*var\(--space-half\);/);
+  });
+
+  it("«Особисті дані» and «Вподобане» share one centred, semibold title style", () => {
+    const title = rule(".favoritesTitle");
+    expect(title).toMatch(/text-align:\s*center;/);
+    expect(title).toMatch(/font-weight:\s*var\(--font-weight-semibold\);/);
+  });
+
+  it("«Мій кабінет» is the deep gold (≥ 4.5:1 on the white card); the greeting stays black", () => {
+    expect(token("color-gold-text")).toBe("#8c6b00");
+    expect(
+      contrast(token("color-gold-text"), token("color-white")),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(rule(".pageHeading")).toMatch(/color:\s*var\(--color-gold-text\);/);
+    expect(rule(".title")).not.toMatch(/color:/);
+  });
+
+  it("«Перейти у вподобане» uses the same shared gold class", () => {
+    expect(rule(".goldLink")).toMatch(
+      /composes:\s*gold from "\.\.\/\.\.\/shared\/goldButton\.module\.css";/,
+    );
+    expect(account(buyer)).toMatch(
+      /<a[^>]*class="[^"]*goldLink[^"]*"[^>]*href="\/favorites"/,
+    );
   });
 });

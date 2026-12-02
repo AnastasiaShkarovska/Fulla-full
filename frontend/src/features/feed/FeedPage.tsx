@@ -8,13 +8,12 @@ import {
   type Ref,
 } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { getFeed } from "../../api/client";
+import { isFeedLoading, useFeed } from "../../shared/feedQuery";
+import { useHeaderFilters } from "../../shared/headerFilters";
 import type { FeedCard } from "../../api/types";
 import { errorMessage } from "../../shared/errors";
 import {
   CloseIcon,
-  FiltersIcon,
   HeartIcon,
   QuestionIcon,
   UndoIcon,
@@ -31,10 +30,8 @@ import {
   collectionOptions,
   filterCatalog,
   filterChips,
-  filterPanelReducer,
   filtersKey,
   priceRangeOf,
-  categoryOptions,
   sizeOptions,
   storeBadge,
   withSelectedSizes,
@@ -45,7 +42,7 @@ import {
   selectionToString,
   useCitySelection,
 } from "../../shared/cities";
-import { FilterChips, RestoreFiltersButton } from "../catalog/FilterChips";
+import { RestoreFiltersButton } from "../catalog/FilterChips";
 import { FilterPanel } from "../catalog/FilterPanel";
 import { restoreLabel, withFilters } from "../catalog/filterState";
 import { useCatalogFilters } from "../catalog/useCatalogFilters";
@@ -87,7 +84,8 @@ import {
 import { SwipeCard, type SwipeDirection } from "./SwipeCard";
 import styles from "./FeedPage.module.css";
 
-export const feedQueryKey = ["feed"] as const;
+/** The feed query key; kept here for the tests and the cabinet (shared/feedQuery.ts). */
+export { feedQueryKey } from "../../shared/feedQuery";
 
 const PANEL_ID = "feed-filters";
 
@@ -97,7 +95,7 @@ const PANEL_ID = "feed-filters";
  * the queue is the unviewed cards that pass them; progress survives every filter change.
  */
 export function FeedPage() {
-  const feed = useQuery({ queryKey: feedQueryKey, queryFn: getFeed });
+  const feed = useFeed();
   const { items: loadedItems, isDemo } = useMemo(
     () => withDemoFallback(feed.data?.items, feed.isError, import.meta.env.DEV),
     [feed.data, feed.isError],
@@ -161,7 +159,6 @@ export function FeedPage() {
     activeCount,
     toRestore,
     toggleBrand,
-    toggleCategory,
     toggleNearby,
     toggleSize,
     applyPrice: applyPriceRange,
@@ -175,9 +172,15 @@ export function FeedPage() {
     nearbyAvailable: city.kind !== "all",
     remember: true,
     onChange: onFiltersChange,
+    // ?collection= of a collection that is not offered is dropped once the catalogue is in.
+    collectionItems:
+      !feed.isPending && !isFeedLoading(feed.data) ? items : null,
   });
-  const [filtersOpen, dispatchPanel] = useReducer(filterPanelReducer, false);
-  const filtersRef = useRef<HTMLButtonElement>(null);
+  // «Фільтри» is in the header (shared/headerFilters.ts) and opens this page's drawer.
+  const { open: filtersOpen, close: closeFilterPanel } = useHeaderFilters(
+    PANEL_ID,
+    activeCount,
+  );
 
   /** The card that was just decided and is flying off; the next one is already under it. */
   const [flying, setFlying] = useState<{
@@ -461,10 +464,7 @@ export function FeedPage() {
   }, [canAct]);
 
   /** ✕, Escape, the backdrop or «Показати N товарів»: the focus returns to «Фільтри». */
-  const closeFilters = useCallback(() => {
-    dispatchPanel({ type: "close" });
-    filtersRef.current?.focus();
-  }, []);
+  const closeFilters = closeFilterPanel;
 
   /** «Показати …» of the price group applies and closes the drawer. */
   const applyPrice = useCallback(
@@ -473,18 +473,6 @@ export function FeedPage() {
     },
     [applyPriceRange, closeFilters],
   );
-
-  // Escape closes the drawer wherever the focus is.
-  useEffect(() => {
-    if (!filtersOpen) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      dispatchPanel({ type: "key", key: event.key });
-      filtersRef.current?.focus();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [filtersOpen]);
 
   const loaded = !feed.isPending && !(feed.isError && !isDemo);
   // ADR-0020: a ?collection= of the one chosen brand gets its chip with the collection's name.
@@ -529,7 +517,9 @@ export function FeedPage() {
   };
 
   let content;
-  if (feed.isPending) {
+  // No card to show yet, but more pages of the feed are on their way: wait for them rather than
+  // say «all viewed» or «nothing passes the filters» too early (shared/feedQuery.ts).
+  if (feed.isPending || (top === null && isFeedLoading(feed.data))) {
     content = <p className={styles.status}>{t.loading}</p>;
   } else if (feed.isError && !isDemo) {
     content = (
@@ -657,34 +647,13 @@ export function FeedPage() {
     <section
       className={styles.page}
       aria-labelledby="feed-title"
-      data-has-filter-row={chips.length > 0 || (toRestore !== null && loaded)}
+      // Only «Повернути фільтри» takes a row above the card; the chips are in the panel.
+      data-has-filter-row={toRestore !== null && loaded}
     >
       <div className={styles.topBar}>
         <h1 id="feed-title" className={styles.visuallyHidden}>
           {t.title}
         </h1>
-        {/* The catalogue's «Фільтри»: over the card, never on it. */}
-        <button
-          ref={filtersRef}
-          type="button"
-          className={`${catalogStyles.filtersButton} ${styles.filtersButton}`}
-          aria-expanded={filtersOpen}
-          aria-controls={PANEL_ID}
-          onClick={() => dispatchPanel({ type: "toggle" })}
-        >
-          <FiltersIcon />
-          {ct.filters}
-          {activeCount > 0 && (
-            <>
-              <span className={catalogStyles.filtersBadge} aria-hidden="true">
-                {activeCount}
-              </span>
-              <span className={catalogStyles.visuallyHidden}>
-                {`, ${ct.activeFilters(activeCount)}`}
-              </span>
-            </>
-          )}
-        </button>
         <span className={styles.hintWrap}>
           <button
             type="button"
@@ -702,19 +671,14 @@ export function FeedPage() {
         </span>
       </div>
 
-      {(chips.length > 0 || (toRestore !== null && loaded)) && (
+      {/* The active filters live in the panel («Застосовані фільтри»); the green count on
+          «Фільтри» says they are on. Only the offer to bring remembered ones back stays here. */}
+      {toRestore !== null && loaded && (
         <div className={styles.filterRow}>
-          <FilterChips
-            chips={chips}
-            onRemove={removeChip}
-            onResetAll={resetAll}
+          <RestoreFiltersButton
+            label={restoreLabel(toRestore, allOptions)}
+            onRestore={restore}
           />
-          {toRestore !== null && loaded && (
-            <RestoreFiltersButton
-              label={restoreLabel(toRestore, allOptions)}
-              onRestore={restore}
-            />
-          )}
         </div>
       )}
       {!filtersOpen && announcement}
@@ -737,14 +701,6 @@ export function FeedPage() {
           }
           selectedBrands={filters.brands}
           onToggleBrand={toggleBrand}
-          // Like the brands: counted over the unviewed cards; a chosen one stays pressable.
-          categoryOptions={
-            feed.isPending
-              ? null
-              : categoryOptions(pendingAll, filters.categories)
-          }
-          selectedCategories={filters.categories}
-          onToggleCategory={toggleCategory}
           nearby={
             place === null
               ? null
@@ -762,8 +718,8 @@ export function FeedPage() {
           }
           selectedSizes={filters.sizes}
           onToggleSize={toggleSize}
-          activeCount={activeCount}
           onResetAll={resetAll}
+          applied={{ chips, onRemove: removeChip }}
           resultCount={resultCount}
           announcement={announcement}
         />

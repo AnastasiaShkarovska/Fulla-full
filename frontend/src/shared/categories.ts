@@ -27,6 +27,17 @@ export function isCategory(value: string): value is ProductCategory {
   return KEYS.has(value);
 }
 
+/**
+ * The categories that have products in `items`, in the fixed order (the header's «Одяг» menu
+ * shows only these).
+ */
+export function categoriesWithProducts(
+  items: readonly { category?: ProductCategory }[],
+): ProductCategory[] {
+  const present = new Set(items.map((item) => item.category ?? "other"));
+  return CATEGORY_KEYS.filter((key) => present.has(key));
+}
+
 /** The category of a card; a card without one (saved before ADR-0019) is "other". */
 export function categoryOf(card: {
   category?: ProductCategory;
@@ -43,8 +54,8 @@ export function categoryOf(card: {
 const RULES: readonly (readonly [ProductCategory, string])[] = [
   [
     "tops",
-    "\\bфутболк|\\bфутболц|\\bтоп(?:и|ік|іки|ом|у|а)?\\b|\\bмайк|\\bмайц|\\bлонгслів|\\bполо\\b|\\bpolos?\\b|\\bбоді\\b|\\bтунік" +
-      "|\\bt-?shirts?\\b|\\btees?\\b|\\btops?\\b|\\btank\\b|\\blongsleeve",
+    "\\bфутболк|\\bфутболц|\\bтоп(?:и|ік|іки|ом|у|а)?\\b|\\bмайк|\\bмайц|\\bлонгслів|\\bполо\\b|\\bpolos?\\b|\\bбоді\\b|\\bкорсет(?:и|а|у|ом|ів)?\\b|\\bтунік" +
+      "|\\bt-?shirts?\\b|\\btees?\\b|\\btops?\\b|\\btank\\b|\\blongsleeve|\\bcorsets?\\b|\\bbody(?:suits?)?\\b",
   ],
   [
     "shirts",

@@ -19,6 +19,7 @@ import {
   publishTexts,
 } from "../../shared/messages.uk";
 import { productsTitle, productsDocumentTitle } from "./productsTitle";
+import { CsvImportCard } from "../cabinet-import/CsvImportCard";
 import { SyncNow } from "../cabinet-import/SyncNow";
 import { AddProductEntry } from "./AddProductEntry";
 import { LoadError } from "./LoadError";
@@ -57,6 +58,7 @@ const statusText: Record<DisplayStatus, string> = {
   DRAFT: t.statusDraft,
   PUBLISHED: t.statusPublished,
   NOT_ON_SITE: t.statusNotOnSite,
+  NOT_IN_FILE: t.statusNotInFile,
 };
 
 /** Only the two photo sources of the contract ever reach `src`. */
@@ -128,6 +130,11 @@ type ViewProps = {
   onUnpublish?: (request: NonNullable<UnpublishRequest>) => void;
   /** The open confirmation, or null. */
   confirming?: UnpublishRequest;
+  /** «Опублікувати всі чернетки» asked: how many; null = no question open. */
+  confirmingPublishAll?: number | null;
+  /** «Опублікувати всі чернетки» pressed: the drafts it would publish (the page asks first). */
+  onPublishAll?: (ids: string[]) => void;
+  onAnswerPublishAll?: (confirmed: boolean) => void;
   /** «Зняти» (true) or «Скасувати» / Esc / backdrop (false). */
   onAnswerUnpublish?: (confirmed: boolean) => void;
   /** IDs of the cards whose single unpublish is still running. */
@@ -159,6 +166,9 @@ export function ProductsListView({
   removingIds = [],
   onUnpublish = () => undefined,
   confirming = null,
+  confirmingPublishAll = null,
+  onPublishAll,
+  onAnswerPublishAll = () => undefined,
   onAnswerUnpublish = () => undefined,
   unpublishingIds = [],
   unpublishingMany = false,
@@ -202,7 +212,7 @@ export function ProductsListView({
             className={styles.publishAllButton}
             disabled={bulkBlocked || shownDrafts.length === 0}
             aria-describedby={describedBy}
-            onClick={() => onPublish(shownDrafts)}
+            onClick={() => (onPublishAll ?? onPublish)(shownDrafts)}
           >
             {t.publishAll(shownDrafts.length)}
           </button>
@@ -364,7 +374,9 @@ export function ProductsListView({
                     </p>
                     {notOnSite && (
                       <p id={hintId} className={styles.notOnSiteHint}>
-                        {t.notOnSiteHint}
+                        {card.importSource === "CSV"
+                          ? t.notInFileHint
+                          : t.notOnSiteHint}
                       </p>
                     )}
                   </td>
@@ -434,6 +446,14 @@ export function ProductsListView({
       )}
 
       <ConfirmDialog
+        open={confirmingPublishAll !== null}
+        title={t.publishAllQuestion(confirmingPublishAll ?? 0)}
+        confirmLabel={t.publishAllConfirm}
+        cancelLabel={confirmTexts.cancel}
+        onConfirm={() => onAnswerPublishAll(true)}
+        onCancel={() => onAnswerPublishAll(false)}
+      />
+      <ConfirmDialog
         open={confirming !== null}
         title={t.unpublishQuestion}
         confirmLabel={t.unpublishConfirm}
@@ -446,7 +466,7 @@ export function ProductsListView({
 }
 
 /**
- * «Товари бренду BEVZA (demo)»: the brand name from the profile in the same heading, in green;
+ * «Товари бренду BEVZA (demo)»: the brand name from the profile in the same heading, in gold;
  * it wraps under «Товари бренду» on a narrow screen. Without a name (loading, or none saved)
  * just «Товари бренду».
  */
@@ -472,6 +492,8 @@ export function BrandProductsPage() {
   const unpublishMany = useUnpublishBrandProducts();
   const unpublishingIds = useUnpublishingIds();
   const [confirming, setConfirming] = useState<UnpublishRequest>(null);
+  // «Опублікувати всі чернетки»: the drafts waiting for the answer to the question.
+  const [toPublishAll, setToPublishAll] = useState<string[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [outcome, setOutcome] = useState<PublishOutcome>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, ErrorCode>>({});
@@ -558,7 +580,7 @@ export function BrandProductsPage() {
     <section className={styles.page}>
       <div className={styles.header}>
         <ProductsTitle brandName={brandName} />
-        {/* One group under the title, on the left: the green «Оновити з сайту» (or the way to
+        {/* One group under the title, on the left: the gold «Оновити з сайту» (or the way to
             the profile without a website) and «Додати вручну» with a frame. */}
         {profile.data && (
           <div className={styles.actionGroup}>
@@ -571,6 +593,9 @@ export function BrandProductsPage() {
           </div>
         )}
       </div>
+
+      {/* «Імпорт з таблиці (CSV)» (ADR-0017 addendum (3)): needs a saved name, like every card. */}
+      {profile.data?.name != null && <CsvImportCard onProductsPage />}
 
       {products.isPending && <p>Завантаження…</p>}
 
@@ -593,6 +618,13 @@ export function BrandProductsPage() {
           profileState={profileState}
           publishing={publishMany.isPending}
           onPublish={publishIds}
+          onPublishAll={setToPublishAll}
+          confirmingPublishAll={toPublishAll?.length ?? null}
+          onAnswerPublishAll={(confirmed) => {
+            const ids = toPublishAll;
+            setToPublishAll(null);
+            if (confirmed && ids !== null) publishIds(ids);
+          }}
           outcome={outcome}
           publishingIds={publishingIds}
           onPublishOne={publishId}

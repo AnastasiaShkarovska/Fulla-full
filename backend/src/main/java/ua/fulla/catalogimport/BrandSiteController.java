@@ -16,7 +16,7 @@ class BrandSiteController {
 
     record VerifyResponse(String siteDomain, Instant siteVerifiedAt, SiteVerifier.Method method) {}
 
-    /** {@code status}: IDLE | RUNNING | DONE | FAILED; {@code method}: FEED | SHOPIFY | SITEMAP | null. */
+    /** {@code status}: IDLE | RUNNING | DONE | FAILED; {@code method}: FEED | YML | SHOPIFY | SITEMAP | null. */
     record ImportStatusResponse(
             String status,
             String method,
@@ -31,11 +31,27 @@ class BrandSiteController {
             int updated,
             int skipped,
             int hidden,
+            /** Products the listing (the feed) names in all (2026-12-02). */
+            int total,
+            /** Of them, in FULLA now: new, changed or unchanged cards. */
+            int imported,
+            /** Why the rest were not imported. */
+            SkippedBy skippedBy,
             String errorCode,
             /** False only in demo mode (profile dev): the client then shows no verification step. */
             boolean verificationRequired,
             /** {@code !verificationRequired}. */
-            boolean demoMode) {}
+            boolean demoMode,
+            /**
+             * The last run asked the feed with If-None-Match / If-Modified-Since and got 304:
+             * nothing was read or re-imported (ADR-0017, addendum 2026-12-02 (4)).
+             */
+            boolean feedNotModified,
+            /** With {@code feedNotModified}: when the feed was last downloaded and imported; else null. */
+            Instant feedUnchangedSince) {}
+
+    /** The reasons of {@code total − imported} (ADR-0017, addendum 2026-12-02). */
+    record SkippedBy(int notClothing, int soldOut, int notUah, int noPhoto, int other) {}
 
     private final BrandSiteService sites;
     private final BrandImportService imports;
@@ -80,8 +96,14 @@ class BrandSiteController {
             state.updated(),
             state.skipped(),
             state.hidden(),
+            state.counts().total(),
+            state.counts().imported(),
+            new SkippedBy(state.counts().skips().notClothing(), state.counts().skips().soldOut(),
+                state.counts().skips().notUah(), state.counts().skips().noPhoto(), state.counts().skips().other()),
             state.errorCode(),
             imports.verificationRequired(),
-            !imports.verificationRequired());
+            !imports.verificationRequired(),
+            state.feed().notModified(),
+            state.feed().notModified() ? state.feed().fetchedAt() : null);
     }
 }

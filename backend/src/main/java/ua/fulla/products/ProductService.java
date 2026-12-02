@@ -181,6 +181,56 @@ public class ProductService {
         return repository.upsertImported(card);
     }
 
+    /** Demo import crawl (ADR-0014): page URL → what the last import saw of it, for the source's cards. */
+    public java.util.Map<String, ImportedPage> importedPages(UUID sourceId) {
+        return repository.importedPages(sourceId);
+    }
+
+    /** Dev re-import from scratch (ADR-0014): forget the source's page lastmods, so every page is read again. */
+    public int forgetImportedLastmods(UUID sourceId) {
+        return repository.forgetImportedLastmods(sourceId);
+    }
+
+    /** Demo import crawl: the cards of these pages are unchanged on the site; returns how many. */
+    public int touchImported(UUID sourceId, Collection<String> pageUrls) {
+        return pageUrls.isEmpty() ? 0 : repository.touchImported(sourceId, pageUrls);
+    }
+
+    /** Demo import crawl, end of a complete pass: hides the source's cards not synced since it began. */
+    public int unpublishImportedNotSyncedSince(UUID sourceId, java.time.Instant passStartedAt) {
+        return repository.unpublishImportedNotSyncedSince(sourceId, passStartedAt);
+    }
+
+    /** Demo import cap (ADR-0014, addendum 2026-12-02): the source's Published cards. */
+    public List<PublishedImport> publishedImported(UUID sourceId) {
+        return repository.publishedImported(sourceId);
+    }
+
+    /** Demo import cap: only the {@code cap} newest Published cards of the source stay; the rest go to Draft. */
+    public int hideImportedOverCap(UUID sourceId, int cap) {
+        return cap <= 0 ? 0 : repository.hideImportedOverCap(sourceId, cap);
+    }
+
+    /** Demo import stock check (ADR-0014 addendum (3)): the next cards whose pages to read. */
+    public List<StockCandidate> stockCandidates(UUID sourceId, int limit) {
+        return repository.stockCandidates(sourceId, limit);
+    }
+
+    /** Demo import stock check: the card's sizes with the quantities its page states. */
+    public void saveStock(UUID productId, List<ProductSize> sizes) {
+        repository.saveStock(productId, sizes);
+    }
+
+    /** Dev import command (ADR-0014): the source's Published cards now. Read-only. */
+    public int countPublishedImported(UUID sourceId) {
+        return repository.countPublishedImported(sourceId);
+    }
+
+    /** Dev size check (ADR-0014): up to {@code count} random Published cards of the source. Read-only. */
+    public List<ImportedSample> sampleImported(UUID sourceId, int count) {
+        return repository.sampleImported(sourceId, count);
+    }
+
     /**
      * Brand site import (ADR-0017): stores one item of the brand's site. An existing card of the
      * same {@code externalId} is updated (hand-edited fields kept, also on a Published card); a new
@@ -211,8 +261,39 @@ public class ProductService {
         if (externalIds.isEmpty()) {
             return 0;
         }
-        List<UUID> ids = repository.findIdsByExternalIds(brandId, externalIds);
+        List<UUID> ids = repository.findIdsByExternalIds(brandId, ProductRepository.SITE, externalIds);
         return ids.isEmpty() ? 0 : repository.publishMany(ids, brandId).size();
+    }
+
+    /**
+     * Brand CSV import (ADR-0017, addendum (3)): stores one valid row. The brand's CSV card of the
+     * same «Артикул» is updated with the file's values (also a Published one); otherwise a new
+     * Draft is added. The import never publishes.
+     */
+    @Transactional
+    public BrandImportedCard.Result storeCsvImported(CsvImportedCard card) {
+        Optional<Boolean> changed = repository.updateCsvImported(card);
+        if (changed.isPresent()) {
+            return changed.get() ? BrandImportedCard.Result.UPDATED : BrandImportedCard.Result.UNCHANGED;
+        }
+        return repository.insertCsvImported(card).isPresent()
+            ? BrandImportedCard.Result.CREATED
+            : BrandImportedCard.Result.NOT_CREATED;
+    }
+
+    /**
+     * After an upload: the brand's CSV cards whose «Артикул» the file does not contain become «Немає
+     * у файлі»; Published ones go to Draft in the same statement. Never deletes.
+     */
+    public CsvImportedCard.NotInFile markNotInCsvFile(UUID brandId, Collection<String> skusInFile) {
+        List<Boolean> wasPublished = repository.markMissingCsvImported(brandId, skusInFile);
+        int unpublished = (int) wasPublished.stream().filter(Boolean.TRUE::equals).count();
+        return new CsvImportedCard.NotInFile(wasPublished.size(), unpublished);
+    }
+
+    /** The photo URLs the brand's CSV cards store now: the import does not check them again. */
+    public java.util.Set<String> csvPhotoUrls(UUID brandId) {
+        return java.util.Set.copyOf(repository.csvPhotoUrls(brandId));
     }
 
     /** ADR-0017: the brand's Published imported cards of these (sold-out) items go to Draft. */

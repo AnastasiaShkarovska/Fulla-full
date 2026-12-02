@@ -60,19 +60,91 @@ class GuniaSourceTest {
         assertThat(importer.marketplaceName()).as("a single brand").isNull();
     }
 
-    @Test
-    void demoSourceTakesAtMostFiveProductsLikeTheOtherSingleBrandSources() throws IOException {
-        String products = IntStream.rangeClosed(1, 8).mapToObj(i -> """
+    /** {@code count} shirts, numbered from {@code from}, as one page of products.json. */
+    private static String shirts(int from, int count) {
+        return IntStream.range(from, from + count).mapToObj(i -> """
             {"id": %d, "title": "Сорочка %d", "handle": "shirt-%d", "product_type": "Сорочки",
              "variants": [{"id": %d, "price": "4900.00", "available": true}],
              "images": [{"src": "https://cdn.shopify.com/s/files/shirt-%d.jpg"}]}""".formatted(i, i, i, i, i))
             .collect(Collectors.joining(",", "{\"products\": [", "]}"));
-        web.page(SHOPIFY, "application/json", products);
+    }
 
-        ImportBatch batch = fetch(50); // what the job asks for
+    static final String PAGE = "https://guniaproject.com.ua/products.json?limit=250&page=";
 
-        assertThat(batch.items()).hasSize(ImportProperties.MAX_PRODUCTS_PER_BRAND);
-        assertThat(batch.listedIds()).as("all products are still listed").hasSize(8);
+    @Test
+    void wholeShopifyCatalogueIsReadPageByPageWithoutACap() throws IOException {
+        web.page(SHOPIFY, "application/json", shirts(1, 250)).page(PAGE + 2, "application/json", shirts(251, 10));
+        PoliteFetcher fetcher = web.fetcher("guniaproject.com.ua", 100);
+        fetcher.loadRobots();
+        Crawl crawl = Crawl.fresh();
+
+        GenericSiteImporter.demoSource("gunia", HOME, "Gunia Project").crawl(fetcher, crawl);
+
+        assertThat(crawl.read()).as("all 260, not 50").hasSize(260);
+        assertThat(crawl.passComplete()).as("page 2 is not full: the end").isTrue();
+        assertThat(web.requestedUrls()).contains(SHOPIFY, PAGE + 2).doesNotContain(PAGE + 1, PAGE + 3);
+    }
+
+    @Test
+    void firstShopifyPageHasNoPageParameterSoRobotsTxtAllowsIt() throws IOException {
+        // Gunia's robots.txt: «Disallow: /*&page=». Page 1 without the parameter is allowed and
+        // gives the whole small catalogue; the sitemap's product pages (429) are never asked.
+        web.page("https://guniaproject.com.ua/robots.txt", "text/plain", """
+                User-agent: *
+                Disallow: /*?page=
+                Disallow: /*&page=
+                """)
+            .page(SHOPIFY, "application/json", shirts(1, 70));
+        PoliteFetcher fetcher = web.fetcher("guniaproject.com.ua", 100);
+        fetcher.loadRobots();
+        Crawl crawl = Crawl.fresh();
+
+        GenericSiteImporter.demoSource("gunia", HOME, "Gunia Project").crawl(fetcher, crawl);
+
+        assertThat(crawl.read()).hasSize(70);
+        assertThat(crawl.passComplete()).isTrue();
+        assertThat(web.requestedUrls()).containsExactly("https://guniaproject.com.ua/robots.txt", SHOPIFY);
+        assertThat(GenericSiteImporter.shopifyPage(1)).isEqualTo("/products.json?limit=250");
+        assertThat(GenericSiteImporter.shopifyPage(2)).isEqualTo("/products.json?limit=250&page=2");
+    }
+
+    @Test
+    void laterShopifyPagesForbiddenByRobotsTxtEndThePassWithoutHiding() throws IOException {
+        web.page("https://guniaproject.com.ua/robots.txt", "text/plain", "User-agent: *\nDisallow: /*&page=\n")
+            .page(SHOPIFY, "application/json", shirts(1, 250))
+            .page(PAGE + 2, "application/json", shirts(251, 10));
+        PoliteFetcher fetcher = web.fetcher("guniaproject.com.ua", 100);
+        fetcher.loadRobots();
+        Crawl crawl = Crawl.fresh();
+
+        GenericSiteImporter.demoSource("gunia", HOME, "Gunia Project").crawl(fetcher, crawl);
+
+        assertThat(crawl.read()).hasSize(250);
+        assertThat(web.requestedUrls()).doesNotContain(PAGE + 2);
+        assertThat(crawl.passComplete()).as("the pass ends").isTrue();
+    }
+
+    @Test
+    void shopifyPassGoesOnAtTheNextPageAfterTheBudget() throws IOException {
+        web.page(SHOPIFY, "application/json", shirts(1, 250)).page(PAGE + 2, "application/json", shirts(251, 10));
+        // robots.txt + page 1: the budget is used up before page 2.
+        PoliteFetcher first = web.fetcher("guniaproject.com.ua", 2);
+        first.loadRobots();
+        Crawl run1 = Crawl.fresh();
+        GenericSiteImporter.demoSource("gunia", HOME, "Gunia Project").crawl(first, run1);
+
+        assertThat(run1.read()).hasSize(250);
+        assertThat(run1.passComplete()).isFalse();
+        assertThat(run1.nextCursor()).isEqualTo("shopify|2");
+
+        PoliteFetcher second = web.fetcher("guniaproject.com.ua", 100);
+        second.loadRobots();
+        Crawl run2 = new Crawl(run1.nextCursor(), null, Map.of(), null, null);
+        GenericSiteImporter.demoSource("gunia", HOME, "Gunia Project").crawl(second, run2);
+
+        assertThat(run2.read()).extracting(read -> read.item().externalId()).hasSize(10).first()
+            .isEqualTo("/products/shirt-251");
+        assertThat(run2.passComplete()).isTrue();
     }
 
     @Test

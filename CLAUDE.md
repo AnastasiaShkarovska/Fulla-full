@@ -9,7 +9,7 @@ Read this file fully before writing code. When this file and a source document d
 |---|---|
 | Scope, journeys, story map | [`docs/requirements.md`](docs/requirements.md), [`user stories/`](user%20stories/UserStoriesREADME.md) |
 | Business rules, NFRs, assumptions (BR-, NFR-, INV-, A-, G- IDs) | [`docs/analysis/requirements-digest.md`](docs/analysis/requirements-digest.md) |
-| Binding technology and architecture decisions | [`docs/adr/`](docs/adr/README.md) — ADR-0001…0014 |
+| Binding technology and architecture decisions | [`docs/adr/`](docs/adr/README.md) — ADR-0001…0025 |
 | System overview, components, routes, open questions (Q-01…Q-13) | [`docs/architecture/overview.md`](docs/architecture/overview.md) |
 | Entities, invariants, state machines | [`docs/architecture/domain-model.md`](docs/architecture/domain-model.md) |
 | HTTP contract, error envelope, error codes | [`docs/architecture/api.md`](docs/architecture/api.md) (→ `docs/contracts/api.md`, see §5.2) |
@@ -56,7 +56,7 @@ Only **In Scope** stories are requirements. Each has a file in `user stories/` w
 
 | Story | What is excluded | Consequence for code |
 |---|---|---|
-| US-04…US-07 | Categories, size, brand selection, feed settings | One shared catalogue; no filter params on `GET /api/feed` |
+| US-04…US-07 | Categories, size, brand selection, feed settings | One shared catalogue; no filter params on `GET /api/feed`. **Exception:** the product search of ADR-0025 (Proposed) — `GET /api/search` with server-side filters, facets and sort, and the page `/search`; nowhere else |
 | US-11 | Distribution rules for new/small brands | Feed order is `published_at, id` only |
 | US-12 | "Back" to the previous card | Like/skip is final on the device — **except** «Повернути попередню» of ADR-0021 (Proposed): undo of the last ≤ 5 decisions, in page memory only (`features/feed/undo.ts`) |
 | US-13…US-15 | Card flip, composition, sizes, size chart | Card = name, brand name, price, photo, product URL — nothing else |
@@ -65,7 +65,7 @@ Only **In Scope** stories are requirements. Each has a file in `user stories/` w
 | US-20 | Brand page / brand link | Brand name is text on the card; logo is never shown to buyers |
 | US-23, US-24, US-27…US-30 | Site connection, import, sync of stock/prices, auto-unpublish | Brands create cards manually; for brand-facing code the server **never** fetches brand URLs (A-15). **Only exception:** the dev-profile demo importer of ADR-0014 (the fixed list of sources in `application-dev.yml` `fulla.import.sources`, see §3 `catalogimport/`). It does not implement these stories for brands |
 
-Also out of the MVP (ADRs, "Postponed"): password reset by email, email verification, social login, 2FA, PWA/offline, i18n beyond Ukrainian, real-time feed push, moderation, click tracking, OpenAPI generation, Spring Session JDBC, public hosting, Playwright E2E, Spotless.
+Also out of the MVP (ADRs, "Postponed"): password reset by email for brands (buyers have it since ADR-0026; the demo mail goes to the backend log), email verification, social login, 2FA, PWA/offline, i18n beyond Ukrainian, real-time feed push, moderation, click tracking, OpenAPI generation, Spring Session JDBC, public hosting, Playwright E2E, Spotless.
 
 ---
 
@@ -103,7 +103,7 @@ All ADRs are currently **Proposed**. Never edit an ADR to fit code; if a decisio
 
 Adding anything not on this list requires a human decision (and an ADR if it meets the criteria in `docs/adr/README.md`). Say so in the PR instead of adding it.
 
-- **Backend:** `spring-boot-starter-web`, `spring-boot-starter-validation`, `spring-boot-starter-security`, `spring-boot-starter-jdbc` (`JdbcClient`), `flyway-core` (+ `flyway-database-postgresql` if the Flyway version requires it), PostgreSQL JDBC driver, `io.zonky.test:embedded-postgres` (dev profile), `spring-boot-starter-test`, `spring-security-test`, `io.zonky.test:embedded-database-spring-test`; `org.jsoup:jsoup` — **only** in `ua.fulla.catalogimport` for HTML parsing (ADR-0014, Proposed). HTTP for the importer uses the JDK `java.net.http.HttpClient`, JSON uses Jackson, XML uses JDK StAX; no other libraries for it.
+- **Backend:** `spring-boot-starter-web`, `spring-boot-starter-validation`, `spring-boot-starter-security`, `spring-boot-starter-jdbc` (`JdbcClient`), `flyway-core` (+ `flyway-database-postgresql` if the Flyway version requires it), PostgreSQL JDBC driver, `io.zonky.test:embedded-postgres` (dev profile), `spring-boot-starter-test`, `spring-security-test`, `io.zonky.test:embedded-database-spring-test`; `org.jsoup:jsoup` — **only** in `ua.fulla.catalogimport` for HTML parsing (ADR-0014, Proposed). PostgreSQL extensions `pg_trgm` and `unaccent` (contrib, no Maven dependency) for the product search (ADR-0025, Proposed); no other extensions. HTTP for the importer uses the JDK `java.net.http.HttpClient`, JSON uses Jackson, XML uses JDK StAX; no other libraries for it.
 - **Frontend:** `react`, `react-dom`, `react-router` / `react-router-dom`, `@tanstack/react-query`, `zustand`, `motion`, `react-hook-form`, `zod` (+ `@hookform/resolvers`), `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`, `eslint` (+ TS/React plugins), `prettier`; `@fontsource/*` only if the design uses web fonts (no font CDN).
 - **Explicitly not approved:** JPA/Hibernate/Spring Data JPA, Lombok, MapStruct, springdoc/OpenAPI generators, axios, Redux, Tailwind, Mantine or any component library, Spring Session, JWT libraries, Docker/Testcontainers, H2, Cloudinary SDK, Thumbnailator, any HTTP client library used to call brand sites (the dev-only importer of ADR-0014 uses the JDK `HttpClient`, nothing else may call brand sites).
 
@@ -132,12 +132,13 @@ Adding anything not on this list requires a human decision (and an ADR if it mee
 │       │   ├── brandprofile/     name, logo, one-way consent (US-22.1, US-22.2)
 │       │   ├── products/         draft CRUD, publish/unpublish gate — the ONLY code that changes card status
 │       │   │                     (US-25.1, US-26, US-31)
-│       │   ├── feed/             public reads: GET /api/feed, GET /api/products?ids= (US-08.1, US-16, US-19)
+│       │   ├── feed/             public reads: GET /api/feed, GET /api/products?ids= (US-08.1, US-16, US-19);
+│       │   │                     product search GET /api/search, /api/search/suggest (ADR-0025)
 │       │   ├── images/           ImageStore + upload (magic bytes) + immutable serving (ADR-0007)
 │       │   ├── buyer/            buyer accounts + idempotent favourites (US-02, US-03, ADR-0012)
 │       │   ├── catalogimport/    profile `dev` only (ADR-0014, Proposed): CatalogImporter; sources listed in application-dev.yml
 │       │   │                     (vsisvoi feed, onebyone, cher17, + generic single-brand sites e.g. gunia), robots.txt,
-│       │   │                     polite fetcher, @Scheduled sync ≤ 1×/6 h, ≤ 50 items/source; writes via ProductService
+│       │   │                     polite fetcher, @Scheduled runs, ≤ 300 Published cards/source (0 = no cap); writes via ProductService
 │       │   └── ops/              profile `ops` only: reset-password, consent withdrawal (ADR-0006, R-P10)
 │       │                         (+ a dev-profile seeder: ≥ 4 brands, ~30 cards, only when the DB is empty)
 │       ├── main/resources/
@@ -155,6 +156,7 @@ Adding anything not on this list requires a human decision (and an ADR if it mee
 │       │   ├── feed/             `/feed` swipe feed, "all viewed" state (US-08.1, US-08.2, US-09, US-10)
 │       │   │   └── session.ts    buyer session store {viewedIds, favoriteIds}, one versioned localStorage key
 │       │   ├── favorites/        `/favorites` «Вподобане» + brand-site button (US-16, US-19, US-32)
+│       │   ├── search/           header search box (suggestions, recent queries) and `/search` results (ADR-0025)
 │       │   ├── buyer-auth/       `/register`, `/login`, logout, favourites merge (US-02, US-03)
 │       │   ├── cabinet-auth/     `/brand/register`, `/brand/login`, logout (US-21, US-21.1)
 │       │   ├── cabinet-profile/  `/brand/profile` name, logo, consent (US-22.1, US-22.2)
@@ -218,6 +220,7 @@ These are fixed by ADR-0003/0004/0010/0011. Exact npm script names are created b
 - **Never edit a migration that has been merged to `main`**; add a new one.
 - The migration and the repository code that uses it go in the **same PR**, with a repository test on embedded Postgres (R-T16).
 - No DB triggers, no stored procedures. Invariants the schema cannot express are enforced in service/repository SQL (data-model §4, T-1…T-14).
+- Search columns (`products.search_vector`, `search_text`, ADR-0025): every new statement that changes a card's name, category, colours, material or description must call `ProductRepository.indexed(id)` afterwards (no trigger does it).
 
 ### 4.4. Workflow
 
@@ -298,7 +301,7 @@ Items marked **(proposal)** or Q-xx in the architecture docs are not agreed deci
 
 1. **MUST NOT invent or alter entity fields, columns, enum values, status names or error codes** without first checking `docs/architecture/data-model.md`, `domain-model.md` and `api.md`. If something is genuinely missing, stop and ask; do not improvise a column or code.
 2. **MUST NOT create undocumented API routes** or ad-hoc response/error shapes. Every non-2xx body is the single envelope from the one `@RestControllerAdvice`. No `ResponseEntity.badRequest().body("text")`, no Spring default error JSON, no Ukrainian text in API responses.
-3. **MUST NOT implement Out-of-Scope stories** (§1.2) or add "hooks" for them (filters, sizes, composition, delete-favourite, import jobs, server-side fetching of brand URLs). The only exception is the dev-profile demo importer defined by ADR-0014, within its limits: only the sources listed in `application-dev.yml` (`fulla.import.sources`: Всі. Свої, One By One, Cher'17, Gunia Project; new single-brand sites by config only, ADR-0014 addendum 2026-11-30), robots.txt, ≥ 2 s between requests, ≤ 1 run/6 h, ≤ 50 items per source, no image copies, never published. Its stored sizes, colours, material and description are **not** exposed by the API or UI.
+3. **MUST NOT implement Out-of-Scope stories** (§1.2) or add "hooks" for them (filters, sizes, composition, delete-favourite, import jobs, server-side fetching of brand URLs). The only exception is the dev-profile demo importer defined by ADR-0014, within its limits: only the sources listed in `application-dev.yml` (`fulla.import.sources`: Всі. Свої, One By One, Cher'17, Gunia Project; new single-brand sites by config only, ADR-0014 addendum 2026-11-30), robots.txt, ≥ 2 s between requests, ≤ 1 run/6 h, ≤ 300 Published cards per source (`fulla.import.max-products-per-source`, 0 = the whole catalogue; ADR-0014 addendum 2026-12-02 (4)), no image copies, never published. Its stored sizes, colours, material and description are **not** exposed by the API or UI.
 4. **MUST NOT hardcode secrets**, API keys, DB URLs, usernames or passwords. Use Spring properties with environment variables (`SPRING_DATASOURCE_URL/USERNAME/PASSWORD`, `SPRING_PROFILES_ACTIVE`) and commit only templates (e.g. `.env.example`) with placeholders. Never commit `.env`, `backend/.data/`, or real credentials. Dev seed accounts are clearly fake and exist only in the `dev` profile.
 5. **MUST NOT add dependencies outside §2.3** (Maven, npm, CDN scripts, fonts from a CDN) without a human decision.
 6. **MUST NOT edit `docs/**`, `user stories/**`, `README.md` or existing `prompts/*`** unless a human explicitly asks. The exception is the contract workflow in §4.4, which updates `docs/contracts/api.md` together with the controller.
@@ -308,7 +311,7 @@ Items marked **(proposal)** or Q-xx in the architecture docs are not agreed deci
 10. **MUST NOT replace DB-level guarantees with UI guards or timers** (ADR-0009). Debounce/disabled buttons are UX only.
 11. **MUST NOT use JPA, Docker, H2, Testcontainers** or any technology the ADRs rejected; MUST NOT add abstractions beyond `ImageStore` and `CatalogImporter` (ADR-0014).
 12. **MUST NOT use `any` in `src/shared` or `src/api`**; elsewhere only with a `// TODO(types)` comment and an explicit cast (ADR-0013).
-13. **MUST NOT store anything about anonymous buyers on the server**, and nothing about registered buyers beyond the login (email or phone), name, password hash, liked product IDs and the IDs of the avatar's items (NFR-19, ADR-0016, ADR-0023).
+13. **MUST NOT store anything about anonymous buyers on the server**, and nothing about registered buyers beyond the login (email or phone), name, password hash, liked product IDs, the IDs of the avatar's items and an optional date of birth (`buyer_accounts.birth_date`, never asked at registration) and the SHA-256 hashes of their password reset links (`buyer_password_reset_tokens`) (NFR-19, ADR-0016, ADR-0023, ADR-0026, ADR-0027).
 14. **MUST NOT skip, disable or weaken tests** to make CI green.
 
 ---

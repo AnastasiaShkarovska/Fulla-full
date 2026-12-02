@@ -21,9 +21,14 @@ const done: ImportStatus = {
   updated: 1,
   skipped: 0,
   hidden: 0,
+  total: 0,
+  imported: 0,
+  skippedBy: { notClothing: 0, soldOut: 0, notUah: 0, noPhoto: 0, other: 0 },
   errorCode: null,
   verificationRequired: true,
   demoMode: false,
+  feedNotModified: false,
+  feedUnchangedSince: null,
 };
 
 function render(props: Partial<SyncNowViewProps> = {}): string {

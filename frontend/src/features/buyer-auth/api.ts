@@ -1,14 +1,21 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { ApiError, apiPost } from "../../api/client";
 import type {
   BuyerCredentialsRequest,
   BuyerRegisterRequest,
   BuyerSessionResponse,
   ErrorCode,
-  FavoritesMergeResponse,
 } from "../../api/types";
-import { errorCodeOf, toFormErrors } from "../../shared/errors";
-import { favoriteList, type ProductList } from "../../shared/productLists";
+import { toFormErrors } from "../../shared/errors";
+import {
+  forgetLocalFavorites,
+  queueGuestFavorites,
+  syncAppFavorites,
+} from "../../shared/favoritesSync";
 import { buyerAuthTexts as t, messages } from "../../shared/messages.uk";
 import { resetForNewSession } from "../../shared/session";
 
@@ -33,10 +40,9 @@ export function registerBuyer(
 export function useRegisterBuyer() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: BuyerRegisterRequest) => {
+    mutationFn: async (body: BuyerRegisterRequest): Promise<MergeResult> => {
       await registerBuyer(body);
-      await resetForNewSession(queryClient);
-      return mergeGuestFavorites();
+      return startBuyerSession(queryClient);
     },
   });
 }
@@ -166,44 +172,29 @@ export interface MergeResult {
 }
 
 /**
- * After login or registration (ADR-0012, US-02 S1, US-03 S1): the browser's «Вподобане» goes to
- * the account with POST /api/me/favorites (the only write; idempotent, union). The local list
- * then keeps only the products the account holds; the ones that did not fit under the limit of
- * 100 are counted for the message. Nothing local → no request. A failed merge changes nothing
- * locally (the next like or login retries it).
+ * After login or registration (ADR-0012, US-02 S1, US-03 S1): the guest's «Вподобане» of this
+ * browser is queued for the account first (before the session query learns about the login, so
+ * the visit's sync can't replace it), then the queries of the guest are forgotten (the new
+ * session also gives the new CSRF cookie), then «Вподобане» is synced with the server: the
+ * union of both lists (no duplicates, at most 100), with the cards of the catalogue.
  */
-export async function mergeGuestFavorites(
-  list: ProductList = favoriteList,
-  send: (ids: string[]) => Promise<FavoritesMergeResponse> = (ids) =>
-    apiPost<FavoritesMergeResponse>("/api/me/favorites", { productIds: ids }),
+export async function startBuyerSession(
+  queryClient: QueryClient,
 ): Promise<MergeResult> {
-  const local = list.read();
-  if (local.length === 0) return { skipped: 0 };
-  const ids = local.map((item) => item.id);
-  try {
-    const answer = await send(ids);
-    const kept = new Set(answer.productIds);
-    for (const item of local) {
-      if (!kept.has(item.id)) list.remove(item.id);
-    }
-    return { skipped: answer.skippedIds.length };
-  } catch (error) {
-    // Already full with other products: none of the local ones fitted.
-    if (errorCodeOf(error) === "FAVORITES_LIMIT_REACHED") {
-      return { skipped: ids.length };
-    }
-    return { skipped: 0 };
-  }
+  queueGuestFavorites();
+  await resetForNewSession(queryClient);
+  return syncAppFavorites(queryClient);
 }
 
 /** Login: start the session, forget the guest's queries, merge «Вподобане». */
 export function useBuyerLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (credentials: BuyerCredentialsRequest) => {
+    mutationFn: async (
+      credentials: BuyerCredentialsRequest,
+    ): Promise<MergeResult> => {
       await loginBuyer(credentials);
-      await resetForNewSession(queryClient);
-      return mergeGuestFavorites();
+      return startBuyerSession(queryClient);
     },
   });
 }
@@ -214,21 +205,17 @@ export function logoutBuyer(): Promise<void> {
 }
 
 /**
- * «Вийти» on /account: ends the session; the local «Вподобане» is emptied (it stays on the
- * server, ADR-0012), the queries of the account are forgotten.
+ * «Вийти» on /account: ends the session; the local «Вподобане» and its queue are emptied (the
+ * list stays on the server and comes back at the next login, ADR-0012), the queries of the
+ * account are forgotten.
  */
-export function useBuyerLogout(list: ProductList = favoriteList) {
+export function useBuyerLogout() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: logoutBuyer,
     onSuccess: async () => {
-      clearList(list);
+      forgetLocalFavorites();
       await resetForNewSession(queryClient);
     },
   });
-}
-
-/** Removes every product of the list (used after logout). */
-export function clearList(list: ProductList): void {
-  for (const item of list.read()) list.remove(item.id);
 }

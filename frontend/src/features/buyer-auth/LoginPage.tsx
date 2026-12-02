@@ -44,6 +44,11 @@ function BrandPanel() {
   );
 }
 
+/** /login?reset=done: the buyer has just set a new password with the code of /forgot-password. */
+export function passwordChanged(search: URLSearchParams): boolean {
+  return search.get("reset") === "done";
+}
+
 /**
  * /login: one page for both logins. «Вхід» (buyer, the default) and «Вхід для бренду»
  * (/login?tab=brand) are WAI-ARIA tabs; the old /brand/login redirects here.
@@ -76,6 +81,12 @@ export function LoginPage() {
   return (
     <div className={auth.page}>
       <h1 className={styles.visuallyHidden}>{t.title}</h1>
+      {/* After a password reset by code (/forgot-password → /login?reset=done). */}
+      {passwordChanged(searchParams) && (
+        <p role="status" className={`${auth.notice} ${auth.success}`}>
+          {t.passwordChanged}
+        </p>
+      )}
       <div
         className={styles.tabs}
         role="tablist"

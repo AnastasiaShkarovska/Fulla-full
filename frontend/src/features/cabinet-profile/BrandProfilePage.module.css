@@ -24,7 +24,8 @@
   justify-content: center;
   gap: var(--space-4);
   padding: var(--space-4) var(--space-3);
-  border: var(--border-width) solid var(--color-border);
+  /* The warm frame of the cabinets' cards (as on /account). */
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-md);
@@ -50,6 +51,64 @@
   gap: var(--space-1);
 }
 
+/* The consent box drawn by CSS: a native checkbox kept (Tab, Space, «прапорець, позначено»),
+   only its look changes. accent-color is not enough: browsers paint a disabled box gray, and
+   after the consent the box is ticked and locked. Gold with a black tick (8.2:1) and a deep
+   gold edge (5.0:1 on white), also when locked. index.css styles every input[type="checkbox"]
+   and loads after the modules, so the selectors are more specific. The tick repeats
+   --color-on-gold: a data: URL cannot read a CSS variable. */
+.consent input[type="checkbox"] {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  min-height: 0;
+  margin: 0 var(--space-half) 0 0;
+  padding: 0;
+  border: calc(var(--border-width) * 2) solid var(--color-text);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 80% 80%;
+  vertical-align: text-bottom;
+  cursor: pointer;
+  appearance: none;
+}
+
+.consent input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--color-gold-text);
+}
+
+.consent input[type="checkbox"]:checked,
+.consent input[type="checkbox"]:checked:disabled {
+  border-color: var(--color-gold-text);
+  background-color: var(--color-gold);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%230d0d0d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.consent input[type="checkbox"]:checked:hover:not(:disabled) {
+  border-color: var(--color-gold-text-deep);
+  background-color: var(--color-gold-hover);
+}
+
+/* Ticked and locked (the consent is one-way): still gold, just not clickable. */
+.consent input[type="checkbox"]:checked:disabled {
+  cursor: default;
+}
+
+/* Not ticked and locked (no brand name yet): a dashed muted frame. */
+.consent input[type="checkbox"]:disabled:not(:checked) {
+  border-color: var(--color-border);
+  border-style: dashed;
+  background-color: var(--color-background);
+  cursor: not-allowed;
+}
+
+.consent input[type="checkbox"]:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
+  outline-offset: var(--focus-ring-width);
+}
+
 /* «Згоду надано 23.11.2026» / «Зберігаємо згоду…» under the checkbox; empty otherwise. */
 .consentStatus {
   margin: 0;
@@ -67,15 +126,110 @@
   text-align: center;
 }
 
+/* «Збережено»: deep gold (6.1:1 on white); errors stay red. */
 .success {
   margin: 0;
-  color: var(--color-success);
+  color: var(--color-gold-text-deep);
   font-size: var(--font-size-sm);
   text-align: center;
 }
 
+/* «Зберегти профіль»: the shared gold button, like «Зберегти» on /account/profile — same
+   colours, hover, focus ring and text case (not upper case), same height and text size. */
 .submit {
+  composes: gold from "../../shared/goldButton.module.css";
   width: 100%;
+  min-height: var(--auth-control-height);
+  font-size: var(--font-size-sm);
+}
+
+/* Disabled only while saving: stays gold (not the gray of index.css), like the buyer's button. */
+.submit:disabled {
+  border-color: var(--color-gold);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  cursor: progress;
+}
+
+/* ---------- «Логотип» (US-22.1): the preview looks like the catalogue tile's logo area ---------- */
+.logoField {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.logoRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A square like the tile: the logo contained, never cut, 14% air on every side. */
+.logoPreview {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--space-4) * 3);
+  aspect-ratio: 1 / 1;
+  padding: 14%;
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.logoPreview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.logoEmpty {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.logoControls {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.logoInput {
+  max-width: 100%;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+/* «Прибрати логотип»: a quiet text button, deep gold on hover and focus. */
+.logoRemove,
+.logoRemove:hover:not(:disabled) {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: normal;
+  text-decoration: underline;
+  text-decoration-color: var(--color-gold-text);
+  text-transform: none;
+}
+
+.logoRemove:hover:not(:disabled) {
+  color: var(--color-gold-text-deep);
+}
+
+.logoHint {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
 /* ---------- «Міста, де є ваші магазини або шоуруми» (data-model.md §2.7) ---------- */
@@ -95,7 +249,8 @@
   list-style: none;
 }
 
-/* A chosen city: green pill, ✕ removes it (≥ 44 px touch target). */
+/* A chosen city: gold pill with black text (8.2:1; hover 6.2:1), ✕ removes it (≥ 44 px touch
+   target). The deep gold frame keeps the pill's edge visible on white (≥ 3:1). */
 .cityPill,
 .cityPill:hover:not(:disabled) {
   display: inline-flex;
@@ -103,10 +258,10 @@
   gap: var(--space-half);
   min-height: var(--icon-button-size);
   padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-green);
+  border: var(--border-width) solid var(--color-gold-text);
   border-radius: var(--radius-pill);
-  background-color: var(--color-green);
-  color: var(--color-white);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   letter-spacing: normal;
@@ -114,12 +269,13 @@
 }
 
 .cityPill:hover:not(:disabled) {
-  border-color: var(--color-green-hover);
-  background-color: var(--color-green-hover);
+  border-color: var(--color-gold-text-deep);
+  background-color: var(--color-gold-hover);
+  color: var(--color-on-gold);
 }
 
 .cityPill:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
   outline-offset: var(--focus-ring-width);
 }
 
@@ -149,7 +305,7 @@
   padding: var(--space-half);
   overflow-y: auto;
   list-style: none;
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-md);
@@ -168,8 +324,8 @@
 
 .citySuggestion:hover,
 .citySuggestionActive {
-  background-color: var(--color-background);
-  box-shadow: inset var(--indicator-width) 0 0 var(--color-accent);
+  background-color: var(--color-gold-tint);
+  box-shadow: inset var(--indicator-width) 0 0 var(--color-gold-text);
 }
 
 .cityHint {

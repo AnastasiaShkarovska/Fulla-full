@@ -150,6 +150,7 @@ describe("«Лише бренди з магазином у моєму місті
   ) {
     return renderToString(
       <FilterPanel
+        applied={{ chips: [], onRemove: () => undefined }}
         id="f"
         isDrawer={false}
         onClose={() => {}}
@@ -159,14 +160,10 @@ describe("«Лише бренди з магазином у моєму місті
         brandOptions={[]}
         selectedBrands={[]}
         onToggleBrand={() => {}}
-        categoryOptions={[]}
-        selectedCategories={[]}
-        onToggleCategory={() => {}}
         sizeOptions={[]}
         selectedSizes={[]}
         onToggleSize={() => {}}
         nearby={nearbyProp}
-        activeCount={0}
         onResetAll={() => {}}
         resultCount={3}
         announcement={null}

@@ -59,13 +59,13 @@ class AvatarHttpTest {
 
         HttpResponse<String> saved = send(withCsrf(request("/api/me/avatar"))
             .header("Content-Type", "application/json")
-            .PUT(BodyPublishers.ofString("{\"itemIds\":[\"scarf\",\"beanie-hat\"]}")));
+            .PUT(BodyPublishers.ofString("{\"itemIds\":[\"sunglasses\",\"beanie-hat\"]}")));
         assertThat(saved.statusCode()).as(saved.body()).isEqualTo(200);
-        assertThat(saved.body()).contains("\"scarf\"").contains("\"beanie-hat\"");
+        assertThat(saved.body()).contains("\"sunglasses\"").contains("\"beanie-hat\"");
 
         HttpResponse<String> read = send(request("/api/me/avatar").GET());
         assertThat(read.statusCode()).isEqualTo(200);
-        assertThat(read.body()).contains("\"scarf\"").contains("\"beanie-hat\"");
+        assertThat(read.body()).contains("\"sunglasses\"").contains("\"beanie-hat\"");
         assertThat(jdbc.sql("SELECT array_length(avatar_items, 1) FROM buyer_accounts WHERE email = :email")
             .param("email", email).query(Integer.class).single()).isEqualTo(2);
     }

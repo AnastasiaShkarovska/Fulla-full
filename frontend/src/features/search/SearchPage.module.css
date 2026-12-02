@@ -1,0 +1,85 @@
+/* The results page /search (ADR-0025). The page itself is the catalogue's (.page, .title,
+   .toolbar, .catalog, the grid and the tiles of CatalogPage.module.css), inside the layout's wide
+   container like «Усі товари»; here only what the catalogue has not: the colour swatch, «Показати ще» and the empty state. */
+
+/* A long query wraps instead of widening the page. */
+.heading {
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.results {
+  min-width: 0;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-3);
+}
+
+.swatch {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-right: var(--space-half);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.empty {
+  padding: var(--space-3) 0;
+}
+
+.emptyTitle {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+.hints {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.popular {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.popularTitle {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-md);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.link:hover,
+.link:focus-visible {
+  border-color: var(--color-primary);
+}

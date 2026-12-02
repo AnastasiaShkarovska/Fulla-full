@@ -290,6 +290,47 @@ button:disabled {
   --container-width: var(--container-wide);
 }
 
+/* The two cabinets (Layout.tsx layout--cabinet: /account…, /brand…): the warm milky
+   background on the layout itself — at least a screen tall, so it fills the window — never on
+   body or :root: the class changes with the route, so another page never keeps it. */
+.layout--cabinet {
+  min-height: 100dvh;
+  background-color: var(--color-cream);
+}
+
+/* The brand cabinet (Layout.tsx layout--brand) in the buyer cabinet's gold: links are
+   underlined and focus rings drawn in the deep gold (--color-gold-text, 5.0:1 on white, 4.6:1
+   on the cream; ≥ 3:1 for the ring). :where() keeps the specificity of the global rules above,
+   so a component's own ring or underline still wins. The colours are the gold tokens of
+   tokens.css, the same ones /account uses: one place for both cabinets. */
+:where(.layout--brand) a {
+  text-decoration-color: var(--color-gold-text);
+}
+
+:where(.layout--brand) :focus-visible {
+  outline-color: var(--color-gold-text-deep);
+}
+
+/* Fields of the brand cabinet: the frame of the active field is deep gold, not black. */
+:where(.layout--brand) :is(input, select, textarea):focus {
+  border-color: var(--color-gold-text);
+  box-shadow: 0 0 0 var(--border-width) var(--color-gold-text);
+}
+
+/* Error frames stay red, also while the field is active. */
+:where(.layout--brand) :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
+:where(.layout--brand) :is(input, select, textarea)[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 var(--border-width) var(--color-error);
+}
+
+/* Checkboxes and radios (the consent): gold tick box. */
+:where(.layout--brand) :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--color-gold-text);
+}
+
 /* /account and its pages (Layout.tsx): at least one screen tall below the header's place, so
    the page always scrolls past the full header and it folds into the thin bar (headerState.ts)
    even when the cabinet's content is shorter than the window. */
@@ -297,11 +338,27 @@ button:disabled {
   min-height: 100dvh;
 }
 
-/* Full-width bar; its content is aligned with the page container. */
+/* The brand cabinet: a field, button or anchor scrolled into view (an error, a link to #id)
+   stops below the sticky bar instead of under it. */
+:where(.layout--brand .layout-main)
+  :is(input, select, textarea, button, a, [id]) {
+  scroll-margin-top: calc(var(--header-compact-height) + var(--space-2));
+}
+
+/* The brand cabinet's bar (the only user of .layout-header): the buyer's black header in its
+   thin-bar form — the same background token, the bar's height and shadow — with only the
+   hedgehog and the cabinet menu. Sticky at the top like the buyer's header stays in view; it
+   takes its own place in the flow, so it never covers the content. Below the dialogs (top
+   layer) and the buyer header's layers. */
 .layout-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
   margin-bottom: var(--space-3);
-  border-bottom: var(--border-width) solid var(--color-border);
-  background-color: var(--color-surface);
+  padding-top: env(safe-area-inset-top, 0px);
+  background-color: var(--color-header-background);
+  box-shadow: var(--shadow-md);
+  color: var(--color-on-header);
 }
 
 .layout-header-inner,
@@ -319,29 +376,32 @@ button:disabled {
   justify-content: space-between;
   flex-wrap: wrap;
   column-gap: var(--space-2);
-  padding-block: var(--space-1);
+  min-height: var(--header-compact-height);
 }
 
 .layout-main {
   padding-bottom: var(--space-4);
 }
 
+/* The hedgehog of the buyer's thin bar, the same size; the link is a full touch target. */
 .layout-logo {
-  /* Keeps the header the same height with and without the cabinet navigation. */
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  min-height: var(--control-height);
-  color: var(--color-primary);
-  font-family: var(--font-heading);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-heading);
-  letter-spacing: var(--letter-spacing-logo);
-  line-height: 1;
-  text-decoration: none;
-  white-space: nowrap;
-  /* The wide letter spacing also follows the last letter: keep it inside the link. */
-  padding-inline-end: var(--space-half);
+  justify-content: center;
+  min-width: var(--icon-button-size);
+  min-height: var(--header-compact-height);
   flex-shrink: 0;
+}
+
+.layout-logo-image {
+  display: block;
+  width: var(--header-logo-icon-size);
+  height: var(--header-logo-icon-size);
+  object-fit: contain;
+}
+
+.layout-logo:hover .layout-logo-image {
+  opacity: 0.85;
 }
 
 /* Cabinet navigation in the header (brand session only).
@@ -357,51 +417,82 @@ button:disabled {
   text-transform: uppercase;
 }
 
-/* Touch target as tall as a button. Plain text; the active page is underlined. */
+/* Touch target as tall as a button. Light text on black (13:1, the buyer header's), white on
+   hover (19:1); the active page is gold (8.2:1) with a thin gold line under the text. */
 .layout-nav a {
   display: inline-flex;
   align-items: center;
   min-height: var(--control-height);
-  color: var(--color-text-muted);
+  color: var(--color-on-header);
   text-decoration: none;
 }
 
 .layout-nav a:hover {
-  color: var(--color-primary);
+  color: var(--color-header-highlight);
 }
 
-/* Active item: a thin line under the text. */
 .layout-nav a[aria-current="page"] {
-  color: var(--color-primary);
+  color: var(--color-gold);
   text-decoration: underline;
-  text-decoration-color: var(--color-primary);
+  text-decoration-color: var(--color-gold);
   text-decoration-thickness: var(--border-width);
   text-underline-offset: 6px;
 }
 
-/* «Вийти»: secondary — outlined, green on hover; not a black block in the bar. */
+/* «Вийти»: outlined gold — a thin gold frame and gold text on the black; on hover and keyboard
+   focus a light gold fill under the same gold (≥ 6:1). */
 .layout-nav .layout-logout {
+  /* Lower than the 48px bar, so the frame never touches its edges. */
+  min-height: var(--space-4);
+  height: var(--space-4);
   margin-left: auto;
   padding: 0 var(--space-2);
-  border-color: var(--color-border);
-  background-color: var(--color-surface);
-  color: var(--color-text);
+  border-color: var(--color-gold);
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-gold);
 }
 
-.layout-nav .layout-logout:hover:not(:disabled) {
-  border-color: var(--color-green);
-  background-color: var(--color-green);
-  color: var(--color-white);
+.layout-nav .layout-logout:hover:not(:disabled),
+.layout-nav .layout-logout:focus-visible:not(:disabled) {
+  border-color: var(--color-gold);
+  background-color: var(--color-gold-on-dark-hover);
+  color: var(--color-gold);
 }
 
-/* The cabinet bar shows a focus ring only for the keyboard, never after a click. */
+.layout-nav .layout-logout:disabled {
+  border-color: var(--color-on-header);
+  background-color: transparent;
+  color: var(--color-on-header);
+}
+
+/* The cabinet bar shows a focus ring only for the keyboard, never after a click; on the black
+   it is the light gold (8.2:1), not the deep gold of the cream pages (too dark here). */
 .layout-header :focus:not(:focus-visible) {
   outline: none;
 }
 
+.layout-header :focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* A failed logout: light text on the black, so it stays readable (the bar has no red). */
 .layout-header [role="alert"] {
   flex-basis: 100%;
   margin: 0 0 var(--space-1);
+  color: var(--color-header-highlight);
+}
+
+/* The narrowest phones (320 px): the menu and «Вийти» still fit in one row. */
+@media (max-width: 374.98px) {
+  .layout-nav {
+    gap: var(--space-1);
+  }
+
+  .layout-nav .layout-logout {
+    padding: 0 var(--space-1);
+  }
 }
 
 /* --bp-tablet: logo and navigation in one row. */
@@ -412,10 +503,6 @@ button:disabled {
 
   .layout-header {
     margin-bottom: var(--space-4);
-  }
-
-  .layout-logo {
-    font-size: var(--font-size-xl);
   }
 
   .layout-nav {
