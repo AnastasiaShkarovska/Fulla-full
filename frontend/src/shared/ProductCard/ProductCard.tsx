@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import type { FeedCard } from "../../api/types";
+import { productCardTexts as t } from "../messages.uk";
 import { formatPrice } from "../price";
+import { createCardTap, type CardTap, type TapClick } from "./cardTap";
 import { ProductCardBack } from "./ProductCardBack";
 import { ProductCardFront, type CardLayout } from "./ProductCardFront";
 import type { CardHeart } from "./parts";
@@ -33,7 +35,77 @@ interface ProductCardProps {
   photoOverlay?: ReactNode;
   /** «Магазин у Львові» under the brand (catalog.ts storeBadge); null = none. */
   storeBadge?: string | null;
+  /**
+   * A click anywhere on the card (photo, name, price, the text on the back — not its buttons and
+   * links) flips it, and so do Enter and Space on it: the full card and the swipe card. Off for
+   * tiles, where a click opens the full card instead.
+   */
+  flipOnClick?: boolean;
 }
+
+/** The parts of a pointer / mouse event the tap reads (a React event fits). */
+interface CardPointerEvent {
+  clientX: number;
+  clientY: number;
+  timeStamp: number;
+  target: unknown;
+}
+
+/** The parts of a key event the card reads (a React event fits). */
+interface CardKeyEvent {
+  key: string;
+  target: unknown;
+  currentTarget: unknown;
+  preventDefault: () => void;
+  stopPropagation: () => void;
+}
+
+/**
+ * The attributes and handlers that make the whole card a button that flips it (hook-free, so
+ * the tests call them in node). A click flips unless it lands on a control (cardTap's
+ * NO_FLIP_SELECTOR: buttons, links, the sizes), moved more than 8 px (a swipe, a drag), lasted
+ * long, scrolled the back or ended a text selection; Enter and Space on the card flip it too.
+ */
+export function flipCardProps(tap: CardTap, flip: () => void) {
+  return {
+    role: "button",
+    tabIndex: 0,
+    "aria-label": t.flipCardLabel,
+    title: t.flipCardHint,
+    "data-flip-card": "",
+    onPointerDown: (event: CardPointerEvent) => tap.pointerDown(event),
+    onPointerCancel: () => tap.pointerCancel(),
+    onScrollCapture: () => tap.scroll(),
+    onClick: (event: CardPointerEvent) => {
+      const target = event.target as { closest?: unknown } | null;
+      tap.click(
+        {
+          clientX: event.clientX,
+          clientY: event.clientY,
+          timeStamp: event.timeStamp,
+          target:
+            target !== null && typeof target.closest === "function"
+              ? (target as TapClick["target"])
+              : null,
+        },
+        { active: true, onFlip: flip },
+      );
+    },
+    onKeyDown: (event: CardKeyEvent) => {
+      // Only on the card itself: Enter on «Перейти на сайт бренду» opens the link.
+      if (event.target !== event.currentTarget) return;
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault(); // Space must not scroll the page
+      event.stopPropagation(); // …nor flip it once more by the feed's own Space key
+      flip();
+    },
+  };
+}
+
+/** Selected text on the page: the click that ends a selection never flips. */
+const hasSelection = () =>
+  typeof window !== "undefined" &&
+  (window.getSelection()?.toString() ?? "") !== "";
 
 /**
  * The ONE product card (NFR-17) of every page: the swipe feed, the catalogue, the brand page,
@@ -53,6 +125,7 @@ export function ProductCard({
   titleId,
   photoOverlay,
   storeBadge,
+  flipOnClick = false,
 }: ProductCardProps) {
   const [ownFlipped, setOwnFlipped] = useState(false);
   const flipped = flippedProp ?? ownFlipped;
@@ -60,6 +133,12 @@ export function ProductCard({
     if (flippedProp === undefined) setOwnFlipped(value);
     onFlippedChange?.(value);
   };
+  // A tap is a short press that barely moved (≤ 8 px): a swipe, a drag, a scroll of the back or
+  // a text selection never flips (cardTap.ts).
+  const [tap] = useState(() => createCardTap({ hasSelection }));
+  const flipProps = flipOnClick
+    ? flipCardProps(tap, () => setFlipped(!flipped))
+    : {};
 
   return (
     <article
@@ -74,7 +153,7 @@ export function ProductCard({
         .filter((part) => part !== undefined && part !== "")
         .join(", ")}
     >
-      <div className={styles.inner} data-flipped={flipped}>
+      <div className={styles.inner} data-flipped={flipped} {...flipProps}>
         <div
           className={`${styles.face} ${styles.front}`}
           inert={flipped}

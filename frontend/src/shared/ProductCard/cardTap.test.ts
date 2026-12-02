@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { feedTexts } from "../../shared/messages.uk";
+import { feedTexts } from "../messages.uk";
 import {
   createCardTap,
   NO_FLIP_SELECTOR,
@@ -84,12 +84,14 @@ describe("a tap anywhere on the swipe card flips it", () => {
   it("«Перейти на сайт бренду» (a link) and other controls on the back do not flip", () => {
     const { press, onFlip } = setup();
     expect(press(target("a"))).toBe(false);
-    expect(press(target("[role='button']"))).toBe(false);
+    expect(press(target("button"))).toBe(false);
     expect(press(target("[data-no-flip]"))).toBe(false);
     expect(onFlip).not.toHaveBeenCalled();
     for (const tag of ["a", "button", "input", "select", "textarea"]) {
       expect(NO_FLIP_SELECTOR.split(", ")).toContain(tag);
     }
+    // The card is itself role="button": that must not count as a control around the click.
+    expect(NO_FLIP_SELECTOR).not.toContain("role");
   });
 
   it("never flips while the card flies off after a swipe", () => {

@@ -302,6 +302,9 @@ export const categoryMenuTexts = {
  * the current design uses «Сподобалось» / «Не сьогодні».
  */
 export const productCardTexts = {
+  /** The whole card is a button that flips it (a click anywhere but its controls, Enter, Space). */
+  flipCardLabel: "Перевернути картку",
+  flipCardHint: "Натисни, щоб перевернути",
   photoPlaceholder: "Фото недоступне",
   sizes: "Розміри",
   /** «+3» after the sizes that fit in one line: a button that shows the rest. */

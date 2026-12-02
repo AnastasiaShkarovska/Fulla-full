@@ -83,6 +83,8 @@ export function SizeRowView({
       data-variant={variant}
       data-badges={hasBadges}
       data-expanded={expanded}
+      // The sizes are the buyer's to look at and tap (hints, «+N»): never flip the card.
+      data-no-flip=""
     >
       <div className={styles.group}>
         <ul

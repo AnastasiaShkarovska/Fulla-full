@@ -93,7 +93,13 @@ export function ProductModalView({
             {closeButton}
             <div className={styles.cardBox}>
               {/* ♥ and «Перейти на сайт бренду» are on the card itself, as everywhere. */}
-              <ProductCard card={product} titleId={titleId} heart={heart} />
+              {/* A click anywhere on the card (not its buttons and links) flips it. */}
+              <ProductCard
+                card={product}
+                titleId={titleId}
+                heart={heart}
+                flipOnClick
+              />
             </div>
             {href !== null && <PurchaseNote variant="short" tone="onDark" />}
           </motion.div>

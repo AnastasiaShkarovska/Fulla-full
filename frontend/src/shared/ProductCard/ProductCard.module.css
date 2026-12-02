@@ -585,6 +585,17 @@
   font-size: var(--font-size-xs);
 }
 
+/* flipOnClick: the whole card is a button that flips it. */
+.inner[role="button"] {
+  cursor: pointer;
+}
+
+.inner[role="button"]:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+  border-radius: var(--radius-lg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .inner {
     transition: none;
