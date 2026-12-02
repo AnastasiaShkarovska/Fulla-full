@@ -294,7 +294,8 @@ class BrandImportService {
     /**
      * A found PNG/JPEG/WEBP goes to {@code images} with its background (the same bytes reuse the
      * stored picture); {@code site_logo_url} gets its URL or an SVG's, as before (null = none).
-     * A run that finds no picture keeps the stored one.
+     * An SVG logo drops the stored picture (it would be shown before the URL), keeping the SVG's
+     * background. A run that finds nothing keeps the stored picture.
      */
     private void saveSiteLogo(UUID brandId, SiteLogo.Logo logo) {
         if (logo.imageBytes() != null) {
@@ -302,6 +303,8 @@ class BrandImportService {
             if (imageId != null) {
                 repository.saveSiteLogoImage(brandId, imageId, logo.background());
             }
+        } else if (logo.svgUrl() != null) {
+            repository.saveSiteLogoImage(brandId, null, logo.background());
         }
         repository.saveSiteLogo(brandId, logo.url());
     }

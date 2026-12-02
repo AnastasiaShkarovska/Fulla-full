@@ -127,19 +127,82 @@ class SiteLogoTest {
     }
 
     @Test
-    void anSvgIsKeptAsAUrlAndTheAppleTouchIconIsStored() {
+    void aHeaderSvgLogoWinsOverTheAppleTouchIconAndOgImage() {
         Map<String, byte[]> site = new HashMap<>();
         // brand-mark.png and logo@2x.png are gone (404 → null)
         site.put("https://shop.example.com/img/logo.svg",
-            "<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\"/>".getBytes(StandardCharsets.UTF_8));
-        site.put("https://shop.example.com/apple.png", png(180, 180, Color.WHITE, true));
-        SiteLogo.Logo logo = SiteLogo.download(SiteLogo.candidates(TEST_PAGE, HOME), loader(site, new ArrayList<>()));
+            "<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\"><path fill=\"#fff\" d=\"M0 0h9v9H0z\"/></svg>"
+                .getBytes(StandardCharsets.UTF_8));
+        site.put("https://shop.example.com/apple.png", png(180, 180, Color.BLACK, true));
+        site.put("https://shop.example.com/og.png", png(1200, 628, Color.BLUE, false));
+        List<String> opened = new ArrayList<>();
+        SiteLogo.Logo logo = SiteLogo.download(SiteLogo.candidates(TEST_PAGE, HOME), loader(site, opened));
 
         assertThat(logo.svgUrl()).as("SVG is never stored (ADR-0007), its URL is kept")
             .isEqualTo("https://shop.example.com/img/logo.svg");
+        assertThat(logo.imageUrl()).isNull();
+        assertThat(logo.imageBytes()).isNull();
+        assertThat(logo.url()).isEqualTo("https://shop.example.com/img/logo.svg");
+        assertThat(logo.background()).as("a white SVG logo needs the dark background").isEqualTo("dark");
+        assertThat(opened).as("the search ends at the header logo").doesNotContain(
+            "https://shop.example.com/apple.png", "https://shop.example.com/og.png");
+    }
+
+    @Test
+    void withoutAHeaderLogoTheAppleTouchIconComesBeforeOgImage() {
+        Map<String, byte[]> site = new HashMap<>();
+        site.put("https://shop.example.com/apple.png", png(180, 180, Color.WHITE, true));
+        site.put("https://shop.example.com/og.png", png(1200, 628, Color.BLUE, false));
+        SiteLogo.Logo logo = SiteLogo.download(SiteLogo.candidates(TEST_PAGE, HOME), loader(site, new ArrayList<>()));
+
         assertThat(logo.imageUrl()).isEqualTo("https://shop.example.com/apple.png");
+        assertThat(logo.svgUrl()).isNull();
         assertThat(logo.background()).as("a white logo on transparent needs the dark background").isEqualTo("dark");
-        assertThat(logo.url()).isEqualTo("https://shop.example.com/apple.png");
+    }
+
+    /** vsisvoi.ua (2026-12-03): a white SVG in the header, a 1200×628 gradient banner as og:image. */
+    @Test
+    void vsisvoiGetsItsHeaderSvgNotTheOgImageBanner() {
+        URI home = URI.create("https://vsisvoi.ua/");
+        String html = """
+            <html><head>
+              <link rel="shortcut icon" href="/images/favicon.png">
+              <meta property="og:image" content="https://vsisvoi.ua/images/fdaccd0b40e8aac82ce2f2815a74.png">
+            </head><body>
+              <header><div class="data"><div class="cont row">
+                <div class="email"><a href="mailto:support@vsisvoi.ua">support@vsisvoi.ua</a></div>
+                <a class="site_logo" href="/" title="Всі. Свої"><img src="/images/logo.svg" alt="Всі. Свої"></a>
+              </div></div></header>
+            </body></html>""";
+        Map<String, byte[]> site = new HashMap<>();
+        site.put("https://vsisvoi.ua/images/logo.svg", """
+            <svg width="185" height="43" viewBox="0 0 185 43" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M41.9 28.1C40.1 28.1 38.4 27.3 37.2 26.1Z" fill="white"/>
+            <path d="M0 0h185v43H0z" fill="white" fill-rule="evenodd"/>
+            </svg>""".getBytes(StandardCharsets.UTF_8));
+        site.put("https://vsisvoi.ua/images/favicon.png", png(32, 32, Color.BLACK, true));
+        site.put("https://vsisvoi.ua/images/fdaccd0b40e8aac82ce2f2815a74.png", png(1200, 628, new Color(0x92C7FF), false));
+
+        assertThat(SiteLogo.candidates(html, home).getFirst())
+            .isEqualTo(new SiteLogo.Candidate("https://vsisvoi.ua/images/logo.svg", SiteLogo.Kind.HEADER_SVG));
+        SiteLogo.Logo logo = SiteLogo.download(SiteLogo.candidates(html, home), loader(site, new ArrayList<>()));
+        assertThat(logo).isEqualTo(new SiteLogo.Logo(null, null, "dark", "https://vsisvoi.ua/images/logo.svg"));
+    }
+
+    @Test
+    void anSvgLogoReadsOnDarkOnlyWhenEverythingItPaintsIsLight() {
+        assertThat(svgBackground("<svg fill=\"none\"><path fill=\"white\"/><path stroke=\"#FFF\"/></svg>"))
+            .isEqualTo("dark");
+        assertThat(svgBackground("<svg><style>.a{fill:#fafafa}</style><path style=\"stroke: rgb(255,255,255)\"/></svg>"))
+            .isEqualTo("dark");
+        assertThat(svgBackground("<svg><path fill=\"#ffffff\"/><path fill=\"#1a1a1a\"/></svg>")).isEqualTo("light");
+        assertThat(svgBackground("<svg><path fill=\"currentColor\"/></svg>")).isEqualTo("light");
+        assertThat(svgBackground("<svg><path d=\"M0 0\"/></svg>")).as("no colour: black").isEqualTo("light");
+        assertThat(svgBackground("<svg fill=\"none\"><path fill=\"url(#g)\"/></svg>")).isEqualTo("light");
+    }
+
+    private static String svgBackground(String svg) {
+        return SiteLogo.svgBackground(svg.getBytes(StandardCharsets.UTF_8));
     }
 
     @Test

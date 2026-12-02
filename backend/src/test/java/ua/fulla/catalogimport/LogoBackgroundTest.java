@@ -97,6 +97,50 @@ class LogoBackgroundTest {
             .containsEntry("logoBackground", "dark");
     }
 
+    /**
+     * The fix of 2026-12-03: Всі. Свої had its og:image banner stored (a gradient PNG, corner
+     * #92c7ff → a blue tile). The header SVG found on the next run replaces it: the tile shows the
+     * SVG on the dark background the SVG's white colours need, not the banner on blue.
+     */
+    @Test
+    void aHeaderSvgReplacesAStoredBannerAndItsBlueBackground() throws Exception {
+        String code = "vsisvoi-" + UUID.randomUUID().toString().substring(0, 8);
+        String market = "Всі. Свої " + code;
+        UUID sourceId = sync.registerSource(code, "https://vsisvoi.ua", market);
+        importedCard(sourceId, "SIL'");
+        byte[] banner = opaquePng(0x92C7FF);
+        sync.saveLogo(code, new SiteLogo.Logo("https://vsisvoi.ua/images/og.png", banner,
+            SiteLogo.background(banner), null));
+        assertThat(brand(market)).containsEntry("logoBackground", "#92c7ff");
+        assertThat((String) brand(market).get("logoUrl")).startsWith("/api/images/");
+
+        sync.saveLogo(code, new SiteLogo.Logo(null, null, "dark", "https://vsisvoi.ua/images/logo.svg"));
+
+        assertThat(brand(market)).containsEntry("logoUrl", "https://vsisvoi.ua/images/logo.svg")
+            .containsEntry("logoBackground", "dark");
+        assertThat(jdbc.sql("SELECT logo_image_id IS NULL FROM catalog_sources WHERE code = :code")
+            .param("code", code).query(Boolean.class).single()).as("the banner is no longer the logo").isTrue();
+    }
+
+    @Test
+    void theMigrationPutsTheAlreadyImportedVsiSvoiOnItsHeaderSvg() throws Exception {
+        // the source as the dev database had it: the banner stored, its corner colour as background
+        sync.registerSource("vsisvoi", "https://vsisvoi.ua", "Всі. Свої");
+        byte[] banner = opaquePng(0x92C7FF);
+        sync.saveLogo("vsisvoi", new SiteLogo.Logo("https://vsisvoi.ua/images/fdaccd0b40e8aac82ce2f2815a74.png",
+            banner, SiteLogo.background(banner), null));
+
+        jdbc.sql(new String(new ClassPathResource("db/migration/V20261219_1300__vsisvoi_header_logo.sql")
+            .getContentAsByteArray(), java.nio.charset.StandardCharsets.UTF_8)).update();
+
+        assertThat(jdbc.sql("""
+                SELECT logo_url, logo_image_id IS NULL AS no_image, logo_image_background
+                FROM catalog_sources WHERE code = 'vsisvoi'
+                """)
+            .query((rs, n) -> List.of(rs.getString(1), rs.getBoolean(2), rs.getString(3))).single())
+            .containsExactly("https://vsisvoi.ua/images/logo.svg", true, "dark");
+    }
+
     @Test
     void apiBrandsReturnsTheColourForTheGepurSource() throws Exception {
         String configured = devSources().stream().filter(s -> s.code().equals("gepur"))
@@ -164,6 +208,19 @@ class LogoBackgroundTest {
         List<Map<String, Object>> found = JsonPath.read(json, "$[?(@.name == '" + name + "')]");
         assertThat(found).as("brand %s in /api/brands", name).hasSize(1);
         return found.get(0);
+    }
+
+    /** A picture of one colour, with no transparency (like a banner). */
+    private static byte[] opaquePng(int rgb) throws IOException {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(120, 63,
+            java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = image.createGraphics();
+        g.setColor(new java.awt.Color(rgb));
+        g.fillRect(0, 0, 120, 63);
+        g.dispose();
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", out);
+        return out.toByteArray();
     }
 
     private void importedCard(UUID sourceId, String brandName) {

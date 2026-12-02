@@ -72,8 +72,9 @@ class CatalogSyncService {
     /**
      * What {@link SiteLogo} found on the source's home page: a PNG/JPEG/WEBP goes to
      * {@code images} (the same bytes as the stored one reuse it) with the background it reads
-     * on; the URL (the picture's, or an SVG's) goes to {@code logo_url}. Nothing found: the
-     * last logo stays.
+     * on; the URL (the picture's, or an SVG's) goes to {@code logo_url}. An SVG logo drops the
+     * stored picture (it would be shown before the URL), keeping the SVG's background. Nothing
+     * found: the last logo stays.
      */
     void saveLogo(String code, SiteLogo.Logo logo) {
         if (logo.imageBytes() != null) {
@@ -81,6 +82,8 @@ class CatalogSyncService {
             if (imageId != null) {
                 sources.saveLogoImage(code, imageId, logo.background());
             }
+        } else if (logo.svgUrl() != null) {
+            sources.saveLogoImage(code, null, logo.background());
         }
         if (logo.url() != null) {
             sources.saveLogo(code, logo.url());
