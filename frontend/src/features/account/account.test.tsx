@@ -261,6 +261,37 @@ describe("/account: clearly the buyer's cabinet", () => {
     expect(html.indexOf("<h1")).toBeLessThan(html.indexOf("Привіт, Софія!"));
   });
 
+  it("a click anywhere on the avatar opens the wardrobe, like the hanger (no nested links)", () => {
+    const worn = renderToString(
+      <MemoryRouter>
+        <AccountView
+          buyer={buyer}
+          favoritesCount={0}
+          skipped={0}
+          busy={false}
+          error={null}
+          onLogout={noop}
+          avatarItems={["hoodie-fulla", "crown", "sunglasses"]}
+        />
+      </MemoryRouter>,
+    );
+    for (const page of [html, worn]) {
+      // The whole avatar (circle, hedgehog, every layer) sits inside one link to the wardrobe.
+      const avatarLink =
+        /<a(?=[^>]*href="\/account\/hedgehog")[^>]*aria-label="Відкрити гардероб їжачка"[^>]*>(.*?)<\/a>/.exec(
+          page,
+        );
+      expect(avatarLink).not.toBeNull();
+      const inner = avatarLink?.[1] ?? "";
+      expect(inner).toMatch(/<img[^>]*hedgehog/);
+      expect(inner).not.toContain("<a");
+      // The hanger stays a separate link to the same page: two links, none inside the other.
+      expect(page.match(/href="\/account\/hedgehog"/g)).toHaveLength(2);
+      expect(page).toContain('aria-label="Гардероб їжачка"');
+    }
+    expect(buyerProfileTexts.openWardrobe).toBe("Відкрити гардероб їжачка");
+  });
+
   it("no «Профіль покупця» caption above the avatar", () => {
     expect(html).not.toContain("Профіль покупця");
     expect(buyerProfileTexts).not.toHaveProperty("buyerProfileCaption");

@@ -695,6 +695,8 @@ export const buyerProfileTexts = {
   wrongCurrentPassword: "Неправильний поточний пароль",
   /** The hanger badge on the /account avatar (tooltip and aria-label). */
   wardrobe: "Гардероб їжачка",
+  /** The aria-label of the avatar on /account: a click anywhere on it opens the wardrobe. */
+  openWardrobe: "Відкрити гардероб їжачка",
   /** /account/hedgehog (ADR-0023); the rest of its texts are in wardrobeTexts. */
   wardrobePageTitle: "Гардероб їжачка — FULLA",
   wardrobeTitle: "Гардероб їжачка",

@@ -101,16 +101,19 @@ describe("«Гардероб їжачка»", () => {
         />
       </MemoryRouter>,
     );
-    const link = /<a[^>]*href="\/account\/hedgehog"[^>]*>/.exec(html)?.[0];
+    const link =
+      /<a(?=[^>]*href="\/account\/hedgehog")(?=[^>]*title=)[^>]*>/.exec(
+        html,
+      )?.[0];
     expect(link).toBeDefined();
     expect(link).toContain('aria-label="Гардероб їжачка"');
     expect(link).toContain('title="Гардероб їжачка"');
-    // Inside the avatar block: the avatar and the link are the only children of one box,
-    // and no other wardrobe link is left in the card's corner.
+    // Inside the avatar block: the avatar (itself a link to the wardrobe) and the hanger are
+    // the only children of one box, and no other wardrobe link is left in the card's corner.
     expect(html).toMatch(
-      /<div[^>]*><span[^>]*><img[^>]*alt="Аватар: їжачок"[^>]*\/><\/span><a[^>]*href="\/account\/hedgehog"[^>]*><svg[^>]*>.*?<\/svg><\/a><\/div>/,
+      /<div[^>]*><a[^>]*href="\/account\/hedgehog"[^>]*><span[^>]*><img[^>]*alt="Аватар: їжачок"[^>]*\/><\/span><\/a><a[^>]*href="\/account\/hedgehog"[^>]*><svg[^>]*>.*?<\/svg><\/a><\/div>/,
     );
-    expect(html.match(/href="\/account\/hedgehog"/g)).toHaveLength(1);
+    expect(html.match(/href="\/account\/hedgehog"/g)).toHaveLength(2);
     // In the hero, before the greeting.
     expect(html.indexOf("/account/hedgehog")).toBeLessThan(
       html.indexOf("Привіт, Софія!"),

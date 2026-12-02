@@ -100,6 +100,22 @@ describe("/account: «Гардероб їжачка» on the avatar", () => {
     expect(link).toMatch(/height:\s*var\(--wardrobe-hit-size\);/);
   });
 
+  it("the avatar is one clickable circle: pointer, light hover, gold focus ring, layers pass clicks through", () => {
+    const link = ruleBody(accountCss, ".avatarLink");
+    expect(link).toMatch(/cursor:\s*pointer;/);
+    expect(link).toMatch(/border-radius:\s*50%;/);
+    expect(link).toMatch(/transition:\s*transform 0\.2s/);
+    expect(ruleBody(accountCss, ".avatarLink:hover")).toMatch(
+      /transform:\s*scale\(1\.03\);/,
+    );
+    expect(ruleBody(accountCss, ".avatarLink:focus-visible")).toMatch(
+      /outline:[^;]*var\(--color-gold\);/,
+    );
+    expect(ruleBody(accountCss, ".avatarLink img")).toMatch(
+      /pointer-events:\s*none;/,
+    );
+  });
+
   it("hover and keyboard focus change the icon; focus shows a ring", () => {
     expect(
       ruleBody(
