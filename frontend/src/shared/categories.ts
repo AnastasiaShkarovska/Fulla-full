@@ -54,8 +54,8 @@ export function categoryOf(card: {
 const RULES: readonly (readonly [ProductCategory, string])[] = [
   [
     "tops",
-    "\\bфутболк|\\bфутболц|\\bтоп(?:и|ік|іки|ом|у|а)?\\b|\\bмайк|\\bмайц|\\bлонгслів|\\bполо\\b|\\bpolos?\\b|\\bбоді\\b|\\bтунік" +
-      "|\\bt-?shirts?\\b|\\btees?\\b|\\btops?\\b|\\btank\\b|\\blongsleeve",
+    "\\bфутболк|\\bфутболц|\\bтоп(?:и|ік|іки|ом|у|а)?\\b|\\bмайк|\\bмайц|\\bлонгслів|\\bполо\\b|\\bpolos?\\b|\\bбоді\\b|\\bкорсет(?:и|а|у|ом|ів)?\\b|\\bтунік" +
+      "|\\bt-?shirts?\\b|\\btees?\\b|\\btops?\\b|\\btank\\b|\\blongsleeve|\\bcorsets?\\b|\\bbody(?:suits?)?\\b",
   ],
   [
     "shirts",
