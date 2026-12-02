@@ -97,7 +97,7 @@ class ImportPropertiesTest {
             .bindOrCreate("fulla.import", ImportProperties.class);
 
         assertThat(dev.maxProductsPerSource("vsisvoi")).isZero();
-        assertThat(dev.maxProductsPerSourceOverrides()).containsOnlyKeys("vsisvoi");
+        assertThat(dev.maxProductsPerSourceOverrides()).isEmpty();
         for (ImportProperties.Source source : dev.sources()) {
             if (!source.code().equals("vsisvoi")) {
                 assertThat(dev.maxProductsPerSource(source.code())).as(source.code()).isEqualTo(300);
@@ -116,6 +116,53 @@ class ImportPropertiesTest {
         assertThat(properties.maxProductsPerSource("onebyone")).isEqualTo(120);
         assertThat(properties.maxProductsPerSource("cher17")).isEqualTo(50);
         assertThat(bind(Map.of("fulla.import.enabled", "true")).maxProductsPerSource("vsisvoi")).isEqualTo(300);
+    }
+
+    // ---------- Всі. Свої: a fixed list of collections (ADR-0014, ADR-0020, addenda 2026-12-03) ----------
+
+    private static Map<String, String> marketplace(String... more) {
+        Map<String, String> settings = new HashMap<>(Map.of(
+            "fulla.import.sources[0].code", "vsisvoi",
+            "fulla.import.sources[0].url", "https://vsisvoi.ua",
+            "fulla.import.sources[0].type", "vsisvoi-feed",
+            "fulla.import.sources[0].collections[0]", "FROMUS",
+            "fulla.import.sources[0].collections[1]", "TWICE"));
+        for (int i = 0; i + 1 < more.length; i += 2) {
+            settings.put(more[i], more[i + 1]);
+        }
+        return settings;
+    }
+
+    @Test
+    void aSourceReadByItsCollectionsTakesNoCapAndFifteenPerCollectionByDefault() {
+        ImportProperties properties = bind(marketplace("fulla.import.max-products-per-source", "50"));
+        ImportProperties.Source source = properties.sources().getFirst();
+        assertThat(source.collections()).containsExactly("FROMUS", "TWICE");
+        assertThat(source.maxPerCollection()).isEqualTo(15);
+        assertThat(source.byCollections()).isTrue();
+        assertThat(properties.maxProductsPerSource("vsisvoi")).as("no source cap").isZero();
+        assertThat(properties.maxProductsPerSource("cher17")).isEqualTo(50);
+    }
+
+    @Test
+    void aCapForASourceReadByItsCollectionsStopsTheStart() {
+        assertThatThrownBy(() -> bind(marketplace("fulla.import.max-products-per-source-overrides.vsisvoi", "300")))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("takes no source cap");
+    }
+
+    @Test
+    void collectionsAreOnlyForTheFeedListedOnceAndWithinLimits() {
+        Map<String, String> generic = new HashMap<>(source("gunia", "https://guniaproject.com.ua", "Gunia Project"));
+        generic.put("fulla.import.sources[0].collections[0]", "Basic");
+        assertThatThrownBy(() -> bind(generic)).rootCause().hasMessageContaining("only for type vsisvoi-feed");
+        assertThatThrownBy(() -> bind(marketplace("fulla.import.sources[0].collections[2]", "twice")))
+            .rootCause().hasMessageContaining("listed twice");
+        assertThatThrownBy(() -> bind(marketplace("fulla.import.sources[0].max-per-collection", "0")))
+            .rootCause().hasMessageContaining("max-per-collection");
+        Map<String, String> perCollectionAlone = new HashMap<>(source("gunia", "https://guniaproject.com.ua", "Gunia"));
+        perCollectionAlone.put("fulla.import.sources[0].max-per-collection", "15");
+        assertThatThrownBy(() -> bind(perCollectionAlone)).rootCause().hasMessageContaining("needs a list of collections");
     }
 
     @Test

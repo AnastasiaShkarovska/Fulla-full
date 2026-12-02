@@ -16,7 +16,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * A source's catalogue is walked over several runs, each run within a budget of requests and time,
  * and the next run goes on where the last one stopped — until the source has
  * {@code max-products-per-source} Published cards (300 by default; 0 = the whole catalogue), or
- * the source's own value in {@code max-products-per-source-overrides} (e.g. {@code vsisvoi: 0}).
+ * the source's own value in {@code max-products-per-source-overrides}. A marketplace with a fixed
+ * list of {@code collections} (Всі. Свої, ADR-0014 addendum 2026-12-03) has no source cap at all:
+ * at most {@code max-per-collection} cards of each listed collection.
  * The politeness limits are applied on top of whatever is configured: ≥ 2 s between requests,
  * ≤ {@value #MAX_REQUESTS_HARD} requests and ≤ 30 min per source and run, ≥ 10 min between two runs
  * of one source (6 h by default once a pass is done, {@code continue-interval} while one is going).
@@ -81,6 +83,12 @@ record ImportProperties(
             if (!codes.add(source.code())) {
                 throw new IllegalArgumentException("fulla.import.sources: code '" + source.code() + "' is used twice");
             }
+            // ADR-0014 addendum 2026-12-03: a source read by its fixed collections takes no source
+            // cap (with 300 Всі. Свої lost most of its collections); its size is collections × max-per-collection.
+            if (source.byCollections() && maxProductsPerSourceOverrides.containsKey(source.code())) {
+                throw new IllegalArgumentException("fulla.import.max-products-per-source-overrides." + source.code()
+                    + ": the source is read by its collections (max-per-collection), it takes no source cap");
+            }
         }
     }
 
@@ -122,9 +130,18 @@ record ImportProperties(
      *                    in robots.txt); {@code /}, then letters, digits, {@code . _ - /}, ≤ 100 characters
      * @param logoBackground optional: {@code light} (the default), {@code dark} for a white logo, or
      *                    the logo's background colour {@code #RRGGBB} (stored in lower case)
+     * @param collections optional, {@code vsisvoi-feed} only (ADR-0014 and ADR-0020, addenda
+     *                    2026-12-03): the fixed list of the marketplace's collections ({@code g:brand}
+     *                    values of the feed, 2–50 characters, each once) whose cards are imported;
+     *                    the others are not. Such a source takes no source cap.
+     * @param maxPerCollection with {@code collections} only: the most cards per collection
+     *                    ({@value #DEFAULT_PER_COLLECTION} when not set, 1 … {@value #MAX_PER_COLLECTION})
      */
     record Source(String code, String url, String brandName, SourceType type, String sitemapPath,
-            String logoBackground) {
+            String logoBackground, List<String> collections, Integer maxPerCollection) {
+
+        static final int DEFAULT_PER_COLLECTION = 15;
+        static final int MAX_PER_COLLECTION = 100;
 
         Source {
             logoBackground = logoBackground == null || logoBackground.isBlank()
@@ -158,6 +175,49 @@ record ImportProperties(
                 throw new IllegalArgumentException("fulla.import.sources: sitemap-path of '" + code
                     + "' must be a path such as /xml/sitemap_uk.xml, got '" + sitemapPath + "'");
             }
+            collections = collections(code, type, collections);
+            if (collections.isEmpty()) {
+                if (maxPerCollection != null) {
+                    throw new IllegalArgumentException(
+                        "fulla.import.sources: max-per-collection of '" + code + "' needs a list of collections");
+                }
+            } else {
+                maxPerCollection = maxPerCollection == null ? DEFAULT_PER_COLLECTION : maxPerCollection;
+                if (maxPerCollection < 1 || maxPerCollection > MAX_PER_COLLECTION) {
+                    throw new IllegalArgumentException("fulla.import.sources: max-per-collection of '" + code
+                        + "' must be 1 … " + MAX_PER_COLLECTION + ", got " + maxPerCollection);
+                }
+            }
+        }
+
+        private static List<String> collections(String code, SourceType type, List<String> listed) {
+            if (listed == null || listed.isEmpty()) {
+                return List.of();
+            }
+            if (type != SourceType.VSISVOI_FEED) {
+                throw new IllegalArgumentException(
+                    "fulla.import.sources: collections of '" + code + "' are only for type vsisvoi-feed");
+            }
+            Set<String> seen = new HashSet<>();
+            List<String> names = new java.util.ArrayList<>();
+            for (String name : listed) {
+                String clean = name == null ? "" : name.strip();
+                if (clean.length() < 2 || clean.length() > 50) {
+                    throw new IllegalArgumentException("fulla.import.sources: a collection of '" + code
+                        + "' must have 2–50 characters, got '" + name + "'");
+                }
+                if (!seen.add(clean.toLowerCase(Locale.ROOT))) {
+                    throw new IllegalArgumentException(
+                        "fulla.import.sources: collection '" + clean + "' of '" + code + "' is listed twice");
+                }
+                names.add(clean);
+            }
+            return List.copyOf(names);
+        }
+
+        /** Read by its fixed list of collections (no source cap). */
+        boolean byCollections() {
+            return !collections.isEmpty();
         }
 
         URI uri() {
@@ -224,11 +284,14 @@ record ImportProperties(
     }
 
     /**
-     * The cap of one source (ADR-0014, addendum 2026-12-02 (5)): its value in
-     * {@code fulla.import.max-products-per-source-overrides} (e.g. {@code vsisvoi: 0} = no cap),
-     * else {@link #maxProductsPerSource()}.
+     * The cap of one source (ADR-0014, addendum 2026-12-02 (5)): 0 (none) for a source read by its
+     * collections (addendum 2026-12-03), else its value in
+     * {@code fulla.import.max-products-per-source-overrides}, else {@link #maxProductsPerSource()}.
      */
     int maxProductsPerSource(String code) {
+        if (sources.stream().anyMatch(source -> source.code().equals(code) && source.byCollections())) {
+            return 0; // its collections bound it (ADR-0014, addendum 2026-12-03)
+        }
         Integer own = maxProductsPerSourceOverrides.get(code);
         return own != null ? own : maxProductsPerSource();
     }

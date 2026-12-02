@@ -665,8 +665,23 @@ export function collectionKey(name: string): string {
 export const MIN_COLLECTION_SIZE = 20;
 
 /**
+ * Brands whose every collection with at least one card is offered (ADR-0020, addendum
+ * 2026-12-03): «Всі. Свої» is imported by a fixed list of 25 collections of up to 15 cards each
+ * (application-dev.yml), so the «more than 20» rule would hide almost all of them. Do not change
+ * without the team lead (guarded in collections.test.tsx and VsiSvoiCollectionsGuardTest).
+ */
+export const EVERY_COLLECTION_BRANDS: ReadonlySet<string> = new Set([
+  "всі. свої",
+]);
+
+/** The fewest cards a collection of this brand needs to be offered (more than this). */
+export function minCollectionSize(brand: string): number {
+  return EVERY_COLLECTION_BRANDS.has(brand) ? 0 : MIN_COLLECTION_SIZE;
+}
+
+/**
  * The collections of one brand (its key) that are offered as filters: more than
- * MIN_COLLECTION_SIZE of the given cards (the loaded catalogue), sorted by name (Ukrainian rules),
+ * minCollectionSize(brand) of the given cards (the loaded catalogue), sorted by name (Ukrainian rules),
  * with their card counts. [] for a brand without such collections — every brand except a
  * marketplace. The one rule for every place that offers collections.
  */
@@ -690,7 +705,7 @@ export function collectionOptions(
     found.set(key, entry);
   }
   return [...found]
-    .filter(([, entry]) => entry.count > MIN_COLLECTION_SIZE)
+    .filter(([, entry]) => entry.count > minCollectionSize(brand))
     .map(([key, entry]) => ({
       key,
       label: mostFrequent(entry.spellings),

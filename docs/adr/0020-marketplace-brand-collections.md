@@ -1,7 +1,7 @@
 # ADR-0020: A marketplace source is one brand; its brands are collections
 
 ## Status
-Proposed — 2026-12-05; revised 2026-12-02 (only collections with more than 20 products are offered in filters, approved by the team lead, see «Addendum 2026-12-02»). Changes how the demo import of ADR-0014 (profile `dev`) shows Всі. Свої. It adds the optional `collectionName` to `FeedCard`, the column `catalog_sources.marketplace_name` and the client parameter `?collection=`. Narrows the «single-brand source only» logo rule of ADR-0015 for marketplaces; the brand tiles of ADR-0015 are otherwise unchanged. Needs the team lead's decision, because it changes the card contract and the schema.
+Proposed — 2026-12-05; revised 2026-12-02 (only collections with more than 20 products are offered in filters, approved by the team lead, see «Addendum 2026-12-02»); revised 2026-12-03 (Всі. Свої is exempt: every collection with at least one card is offered, see «Addendum 2026-12-03»). Changes how the demo import of ADR-0014 (profile `dev`) shows Всі. Свої. It adds the optional `collectionName` to `FeedCard`, the column `catalog_sources.marketplace_name` and the client parameter `?collection=`. Narrows the «single-brand source only» logo rule of ADR-0015 for marketplaces; the brand tiles of ADR-0015 are otherwise unchanged. Needs the team lead's decision, because it changes the card contract and the schema.
 
 ## Context
 Всі. Свої is a marketplace of Ukrainian brands. Its feed names a brand per item (`g:brand`: SIL', Tim Faden, Lucky Humanoid…). The importer stores each value as a `source_brands` row, and `GET /api/feed` returned it as `brandName`. As a result, every brand sold on the marketplace looked like a FULLA brand of its own: a tile in «Бренди», an entry in the «Бренд» filter, a brand page and the brand line on the swipe card. Meanwhile Всі. Свої itself appeared nowhere. A buyer sees «SIL'» without knowing that it is bought on vsisvoi.ua, and the brand list fills with small entries of 1–3 products. `catalog_sources` had a `code` and a `logo_url` but no display name.
@@ -30,6 +30,11 @@ Option 3:
 - **`?collection=` of a collection that is not offered** (a small one, e.g. from an old link or a search suggestion): once the whole catalogue is loaded, the brand page shows «Усі» and the parameter is removed from the URL (replace, no new history entry); no chip. While the feed pages are still loading, the parameter is kept, because the collection may still pass the limit.
 - **No collection left:** a brand whose collections are all small shows no «Колекції» block.
 - Client-only: no endpoint, contract or schema change.
+
+## Addendum 2026-12-03: Всі. Свої — every collection with a card is offered
+- **Decision (2026-12-03):** the «more than 20» rule of Addendum 2026-12-02 does **not** apply to «Всі. Свої». Its brand page offers every collection with **at least one** card. The demo import now brings exactly 25 fixed collections of at most 15 cards each (ADR-0014, Addendum 2026-12-03), so with «more than 20» none of them would be offered.
+- **Where:** `EVERY_COLLECTION_BRANDS` (the brand key `всі. свої`) and `minCollectionSize(brand)` in `frontend/src/features/catalog/catalog.ts`. `collectionOptions()` uses `minCollectionSize`, so the pills, the chips and `?collection=` follow the same rule everywhere. For every other brand `MIN_COLLECTION_SIZE = 20` stays as it was.
+- **Guard:** `collections.test.tsx` («Всі. Свої: every collection with a card») fails if 25 collections of 1–15 cards are not all offered, or if the exemption spreads to another marketplace. The general rule is tested on a neutral marketplace. Changing it **needs the team lead** (CLAUDE.md). Client-only: no endpoint, contract or schema change.
 
 ## Consequences
 - **Simpler:** the catalogue shows FULLA's real sources as brands. The marketplace gets its logo, one tile and one page, where buyers browse by collection.
