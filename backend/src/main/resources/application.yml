@@ -32,6 +32,12 @@ fulla:
     # Where the link points (the SPA's /reset-password). Local demo: the Vite dev server.
     # Override with FULLA_PASSWORD_RESET_LINK_BASE anywhere else.
     link-base: ${FULLA_PASSWORD_RESET_LINK_BASE:http://localhost:5173}
+  csv-import:
+    # Brand CSV import (ADR-0017, addendum 2026-12-02 (3)): uploads per IP address and minute
+    # (each may open up to 5000 photo URLs); above it -> 429.
+    max-uploads-per-minute: 10
+    # How long one upload may spend opening photo URLs; photos left are accepted unchecked.
+    photo-check-budget: 60s
   import:
     # Demo catalogue import (ADR-0014): off by default, so tests and other profiles never touch
     # the network. Profile dev turns it on in application-dev.yml.

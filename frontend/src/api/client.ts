@@ -1,4 +1,5 @@
 import type {
+  CsvImportReport,
   ApiErrorBody,
   BrandCard,
   BulkPublishResponse,
@@ -129,6 +130,13 @@ export function apiDelete<T>(path: string): Promise<T> {
 /** Multipart POST (image upload). */
 export function apiUpload<T>(path: string, form: FormData): Promise<T> {
   return request<T>("POST", path, form);
+}
+
+/** POST /api/brand/import/csv (ADR-0017 addendum (3)): the brand's products as a table. */
+export function uploadProductsCsv(file: File): Promise<CsvImportReport> {
+  const form = new FormData();
+  form.append("file", file);
+  return apiUpload<CsvImportReport>("/api/brand/import/csv", form);
 }
 
 /** One page of the Published cards in the feed order (api.md §2.2 «Feed pages»). */
