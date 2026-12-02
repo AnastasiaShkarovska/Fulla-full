@@ -22,8 +22,9 @@ class BrandProfileController {
 
     /**
      * The documented request shape: {@code name} (US-22.1) and the one-way {@code consentGiven}
-     * (US-22.2, INV-09). Until the logo is stored, a non-null logo is refused by
-     * {@link BrandProfileService#save} ({@code 400 PROFILE_INVALID}, {@code fields.logo}).
+     * (US-22.2, INV-09). The logo is an uploaded image ({@code logoImageId}, the brand's own,
+     * else 404); an external {@code logoUrl} is refused by {@link BrandProfileService#save}
+     * ({@code 400 PROFILE_INVALID}, {@code fields.logo}).
      */
     record ProfileRequest(
             // «Контактна особа»: null keeps the stored value (BrandProfileService#save)

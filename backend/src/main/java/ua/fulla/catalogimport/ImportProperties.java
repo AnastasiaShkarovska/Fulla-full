@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -14,7 +15,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * {@code fulla.import.*} from application-dev.yml (ADR-0014, addenda 2026-12-01 and 2026-12-02).
  * A source's catalogue is walked over several runs, each run within a budget of requests and time,
  * and the next run goes on where the last one stopped — until the source has
- * {@code max-products-per-source} Published cards (300 by default; 0 = the whole catalogue).
+ * {@code max-products-per-source} Published cards (300 by default; 0 = the whole catalogue), or
+ * the source's own value in {@code max-products-per-source-overrides} (e.g. {@code vsisvoi: 0}).
  * The politeness limits are applied on top of whatever is configured: ≥ 2 s between requests,
  * ≤ {@value #MAX_REQUESTS_HARD} requests and ≤ 30 min per source and run, ≥ 10 min between two runs
  * of one source (6 h by default once a pass is done, {@code continue-interval} while one is going).
@@ -30,6 +32,7 @@ record ImportProperties(
         Duration minRunInterval,
         Duration continueInterval,
         Integer maxProductsPerSource,
+        Map<String, Integer> maxProductsPerSourceOverrides,
         List<Source> sources) {
 
     static final Duration MIN_DELAY = Duration.ofSeconds(2);
@@ -64,6 +67,14 @@ record ImportProperties(
             throw new IllegalArgumentException("fulla.import.max-products-per-source must be 0 (no cap) or more, got "
                 + maxProductsPerSource);
         }
+        maxProductsPerSourceOverrides = maxProductsPerSourceOverrides == null
+            ? Map.of() : Map.copyOf(maxProductsPerSourceOverrides);
+        maxProductsPerSourceOverrides.forEach((code, cap) -> {
+            if (cap == null || cap < 0) {
+                throw new IllegalArgumentException("fulla.import.max-products-per-source-overrides." + code
+                    + " must be 0 (no cap) or more, got " + cap);
+            }
+        });
         sources = sources == null ? List.of() : List.copyOf(sources);
         Set<String> codes = new HashSet<>();
         for (Source source : sources) {
@@ -210,6 +221,16 @@ record ImportProperties(
     @Override
     public Integer maxProductsPerSource() {
         return maxProductsPerSource == null ? DEFAULT_MAX_PRODUCTS : maxProductsPerSource;
+    }
+
+    /**
+     * The cap of one source (ADR-0014, addendum 2026-12-02 (5)): its value in
+     * {@code fulla.import.max-products-per-source-overrides} (e.g. {@code vsisvoi: 0} = no cap),
+     * else {@link #maxProductsPerSource()}.
+     */
+    int maxProductsPerSource(String code) {
+        Integer own = maxProductsPerSourceOverrides.get(code);
+        return own != null ? own : maxProductsPerSource();
     }
 
     /** {@code fulla.import.max-requests-per-run}: 300 when not set, 1 … 1000. */

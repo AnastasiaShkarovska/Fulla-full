@@ -1,6 +1,7 @@
 /* «Бренди» on the home page (BrandTiles.tsx). Mobile-first (ADR-0002): 3 square tiles per
-   row on a phone, 4 from --bp-tablet, 6 from --bp-desktop, 8 from 1440 px — the same numbers
-   as brandTileColumns() in brandGrid.ts. */
+   row on a phone and from --bp-tablet, 5 from --bp-desktop, 7 from 1440 px — the same numbers
+   as brandTileColumns() in brandGrid.ts. Since 2026-12-02 the tiles are ~16–36% larger from
+   the tablet up (one column less), with gaps, name and count one step larger. */
 
 .section {
   display: flex;
@@ -42,25 +43,24 @@
   padding: var(--space-half);
 }
 
-/* --bp-tablet */
+/* --bp-tablet: still 3 per row, but the tiles are wider; the gap grows with them (20 px). */
 @media (min-width: 768px) {
   .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-2);
+    gap: calc(var(--space-2) + var(--space-half));
   }
 }
 
 /* --bp-desktop */
 @media (min-width: 1024px) {
   .grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
 /* Wide container of index.css. */
 @media (min-width: 1440px) {
   .grid {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 }
 
@@ -165,7 +165,9 @@
 }
 
 /* A brand logo instead of the monogram: the same square area, white like the card surface (most
-   logos are on white or transparent), the logo centred and contained. A logo on a solid colour
+   logos are on white or transparent), the logo centred and contained (object-fit: contain, never
+   cut). The same air on every side, 14% of the tile's width: a wide logo («ВСІ. СВОЇ») fits
+   whole, a square one is not too big. A logo on a solid colour
    gets that colour (logoBackground "#rrggbb"), so the whole area is one colour, not a square in
    a square. The tile's own frame stays outside it; the focus ring is outside the tile. */
 .logoBox {
@@ -174,7 +176,7 @@
   align-items: center;
   justify-content: center;
   min-height: 0;
-  padding: var(--space-1);
+  padding: 14%;
   background-color: var(--color-surface);
 }
 
@@ -205,7 +207,7 @@
 /* One line; the full name is in the tile's aria-label and, when cut off, in .tooltip. */
 .name {
   overflow: hidden;
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
   text-overflow: ellipsis;
@@ -215,7 +217,7 @@
 .tileCount {
   overflow: hidden;
   color: var(--color-gray-text);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   line-height: var(--line-height-tight);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -228,7 +230,7 @@
   }
 
   .name {
-    font-size: var(--font-size-sm);
+    font-size: var(--font-size-md);
   }
 }
 

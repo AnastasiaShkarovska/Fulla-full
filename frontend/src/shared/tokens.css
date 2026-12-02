@@ -277,6 +277,16 @@
   --color-header-highlight: var(--color-white);
   /* Hover and keyboard focus on the header's icons, logo and selects. */
   --color-header-hover: var(--color-olive-light);
+  /* The hedgehog (shared/HedgehogIcon) in the buyer's thin bar and in the brand cabinet's bar. */
+  --header-logo-icon-size: 38px;
+  /* The brand cabinet's bar (index.css .layout-header) is the buyer's black one with the
+     cabinet's gold: gold text and lines on black 8.2:1; «Вийти» on hover / keyboard focus gets a
+     light gold fill under the same gold text (≥ 6:1). */
+  --color-gold-on-dark-hover: color-mix(
+    in srgb,
+    var(--color-gold) 18%,
+    var(--color-header-background)
+  );
   --color-header-divider: rgb(244 244 242 / 0.16);
   --font-size-2xs: 0.625rem; /* 10px — the count badge on the header icons */
   --icon-size: 22px;

@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import ua.fulla.images.ImageService;
 import ua.fulla.products.ImportedCard;
 import ua.fulla.products.ProductService;
 
@@ -26,10 +27,12 @@ class CatalogSyncService {
 
     private final CatalogSourceRepository sources;
     private final ProductService products;
+    private final ImageService images;
 
-    CatalogSyncService(CatalogSourceRepository sources, ProductService products) {
+    CatalogSyncService(CatalogSourceRepository sources, ProductService products, ImageService images) {
         this.sources = sources;
         this.products = products;
+        this.images = images;
     }
 
     /** A source whose brands are brands of their own (not a marketplace). */
@@ -61,9 +64,27 @@ class CatalogSyncService {
         products.saveStock(productId, sizes);
     }
 
-    /** The source site's logo URL ({@code https://} only, never the image itself, ADR-0015). */
+    /** The source site's logo URL ({@code https://} only, ADR-0015). */
     void saveLogo(String code, String logoUrl) {
         sources.saveLogo(code, logoUrl);
+    }
+
+    /**
+     * What {@link SiteLogo} found on the source's home page: a PNG/JPEG/WEBP goes to
+     * {@code images} (the same bytes as the stored one reuse it) with the background it reads
+     * on; the URL (the picture's, or an SVG's) goes to {@code logo_url}. Nothing found: the
+     * last logo stays.
+     */
+    void saveLogo(String code, SiteLogo.Logo logo) {
+        if (logo.imageBytes() != null) {
+            UUID imageId = images.saveFetchedLogo(logo.imageBytes(), sources.logoImageId(code));
+            if (imageId != null) {
+                sources.saveLogoImage(code, imageId, logo.background());
+            }
+        }
+        if (logo.url() != null) {
+            sources.saveLogo(code, logo.url());
+        }
     }
 
     /**

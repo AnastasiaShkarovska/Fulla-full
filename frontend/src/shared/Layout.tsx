@@ -5,7 +5,8 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { BuyerHeader } from "./BuyerHeader";
 import { FavoritesLimitDialog } from "./FavoritesLimitDialog";
 import { errorMessage } from "./errors";
-import { confirmTexts } from "./messages.uk";
+import { HedgehogIcon } from "./HedgehogIcon";
+import { cabinetHeaderTexts as h, confirmTexts } from "./messages.uk";
 import { useFavoritesSync } from "./favoritesSync";
 import { useSession } from "./session";
 
@@ -41,31 +42,37 @@ export function Layout() {
 
   return (
     <div className={layoutClassName(pathname, isWide)}>
-      {/* Buyer pages get the new header; the cabinet keeps its own, unchanged. */}
+      {/* Buyer pages get the buyer header; the brand cabinet its own black bar (logo + menu only). */}
       {!isCabinet && <BuyerHeader />}
       {/* «Вподобане заповнене»: one dialog for the feed, the catalogue hearts and the rest. */}
       {!isCabinet && <FavoritesLimitDialog />}
       {isCabinet && (
         <header className="layout-header">
           <div className="layout-header-inner">
-            <Link className="layout-logo" to="/brand">
-              FULLA
+            {/* The buyer's thin-bar hedgehog (the same component and image) on the same black. */}
+            <Link
+              className="layout-logo"
+              to="/brand"
+              aria-label={h.logoLabel}
+              title={h.logoLabel}
+            >
+              <HedgehogIcon className="layout-logo-image" />
             </Link>
             {session.data?.accountType === "BRAND" && (
-              <nav className="layout-nav" aria-label="Кабінет бренду">
+              <nav className="layout-nav" aria-label={h.nav}>
                 {/* end: «Головна» is not highlighted on /brand/profile and /brand/products. */}
                 <NavLink to="/brand" end>
-                  Головна
+                  {h.home}
                 </NavLink>
-                <NavLink to="/brand/profile">Профіль</NavLink>
-                <NavLink to="/brand/products">Товари</NavLink>
+                <NavLink to="/brand/profile">{h.profile}</NavLink>
+                <NavLink to="/brand/products">{h.products}</NavLink>
                 <button
                   type="button"
                   className="layout-logout"
                   disabled={logout.isPending}
                   onClick={() => setConfirmLogout(true)}
                 >
-                  Вийти
+                  {h.logout}
                 </button>
               </nav>
             )}

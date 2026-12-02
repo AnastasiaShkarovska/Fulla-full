@@ -9,7 +9,9 @@ import { formatConsentDate } from "../../shared/consentDate";
 import { errorCodeOf, errorMessage } from "../../shared/errors";
 import { confirmTexts, messages } from "../../shared/messages.uk";
 import { cleanWebsiteUrl } from "../../shared/validation";
+import { uploadImage } from "../../api/client";
 import { useSaveBrandProfile } from "./api";
+import { LogoField, type LogoChoice } from "./LogoField";
 import { StoreCitiesField } from "./StoreCitiesField";
 import styles from "./BrandProfilePage.module.css";
 import {
@@ -64,14 +66,29 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
   });
 
   const storeCities = useWatch({ control, name: "storeCities" });
+  const [logoChoice, setLogoChoice] = useState<LogoChoice>({ kind: "keep" });
+  // A retry after a failed save reuses the logo that is already uploaded (like the card photo).
+  const [uploadedLogos] = useState(() => new WeakMap<File, string>());
+
+  /** The logo to send: the chosen file uploaded first, null when removed, else the loaded one. */
+  async function logoImageId(): Promise<string | null> {
+    if (logoChoice.kind === "remove") return null;
+    if (logoChoice.kind === "keep") return profile.logoImageId;
+    const uploaded = uploadedLogos.get(logoChoice.file);
+    if (uploaded !== undefined) return uploaded;
+    const image = await uploadImage(logoChoice.file);
+    uploadedLogos.set(logoChoice.file, image.id);
+    return image.id;
+  }
 
   async function onSubmit(values: BrandProfileForm) {
     try {
       const saved = await saveProfile.mutateAsync(
-        toBrandProfileRequest(values, profile),
+        toBrandProfileRequest(values, profile, await logoImageId()),
       );
       // Show the profile exactly as the server saved it: the trimmed name and the real consent.
       reset(toBrandProfileFormValues(saved));
+      setLogoChoice({ kind: "keep" });
     } catch (error) {
       // The entered name and the checkbox stay as they are.
       showError(error);
@@ -136,6 +153,11 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
           </p>
         )}
       </div>
+      <LogoField
+        currentUrl={profile.logoDisplayUrl}
+        choice={logoChoice}
+        onChange={setLogoChoice}
+      />
       <StoreCitiesField
         value={storeCities}
         onChange={(keys) =>
@@ -157,7 +179,7 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
           {errors.root.message}
         </p>
       )}
-      {saveProfile.isSuccess && !isDirty && (
+      {saveProfile.isSuccess && !isDirty && logoChoice.kind === "keep" && (
         <p className={styles.success} role="status">
           Профіль збережено
         </p>

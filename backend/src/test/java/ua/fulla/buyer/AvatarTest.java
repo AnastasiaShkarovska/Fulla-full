@@ -90,7 +90,8 @@ class AvatarTest {
     @Test
     void everyNewItemGoesOnAndTheGlassesGoWithAnyHat() throws Exception {
         MockHttpSession buyer = register("g");
-        for (String id : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "sunglasses")) {
+        for (String id : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "sunglasses",
+                "heart-glasses", "hoodie-fulla")) {
             wear(buyer, List.of(id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itemIds.length()").value(1))
@@ -104,6 +105,35 @@ class AvatarTest {
         mvc.perform(get("/api/me/avatar").session(buyer))
             .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"))
             .andExpect(jsonPath("$.itemIds[1]").value("wizard-hat"));
+    }
+
+    @Test
+    void theHoodieGoesWithAnyHatAndEitherPairOfGlasses() throws Exception {
+        MockHttpSession buyer = register("h");
+        for (String hat : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat")) {
+            for (String glasses : List.of("sunglasses", "heart-glasses")) {
+                wear(buyer, List.of("hoodie-fulla", glasses, hat))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.itemIds.length()").value(3));
+            }
+        }
+        wear(buyer, List.of("hoodie-fulla", "hoodie-fulla"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.fields.itemIds").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void onePairOfGlassesAtATime() throws Exception {
+        MockHttpSession buyer = register("p");
+        wear(buyer, List.of("sunglasses")).andExpect(status().isOk());
+        wear(buyer, List.of("sunglasses", "heart-glasses"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        // the heart glasses replace the sunglasses (the client sends the new set), and back
+        wear(buyer, List.of("heart-glasses")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds[0]").value("heart-glasses"));
+        wear(buyer, List.of("sunglasses")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"));
     }
 
     @Test
@@ -182,7 +212,7 @@ class AvatarTest {
     void theCatalogueMatchesTheFrontendOne() {
         Map<String, String> shared = EXAMPLES.items().stream().collect(Collectors.toMap(Item::id, Item::slot));
         assertThat(AvatarCatalog.SLOTS).isEqualTo(shared);
-        assertThat(Set.copyOf(AvatarCatalog.SLOTS.values())).containsExactlyInAnyOrder("head", "eyes");
+        assertThat(Set.copyOf(AvatarCatalog.SLOTS.values())).containsExactlyInAnyOrder("body", "head", "eyes");
     }
 
     @Test

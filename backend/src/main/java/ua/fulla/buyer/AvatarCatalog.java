@@ -30,6 +30,8 @@ final class AvatarCatalog {
         slots.put("mushroom-hat", "head");
         slots.put("wizard-hat", "head");
         slots.put("sunglasses", "eyes");
+        slots.put("heart-glasses", "eyes");
+        slots.put("hoodie-fulla", "body");
         return Map.copyOf(slots);
     }
 

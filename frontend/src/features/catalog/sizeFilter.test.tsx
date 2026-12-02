@@ -18,6 +18,7 @@ import {
   withSelectedSizes,
   withSizeToggled,
 } from "./catalog";
+import { extraSizeGroup, groupExtraSizes } from "../../shared/sizes";
 import { FilterPanel } from "./FilterPanel";
 import { withFilters } from "./filterState";
 import { SizeFilter } from "./SizeFilter";
@@ -439,5 +440,232 @@ describe("filter panel look (CatalogPage.module.css)", () => {
     expect(rule(".groupToggle:hover:not(:disabled) .groupIcon")).toContain(
       "color: var(--color-green)",
     );
+  });
+});
+
+describe("groupExtraSizes: «Інші розміри» in groups", () => {
+  const keys = (labels: readonly string[]) =>
+    labels.map((label) => ({ key: sizeKey(label) }));
+  const grouped = (labels: readonly string[]) =>
+    groupExtraSizes(keys(labels)).map(({ group, options }) => [
+      group,
+      options.map((option) => option.key),
+    ]);
+
+  it.each([
+    ["extended", ["XXXS", "XXS", "3XL", "4XL", "5XL", "6XL", "xxxl", "3xs"]],
+    [
+      "intermediate",
+      [
+        "XXXS-XXS",
+        "XS-S",
+        "XS/S",
+        "S-M",
+        "S/M",
+        "M-L",
+        "M/L",
+        "L-XL",
+        "L/XL",
+        "XL-XXL",
+        "XL/XXL",
+        "XL-3XL",
+        "XXL/3XL",
+        "3XL/4XL",
+      ],
+    ],
+    [
+      "eu",
+      [
+        "32",
+        "34",
+        "36",
+        "38",
+        "40",
+        "42",
+        "44",
+        "46",
+        "48",
+        "50",
+        "52",
+        "54",
+        "56",
+      ],
+    ],
+    ["jeans", ["23", "25", "26", "27", "29", "30", "31", "33"]],
+    [
+      "kids",
+      [
+        "80",
+        "86",
+        "92",
+        "98",
+        "104",
+        "80-86",
+        "92-98",
+        "104-110",
+        "116-122",
+        "128-134",
+      ],
+    ],
+    ["universal", ["One size", "ONE SIZE PLUS", "UN", "БР"]],
+    ["other", ["57", "35", "XXL-M2", "Petite", "36.5", "200"]],
+  ])("%s: every example lands in it", (group, labels) => {
+    for (const label of labels) {
+      expect(extraSizeGroup(sizeKey(label)), label).toBe(group);
+    }
+  });
+
+  it("keeps the groups in order and leaves empty ones out", () => {
+    expect(
+      grouped(["One size", "42", "XS/S", "Petite", "3XL", "98", "27"]).map(
+        ([group]) => group,
+      ),
+    ).toEqual([
+      "extended",
+      "intermediate",
+      "eu",
+      "jeans",
+      "kids",
+      "universal",
+      "other",
+    ]);
+    expect(grouped(["42", "One size"]).map(([group]) => group)).toEqual([
+      "eu",
+      "universal",
+    ]);
+    expect(groupExtraSizes([])).toEqual([]);
+  });
+
+  it("sorts inside each group", () => {
+    expect(grouped(["6XL", "XXS", "3XL", "XXXS", "5XL", "4XL"])).toEqual([
+      ["extended", ["XXXS", "XXS", "3XL", "4XL", "5XL", "6XL"]],
+    ]);
+    // By the first size; the «-» and «/» spellings of one pair side by side.
+    expect(
+      grouped([
+        "XL/XXL",
+        "S/M",
+        "XS-S",
+        "3XL/4XL",
+        "S-M",
+        "XL-3XL",
+        "XS/S",
+        "XL-XXL",
+        "XXXS-XXS",
+      ]),
+    ).toEqual([
+      [
+        "intermediate",
+        [
+          "XXXS-XXS",
+          "XS-S",
+          "XS/S",
+          "S-M",
+          "S/M",
+          "XL-XXL",
+          "XL/XXL",
+          "XL-3XL",
+          "3XL/4XL",
+        ],
+      ],
+    ]);
+    expect(grouped(["56", "34", "40"])).toEqual([["eu", ["34", "40", "56"]]]);
+    expect(grouped(["29", "25", "33"])).toEqual([
+      ["jeans", ["25", "29", "33"]],
+    ]);
+    // By the first number: a height, then the range that starts with it.
+    expect(grouped(["104-110", "92", "80-86", "104", "80", "86"])).toEqual([
+      ["kids", ["80", "80-86", "86", "92", "104", "104-110"]],
+    ]);
+    // «One size» first.
+    expect(grouped(["ONE SIZE PLUS", "One size"])).toEqual([
+      ["universal", ["One size", "ONE SIZE PLUS"]],
+    ]);
+  });
+
+  it("a number that could be EU or jeans goes by the ranges: even 32–56 is EU, 23–33 a waist", () => {
+    expect(extraSizeGroup("32")).toBe("eu");
+    expect(extraSizeGroup("33")).toBe("jeans");
+    expect(extraSizeGroup("30")).toBe("jeans");
+    expect(extraSizeGroup("34")).toBe("eu");
+  });
+
+  it("an unknown size goes to «Інше»", () => {
+    expect(grouped(["Petite", "XXL-M2"])).toEqual([
+      ["other", ["PETITE", "XXL-M2"]],
+    ]);
+  });
+
+  it.each([
+    "One size",
+    "ONE SIZE",
+    "one-size",
+    "UN",
+    "Universal",
+    "БР",
+    "бр",
+    "Безрозмірний",
+  ])("%j is the one «One size» circle", (label) => {
+    expect(sizeKey(label)).toBe("One size");
+  });
+
+  it("synonyms of One size merge into one circle that filters every spelling; ONE SIZE PLUS stays apart", () => {
+    const items = [
+      card("one", [size("One size")]),
+      card("caps", [size("ONE SIZE")]),
+      card("un", [size("UN")]),
+      card("universal", [size("Universal")]),
+      card("br", [size("БР")]),
+      card("bez", [size("безрозмірний")]),
+      card("plus", [size("ONE SIZE PLUS")]),
+      card("m", [size("M")]),
+    ];
+    const options = sizeOptions(items);
+    expect(options.filter((o) => o.key === "One size")).toEqual([
+      { key: "One size", label: "One size", count: 6 },
+    ]);
+    expect(options.some((o) => o.key === "ONE SIZE PLUS")).toBe(true);
+    expect(
+      filterCatalog(items, { ...NO_FILTERS, sizes: ["One size"] }).map(
+        (i) => i.id,
+      ),
+    ).toEqual(["one", "caps", "un", "universal", "br", "bez"]);
+  });
+
+  it("the open «Інші розміри» shows each group under its small title", () => {
+    const opt = (key: string) => ({ key, label: key, count: 2 });
+    const markup = renderToString(
+      <SizeFilter
+        id="f-size"
+        options={[
+          opt("M"),
+          opt("3XL"),
+          opt("S/M"),
+          opt("42"),
+          opt("One size"),
+          opt("Petite"),
+        ]}
+        selected={[]}
+        onToggle={() => {}}
+        expanded
+        onToggleExpanded={() => {}}
+      />,
+    );
+    const titles = [
+      ...markup.matchAll(/<p id="f-size-more-([a-z]+)"[^>]*>([^<]*)<\/p>/g),
+    ].map((match) => [match[1], match[2]]);
+    expect(titles).toEqual([
+      ["extended", "Розширені"],
+      ["intermediate", "Проміжні"],
+      ["eu", "Європейські (EU)"],
+      ["universal", "Універсальні"],
+      ["other", "Інше"],
+    ]);
+    // Each list is named by its title; the sizes stay the smaller circles.
+    expect(markup).toMatch(
+      /<ul[^>]*aria-labelledby="f-size-more-eu"[^>]*><li><button[^>]*class="[^"]*_sizeSmall[^"]*"[^>]*>42<\/button>/,
+    );
+    expect(markup).not.toContain("Джинси");
+    expect(markup).toMatch(/aria-expanded="true"[^>]*>Згорнути/);
   });
 });

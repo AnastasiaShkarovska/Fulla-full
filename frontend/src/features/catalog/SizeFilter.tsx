@@ -1,4 +1,5 @@
 import { catalogTexts as t } from "../../shared/messages.uk";
+import { groupExtraSizes } from "../../shared/sizes";
 import type { SizeOption } from "./catalog";
 import styles from "./CatalogPage.module.css";
 
@@ -18,7 +19,7 @@ interface SizeFilterProps {
   onToggleExpanded: () => void;
 }
 
-/** XS…XXL in that order, then everything else in the order of sizeOptions. */
+/** XS…XXL in that order, then everything else (grouped when shown, see groupExtraSizes). */
 export function splitSizes(options: readonly SizeOption[]): {
   base: SizeOption[];
   extra: SizeOption[];
@@ -87,15 +88,29 @@ export function SizeFilter({
         </ul>
       )}
       {showExtra && (
-        <ul
+        // In groups (Розширені, Проміжні, EU, …), each with a small title that names its list.
+        <div
           id={extraId}
-          className={`${styles.sizeList} ${styles.sizeListMore}`}
+          className={styles.sizeGroups}
+          role="group"
           aria-label={t.sizeMoreListLabel}
         >
-          {extra.map((option) =>
-            sizeButton(option, `${styles.size} ${styles.sizeSmall}`),
-          )}
-        </ul>
+          {groupExtraSizes(extra).map(({ group, options: list }) => (
+            <div key={group} className={styles.sizeGroup}>
+              <p id={`${extraId}-${group}`} className={styles.sizeGroupTitle}>
+                {t.sizeGroups[group]}
+              </p>
+              <ul
+                className={`${styles.sizeList} ${styles.sizeGroupList}`}
+                aria-labelledby={`${extraId}-${group}`}
+              >
+                {list.map((option) =>
+                  sizeButton(option, `${styles.size} ${styles.sizeSmall}`),
+                )}
+              </ul>
+            </div>
+          ))}
+        </div>
       )}
       {/* One element in both states, so the focus stays on it after the click. */}
       {extra.length > 0 && !extraChosen && (

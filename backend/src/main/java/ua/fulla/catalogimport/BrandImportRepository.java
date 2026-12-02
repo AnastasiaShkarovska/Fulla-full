@@ -132,6 +132,26 @@ class BrandImportRepository {
             .update();
     }
 
+    /** The stored logo picture of the brand's site (downloaded by the import), or null. */
+    UUID siteLogoImageId(UUID brandId) {
+        return jdbc.sql("SELECT site_logo_image_id FROM brand_imports WHERE brand_id = :brandId")
+            .param("brandId", brandId)
+            .query((rs, rowNum) -> rs.getObject("site_logo_image_id", UUID.class))
+            .optional().orElse(null);
+    }
+
+    /** The downloaded site logo in {@code images} and the background it reads on (null = unknown). */
+    void saveSiteLogoImage(UUID brandId, UUID imageId, String background) {
+        jdbc.sql("""
+                UPDATE brand_imports SET site_logo_image_id = :imageId, site_logo_image_background = :background
+                WHERE brand_id = :brandId
+                """)
+            .param("imageId", imageId)
+            .param("background", background)
+            .param("brandId", brandId)
+            .update();
+    }
+
     /** After a restart nothing is running any more. */
     int failInterrupted(String errorCode) {
         return jdbc.sql("""

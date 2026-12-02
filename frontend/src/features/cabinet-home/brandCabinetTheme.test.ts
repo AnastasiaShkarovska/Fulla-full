@@ -122,8 +122,9 @@ describe("brand cabinet: the buyer cabinet's theme, from the same place", () => 
       });
       expect(body).toMatch(/background-color:\s*var\(--color-surface\);/);
     }
+    // The cabinet's bar is the buyer header's black (shared/cabinetHeader.test.tsx).
     expect(rule(indexCss, ".layout-header")).toMatch(
-      /border-bottom:\s*var\(--border-width\) solid var\(--color-cream-border\);/,
+      /background-color:\s*var\(--color-header-background\);/,
     );
   });
 
@@ -145,11 +146,18 @@ describe("brand cabinet: the buyer cabinet's theme, from the same place", () => 
     expect(
       rule(cabinetCss["cabinet-import/CsvImportCard.module.css"]!, ".upload"),
     ).toMatch(gold);
+    // «Зберегти профіль», like «Зберегти» on /account/profile; gold also while saving.
+    const profile = cabinetCss["cabinet-profile/BrandProfilePage.module.css"]!;
+    expect(rule(profile, ".submit")).toMatch(gold);
+    expect(rule(profile, ".submit:disabled")).toMatch(
+      /background-color:\s*var\(--color-gold\);/,
+    );
   });
 
   it("active menu item, links, focus rings and selected controls are gold", () => {
+    // On the black bar the light gold (8.2:1), not the deep gold of the cream pages.
     expect(rule(indexCss, '.layout-nav a[aria-current="page"]')).toMatch(
-      /color:\s*var\(--color-gold-text\);/,
+      /color:\s*var\(--color-gold\);/,
     );
     expect(rule(indexCss, ":where(.layout--brand) :focus-visible")).toMatch(
       /outline-color:\s*var\(--color-gold-text-deep\);/,
@@ -177,6 +185,13 @@ describe("brand cabinet: the buyer cabinet's theme, from the same place", () => 
         ".cityPill,\n.cityPill:hover:not(:disabled)",
       ),
     ).toMatch(/color:\s*var\(--color-on-gold\);/);
+    // The consent box: gold when ticked, also when ticked and locked (not the browser's gray).
+    expect(
+      rule(
+        cabinetCss["cabinet-profile/BrandProfilePage.module.css"]!,
+        '.consent input[type="checkbox"]:checked,\n.consent input[type="checkbox"]:checked:disabled',
+      ),
+    ).toMatch(/background-color:\s*var\(--color-gold\);/);
   });
 
   it("errors stay red: no error rule uses gold, and invalid fields keep the red frame", () => {

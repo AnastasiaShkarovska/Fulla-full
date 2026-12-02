@@ -173,6 +173,26 @@ class CatalogSourceRepository {
             .update();
     }
 
+    /** The stored logo picture of the source (downloaded by the import), or null. */
+    UUID logoImageId(String code) {
+        return jdbc.sql("SELECT logo_image_id FROM catalog_sources WHERE code = :code")
+            .param("code", code)
+            .query((rs, rowNum) -> rs.getObject("logo_image_id", UUID.class))
+            .optional().orElse(null);
+    }
+
+    /** The downloaded logo in {@code images} and the background it reads on (null = the config's). */
+    void saveLogoImage(String code, UUID imageId, String background) {
+        jdbc.sql("""
+                UPDATE catalog_sources SET logo_image_id = :imageId, logo_image_background = :background
+                WHERE code = :code
+                """)
+            .param("imageId", imageId)
+            .param("background", background)
+            .param("code", code)
+            .update();
+    }
+
     /** {@code logo-background} of the source's config entry ('light', 'dark' or '#rrggbb', ADR-0015). */
     void saveLogoBackground(String code, String logoBackground) {
         jdbc.sql("UPDATE catalog_sources SET logo_background = :background WHERE code = :code")

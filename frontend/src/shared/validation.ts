@@ -6,6 +6,7 @@ import {
   brandNameInvalidMessage,
   buyerAuthTexts,
   buyerProfileTexts,
+  forgotPasswordTexts,
   loginTexts,
   messages,
   websiteUrlInvalidMessage,
@@ -385,11 +386,16 @@ export const forgotPasswordSchemas = {
 } as const;
 
 /**
- * /reset-password (POST /api/buyer/password-reset/confirm, ADR-0026): the new password with the
- * registration rules and its repeat.
+ * Step 2 of /forgot-password (POST /api/buyer/password-reset/confirm): the 6-digit code, the new
+ * password with the registration rules and its repeat.
  */
 export const resetPasswordSchema = z
   .object({
+    code: z
+      .string()
+      .trim()
+      .min(1, { message: forgotPasswordTexts.codeRequired, abort: true })
+      .regex(/^\d{6}$/, forgotPasswordTexts.codeInvalid),
     newPassword: newAccountPassword,
     confirmPassword: z.string().min(1, buyerAuthTexts.confirmRequired),
   })

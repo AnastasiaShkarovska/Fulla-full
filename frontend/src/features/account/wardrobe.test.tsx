@@ -117,7 +117,7 @@ describe("«Гардероб їжачка»", () => {
     );
   });
 
-  it("the page: title, the big hedgehog, six item cards (aria-pressed), «Зняти все» and the way back", () => {
+  it("the page: title, the big hedgehog, eight item cards (aria-pressed), «Зняти все» and the way back", () => {
     const html = renderToString(
       <MemoryRouter>
         <HedgehogWardrobeView items={["sunglasses", "crown"]} />
@@ -132,6 +132,8 @@ describe("«Гардероб їжачка»", () => {
       ["mushroom-hat", "Шапка-грибочок", false],
       ["wizard-hat", "Шапка мага", false],
       ["sunglasses", "Окуляри", true],
+      ["heart-glasses", "Окуляри-сердечка", false],
+      ["hoodie-fulla", "Худі FULLA", false],
     ] as const;
     for (const [id, name, pressed] of cards) {
       expect(html).toMatch(
@@ -140,12 +142,12 @@ describe("«Гардероб їжачка»", () => {
         ),
       );
     }
-    // in this order, and nothing else (no scarf, no hoodies)
+    // in this order, and nothing else (no scarf, no old hoodies)
     const order = [...html.matchAll(/<button[^>]*data-item="([^"]+)"/g)].map(
       (m) => m[1],
     );
     expect(order).toEqual(cards.map(([id]) => id));
-    expect(html).not.toMatch(/Шарф|Худі/);
+    expect(html).not.toMatch(/Шарф|hoodie-bear|hoodie-frog/);
     expect(html.match(/>Вдягнено</g)).toHaveLength(2);
     // no price while everything is free
     expect(html).not.toContain("грн");

@@ -200,22 +200,44 @@ describe("toBrandProfileRequest", () => {
     ).toBe(false);
   });
 
-  it("keeps the logo as loaded", () => {
+  it("keeps the uploaded logo as loaded and never sends an external logoUrl", () => {
+    const values = {
+      name: "Лляна",
+      websiteUrl: "https://lileya.com.ua",
+      consentGiven: false,
+      storeCities: [],
+    };
     const withLogo = {
       ...activeProfile,
+      logoImageId: "0b7c2f4e-9a1d-4c3e-8f5a-2d6b9e1c7a40",
       logoUrl: "https://cdn.brand-site.ua/logo.png",
     };
-    const request = toBrandProfileRequest(
-      {
-        name: "Лляна",
-        websiteUrl: "https://lileya.com.ua",
-        consentGiven: false,
-        storeCities: [],
-      },
-      withLogo,
-    );
-    expect(request.logoImageId).toBeNull();
-    expect(request.logoUrl).toBe("https://cdn.brand-site.ua/logo.png");
+    const request = toBrandProfileRequest(values, withLogo);
+    expect(request.logoImageId).toBe("0b7c2f4e-9a1d-4c3e-8f5a-2d6b9e1c7a40");
+    expect(request.logoUrl).toBeNull();
+  });
+
+  it("sends the newly uploaded logo, or null when «Прибрати логотип» was pressed", () => {
+    const values = {
+      name: "Лляна",
+      websiteUrl: "https://lileya.com.ua",
+      consentGiven: false,
+      storeCities: [],
+    };
+    const withLogo = {
+      ...activeProfile,
+      logoImageId: "0b7c2f4e-9a1d-4c3e-8f5a-2d6b9e1c7a40",
+    };
+    expect(
+      toBrandProfileRequest(
+        values,
+        withLogo,
+        "5e2a8c1d-3f4b-4a6e-9c7d-1b0e2f3a4c5d",
+      ).logoImageId,
+    ).toBe("5e2a8c1d-3f4b-4a6e-9c7d-1b0e2f3a4c5d");
+    expect(
+      toBrandProfileRequest(values, withLogo, null).logoImageId,
+    ).toBeNull();
   });
 
   it("never withdraws a consent the server has saved", () => {

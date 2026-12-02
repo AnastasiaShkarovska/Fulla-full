@@ -28,7 +28,7 @@ describe("the catalogue", () => {
     );
   });
 
-  it("five things for the head and the glasses, in the order of the cards; the glasses under the hat", () => {
+  it("five things for the head, two pairs of glasses and the hoodie, in the order of the cards; the hoodie lowest, the glasses under the hat", () => {
     expect(WARDROBE.map((item) => item.id)).toEqual([
       "beanie-hat",
       "bow",
@@ -36,8 +36,10 @@ describe("the catalogue", () => {
       "mushroom-hat",
       "wizard-hat",
       "sunglasses",
+      "heart-glasses",
+      "hoodie-fulla",
     ]);
-    expect(SLOTS).toEqual(["eyes", "head"]);
+    expect(SLOTS).toEqual(["body", "eyes", "head"]);
   });
 
   it("judges every shared set like AvatarCatalog.java", () => {
@@ -89,6 +91,33 @@ describe("wearing and taking off", () => {
     },
   );
 
+  it("one pair of glasses at a time: the heart glasses replace the sunglasses and back", () => {
+    expect(toggle(["sunglasses"], "heart-glasses")).toEqual(["heart-glasses"]);
+    expect(toggle(["heart-glasses"], "sunglasses")).toEqual(["sunglasses"]);
+    expect(
+      wear(["hoodie-fulla", "sunglasses", "crown"], "heart-glasses"),
+    ).toEqual(["hoodie-fulla", "heart-glasses", "crown"]);
+    expect(isValidSet(["sunglasses", "heart-glasses"])).toBe(false);
+  });
+
+  it.each(["beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat"])(
+    "the hoodie goes with %s and either pair of glasses, drawn under both",
+    (hat) => {
+      for (const glasses of ["sunglasses", "heart-glasses"]) {
+        const all = toggle(toggle(toggle([], hat), glasses), "hoodie-fulla");
+        expect(all).toEqual(["hoodie-fulla", glasses, hat]);
+        expect(isValidSet(all)).toBe(true);
+        expect(avatarLayers(all).overlays.map((o) => o.item.id)).toEqual([
+          "hoodie-fulla",
+          glasses,
+          hat,
+        ]);
+        // and the other way round: the hoodie first keeps itself under the rest
+        expect(toggle(toggle(["hoodie-fulla"], glasses), hat)).toEqual(all);
+      }
+    },
+  );
+
   it("old IDs (scarf, hoodies — removed from the catalogue) are ignored", () => {
     const stored = ["scarf", "hoodie-bear", "crown", "hoodie-frog"];
     expect(normalizeItems(stored)).toEqual(["crown"]);
@@ -135,6 +164,8 @@ describe("BuyerAvatar", () => {
     ["mushroom-hat", "Аватар: їжачок у шапці-грибочку"],
     ["wizard-hat", "Аватар: їжачок у шапці мага"],
     ["sunglasses", "Аватар: їжачок у окулярах"],
+    ["heart-glasses", "Аватар: їжачок у окулярах-сердечках"],
+    ["hoodie-fulla", "Аватар: їжачок у худі FULLA"],
   ])("the alt with %s: «%s»", (id, alt) => {
     expect(avatarAlt([id])).toBe(alt);
   });
@@ -275,6 +306,8 @@ describe("fit of the overlays (fixed in the catalogue)", () => {
     ["mushroom-hat", { x: 43, y: 13, scale: 48, rotate: 14 }],
     ["wizard-hat", { x: 39, y: 4, scale: 54, rotate: 12 }],
     ["sunglasses", { x: 56, y: 30, scale: 36, rotate: 0 }],
+    ["heart-glasses", { x: 55, y: 29, scale: 38, rotate: 0 }],
+    ["hoodie-fulla", { x: 0, y: 0, scale: 100, rotate: 0 }],
   ])("%s sits on the hedgehog at its checked place", (id, fit) => {
     expect((findItem(id) as OverlayItem).fits).toEqual({ base: fit });
   });
@@ -288,5 +321,26 @@ describe("fit of the overlays (fixed in the catalogue)", () => {
 
   it("an overlay drawn on the body's own canvas needs no fitting", () => {
     expect(CANVAS_FIT).toEqual({ x: 0, y: 0, scale: 100, rotate: 0 });
+    expect((findItem("hoodie-fulla") as OverlayItem).fits).toEqual({
+      base: CANVAS_FIT,
+    });
+  });
+
+  it("the hoodie covers the whole canvas and is drawn first, under the glasses and the hat", () => {
+    const html = renderToString(
+      <BuyerAvatar
+        size={140}
+        items={["crown", "heart-glasses", "hoodie-fulla"]}
+      />,
+    );
+    expect(html).toMatch(
+      /data-item="hoodie-fulla"[^>]*style="left:0%;top:0%;width:100%"/,
+    );
+    expect(html).toContain(
+      'alt="Аватар: їжачок у худі FULLA, окулярах-сердечках та короні"',
+    );
+    const at = (id: string) => html.indexOf(`data-item="${id}"`);
+    expect(at("hoodie-fulla")).toBeLessThan(at("heart-glasses"));
+    expect(at("heart-glasses")).toBeLessThan(at("crown"));
   });
 });

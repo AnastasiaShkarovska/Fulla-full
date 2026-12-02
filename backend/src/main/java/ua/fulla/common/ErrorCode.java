@@ -49,8 +49,11 @@ public enum ErrorCode {
      * 1 MB, not text, no header or product rows, more than 1000 rows.
      */
     CSV_INVALID,
-    /** Buyer password reset (ADR-0026): the link's token is unknown, expired or already used. */
-    RESET_TOKEN_INVALID,
+    /**
+     * Buyer password reset by code (api.md §2.3): the code is wrong, expired (15 min), already
+     * used or replaced, or tried 5 times; also for an email without an account.
+     */
+    RESET_CODE_INVALID,
     TOO_MANY_REQUESTS,
     SERVICE_UNAVAILABLE
 }

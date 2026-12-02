@@ -22,6 +22,7 @@ import ua.fulla.brandprofile.BrandProfileService;
 import ua.fulla.common.ApiException;
 import ua.fulla.common.ErrorCode;
 import ua.fulla.common.SiteDomain;
+import ua.fulla.images.ImageService;
 import ua.fulla.products.BrandImportedCard;
 import ua.fulla.products.ProductService;
 
@@ -44,6 +45,7 @@ class BrandImportService {
     private final BrandImportProperties properties;
     private final Executor executor;
     private final SiteVerificationPolicy verification;
+    private final ImageService images;
     /**
      * {@code fulla.brands.source-logos} (only {@code application-dev.yml}): the site logo is
      * only shown in dev, so only then is the home page read for it (one more polite request).
@@ -52,9 +54,10 @@ class BrandImportService {
 
     BrandImportService(BrandImportRepository repository, BrandProfileService profiles, ProductService products,
             SiteFetcherFactory fetchers, BrandImportProperties properties, ExecutorService brandImportExecutor,
-            SiteVerificationPolicy verification,
+            SiteVerificationPolicy verification, ImageService images,
             @Value("${fulla.brands.source-logos:false}") boolean siteLogos) {
         this.verification = verification;
+        this.images = images;
         this.siteLogos = siteLogos;
         this.repository = repository;
         this.profiles = profiles;
@@ -195,7 +198,7 @@ class BrandImportService {
         }
         BrandImportState.Counts counts = apply(brandId, batch);
         if (siteLogos) {
-            repository.saveSiteLogo(brandId, siteLogo(fetcher, brandId));
+            saveSiteLogo(brandId, siteLogo(fetcher, domain, host, brandId));
         }
         repository.finish(brandId, true, batch.method(), counts, null);
         boolean fromFeed = "feed".equals(batch.method()) || "yml".equals(batch.method());
@@ -272,14 +275,35 @@ class BrandImportService {
             new BrandImportState.Skips(0, newSoldOut, 0, 0, batch.skipped() + refused));
     }
 
-    /** The site's logo URL from its home page (SiteLogo, like the demo import); null on any trouble. */
-    private static String siteLogo(PoliteFetcher fetcher, UUID brandId) {
+    /**
+     * The site's logo from its home page (SiteLogo, like the demo import): the page through the
+     * run's fetcher, the pictures through one for images on the same domain (robots.txt, pauses,
+     * public addresses, ≤ 5 MB). {@link SiteLogo.Logo#NONE} on any trouble.
+     */
+    private SiteLogo.Logo siteLogo(PoliteFetcher fetcher, String domain, String host, UUID brandId) {
         try {
-            return SiteLogo.fetch(fetcher, fetcher.baseUrl());
+            PoliteFetcher pictures = fetchers.forSiteImages(domain, host);
+            pictures.loadRobots();
+            return SiteLogo.fetch(fetcher, fetcher.baseUrl(), SiteLogo.loaderOf(pictures));
         } catch (SourceStoppedException | IOException e) {
             log.info("Brand import of {}: no site logo: {}", brandId, e.getMessage());
-            return null;
+            return SiteLogo.Logo.NONE;
         }
+    }
+
+    /**
+     * A found PNG/JPEG/WEBP goes to {@code images} with its background (the same bytes reuse the
+     * stored picture); {@code site_logo_url} gets its URL or an SVG's, as before (null = none).
+     * A run that finds no picture keeps the stored one.
+     */
+    private void saveSiteLogo(UUID brandId, SiteLogo.Logo logo) {
+        if (logo.imageBytes() != null) {
+            UUID imageId = images.saveFetchedLogo(logo.imageBytes(), repository.siteLogoImageId(brandId));
+            if (imageId != null) {
+                repository.saveSiteLogoImage(brandId, imageId, logo.background());
+            }
+        }
+        repository.saveSiteLogo(brandId, logo.url());
     }
 
     private void fail(UUID brandId, String method, BrandImportState.Counts counts, ErrorCode code) {

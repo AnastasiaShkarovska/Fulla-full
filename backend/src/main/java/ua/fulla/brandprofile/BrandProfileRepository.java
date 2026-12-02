@@ -51,7 +51,7 @@ class BrandProfileRepository {
      * {@code CHECK (consent_given_at IS NULL OR name IS NOT NULL)} holds.
      */
     Optional<BrandProfile> updateNameAndConsent(UUID brandId, String contactName, String name, String websiteUrl,
-            String feedUrl, boolean giveConsent, String consentText) {
+            String feedUrl, UUID logoImageId, boolean giveConsent, String consentText) {
         // ADR-0017: a website on another domain clears the site verification in the same statement.
         return jdbc.sql("""
                 UPDATE brand_profiles SET
@@ -59,6 +59,8 @@ class BrandProfileRepository {
                     name = :name,
                     website_url = :websiteUrl,
                     feed_url = CAST(:feedUrl AS varchar),
+                    logo_image_id = CAST(:logoImageId AS uuid),
+                    logo_url = NULL,
                     site_verified_at = CASE WHEN site_domain IS NOT DISTINCT FROM CAST(:siteDomain AS varchar)
                                             THEN site_verified_at END,
                     site_domain = CASE WHEN site_domain IS NOT DISTINCT FROM CAST(:siteDomain AS varchar)
@@ -75,6 +77,7 @@ class BrandProfileRepository {
             .param("name", name)
             .param("websiteUrl", websiteUrl)
             .param("feedUrl", feedUrl)
+            .param("logoImageId", logoImageId)
             .param("siteDomain", SiteDomain.of(websiteUrl))
             .param("give", giveConsent)
             .param("consentText", consentText)

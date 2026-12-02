@@ -3,6 +3,7 @@ import { apiPost } from "../../api/client";
 import type {
   BuyerPasswordResetConfirmRequest,
   BuyerPasswordResetRequest,
+  BuyerPasswordResetRequested,
 } from "../../api/types";
 import { buyerMeQueryKey } from "../../shared/buyerSession";
 import { sessionQueryKey } from "../../shared/session";
@@ -18,25 +19,28 @@ export interface PasswordResetRequest {
 
 /**
  * The outcome of «Надіслати»: "sent" for a buyer (the same whether or not the email has an
- * account), "soon" for a brand (the stub).
+ * account; DEMO: the code, or null), "soon" for a brand (the stub).
  */
-export type PasswordResetResult = { status: "sent" } | { status: "soon" };
+export type PasswordResetResult =
+  { status: "sent"; demoCode: string | null } | { status: "soon" };
 
 /**
- * A buyer gets a link by email: POST /api/buyer/password-reset (ADR-0026, api.md §2.3), always
- * 204. Brand password reset is still out of the MVP (CLAUDE.md §1.2): nothing is sent, the page
- * shows the stub message.
+ * A buyer gets a 6-digit code: POST /api/buyer/password-reset/request (api.md §2.3), always 200.
+ * DEMO: no email is sent, the answer carries the code. Brand password reset is still out of the
+ * MVP (CLAUDE.md §1.2): nothing is sent, the page shows the stub message.
  */
 export async function requestPasswordReset(
   request: PasswordResetRequest,
   post: (
     path: string,
     body: BuyerPasswordResetRequest,
-  ) => Promise<void> = apiPost,
+  ) => Promise<BuyerPasswordResetRequested> = apiPost,
 ): Promise<PasswordResetResult> {
   if (request.for === "brand") return { status: "soon" };
-  await post("/api/buyer/password-reset", { email: request.login });
-  return { status: "sent" };
+  const { demoCode } = await post("/api/buyer/password-reset/request", {
+    email: request.login,
+  });
+  return { status: "sent", demoCode };
 }
 
 export function useRequestPasswordReset() {
@@ -47,8 +51,8 @@ export function useRequestPasswordReset() {
 }
 
 /**
- * /reset-password: POST /api/buyer/password-reset/confirm. Every session of the buyer ends on the
- * server, so the cached session and account (if this browser was logged in) are read again.
+ * Step 2: POST /api/buyer/password-reset/confirm. Every session of the buyer ends on the server,
+ * so the cached session and account (if this browser was logged in) are read again.
  */
 export function useConfirmPasswordReset() {
   const queryClient = useQueryClient();

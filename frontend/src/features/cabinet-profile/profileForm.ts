@@ -51,13 +51,15 @@ export function toBrandProfileFormValues(
 }
 
 /**
- * Body of PUT /api/brand/profile. The logo is sent back as loaded (not edited here).
+ * Body of PUT /api/brand/profile. The logo: the uploaded image chosen in «Логотип»
+ * (`logoImageId`; null removes it), else the loaded one; an external `logoUrl` is never sent.
  * Consent already saved on the server is always sent as `true`: the brand cannot withdraw it
  * (INV-09), so the form never sends a withdrawal.
  */
 export function toBrandProfileRequest(
   values: BrandProfileForm,
   profile: BrandProfileResponse,
+  logoImageId: string | null = profile.logoImageId,
 ): BrandProfileRequest {
   return {
     name: values.name,
@@ -65,8 +67,8 @@ export function toBrandProfileRequest(
     websiteUrl: values.websiteUrl === "" ? null : values.websiteUrl,
     // Edited on /brand (site import); sent back as loaded so a profile save keeps it.
     feedUrl: profile.feedUrl,
-    logoImageId: profile.logoImageId,
-    logoUrl: profile.logoUrl,
+    logoImageId,
+    logoUrl: null,
     consentGiven: profile.consentGiven || values.consentGiven,
     storeCities: [...values.storeCities],
   };

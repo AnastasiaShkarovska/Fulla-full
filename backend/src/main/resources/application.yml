@@ -27,11 +27,11 @@ fulla:
     # Login + register attempts per minute from one IP address; above it -> 429 (ADR-0006)
     max-attempts-per-minute: 10
   password-reset:
-    # Buyer password reset by email (ADR-0026): a link works once and this long.
-    token-ttl: 30m
-    # Where the link points (the SPA's /reset-password). Local demo: the Vite dev server.
-    # Override with FULLA_PASSWORD_RESET_LINK_BASE anywhere else.
-    link-base: ${FULLA_PASSWORD_RESET_LINK_BASE:http://localhost:5173}
+    # Buyer password reset by a 6-digit code: it works once, for this long, 5 wrong tries at most.
+    code-ttl: 15m
+    # DEMO: no email is sent (the code goes to the log); true = the code also comes back in the
+    # answer of POST /api/buyer/password-reset/request. Off by default; profile dev turns it on.
+    demo-code-in-response: false
   csv-import:
     # Brand CSV import (ADR-0017, addendum 2026-12-02 (3)): uploads per IP address and minute
     # (each may open up to 5000 photo URLs); above it -> 429.

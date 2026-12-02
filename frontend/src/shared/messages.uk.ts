@@ -98,9 +98,9 @@ export const messages: Record<ErrorCode, string> = {
   // PROVISIONAL (ADR-0017 addendum (3)): no story gives this text.
   CSV_INVALID:
     "Не вдалося прочитати файл. Збережіть таблицю як CSV (до 1 МБ, до 1000 товарів) за шаблоном і спробуйте ще раз",
-  // PROVISIONAL (ADR-0026): no story gives this text.
-  RESET_TOKEN_INVALID:
-    "Посилання для відновлення недійсне або застаріло. Запросіть нове",
+  // PROVISIONAL: no story gives this text (DEMO password reset by code).
+  RESET_CODE_INVALID:
+    "Код неправильний або застарів. Перевірте його або запросіть новий",
   // From the task text (ADR-0012 limits), no story yet.
   FAVORITES_LIMIT_REACHED:
     "Вподобане заповнене (100 з 100). Видаліть кілька товарів, щоб додати нові.",
@@ -481,6 +481,16 @@ export const catalogTexts = {
   sizeShowMore: (count: number) => `Інші розміри (${count})`,
   sizeCollapse: "Згорнути",
   sizeMoreListLabel: "Інші розміри в наявності",
+  /** The small titles of the groups of «Інші розміри» (shared/sizes.ts groupExtraSizes). */
+  sizeGroups: {
+    extended: "Розширені",
+    intermediate: "Проміжні",
+    eu: "Європейські (EU)",
+    jeans: "Джинси (талія, W)",
+    kids: "Дитячі (зріст, см)",
+    universal: "Універсальні",
+    other: "Інше",
+  },
   /** Next to «Бренд» in the panel: «Бренд · 2». */
   brandSelected: (count: number) => `· ${count}`,
   brandLoading: "Завантаження…",
@@ -592,8 +602,8 @@ export const loginTexts = {
   noAccount: "Немає акаунту?",
   registerBuyer: "Зареєструватися",
   registerBrand: "Зареєструвати бренд",
-  /** /login?reset=done: after a password reset by email (ADR-0026). */
-  passwordChanged: "Пароль змінено, увійдіть з новим паролем",
+  /** /login?reset=done: after a password reset by code (/forgot-password). */
+  passwordChanged: "Пароль змінено. Увійдіть з новим паролем",
 } as const;
 
 /** Brand registration (/brand/register, US-21). */
@@ -709,6 +719,8 @@ export const wardrobeTexts = {
     "mushroom-hat": "Шапка-грибочок",
     "wizard-hat": "Шапка мага",
     sunglasses: "Окуляри",
+    "heart-glasses": "Окуляри-сердечка",
+    "hoodie-fulla": "Худі FULLA",
   },
   /** «у …» in the avatar's alt, by item ID. */
   itemWornIn: {
@@ -718,6 +730,8 @@ export const wardrobeTexts = {
     "mushroom-hat": "шапці-грибочку",
     "wizard-hat": "шапці мага",
     sunglasses: "окулярах",
+    "heart-glasses": "окулярах-сердечках",
+    "hoodie-fulla": "худі FULLA",
   },
   itemsTitle: "Речі",
   worn: "Вдягнено",
@@ -767,7 +781,7 @@ export const buyerAuthTexts = {
 } as const;
 
 /**
- * /forgot-password. A buyer gets a reset link by email (ADR-0026); for a brand it is still a stub
+ * /forgot-password. A buyer gets a 6-digit code (DEMO: shown on the page); for a brand it is still a stub
  * without a server request (password reset of brands is out of the MVP, CLAUDE.md §1.2).
  * PROVISIONAL texts, agreed in prompts/6.42 and prompts/6.78.
  */
@@ -780,26 +794,22 @@ export const forgotPasswordTexts = {
   /** Brand: the stub. */
   sent: "Скоро тут можна буде отримати лист для відновлення пароля. Поки що зверніться до команди FULLA.",
   /** Buyer: the same answer whether or not the email has an account. */
-  buyerSent: "Якщо такий акаунт існує, ми надіслали посилання для відновлення",
-  /** Buyer: under the field; a phone-only account has no email to send the link to. */
+  buyerSent: "Якщо акаунт з такою поштою існує, код підтвердження вже створено",
+  /** Buyer: under the field; a phone-only account has no email for the code. */
   buyerEmailOnly:
-    "Посилання прийде на email акаунта. Якщо ви входите лише за номером телефону, зверніться до команди FULLA",
+    "Код підтвердження створюється для email акаунта. Якщо ви входите лише за номером телефону, зверніться до команди FULLA",
   backToLogin: "Повернутися до входу",
-} as const;
-
-/** /reset-password?token=… (ADR-0026): the new password of a buyer from the email link. */
-export const resetPasswordTexts = {
-  pageTitle: "Новий пароль — FULLA",
-  title: "Новий пароль",
-  intro: "Придумайте новий пароль для свого акаунта",
+  /** Step 2 (buyer): the code and the new password. */
+  demoCode: (code: string) =>
+    `DEMO: ваш код — ${code}. Справжній лист поки не надсилається`,
+  codeLabel: "Код",
+  codeRequired: "Введіть код",
+  codeInvalid: "Код складається з 6 цифр",
   newPassword: "Новий пароль",
-  confirmNewPassword: "Повторіть новий пароль",
-  submit: "Зберегти пароль",
-  submitting: "Зберігаємо…",
-  /** No token in the address (a link copied in part). */
-  missingToken:
-    "Посилання для відновлення неповне. Відкрийте його з листа ще раз або запросіть нове",
-  requestNew: "Надіслати нове посилання",
+  confirmNewPassword: "Повторіть пароль",
+  confirmSubmit: "Змінити пароль",
+  confirmSubmitting: "Змінюємо…",
+  requestAgain: "Отримати новий код",
 } as const;
 
 /** Brand cabinet home page (/brand) and the «Додати товар» entry it shares with /brand/products. */
@@ -983,6 +993,16 @@ export const siteImportTexts = {
   saveFeed: "Зберегти",
   savingFeed: "Зберігаємо…",
   feedSaved: "Посилання на фід збережено",
+} as const;
+
+/** The brand cabinet's bar (shared/Layout.tsx). */
+export const cabinetHeaderTexts = {
+  logoLabel: "FULLA — кабінет бренду",
+  nav: "Кабінет бренду",
+  home: "Головна",
+  profile: "Профіль",
+  products: "Товари",
+  logout: "Вийти",
 } as const;
 
 /** The brand's product list (/brand/products) and the card editor (ADR-0017 additions). */

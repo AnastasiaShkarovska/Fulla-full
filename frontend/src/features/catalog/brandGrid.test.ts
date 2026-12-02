@@ -69,15 +69,15 @@ describe("brand tile grid", () => {
     Array.from({ length: 10 }, (_, index) => ({ brandName: `Brand ${index}` })),
   );
 
-  it("has 3, 4, 6 and 8 columns from phone to wide screen", () => {
+  it("has 3, 3, 5 and 7 columns from phone to wide screen", () => {
     const none = { tablet: false, desktop: false, wide: false };
     expect(brandTileColumns(none)).toBe(3);
-    expect(brandTileColumns({ ...none, tablet: true })).toBe(4);
+    expect(brandTileColumns({ ...none, tablet: true })).toBe(3);
     expect(brandTileColumns({ tablet: true, desktop: true, wide: false })).toBe(
-      6,
+      5,
     );
     expect(brandTileColumns({ tablet: true, desktop: true, wide: true })).toBe(
-      8,
+      7,
     );
   });
 

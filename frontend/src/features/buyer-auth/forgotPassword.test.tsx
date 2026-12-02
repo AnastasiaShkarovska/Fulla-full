@@ -3,10 +3,26 @@ import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { buyerAuthTexts, forgotPasswordTexts } from "../../shared/messages.uk";
-import { forgotPasswordSchemas } from "../../shared/validation";
-import { ForgotPasswordCard, ForgotPasswordPage } from "./ForgotPasswordPage";
-import { LoginPage } from "./LoginPage";
+import { ApiError } from "../../api/client";
+import {
+  buyerAuthTexts,
+  forgotPasswordTexts,
+  loginTexts,
+  messages,
+} from "../../shared/messages.uk";
+import {
+  forgotPasswordSchemas,
+  resetPasswordSchema,
+} from "../../shared/validation";
+import { routes } from "../../routes";
+import {
+  ForgotPasswordCard,
+  ForgotPasswordPage,
+  PASSWORD_CHANGED_PATH,
+  resetError,
+  type ForgotStep,
+} from "./ForgotPasswordPage";
+import { LoginPage, passwordChanged } from "./LoginPage";
 import {
   forgotPasswordPath,
   parseResetEmail,
@@ -28,7 +44,20 @@ function render(element: React.ReactNode, url: string): string {
 }
 
 const BUYER_SENT =
-  "Якщо такий акаунт існує, ми надіслали посилання для відновлення";
+  "Якщо акаунт з такою поштою існує, код підтвердження вже створено";
+
+function card(audience: LoginTab, step: ForgotStep): string {
+  return render(
+    <ForgotPasswordCard
+      audience={audience}
+      step={step}
+      onSent={() => undefined}
+      onConfirm={vi.fn()}
+      onRequestAgain={() => undefined}
+    />,
+    "/forgot-password",
+  );
+}
 
 const STUB =
   "Скоро тут можна буде отримати лист для відновлення пароля. Поки що зверніться до команди FULLA.";
@@ -72,6 +101,8 @@ describe("/forgot-password before «Надіслати»", () => {
     expect(input).toContain('type="email"');
     expect(input).toMatch(/autoComplete="email"/i);
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Надіслати<\/button>/);
+    // the gold button of the buyer forms
+    expect(html).toMatch(/<button class="[^"]*_submitGold[^"]*" type="submit"/);
     expect(html).toMatch(
       /<a[^>]*href="\/login\?tab=brand"[^>]*>Повернутися до входу<\/a>/,
     );
@@ -108,33 +139,57 @@ describe("/forgot-password before «Надіслати»", () => {
 });
 
 describe("/forgot-password after «Надіслати»", () => {
-  it.each([
-    ["buyer", "/login", BUYER_SENT],
-    ["brand", "/login?tab=brand", STUB],
-  ] as const)(
-    "%s: the answer in role=status and «Повернутися до входу» → %s",
-    (audience: LoginTab, loginHref, text) => {
-      const html = render(
-        <ForgotPasswordCard
-          audience={audience}
-          sent={true}
-          onSent={() => undefined}
-        />,
-        "/forgot-password",
-      );
-      expect(html).toMatch(
-        new RegExp(`<div role="status"[^>]*><p[^>]*>${text}</p></div>`),
-      );
-      expect(forgotPasswordTexts.sent).toBe(STUB);
-      expect(forgotPasswordTexts.buyerSent).toBe(BUYER_SENT);
-      // the form is gone; the main green button leads back to the right tab
-      expect(html).not.toContain("<form");
-      const links = html.match(/<a[^>]*>Повернутися до входу<\/a>/g) ?? [];
-      expect(links).toHaveLength(1);
-      expect(links[0]).toContain(`href="${loginHref}"`);
-      expect(links[0]).toMatch(/class="[^"]*_linkButton/);
-    },
-  );
+  it("brand: the stub in role=status and the gold «Повернутися до входу» → /login?tab=brand", () => {
+    const html = card("brand", { step: "soon" });
+    expect(html).toMatch(
+      new RegExp(`<div role="status"[^>]*><p[^>]*>${STUB}</p></div>`),
+    );
+    expect(forgotPasswordTexts.sent).toBe(STUB);
+    expect(html).not.toContain("<form");
+    const links = html.match(/<a[^>]*>Повернутися до входу<\/a>/g) ?? [];
+    expect(links).toHaveLength(1);
+    expect(links[0]).toContain('href="/login?tab=brand"');
+    expect(links[0]).toMatch(/class="[^"]*_linkButtonGold/);
+  });
+
+  it("buyer, DEMO: the neutral answer, the code in the gold block, «Код», «Новий пароль», «Повторіть пароль»", () => {
+    const html = card("buyer", {
+      step: "code",
+      email: "sofia@mail.com",
+      demoCode: "123456",
+    });
+    expect(forgotPasswordTexts.buyerSent).toBe(BUYER_SENT);
+    expect(html).toMatch(
+      /<div role="status"[^>]*><p[^>]*>Якщо акаунт з такою поштою існує, код підтвердження вже створено<\/p><p class="[^"]*_demoNotice[^"]*">DEMO: ваш код — 123456. Справжній лист поки не надсилається<\/p><\/div>/,
+    );
+    expect(html).toMatch(/<label[^>]*for="reset-code"[^>]*>Код<\/label>/);
+    const code = html.match(/<input[^>]*id="reset-code"[^>]*>/)?.[0] ?? "";
+    expect(code).toMatch(/autoComplete="one-time-code"/i);
+    expect(code).toContain('inputMode="numeric"');
+    expect(html).toMatch(
+      /<label[^>]*for="reset-new"[^>]*>Новий пароль<\/label>/,
+    );
+    expect(html).toMatch(
+      /<label[^>]*for="reset-confirm"[^>]*>Повторіть пароль<\/label>/,
+    );
+    expect(html).toMatch(
+      /<button class="[^"]*_submitGold[^"]*" type="submit"[^>]*>Змінити пароль<\/button>/,
+    );
+    expect(html).toContain("Отримати новий код");
+    // the email form is gone
+    expect(html).not.toContain('id="forgot-login"');
+  });
+
+  it("buyer without a code in the answer (unknown email): the same answer and form, no DEMO block", () => {
+    const html = card("buyer", {
+      step: "code",
+      email: "nobody@mail.com",
+      demoCode: null,
+    });
+    expect(html).toContain(BUYER_SENT);
+    expect(html).not.toContain("DEMO");
+    expect(html).toContain('id="reset-code"');
+  });
 
   it("brand: the stub sends nothing to the server", async () => {
     const post = vi.fn();
@@ -144,14 +199,99 @@ describe("/forgot-password after «Надіслати»", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("buyer: POST /api/buyer/password-reset with the email, the same answer for any email", async () => {
-    const post = vi.fn(async () => undefined);
-    await expect(
-      requestPasswordReset({ for: "buyer", login: "sofia@mail.com" }, post),
-    ).resolves.toEqual({ status: "sent" });
-    expect(post).toHaveBeenCalledWith("/api/buyer/password-reset", {
-      email: "sofia@mail.com",
+  it.each([["123456"], [null]] as const)(
+    "buyer: POST /api/buyer/password-reset/request with the email; demoCode %j is passed on",
+    async (demoCode) => {
+      const post = vi.fn(async () => ({ demoCode }));
+      await expect(
+        requestPasswordReset({ for: "buyer", login: "sofia@mail.com" }, post),
+      ).resolves.toEqual({ status: "sent", demoCode });
+      expect(post).toHaveBeenCalledWith("/api/buyer/password-reset/request", {
+        email: "sofia@mail.com",
+      });
+    },
+  );
+});
+
+describe("step 2: the code and the new password", () => {
+  const options = { fields: {}, shouldUseNativeValidation: false } as const;
+  const check = (code: string, newPassword: string, confirmPassword: string) =>
+    zodResolver(resetPasswordSchema)(
+      { code, newPassword, confirmPassword },
+      undefined,
+      options,
+    );
+
+  it("6 digits, the registration rules for the password, and the repeat must match", async () => {
+    expect(
+      (await check(" 123456 ", "new-secret-1", "new-secret-1")).values,
+    ).toEqual({
+      code: "123456",
+      newPassword: "new-secret-1",
+      confirmPassword: "new-secret-1",
     });
+    expect(
+      (await check("", "new-secret-1", "new-secret-1")).errors.code?.message,
+    ).toBe(forgotPasswordTexts.codeRequired);
+    for (const bad of ["12345", "1234567", "12a456"]) {
+      expect(
+        (await check(bad, "new-secret-1", "new-secret-1")).errors.code?.message,
+      ).toBe(forgotPasswordTexts.codeInvalid);
+    }
+    expect(
+      (await check("123456", "short", "short")).errors.newPassword?.message,
+    ).toBe(messages.PASSWORD_TOO_SHORT);
+    expect(
+      (await check("123456", "new-secret-1", "other-secret")).errors
+        .confirmPassword?.message,
+    ).toBe(buyerAuthTexts.passwordsMismatch);
+  });
+
+  it("server errors: a wrong or dead code under «Код», a short password under its field, 429 under the button", () => {
+    expect(resetError(new ApiError(400, "RESET_CODE_INVALID", {}))).toEqual({
+      field: "code",
+      code: "RESET_CODE_INVALID",
+      message: messages.RESET_CODE_INVALID,
+    });
+    expect(
+      resetError(
+        new ApiError(400, "PASSWORD_TOO_SHORT", {
+          newPassword: "PASSWORD_TOO_SHORT",
+        }),
+      ).field,
+    ).toBe("newPassword");
+    expect(resetError(new ApiError(429, "TOO_MANY_REQUESTS", {})).message).toBe(
+      buyerAuthTexts.tooManyAttempts,
+    );
+    expect(resetError(new TypeError("offline")).message).toBe(
+      buyerAuthTexts.network,
+    );
+  });
+
+  it("there is no /reset-password page any more (no links)", () => {
+    const paths = JSON.stringify(routes, (key, value: unknown) =>
+      key === "element" ? undefined : value,
+    );
+    expect(paths).toContain('"path":"/forgot-password"');
+    expect(paths).not.toContain('"path":"/reset-password"');
+  });
+});
+
+describe("/login after the reset", () => {
+  it("«Пароль змінено. Увійдіть з новим паролем» in role=status, only with ?reset=done", () => {
+    expect(PASSWORD_CHANGED_PATH).toBe("/login?reset=done");
+    expect(loginTexts.passwordChanged).toBe(
+      "Пароль змінено. Увійдіть з новим паролем",
+    );
+    expect(passwordChanged(new URLSearchParams("reset=done"))).toBe(true);
+    expect(passwordChanged(new URLSearchParams(""))).toBe(false);
+    const html = render(<LoginPage />, PASSWORD_CHANGED_PATH);
+    expect(html).toMatch(
+      new RegExp(`<p role="status"[^>]*>${loginTexts.passwordChanged}</p>`),
+    );
+    expect(render(<LoginPage />, "/login")).not.toContain(
+      loginTexts.passwordChanged,
+    );
   });
 });
 
@@ -164,7 +304,7 @@ describe("the field of /forgot-password", () => {
     ["brand", "0671234567", buyerAuthTexts.emailInvalid],
     ["buyer", "  ", buyerAuthTexts.emailRequired],
     ["buyer", "12345", buyerAuthTexts.emailInvalid],
-    // A phone can't receive the link (ADR-0026).
+    // The code is created for the account's email.
     ["buyer", "0671234567", buyerAuthTexts.emailInvalid],
   ] as const)(
     "%s %j: an error and «Надіслати» does nothing",

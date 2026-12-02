@@ -77,12 +77,13 @@ class CatalogImportJob {
         // The logo first: a source with many products may use up the request cap on its pages,
         // and its brand tile would then never get a logo. Stored only if the run doesn't fail;
         // a 403/429 on the home page stops the source like on any other page (no product fetch).
-        String logo = null;
+        SiteLogo.Logo logo = SiteLogo.Logo.NONE;
         try {
             logo = readLogo(importer, fetcher);
-            // The cap per source (ADR-0014, addendum 2026-12-02): one place for every importer type.
+            // The cap per source (ADR-0014, addendum 2026-12-02): one place for every importer type,
+            // the source's own value from max-products-per-source-overrides first (0 = no cap).
             // Once the source is full, the fetcher sends no more requests and the pass is done.
-            Crawl crawl = sync.beginCrawl(code, state, properties.maxProductsPerSource());
+            Crawl crawl = sync.beginCrawl(code, state, properties.maxProductsPerSource(code));
             fetcher.stopWhen(crawl::capReached);
             try {
                 importer.crawl(fetcher, crawl);
@@ -94,7 +95,7 @@ class CatalogImportJob {
             log.warn("Import of {} failed: {}", code, e.getMessage());
             status = RunStatus.FAILED;
         }
-        if (status != RunStatus.FAILED && logo != null) {
+        if (status != RunStatus.FAILED) {
             sync.saveLogo(importer.code(), logo);
         }
         if (status != RunStatus.FAILED && importer.readsStockPages()) {
@@ -169,22 +170,26 @@ class CatalogImportJob {
     }
 
     /**
-     * One polite request for the home page, whose logo URL is stored for the brand tile
-     * (ADR-0015). Never copies the image; an error here doesn't change the run's status, and a
-     * page without a logo (null) keeps the last one found. A {@link SourceStoppedException}
-     * (403, 429, bot challenge) is not swallowed: it stops the whole run of the source.
+     * The home page and its logo candidates (SiteLogo): the first PNG/JPEG/WEBP that passes is
+     * downloaded for the brand tile, through this run's fetcher (the source host only, robots.txt,
+     * pauses, request cap). An error here doesn't change the run's status, and a page without a
+     * logo keeps the last one found. A {@link SourceStoppedException} on the home page (403, 429,
+     * bot challenge) is not swallowed: it stops the whole run of the source.
      */
-    private String readLogo(CatalogImporter importer, PoliteFetcher fetcher) {
+    private SiteLogo.Logo readLogo(CatalogImporter importer, PoliteFetcher fetcher) {
         if (!fetcher.hasRequestBudget()) {
-            return null;
+            return SiteLogo.Logo.NONE;
         }
         try {
-            return SiteLogo.fetch(fetcher, importer.baseUrl());
+            SiteLogo.Logo logo = SiteLogo.fetch(fetcher, importer.baseUrl(), SiteLogo.loaderOf(fetcher));
+            log.info("Logo of {}: {}", importer.code(), logo.imageUrl() != null
+                ? "stored " + logo.imageUrl() : logo.svgUrl() != null ? "SVG " + logo.svgUrl() : "none found");
+            return logo;
         } catch (SourceStoppedException e) {
             throw e;
         } catch (IOException | RuntimeException e) {
             log.warn("Logo of {} not read: {}", importer.code(), e.getMessage());
-            return null;
+            return SiteLogo.Logo.NONE;
         }
     }
 }

@@ -13,21 +13,25 @@ import ua.fulla.common.PasswordLength;
 import ua.fulla.common.StrictEmail;
 
 /**
- * Password reset of a buyer by email (api.md §2.3, ADR-0026). Public, CSRF on; both endpoints
- * count toward the login attempt limit of the IP (429), like every password guess.
+ * Password reset of a buyer by a 6-digit code (api.md §2.3; DEMO: no email is sent). Public, CSRF
+ * on; both endpoints count toward the login attempt limit of the IP (429), like every password
+ * guess.
  */
 @RestController
 class PasswordResetController {
 
-    /** POST /api/buyer/password-reset: the email of the account. */
+    /** POST /api/buyer/password-reset/request: the email of the account. */
     record ResetRequest(@StrictEmail String email) {}
 
-    /** POST /api/buyer/password-reset/confirm: the token of the link and the new password. */
-    record ConfirmRequest(@NotBlank String token, @PasswordLength String newPassword) {
+    /** The answer: the code in DEMO mode for an existing account, otherwise {@code null}. */
+    record ResetRequested(String demoCode) {}
+
+    /** POST /api/buyer/password-reset/confirm: the email of step 1, the code and the new password. */
+    record ConfirmRequest(@StrictEmail String email, @NotBlank String code, @PasswordLength String newPassword) {
 
         @Override
         public String toString() {
-            return "ConfirmRequest[token=***, newPassword=***]";
+            return "ConfirmRequest[email=" + email + ", code=***, newPassword=***]";
         }
     }
 
@@ -39,12 +43,11 @@ class PasswordResetController {
         this.attemptLimiter = attemptLimiter;
     }
 
-    /** Always {@code 204}, whether or not the email has an account (it is never revealed). */
-    @PostMapping("/api/buyer/password-reset")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void requestReset(@Valid @RequestBody ResetRequest body, HttpServletRequest request) {
+    /** Always {@code 200}; without DEMO mode the answer never says whether the email has an account. */
+    @PostMapping("/api/buyer/password-reset/request")
+    ResetRequested requestReset(@Valid @RequestBody ResetRequest body, HttpServletRequest request) {
         attemptLimiter.check(request);
-        service.requestReset(body.email());
+        return new ResetRequested(service.requestReset(body.email()).orElse(null));
     }
 
     /** {@code 204}: the password is changed and every session of the buyer has ended. */
@@ -52,6 +55,6 @@ class PasswordResetController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void confirmReset(@Valid @RequestBody ConfirmRequest body, HttpServletRequest request) {
         attemptLimiter.check(request);
-        service.confirmReset(body.token(), body.newPassword());
+        service.confirmReset(body.email(), body.code(), body.newPassword());
     }
 }

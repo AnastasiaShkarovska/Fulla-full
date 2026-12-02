@@ -2,6 +2,8 @@ import baseHedgehog from "../../assets/avatar/hedgehog-avatar.png";
 import beanieHat from "../../assets/avatar/wardrobe/beanie-hat.png";
 import bow from "../../assets/avatar/wardrobe/bow.png";
 import crown from "../../assets/avatar/wardrobe/crown.png";
+import heartGlasses from "../../assets/avatar/wardrobe/heart-glasses.png";
+import hoodieFulla from "../../assets/avatar/wardrobe/hoodie-fulla.png";
 import mushroomHat from "../../assets/avatar/wardrobe/mushroom-hat.png";
 import sunglasses from "../../assets/avatar/wardrobe/sunglasses.png";
 import wizardHat from "../../assets/avatar/wardrobe/wizard-hat.png";
@@ -14,7 +16,7 @@ import { wardrobeTexts as t } from "../messages.uk";
  * line in AvatarCatalog.java and its names in messages.uk.ts); a new slot = an entry in SLOTS.
  *
  * Two kinds of items (README, «Гардероб їжачка»):
- * - overlay: a layer over the body (hat, glasses). Its fit on each body (the plain hedgehog and
+ * - overlay: a layer over the body (hat, glasses, hoodie). Its fit on each body (the plain hedgehog and
  *   each costume) is in `fits`. A picture drawn on the same 512×512 canvas and pose as the
  *   body needs no fitting: CANVAS_FIT (0/0/100%/0°). A picture of the item alone is moved,
  *   scaled and turned onto the body by fixed numbers written here; nothing else changes them.
@@ -23,13 +25,14 @@ import { wardrobeTexts as t } from "../messages.uk";
  */
 
 /** Where an item is worn. One item per slot; different slots always combine. */
-export type SlotId = "head" | "eyes";
+export type SlotId = "body" | "head" | "eyes";
 
 /**
- * Slots in drawing order (the first is drawn lowest). The glasses are under the hat: the brims
- * of the beanie and the mushroom hat (and the bow) cover the arm of the glasses.
+ * Slots in drawing order (the first is drawn lowest). The hoodie is under everything; the
+ * glasses are under the hat: the brims of the beanie and the mushroom hat (and the bow) cover
+ * the arm of the glasses.
  */
-export const SLOTS: readonly SlotId[] = ["eyes", "head"];
+export const SLOTS: readonly SlotId[] = ["body", "eyes", "head"];
 
 /**
  * The fit of an overlay on one body, in % of the square canvas (512×512 pictures), so it works
@@ -131,6 +134,24 @@ export const WARDROBE: readonly WardrobeItem[] = [
     priceUah: null,
     // Over the eye, the bridge on the muzzle; under any hat.
     fits: { base: { x: 56, y: 30, scale: 36, rotate: 0 } },
+  },
+  {
+    id: "heart-glasses",
+    slot: "eyes",
+    kind: "overlay",
+    src: heartGlasses,
+    priceUah: null,
+    // The same slot as the sunglasses: one pair at a time.
+    fits: { base: { x: 55, y: 29, scale: 38, rotate: 0 } },
+  },
+  {
+    id: "hoodie-fulla",
+    slot: "body",
+    kind: "overlay",
+    src: hoodieFulla,
+    priceUah: null,
+    // Drawn on the hedgehog's own 512×512 canvas and pose (the head cut out): no fitting.
+    fits: { base: CANVAS_FIT },
   },
 ];
 
