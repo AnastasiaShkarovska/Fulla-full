@@ -570,9 +570,9 @@
       "valid": false
     }
   ],
-  "birthYear": {
-    "_comment": "@BirthYear / isOptionalBirthYear (ADR-0024, addendum 2026-12-01): empty = not given; else an integer from currentYear − 100 to currentYear − 14. currentYear is pinned so the examples never age.",
-    "currentYear": 2026,
+  "birthDate": {
+    "_comment": "@BirthDate / isOptionalBirthDate (ADR-0027): empty = not given; else a real calendar date YYYY-MM-DD (as <input type=\"date\"> sends it) from 1900-01-01 to today. today is pinned so the examples never age.",
+    "today": "2026-12-02",
     "examples": [
       {
         "value": "",
@@ -583,51 +583,71 @@
         "valid": true
       },
       {
-        "value": "1990",
+        "value": "2002-03-15",
         "valid": true
       },
       {
-        "value": "1926",
+        "value": "1900-01-01",
         "valid": true
       },
       {
-        "value": "2012",
+        "value": "2026-12-02",
         "valid": true
       },
       {
-        "value": " 2001 ",
+        "value": "2000-02-29",
         "valid": true
       },
       {
-        "value": "1925",
+        "value": " 1990-07-01 ",
+        "valid": true
+      },
+      {
+        "value": "2026-12-03",
         "valid": false
       },
       {
-        "value": "1920",
+        "value": "2030-01-01",
         "valid": false
       },
       {
-        "value": "2013",
+        "value": "1899-12-31",
         "valid": false
       },
       {
-        "value": "2026",
+        "value": "1800-05-05",
         "valid": false
       },
       {
-        "value": "0",
+        "value": "2001-02-29",
         "valid": false
       },
       {
-        "value": "-1990",
+        "value": "2001-02-30",
         "valid": false
       },
       {
-        "value": "1990.5",
+        "value": "2001-13-01",
         "valid": false
       },
       {
-        "value": "19x0",
+        "value": "2001-00-10",
+        "valid": false
+      },
+      {
+        "value": "2001-04-31",
+        "valid": false
+      },
+      {
+        "value": "15.03.2002",
+        "valid": false
+      },
+      {
+        "value": "2002-3-5",
+        "valid": false
+      },
+      {
+        "value": "20020315",
         "valid": false
       },
       {

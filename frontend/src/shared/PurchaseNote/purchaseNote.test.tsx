@@ -40,7 +40,7 @@ describe("where the hint is", () => {
             name: "Софія",
             email: "sofia@mail.com",
             phone: null,
-            birthYear: null,
+            birthDate: null,
             createdAt: "2026-11-30T10:00:00Z",
           }}
           favoritesCount={3}

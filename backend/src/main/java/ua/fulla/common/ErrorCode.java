@@ -44,6 +44,8 @@ public enum ErrorCode {
     IMPORT_FAILED,
     /** Publish of a card the brand's site no longer lists («Немає на сайті», ADR-0017). */
     PRODUCT_NOT_ON_SITE,
+    /** Buyer password reset (ADR-0026): the link's token is unknown, expired or already used. */
+    RESET_TOKEN_INVALID,
     TOO_MANY_REQUESTS,
     SERVICE_UNAVAILABLE
 }

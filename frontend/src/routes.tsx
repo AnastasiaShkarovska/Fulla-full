@@ -15,6 +15,7 @@ import { SearchPage } from "./features/search/SearchPage";
 import { BuyerRegisterPage } from "./features/buyer-auth/BuyerRegisterPage";
 import { LoginPage } from "./features/buyer-auth/LoginPage";
 import { ForgotPasswordPage } from "./features/buyer-auth/ForgotPasswordPage";
+import { ResetPasswordPage } from "./features/buyer-auth/ResetPasswordPage";
 import { BrandRegisterPage } from "./features/cabinet-auth/BrandRegisterPage";
 import { BrandHomePage } from "./features/cabinet-home/BrandHomePage";
 import { BrandProfilePage } from "./features/cabinet-profile/BrandProfilePage";
@@ -52,6 +53,8 @@ export const routes: RouteObject[] = [
             ],
           },
           { path: "/forgot-password", element: <ForgotPasswordPage /> },
+          // The link of the reset email (ADR-0026).
+          { path: "/reset-password", element: <ResetPasswordPage /> },
           { path: "/brand/register", element: <BrandRegisterPage /> },
           {
             // Cabinet pages need a brand session (US-21.1 CL).

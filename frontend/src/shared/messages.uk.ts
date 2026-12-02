@@ -95,6 +95,9 @@ export const messages: Record<ErrorCode, string> = {
   IMPORT_TOO_FREQUENT: "Імпорт можна запускати не частіше ніж раз на 10 хвилин",
   IMPORT_FAILED: "Імпорт перервався. Спробуйте запустити його ще раз",
   PRODUCT_NOT_ON_SITE: "Цього товару більше немає на сайті бренду",
+  // PROVISIONAL (ADR-0026): no story gives this text.
+  RESET_TOKEN_INVALID:
+    "Посилання для відновлення недійсне або застаріло. Запросіть нове",
   // From the task text (ADR-0012 limits), no story yet.
   FAVORITES_LIMIT_REACHED:
     "Вподобане заповнене (100 з 100). Видаліть кілька товарів, щоб додати нові.",
@@ -586,6 +589,8 @@ export const loginTexts = {
   noAccount: "Немає акаунту?",
   registerBuyer: "Зареєструватися",
   registerBrand: "Зареєструвати бренд",
+  /** /login?reset=done: after a password reset by email (ADR-0026). */
+  passwordChanged: "Пароль змінено, увійдіть з новим паролем",
 } as const;
 
 /** Brand registration (/brand/register, US-21). */
@@ -649,16 +654,18 @@ export const buyerProfileTexts = {
   /** «24 роки» (ADR-0024: the age from the birth year). */
   age: (years: number) =>
     `${years} ${pluralUk(years, ["рік", "роки", "років"])}`,
-  /** /account/profile: the optional birth year (ADR-0024). */
-  birthYearLabel: "Рік народження",
-  birthYearHint: "Необовʼязково. Зберігаємо лише рік",
-  birthYearInvalid: (min: number, max: number) =>
-    `Вкажіть рік від ${min} до ${max}`,
+  /** /account/profile: the optional date of birth (ADR-0027). */
+  birthDateLabel: "Дата народження",
+  birthDateHint: "Необовʼязково",
+  birthDateInvalid: "Вкажіть дату від 01.01.1900 до сьогодні",
   edit: "Редагувати",
   editPageTitle: "Профіль — FULLA",
   editTitle: "Редагування профілю",
-  passwordTitle: "Зміна пароля",
+  /** The collapsed block of /account/profile (POST /api/me/password). */
+  passwordTitle: "Змінити пароль",
   currentPassword: "Поточний пароль",
+  /** Under «Поточний пароль»: to /forgot-password with the buyer's email (ADR-0026). */
+  forgotCurrentPassword: "Забули поточний пароль?",
   currentPasswordHint: "Потрібен, якщо змінюєте email або номер телефону",
   newPassword: "Новий пароль",
   confirmNewPassword: "Повторіть новий пароль",
@@ -757,18 +764,39 @@ export const buyerAuthTexts = {
 } as const;
 
 /**
- * /forgot-password: a stub without a server request until password reset exists (it is out
- * of the MVP, CLAUDE.md §1.2). PROVISIONAL texts, agreed in prompts/6.42.
+ * /forgot-password. A buyer gets a reset link by email (ADR-0026); for a brand it is still a stub
+ * without a server request (password reset of brands is out of the MVP, CLAUDE.md §1.2).
+ * PROVISIONAL texts, agreed in prompts/6.42 and prompts/6.78.
  */
 export const forgotPasswordTexts = {
   title: "Відновлення пароля",
   intro: "Введіть пошту, яку ви вказували при реєстрації",
   emailLabel: "Email",
-  buyerLoginLabel: "Email або номер телефону",
   submit: "Надіслати",
   submitting: "Надсилаємо…",
+  /** Brand: the stub. */
   sent: "Скоро тут можна буде отримати лист для відновлення пароля. Поки що зверніться до команди FULLA.",
+  /** Buyer: the same answer whether or not the email has an account. */
+  buyerSent: "Якщо такий акаунт існує, ми надіслали посилання для відновлення",
+  /** Buyer: under the field; a phone-only account has no email to send the link to. */
+  buyerEmailOnly:
+    "Посилання прийде на email акаунта. Якщо ви входите лише за номером телефону, зверніться до команди FULLA",
   backToLogin: "Повернутися до входу",
+} as const;
+
+/** /reset-password?token=… (ADR-0026): the new password of a buyer from the email link. */
+export const resetPasswordTexts = {
+  pageTitle: "Новий пароль — FULLA",
+  title: "Новий пароль",
+  intro: "Придумайте новий пароль для свого акаунта",
+  newPassword: "Новий пароль",
+  confirmNewPassword: "Повторіть новий пароль",
+  submit: "Зберегти пароль",
+  submitting: "Зберігаємо…",
+  /** No token in the address (a link copied in part). */
+  missingToken:
+    "Посилання для відновлення неповне. Відкрийте його з листа ще раз або запросіть нове",
+  requestNew: "Надіслати нове посилання",
 } as const;
 
 /** Brand cabinet home page (/brand) and the «Додати товар» entry it shares with /brand/products. */

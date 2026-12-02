@@ -37,6 +37,8 @@ export type ErrorCode =
   | "IMPORT_TOO_FREQUENT"
   | "IMPORT_FAILED"
   | "PRODUCT_NOT_ON_SITE"
+  // Buyer password reset (ADR-0026)
+  | "RESET_TOKEN_INVALID"
   | "TOO_MANY_REQUESTS"
   | "SERVICE_UNAVAILABLE";
 
@@ -103,8 +105,8 @@ export interface BuyerMe {
   name: string;
   email: string | null;
   phone: string | null;
-  /** Optional (ADR-0024): the year only; null = not given. Shown on /account as an age. */
-  birthYear: number | null;
+  /** Optional (ADR-0027): the date of birth "YYYY-MM-DD"; null = not given. Shown on /account as an age. */
+  birthDate: string | null;
   createdAt: string;
 }
 
@@ -163,9 +165,26 @@ export interface BuyerProfileRequest {
   name: string;
   email: string | null;
   phone: string | null;
-  /** 1920 … current year − 13; null clears it (ADR-0024). No password needed. */
-  birthYear: number | null;
+  /** "YYYY-MM-DD", from 1900-01-01 to today; null clears it (ADR-0027). No password needed. */
+  birthDate: string | null;
   currentPassword: string | null;
+}
+
+/**
+ * POST /api/buyer/password-reset (api.md §2.3, ADR-0026): always 204, whether or not the email
+ * has an account; a link to /reset-password is sent if it has.
+ */
+export interface BuyerPasswordResetRequest {
+  email: string;
+}
+
+/**
+ * POST /api/buyer/password-reset/confirm (ADR-0026): 204; the password is changed and every
+ * session of the buyer ends. Unknown, expired or used token → 400 RESET_TOKEN_INVALID.
+ */
+export interface BuyerPasswordResetConfirmRequest {
+  token: string;
+  newPassword: string;
 }
 
 /** POST /api/me/password (api.md §2.3): 204; the buyer's other sessions end. */

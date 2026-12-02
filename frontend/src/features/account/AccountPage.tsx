@@ -10,7 +10,7 @@ import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { useVocativeName } from "../../shared/vocative";
 import { PurchaseNote } from "../../shared/PurchaseNote/PurchaseNote";
-import { ageFromBirthYear, knownBirthYear } from "../../shared/validation";
+import { ageFromBirthDate, knownBirthDate } from "../../shared/validation";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
 import { HangerIcon, PencilIcon } from "../../shared/icons";
 import { favoriteList, useProductList } from "../../shared/productLists";
@@ -143,7 +143,7 @@ export function AccountView({
               <PersonalField label={t.phoneShortLabel} value={buyer.phone} />
               <PersonalField
                 label={t.ageLabel}
-                value={ageText(buyer.birthYear)}
+                value={ageText(buyer.birthDate)}
               />
             </dl>
             <Link to="/account/profile" className={styles.edit} title={t.edit}>
@@ -213,8 +213,11 @@ function PersonalField({
   );
 }
 
-/** «24 роки», or null («Не вказано») when the birth year is missing or not a real year. */
-function ageText(birthYear: unknown): string | null {
-  const year = knownBirthYear(birthYear);
-  return year === null ? null : t.age(ageFromBirthYear(year));
+/**
+ * «24 роки» from the full date of birth (ADR-0027), or null («Не вказано») when it is missing or
+ * not a real date.
+ */
+function ageText(birthDate: unknown): string | null {
+  const date = knownBirthDate(birthDate);
+  return date === null ? null : t.age(ageFromBirthDate(date));
 }

@@ -65,7 +65,7 @@ Only **In Scope** stories are requirements. Each has a file in `user stories/` w
 | US-20 | Brand page / brand link | Brand name is text on the card; logo is never shown to buyers |
 | US-23, US-24, US-27…US-30 | Site connection, import, sync of stock/prices, auto-unpublish | Brands create cards manually; for brand-facing code the server **never** fetches brand URLs (A-15). **Only exception:** the dev-profile demo importer of ADR-0014 (the fixed list of sources in `application-dev.yml` `fulla.import.sources`, see §3 `catalogimport/`). It does not implement these stories for brands |
 
-Also out of the MVP (ADRs, "Postponed"): password reset by email, email verification, social login, 2FA, PWA/offline, i18n beyond Ukrainian, real-time feed push, moderation, click tracking, OpenAPI generation, Spring Session JDBC, public hosting, Playwright E2E, Spotless.
+Also out of the MVP (ADRs, "Postponed"): password reset by email for brands (buyers have it since ADR-0026; the demo mail goes to the backend log), email verification, social login, 2FA, PWA/offline, i18n beyond Ukrainian, real-time feed push, moderation, click tracking, OpenAPI generation, Spring Session JDBC, public hosting, Playwright E2E, Spotless.
 
 ---
 
@@ -311,7 +311,7 @@ Items marked **(proposal)** or Q-xx in the architecture docs are not agreed deci
 10. **MUST NOT replace DB-level guarantees with UI guards or timers** (ADR-0009). Debounce/disabled buttons are UX only.
 11. **MUST NOT use JPA, Docker, H2, Testcontainers** or any technology the ADRs rejected; MUST NOT add abstractions beyond `ImageStore` and `CatalogImporter` (ADR-0014).
 12. **MUST NOT use `any` in `src/shared` or `src/api`**; elsewhere only with a `// TODO(types)` comment and an explicit cast (ADR-0013).
-13. **MUST NOT store anything about anonymous buyers on the server**, and nothing about registered buyers beyond the login (email or phone), name, password hash, liked product IDs, the IDs of the avatar's items and an optional birth year (`buyer_accounts.birth_year`, never asked at registration) (NFR-19, ADR-0016, ADR-0023, ADR-0024).
+13. **MUST NOT store anything about anonymous buyers on the server**, and nothing about registered buyers beyond the login (email or phone), name, password hash, liked product IDs, the IDs of the avatar's items and an optional date of birth (`buyer_accounts.birth_date`, never asked at registration) and the SHA-256 hashes of their password reset links (`buyer_password_reset_tokens`) (NFR-19, ADR-0016, ADR-0023, ADR-0026, ADR-0027).
 14. **MUST NOT skip, disable or weaken tests** to make CI green.
 
 ---

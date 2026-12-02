@@ -7,7 +7,12 @@ import { buyerAuthTexts, forgotPasswordTexts } from "../../shared/messages.uk";
 import { forgotPasswordSchemas } from "../../shared/validation";
 import { ForgotPasswordCard, ForgotPasswordPage } from "./ForgotPasswordPage";
 import { LoginPage } from "./LoginPage";
-import { forgotPasswordPath, parseResetFor, type LoginTab } from "./loginTabs";
+import {
+  forgotPasswordPath,
+  parseResetEmail,
+  parseResetFor,
+  type LoginTab,
+} from "./loginTabs";
 import { requestPasswordReset } from "./passwordReset";
 
 afterEach(() => {
@@ -21,6 +26,9 @@ function render(element: React.ReactNode, url: string): string {
     </QueryClientProvider>,
   );
 }
+
+const BUYER_SENT =
+  "Якщо такий акаунт існує, ми надіслали посилання для відновлення";
 
 const STUB =
   "Скоро тут можна буде отримати лист для відновлення пароля. Поки що зверніться до команди FULLA.";
@@ -72,26 +80,40 @@ describe("/forgot-password before «Надіслати»", () => {
     expect(html).not.toContain(STUB);
   });
 
-  it("buyer: «Email або номер телефону» and the way back to /login", () => {
+  it("buyer: «Email» (the link goes by email), the note for phone accounts, the way back to /login", () => {
     const html = render(<ForgotPasswordPage />, "/forgot-password?for=buyer");
-    expect(html).toMatch(
-      /<label[^>]*for="forgot-login"[^>]*>Email або номер телефону<\/label>/,
-    );
+    expect(html).toMatch(/<label[^>]*for="forgot-login"[^>]*>Email<\/label>/);
     const input = html.match(/<input[^>]*id="forgot-login"[^>]*>/)?.[0] ?? "";
-    expect(input).toContain('type="text"');
+    expect(input).toContain('type="email"');
+    expect(input).toContain(
+      'aria-describedby="forgot-intro forgot-email-only"',
+    );
+    expect(html).toContain(forgotPasswordTexts.buyerEmailOnly);
     expect(html).toMatch(
       /<a[^>]*href="\/login"[^>]*>Повернутися до входу<\/a>/,
+    );
+  });
+
+  it("buyer from /account/profile: the email comes in the address and fills the field", () => {
+    const path = forgotPasswordPath("buyer", "a+b@mail.com");
+    expect(path).toBe("/forgot-password?for=buyer&email=a%2Bb%40mail.com");
+    const search = new URL(path, "http://x").searchParams;
+    expect(parseResetFor(search)).toBe("buyer");
+    expect(parseResetEmail(search)).toBe("a+b@mail.com");
+    expect(parseResetEmail(new URLSearchParams(""))).toBe("");
+    expect(forgotPasswordPath("buyer", null)).toBe(
+      "/forgot-password?for=buyer",
     );
   });
 });
 
 describe("/forgot-password after «Надіслати»", () => {
   it.each([
-    ["buyer", "/login"],
-    ["brand", "/login?tab=brand"],
+    ["buyer", "/login", BUYER_SENT],
+    ["brand", "/login?tab=brand", STUB],
   ] as const)(
-    "%s: the stub in role=status and «Повернутися до входу» → %s",
-    (audience: LoginTab, loginHref) => {
+    "%s: the answer in role=status and «Повернутися до входу» → %s",
+    (audience: LoginTab, loginHref, text) => {
       const html = render(
         <ForgotPasswordCard
           audience={audience}
@@ -101,9 +123,10 @@ describe("/forgot-password after «Надіслати»", () => {
         "/forgot-password",
       );
       expect(html).toMatch(
-        new RegExp(`<div role="status"[^>]*><p[^>]*>${STUB}</p></div>`),
+        new RegExp(`<div role="status"[^>]*><p[^>]*>${text}</p></div>`),
       );
       expect(forgotPasswordTexts.sent).toBe(STUB);
+      expect(forgotPasswordTexts.buyerSent).toBe(BUYER_SENT);
       // the form is gone; the main green button leads back to the right tab
       expect(html).not.toContain("<form");
       const links = html.match(/<a[^>]*>Повернутися до входу<\/a>/g) ?? [];
@@ -113,16 +136,22 @@ describe("/forgot-password after «Надіслати»", () => {
     },
   );
 
-  it("sends nothing to the server", async () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal("fetch", fetchSpy);
+  it("brand: the stub sends nothing to the server", async () => {
+    const post = vi.fn();
     await expect(
-      requestPasswordReset({ for: "brand", login: "info@brand.ua" }),
+      requestPasswordReset({ for: "brand", login: "info@brand.ua" }, post),
     ).resolves.toEqual({ status: "soon" });
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("buyer: POST /api/buyer/password-reset with the email, the same answer for any email", async () => {
+    const post = vi.fn(async () => undefined);
     await expect(
-      requestPasswordReset({ for: "buyer", login: "0671234567" }),
-    ).resolves.toEqual({ status: "soon" });
-    expect(fetchSpy).not.toHaveBeenCalled();
+      requestPasswordReset({ for: "buyer", login: "sofia@mail.com" }, post),
+    ).resolves.toEqual({ status: "sent" });
+    expect(post).toHaveBeenCalledWith("/api/buyer/password-reset", {
+      email: "sofia@mail.com",
+    });
   });
 });
 
@@ -133,8 +162,10 @@ describe("the field of /forgot-password", () => {
     ["brand", "", buyerAuthTexts.emailRequired],
     ["brand", "no-at-sign", buyerAuthTexts.emailInvalid],
     ["brand", "0671234567", buyerAuthTexts.emailInvalid],
-    ["buyer", "  ", buyerAuthTexts.loginRequired],
-    ["buyer", "12345", buyerAuthTexts.loginInvalid],
+    ["buyer", "  ", buyerAuthTexts.emailRequired],
+    ["buyer", "12345", buyerAuthTexts.emailInvalid],
+    // A phone can't receive the link (ADR-0026).
+    ["buyer", "0671234567", buyerAuthTexts.emailInvalid],
   ] as const)(
     "%s %j: an error and «Надіслати» does nothing",
     async (audience, login, message) => {
@@ -151,8 +182,7 @@ describe("the field of /forgot-password", () => {
 
   it.each([
     ["brand", " Info@Brand.UA ", "info@brand.ua"],
-    ["buyer", "buyer@mail.com", "buyer@mail.com"],
-    ["buyer", "067 123 45 67", "067 123 45 67"],
+    ["buyer", " Buyer@Mail.com ", "buyer@mail.com"],
   ] as const)("%s %j passes", async (audience, login, value) => {
     const result = await zodResolver(forgotPasswordSchemas[audience])(
       { login },

@@ -23,8 +23,14 @@ export function loginPath(tab: LoginTab): string {
  * «Забули пароль?» of a tab: /forgot-password?for=buyer or /forgot-password?for=brand. The
  * page reads `for` with parseLoginTab-like rules (parseResetFor) and leads back to that tab.
  */
-export function forgotPasswordPath(tab: LoginTab): string {
-  return `/forgot-password?for=${tab}`;
+export function forgotPasswordPath(
+  tab: LoginTab,
+  email?: string | null,
+): string {
+  const params = new URLSearchParams({ for: tab });
+  // «Забули поточний пароль?» on /account/profile: the buyer's email is filled in already.
+  if (email) params.set("email", email);
+  return `/forgot-password?${params.toString()}`;
 }
 
 /** The inputs of the two login forms that a server error can point at (ADR-0018). */
@@ -95,6 +101,11 @@ export function registerPath(tab: LoginTab): string {
 }
 
 /** `for` of /forgot-password: "brand" for the brand, anything else (missing, misspelt) = buyer. */
+/** The email filled in on /forgot-password (`?email=`, from /account/profile); "" without it. */
+export function parseResetEmail(search: URLSearchParams): string {
+  return search.get("email")?.trim() ?? "";
+}
+
 export function parseResetFor(search: URLSearchParams): LoginTab {
   return search.get("for") === "brand" ? "brand" : "buyer";
 }

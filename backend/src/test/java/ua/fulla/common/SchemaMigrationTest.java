@@ -33,6 +33,8 @@ class SchemaMigrationTest {
             // brand site import state, ADR-0017
             "brand_imports",
             // store cities of a brand (data-model.md §2.7)
-            "brand_store_cities");
+            "brand_store_cities",
+            // buyer password reset links, ADR-0026 (data-model.md §2.9)
+            "buyer_password_reset_tokens");
     }
 }

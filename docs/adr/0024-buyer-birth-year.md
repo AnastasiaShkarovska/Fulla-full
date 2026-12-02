@@ -1,7 +1,7 @@
 # ADR-0024: Optional birth year of a registered buyer
 
 ## Status
-Proposed — 2026-12-01. Supplements ADR-0012 (buyer accounts), ADR-0016 (what a buyer account stores) and ADR-0023. Amends NFR-19 / CLAUDE.md §6.13: a registered buyer may also store a birth year. The plan (column, API, validation) was confirmed by the team before the migration (2026-12-01).
+**Superseded by [ADR-0027](0027-buyer-date-of-birth.md)** (2026-12-02: a full date of birth instead of the year). Was: Proposed — 2026-12-01. Supplements ADR-0012 (buyer accounts), ADR-0016 (what a buyer account stores) and ADR-0023. Amends NFR-19 / CLAUDE.md §6.13: a registered buyer may also store a birth year. The plan (column, API, validation) was confirmed by the team before the migration (2026-12-01).
 
 ## Context
 «Особисті дані» on `/account` shows the name, email and phone. The team wants to show an age too («24 роки»), filled in by the buyer on `/account/profile` if they want to. An age stored as a number goes stale every year; a full date of birth is more personal data than an age needs.

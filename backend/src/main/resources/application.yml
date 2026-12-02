@@ -23,6 +23,12 @@ fulla:
   auth:
     # Login + register attempts per minute from one IP address; above it -> 429 (ADR-0006)
     max-attempts-per-minute: 10
+  password-reset:
+    # Buyer password reset by email (ADR-0026): a link works once and this long.
+    token-ttl: 30m
+    # Where the link points (the SPA's /reset-password). Local demo: the Vite dev server.
+    # Override with FULLA_PASSWORD_RESET_LINK_BASE anywhere else.
+    link-base: ${FULLA_PASSWORD_RESET_LINK_BASE:http://localhost:5173}
   import:
     # Demo catalogue import (ADR-0014): off by default, so tests and other profiles never touch
     # the network. Profile dev turns it on in application-dev.yml.
