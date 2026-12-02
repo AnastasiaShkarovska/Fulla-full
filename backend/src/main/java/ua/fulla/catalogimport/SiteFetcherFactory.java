@@ -40,4 +40,19 @@ class SiteFetcherFactory {
             CONTENT_TYPES, resolver);
         return new PoliteFetcher(client, home, delay, maxRequests, policy);
     }
+
+    /**
+     * The brand's feed on a host that is not its site (ADR-0017, addendum 2026-12-02 (4)), only
+     * for a verified site: any public https host (also after a redirect, max 3), the same caps,
+     * timeout and content types; robots.txt of that host is not read (one file the brand linked).
+     */
+    PoliteFetcher forExternalFeed(URI feedUrl) {
+        var policy = PoliteFetcher.Policy.anyPublicHost(userAgent, BrandImportProperties.AGENT_TOKEN, CONTENT_TYPES,
+            resolver);
+        return new PoliteFetcher(client, URI.create("https://" + feedUrl.getHost() + "/"), delay,
+            EXTERNAL_FEED_REQUESTS, policy).withoutRobots();
+    }
+
+    /** The feed and up to three redirects. */
+    static final int EXTERNAL_FEED_REQUESTS = 4;
 }

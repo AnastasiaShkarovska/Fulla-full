@@ -154,11 +154,24 @@ class BrandImportService {
         String host = URI.create(profile.websiteUrl()).getHost();
         // The fetcher's SSRF guards apply in demo mode too; only the ownership check is skipped.
         PoliteFetcher fetcher = fetchers.forSite(domain, host, properties.requestCap());
+        String feedUrl = profile.feedUrl();
+        PoliteFetcher feedFetcher = fetcher;
+        if (feedUrl != null && !SiteDomain.covers(domain, URI.create(feedUrl).getHost())) {
+            // A feed on another host (a Prom export, a platform's CDN) only for a verified site,
+            // also in demo mode (ADR-0017, addendum 2026-12-02 (4)); otherwise it is not read.
+            if (profile.siteVerified()) {
+                feedFetcher = fetchers.forExternalFeed(URI.create(feedUrl));
+            } else {
+                log.info("Brand import of {}: feed on another host ignored, the site is not verified", brandId);
+                feedUrl = null;
+            }
+        }
+        FeedValidators validators = status(brandId).feed().validatorsFor(feedUrl);
         ImportBatch batch;
         try {
             fetcher.loadRobots();
-            batch = new GenericSiteImporter(fetcher.baseUrl(), profile.feedUrl(), profile.name())
-                .fetch(fetcher, properties.productCap());
+            batch = new GenericSiteImporter(fetcher.baseUrl(), feedUrl, profile.name())
+                .fetch(fetcher, feedFetcher, validators, properties.productCap());
         } catch (UnsupportedFeedException e) {
             log.info("Brand import of {}: feed format not supported: {}", brandId, e.getMessage());
             fail(brandId, "feed", BrandImportState.Counts.NONE, ErrorCode.FEED_FORMAT_UNSUPPORTED);
@@ -166,6 +179,12 @@ class BrandImportService {
         } catch (SourceStoppedException | IOException e) {
             log.info("Brand import of {}: site unreachable: {}", brandId, e.getMessage());
             fail(brandId, null, BrandImportState.Counts.NONE, ErrorCode.SITE_UNREACHABLE);
+            return;
+        }
+        if (batch.notModified()) {
+            // 304: nothing read, nothing re-imported; only the time of the check moves.
+            repository.finishNotModified(brandId);
+            log.info("Brand import of {}: the feed has not changed", brandId);
             return;
         }
         if (batch.items().isEmpty()) {
@@ -179,6 +198,8 @@ class BrandImportService {
             repository.saveSiteLogo(brandId, siteLogo(fetcher, brandId));
         }
         repository.finish(brandId, true, batch.method(), counts, null);
+        boolean fromFeed = "feed".equals(batch.method()) || "yml".equals(batch.method());
+        repository.saveFeedFetch(brandId, fromFeed ? batch.sourceUrl() : null, batch.validators());
         log.info("Brand import of {} done via {}: {}", brandId, batch.method(), counts);
     }
 

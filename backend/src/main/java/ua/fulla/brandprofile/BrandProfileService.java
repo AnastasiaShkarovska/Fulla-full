@@ -141,10 +141,13 @@ public class BrandProfileService {
         boolean giveConsent = Boolean.TRUE.equals(consentGiven);
         String website = WebsiteUrlValidator.normalize(websiteUrl);
         String feed = feedUrl == null || feedUrl.isBlank() ? null : feedUrl.strip();
-        // ADR-0017: the feed is read only from the brand's own (verified) domain.
-        if (feed != null && (website == null || !SiteDomain.covers(SiteDomain.of(website), hostOf(feed)))) {
+        // ADR-0017: the feed is on the website's domain; on another host (a Prom export, a
+        // platform's CDN) only once the site is verified and stays on the verified domain
+        // (addendum 2026-12-02 (4)). The address checks happen when it is read.
+        if (feed != null && !feedAllowed(feed, website, get(brandId))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.PROFILE_INVALID,
-                "feedUrl must be on the domain of websiteUrl", Map.of("feedUrl", ErrorCode.PROFILE_INVALID));
+                "feedUrl must be on the domain of websiteUrl; another host only after the site is verified",
+                Map.of("feedUrl", ErrorCode.PROFILE_INVALID));
         }
         // The website and the feed are replaced like the name; null clears them (optional in the
         // profile). A website on another domain clears the site verification (ADR-0017).
@@ -186,6 +189,22 @@ public class BrandProfileService {
     @Transactional
     public Optional<BrandProfile> markSiteVerified(UUID brandId, String websiteUrl) {
         return repository.markSiteVerified(brandId, websiteUrl, SiteDomain.of(websiteUrl));
+    }
+
+    /**
+     * The feed's host is the website's domain (or a subdomain), or any host when the stored
+     * profile has a verified site on the domain of the website being saved.
+     */
+    static boolean feedAllowed(String feed, String website, BrandProfile stored) {
+        String host = hostOf(feed);
+        if (website == null || host == null) {
+            return false;
+        }
+        String domain = SiteDomain.of(website);
+        if (SiteDomain.covers(domain, host)) {
+            return true;
+        }
+        return stored.siteVerifiedAt() != null && stored.siteDomain() != null && stored.siteDomain().equals(domain);
     }
 
     private static String hostOf(String url) {

@@ -296,7 +296,7 @@ Written by `ProductRepository` after every statement that may change name, categ
 
 ### 3.4. Report columns of `brand_imports` (ADR-0017, addendum 2026-12-02)
 
-Migration `V20261212_1200` (confirmed by the product owner before it) adds to `brand_imports` (the per-brand import state of `V20261129_1200`), all `integer NOT NULL DEFAULT 0`, `CHECK (… >= 0)` (`brand_imports_report_counts`), reset to 0 when a run starts and written when it ends:
+Migration `V20261212_1200` (confirmed by the product owner before it) adds to `brand_imports` (the per-brand import state of `V20261129_1200`), all `integer NOT NULL DEFAULT 0`, `CHECK (… >= 0)` (`brand_imports_report_counts`), written when a run ends (since `V20261218_1300` no longer reset when it starts: a `304` keeps the last report):
 
 | Column | Meaning |
 |---|---|
@@ -311,6 +311,20 @@ Migration `V20261212_1200` (confirmed by the product owner before it) adds to `b
 Migration `V20261213_1200` (ADR-0017 addendum (2), confirmed by the product owner before it) widens `brand_imports_method` to `CHECK (method IS NULL OR method IN ('feed', 'yml', 'shopify', 'sitemap'))`: `yml` = the brand's feed was a Rozetka / Prom YML. No new column.
 
 The old counts (`found_count`, `created_count`, `updated_count`, `skipped_count`, `hidden_count`) stay as they were. `error_code` may also be `FEED_FORMAT_UNSUPPORTED` (no schema change).
+
+### 3.5. Conditional requests of the brand's feed (ADR-0017, addendum 2026-12-02 (4))
+
+Migration `V20261218_1300` (confirmed by the product owner before it, 2026-12-02) adds to `brand_imports`:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `feed_etag` | `varchar(300) NULL` | `ETag` of the feed as last downloaded and imported in full; sent back as `If-None-Match` |
+| `feed_last_modified` | `varchar(100) NULL` | `Last-Modified` of it, the HTTP date as received; sent back as `If-Modified-Since` |
+| `feed_validated_url` | `varchar(2048) NULL` | The feed URL both belong to; another `feedUrl` in the profile → nothing is sent |
+| `feed_fetched_at` | `timestamptz NULL` | When that feed was downloaded and imported («Фід не змінювався з …») |
+| `feed_not_modified` | `boolean NOT NULL DEFAULT false` | The last run got `304 Not Modified`: nothing read or re-imported |
+
+`CHECK`s: `brand_imports_feed_validated_url_https` (`feed_validated_url LIKE 'https://%'`) and `brand_imports_feed_validators` (no validators or fetch time without `feed_validated_url`). Written only after a successful import from the feed (a run that read Shopify or the sitemap clears them); a failed run leaves them. `304` sets `status = 'done'`, `finished_at` and `last_success_at` to now and `feed_not_modified = true`; `method` and the counts stay those of the last import, the cards are not touched (`last_synced_at` unchanged, nothing marked «Немає на сайті»). Every other finish sets `feed_not_modified = false`. Since this migration a run's start no longer resets `method` or the counts.
 
 ---
 

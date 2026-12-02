@@ -12,10 +12,28 @@ record BrandImportState(
         Instant finishedAt,
         Instant lastSuccessAt,
         Counts counts,
-        String errorCode) {
+        String errorCode,
+        Feed feed) {
 
     static BrandImportState idle(UUID brandId) {
-        return new BrandImportState(brandId, "idle", null, null, null, null, Counts.NONE, null);
+        return new BrandImportState(brandId, "idle", null, null, null, null, Counts.NONE, null, Feed.NONE);
+    }
+
+    /**
+     * The conditional request of the brand's feed (ADR-0017, addendum 2026-12-02 (4)): the
+     * validators of the feed as last imported in full ({@code url}), when it was downloaded, and
+     * whether the last run got {@code 304 Not Modified}.
+     */
+    record Feed(String url, String etag, String lastModified, Instant fetchedAt, boolean notModified) {
+        static final Feed NONE = new Feed(null, null, null, null, false);
+
+        /** The validators to send for {@code feedUrl}; none when they belong to another URL. */
+        FeedValidators validatorsFor(String feedUrl) {
+            if (url == null || !url.equals(feedUrl) || (etag == null && lastModified == null)) {
+                return FeedValidators.NONE;
+            }
+            return new FeedValidators(etag, lastModified);
+        }
     }
 
     int found() {

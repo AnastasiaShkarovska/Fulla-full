@@ -31,16 +31,17 @@ class BrandImportRepository {
      * Starts a run, at most one per {@code minInterval} and never next to a running one (a run
      * older than {@code staleAfter} counts as interrupted). A conditional {@code UPDATE}, as in
      * ADR-0009: of two parallel requests only one gets the row. False = not started.
+     *
+     * <p>The method and the counts of the last run stay (every finish writes them all): a feed
+     * that answers {@code 304 Not Modified} keeps the report of the import it did not repeat
+     * (ADR-0017, addendum 2026-12-02 (4)).
      */
     boolean claim(UUID brandId, Duration minInterval, Duration staleAfter) {
         jdbc.sql("INSERT INTO brand_imports (brand_id) VALUES (:brandId) ON CONFLICT (brand_id) DO NOTHING")
             .param("brandId", brandId)
             .update();
         return jdbc.sql("""
-                UPDATE brand_imports SET status = 'running', started_at = now(), finished_at = NULL, method = NULL,
-                    found_count = 0, created_count = 0, updated_count = 0, skipped_count = 0, hidden_count = 0,
-                    total_count = 0, imported_count = 0, skipped_not_clothing = 0, skipped_sold_out = 0,
-                    skipped_not_uah = 0, skipped_no_photo = 0, skipped_other = 0,
+                UPDATE brand_imports SET status = 'running', started_at = now(), finished_at = NULL,
                     error_code = NULL, updated_at = now()
                 WHERE brand_id = :brandId
                   AND (started_at IS NULL OR started_at < now() - :minSeconds * interval '1 second')
@@ -61,7 +62,7 @@ class BrandImportRepository {
                     total_count = :total, imported_count = :imported, skipped_not_clothing = :notClothing,
                     skipped_sold_out = :soldOut, skipped_not_uah = :notUah, skipped_no_photo = :noPhoto,
                     skipped_other = :other,
-                    error_code = CAST(:errorCode AS varchar), updated_at = now()
+                    error_code = CAST(:errorCode AS varchar), feed_not_modified = false, updated_at = now()
                 WHERE brand_id = :brandId
                 """)
             .param("status", done ? "done" : "failed")
@@ -85,6 +86,42 @@ class BrandImportRepository {
     }
 
     /**
+     * A successful run that downloaded the brand's feed ({@code feedUrl}) and imported it: its
+     * validators for the next conditional request and the download time. {@code feedUrl} null =
+     * the run read no feed (Shopify, sitemap): the old validators go (ADR-0017, addendum
+     * 2026-12-02 (4)).
+     */
+    void saveFeedFetch(UUID brandId, String feedUrl, FeedValidators validators) {
+        FeedValidators kept = feedUrl == null ? FeedValidators.NONE : validators;
+        jdbc.sql("""
+                UPDATE brand_imports SET feed_validated_url = CAST(:url AS varchar),
+                    feed_etag = CAST(:etag AS varchar), feed_last_modified = CAST(:lastModified AS varchar),
+                    feed_fetched_at = CASE WHEN CAST(:url AS varchar) IS NULL THEN NULL ELSE now() END
+                WHERE brand_id = :brandId
+                """)
+            .param("url", feedUrl)
+            .param("etag", kept.etag())
+            .param("lastModified", kept.lastModified())
+            .param("brandId", brandId)
+            .update();
+    }
+
+    /**
+     * The feed answered {@code 304 Not Modified} (ADR-0017, addendum 2026-12-02 (4)): nothing was
+     * read or re-imported. The run is done and counts as a successful sync («Оновлено …»); the
+     * method and the report of the last import stay as they are, the validators too.
+     */
+    void finishNotModified(UUID brandId) {
+        jdbc.sql("""
+                UPDATE brand_imports SET status = 'done', finished_at = now(), last_success_at = now(),
+                    error_code = NULL, feed_not_modified = true, updated_at = now()
+                WHERE brand_id = :brandId
+                """)
+            .param("brandId", brandId)
+            .update();
+    }
+
+    /**
      * The logo of the brand's site found by the last successful import (ADR-0015); null when
      * none was found. The row exists: every import claims it first.
      */
@@ -99,7 +136,7 @@ class BrandImportRepository {
     int failInterrupted(String errorCode) {
         return jdbc.sql("""
                 UPDATE brand_imports SET status = 'failed', error_code = :errorCode, finished_at = now(),
-                    updated_at = now()
+                    feed_not_modified = false, updated_at = now()
                 WHERE status = 'running'
                 """)
             .param("errorCode", errorCode)
@@ -149,6 +186,9 @@ class BrandImportRepository {
                 rs.getInt("imported_count"),
                 new BrandImportState.Skips(rs.getInt("skipped_not_clothing"), rs.getInt("skipped_sold_out"),
                     rs.getInt("skipped_not_uah"), rs.getInt("skipped_no_photo"), rs.getInt("skipped_other"))),
-            rs.getString("error_code"));
+            rs.getString("error_code"),
+            new BrandImportState.Feed(rs.getString("feed_validated_url"), rs.getString("feed_etag"),
+                rs.getString("feed_last_modified"), Timestamps.instant(rs, "feed_fetched_at"),
+                rs.getBoolean("feed_not_modified")));
     }
 }
