@@ -67,79 +67,11 @@
   color: var(--color-black);
 }
 
-/* The catalogue's modal: the heart and «×» in one row on the right (ProductModal `heart`). */
-.topBar {
-  display: flex;
-  align-self: flex-end;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-/* The heart of the catalogue tile, the same white circle and olive icon (CatalogTile). */
-.heart,
-.heart:hover:not(:disabled) {
-  width: var(--heart-button-size);
-  min-height: var(--heart-button-size);
-  height: var(--heart-button-size);
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-heart-background);
-  color: var(--color-olive);
-  font-size: var(--icon-size);
-}
-
-.heart:hover:not(:disabled) {
-  background-color: var(--color-heart-background-hover);
-}
-
-.heart:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-olive-dark);
-  outline-offset: var(--focus-ring-width);
-  box-shadow: 0 0 0 calc(2 * var(--focus-ring-width)) var(--color-white);
-}
-
 /* The card fills its parent (ProductCard), so the box sets the size. */
 .cardBox {
   flex: 1 1 auto;
   width: 100%;
   min-height: 0;
-}
-
-/* «Перейти на сайт бренду»: the full width of the card, under it, above the dimmed page.
-   Accent fill + ink text (6.5:1). Hover: an ink frame and underline; focus: a light ring
-   outside, visible on the dark backdrop — not only a change of colour. */
-.brandLink {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: var(--control-height);
-  padding: 0 var(--space-2);
-  border: var(--border-width-thick) solid var(--color-brand-link);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-brand-link);
-  color: var(--color-on-brand-link);
-  font-family: var(--font-body);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-bold);
-  text-align: center;
-  text-decoration: none;
-}
-
-.brandLink:hover {
-  border-color: var(--color-on-brand-link);
-  background-color: var(--color-brand-link);
-  color: var(--color-on-brand-link);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.panel .brandLink:focus-visible {
-  border-color: var(--color-on-brand-link);
-  outline: var(--focus-ring-width) solid var(--color-brand-link-focus);
-  outline-offset: var(--focus-ring-width);
 }
 
 .panel :focus-visible {

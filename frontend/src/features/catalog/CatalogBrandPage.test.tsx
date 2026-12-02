@@ -9,6 +9,11 @@ import { toggleFavorite } from "../../shared/productLists";
 import { feedQueryKey } from "../feed/FeedPage";
 import { BrandHeader, CatalogPage } from "./CatalogPage";
 import { countActiveFilters, parseFilters } from "./catalog";
+import { ProductCard } from "../../shared/ProductCard/ProductCard";
+import {
+  ProductCardFront,
+  type ProductCardFrontProps,
+} from "../../shared/ProductCard/ProductCardFront";
 import { CatalogTile, CatalogTileView } from "./CatalogTile";
 
 // The heart's action is spied on: a click on the brand name must never reach it.
@@ -90,12 +95,28 @@ describe("brand name on a catalogue tile", () => {
       onLike,
       onOpen,
     });
-    const link = elements(tree).find((element) => element.type === Link);
+    // The tile is the shared ProductCard: its front (hook-free) holds the brand link.
+    const productCard = elements(tree).find(
+      (element) => element.type === ProductCard,
+    );
+    const link = elements(
+      ProductCardFront({
+        ...(productCard?.props as unknown as ProductCardFrontProps),
+        onFlip: () => {},
+      }),
+    ).find((element) => element.type === Link);
     try {
       expect(link?.props.to).toBe("/?brand=mint");
-      (link?.props.onClick as () => void)();
+      const event = { stopPropagation: vi.fn() };
+      (link?.props.onClick as (e: typeof event) => void)(event);
+      // …and never reaches the card's «Відкрити картку» under it.
+      expect(event.stopPropagation).toHaveBeenCalledOnce();
       expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
       // neither a like nor the full card (the link is not inside «Відкрити картку»)
+      expect(productCard?.props.brandLink).toEqual({
+        href: "/?brand=mint",
+        label: "Увесь одяг бренду MINT",
+      });
       expect(onLike).not.toHaveBeenCalled();
       expect(onOpen).not.toHaveBeenCalled();
       expect(toggleFavorite).not.toHaveBeenCalled();

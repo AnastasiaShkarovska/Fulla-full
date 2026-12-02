@@ -19,15 +19,13 @@
     var(--feed-action-size) + 1.2 * var(--font-size-sm) + 3 *
       var(--space-half) + var(--space-1)
   );
-  /* «На сайт бренду» under the card with the gap above it, and the room left under the page. */
-  --feed-brand: calc(var(--control-height) + var(--space-1));
+  /* The room left under the page. */
   --feed-bottom: var(--space-1);
   /* Chips of the active filters (data-has-filter-row). */
   --feed-filter-row: 0px;
   --feed-chrome: calc(
     var(--feed-header) + var(--feed-header-gap) + var(--feed-top) +
-      var(--feed-filter-row) + var(--feed-actions) + var(--feed-brand) +
-      var(--feed-bottom)
+      var(--feed-filter-row) + var(--feed-actions) + var(--feed-bottom)
   );
   /* Column for a side button with its caption (laptop). */
   --feed-side-width: var(--swipe-side-width);
@@ -131,7 +129,7 @@
   outline-offset: 2px;
 }
 
-/* ---------- Stage: card, side buttons, brand line ---------- */
+/* ---------- Stage: card and side buttons (the brand-site link is on the card) ---------- */
 .stage {
   display: grid;
   /* The middle column holds only the small «Повернути попередню»; the big buttons sit in the
@@ -139,8 +137,7 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas:
     "deck deck deck"
-    "skip undo like"
-    "brand brand brand";
+    "skip undo like";
   align-items: center;
   gap: var(--space-1) var(--space-2);
   width: 100%;
@@ -224,26 +221,6 @@
   right: var(--space-3);
   color: var(--color-black);
   transform: rotate(12deg);
-}
-
-/* ---------- Under the card: «На сайт бренду ↗» exactly as wide as the card ---------- */
-/* The «brand» grid cell has the card's width (phone: both columns = the deck; from
-   --bp-desktop: the middle column, up to --swipe-card-max-width). The row keeps its height without a
-   product URL, so nothing under or beside the card moves. */
-.brandLine {
-  grid-area: brand;
-  justify-self: stretch;
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  min-height: var(--control-height);
-}
-
-.brandLine > .brandSiteButton {
-  flex: 1 1 auto;
-  justify-content: center;
-  min-width: 0;
-  min-height: var(--control-height);
 }
 
 /* ---------- «Сподобалось» / «Не сьогодні» ---------- */
@@ -650,7 +627,7 @@
       var(--feed-side-width);
     grid-template-areas:
       "skip deck like"
-      "undo brand .";
+      "undo . .";
     justify-content: center;
     column-gap: var(--space-3);
     width: 100%;
@@ -665,55 +642,6 @@
 @media (prefers-reduced-motion: reduce) {
   .underCard {
     transform: none;
-    transition: none;
-  }
-}
-
-/* «На сайт бренду ↗» under the swipe card: a secondary, outlined link (≥ 44 px);
-   hover and keyboard focus — green frame and text. It never starts a drag (touch-action). */
-.brandSiteButton,
-.brandSiteButton:visited {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: var(--space-half);
-  min-height: 44px;
-  padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-black);
-  border-radius: var(--radius-sm);
-  background-color: transparent;
-  color: var(--color-black);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  text-decoration: none;
-  white-space: nowrap;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-drag: none;
-  transition:
-    border-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.brandSiteButton:hover {
-  border-color: var(--color-green);
-  color: var(--color-green);
-}
-
-.brandSiteButton:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-green);
-  outline-offset: var(--focus-ring-width);
-  border-color: var(--color-green);
-  color: var(--color-green);
-}
-
-.brandSiteIcon {
-  flex: 0 0 auto;
-  font-size: var(--icon-size-sm);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .brandSiteButton {
     transition: none;
   }
 }

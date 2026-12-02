@@ -9,7 +9,10 @@ import {
 } from "motion/react";
 import type { FeedCard } from "../../api/types";
 import { feedTexts as t } from "../../shared/messages.uk";
-import { ProductCard } from "../../shared/ProductCard/ProductCard";
+import {
+  ProductCard,
+  type CardHeart,
+} from "../../shared/ProductCard/ProductCard";
 import { createCardTap } from "./cardTap";
 import styles from "./FeedPage.module.css";
 
@@ -32,6 +35,8 @@ interface SwipeCardProps {
   photoStub?: string;
   /** «Магазин у Львові» on the front (ProductCard). */
   storeBadge?: string | null;
+  /** ♥ on the card: likes it, like «Сподобалось». */
+  heart?: CardHeart;
   /**
    * «Повернути попередню» (ADR-0021): the card comes back from this side (where it was swiped
    * to), then onEntered. null: it simply is there.
@@ -53,6 +58,7 @@ export function SwipeCard({
   onFlippedChange,
   photoStub,
   storeBadge,
+  heart,
   enterFrom = null,
   onEntered,
 }: SwipeCardProps) {
@@ -179,6 +185,7 @@ export function SwipeCard({
         onFlippedChange={onFlippedChange}
         photoStub={photoStub}
         storeBadge={storeBadge}
+        heart={heart}
       />
       <motion.span
         className={`${styles.stamp} ${styles.stampLike}`}

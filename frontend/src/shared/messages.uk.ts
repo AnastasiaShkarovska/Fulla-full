@@ -149,7 +149,7 @@ export const savedProductsTexts = {
   goToBrandSite: "Перейти на сайт бренду",
   goToBrandSiteLabel: (name: string) =>
     `Перейти на сайт бренду: ${name} (відкриється в новій вкладці)`,
-  /** The «×» on a photo asks first; «Скасувати» is confirmTexts.cancel. */
+  /** The pressed ♥ on a photo asks first; «Скасувати» is confirmTexts.cancel. */
   removeQuestion: "Впевнені, що хочете видалити товар?",
   removeConfirm: "Видалити",
   /** A compact card in the list opens the full card over the page. */
@@ -423,10 +423,6 @@ export const feedTexts = {
   undo: "Повернути попередню",
   /** Announced (aria-live) after an undo. */
   undone: "Картку повернуто",
-  /** «На сайт бренду ↗» under the swipe card (BrandSiteButton): the product's page. */
-  toBrandSite: "На сайт бренду",
-  toBrandSiteLabel: (name: string, brand: string) =>
-    `Відкрити товар ${name} на сайті бренду ${brand} (нова вкладка)`,
   cardRegion: "Картка товару",
   demoPicture: (n: number) => `Картинка ${n}`,
 } as const;

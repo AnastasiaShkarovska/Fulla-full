@@ -71,7 +71,7 @@ describe("where the hint is", () => {
     expect(html).toMatch(new RegExp(`</h1><p[^>]*>[\\s\\S]*?${t.full}`));
   });
 
-  it("the full product card: the short hint under «Перейти на сайт бренду»", () => {
+  it("the full product card: the short hint under the card (its «Перейти на сайт бренду»)", () => {
     const html = renderToString(
       <ProductModalView
         product={{
@@ -87,9 +87,11 @@ describe("where the hint is", () => {
         reduceMotion
       />,
     );
+    // «Перейти на сайт бренду» is on the card; the hint right under the card.
+    expect(html).toContain("Перейти на сайт бренду");
     expect(html).toMatch(
       new RegExp(
-        `Перейти на сайт бренду</a><p[^>]*data-tone="onDark"[^>]*>[\\s\\S]*?${t.short}`,
+        `</article></div><p[^>]*data-tone="onDark"[^>]*>[\\s\\S]*?${t.short}`,
       ),
     );
   });
