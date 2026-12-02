@@ -32,7 +32,10 @@ import ua.fulla.products.ImportedPage;
  *       only marked as still there. A known page without {@code <lastmod>} is asked with
  *       {@code If-Modified-Since}: a 304 means the same;</li>
  *   <li>the run stops when the fetcher's budget (requests or time) is used up — the cursor is
- *       kept — or when the last URL is done: the pass is complete.</li>
+ *       kept — or when the last URL is done: the pass is complete. With the cap per source
+ *       (addendum 2026-12-02), a page that could not give a card (the source is full and it is
+ *       not one of its Published cards' pages) is skipped without a request, and the pass is done
+ *       as soon as {@link Crawl#capReached()}.</li>
  * </ol>
  * A page that fails, or a sitemap that could not be read completely, makes the pass incomplete, so
  * it hides nothing at its end. A 403/429/challenge stops the run at once (the cursor is kept).
@@ -75,6 +78,9 @@ final class SitemapCrawl {
                     .sorted(Comparator.comparing((Entry entry) -> instant(entry.lastmod())).reversed())
                     .toList();
                 for (Entry entry : changed) {
+                    if (!crawl.hasRoomFor(entry.url())) {
+                        continue; // the cap is reached: a new page would give no card, no request
+                    }
                     if (!fetcher.hasRequestBudget()) {
                         crawl.stopAt(cursor == null ? null : PREFIX + cursor);
                         return;
@@ -87,6 +93,10 @@ final class SitemapCrawl {
             List<String> urls = new ArrayList<>(byUrl.keySet());
             urls.sort(Comparator.naturalOrder());
             for (String url : urls) {
+                if (crawl.capReached()) {
+                    crawl.stopAt(cursor == null ? null : PREFIX + cursor); // ends the pass (the cap)
+                    return;
+                }
                 if (cursor != null && url.compareTo(cursor) <= 0) {
                     continue;
                 }
@@ -99,6 +109,10 @@ final class SitemapCrawl {
                 if (known != null && entry.lastmod() != null && entry.lastmod().equals(known.lastmod())) {
                     crawl.unchanged(url); // the same lastmod: no request
                     cursor = url;
+                    continue;
+                }
+                if (!crawl.hasRoomFor(url)) {
+                    cursor = url; // the cap is reached: no request for a page that would give no card
                     continue;
                 }
                 if (!fetcher.hasRequestBudget()) {

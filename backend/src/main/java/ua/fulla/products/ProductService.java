@@ -201,6 +201,16 @@ public class ProductService {
         return repository.unpublishImportedNotSyncedSince(sourceId, passStartedAt);
     }
 
+    /** Demo import cap (ADR-0014, addendum 2026-12-02): the source's Published cards. */
+    public List<PublishedImport> publishedImported(UUID sourceId) {
+        return repository.publishedImported(sourceId);
+    }
+
+    /** Demo import cap: only the {@code cap} newest Published cards of the source stay; the rest go to Draft. */
+    public int hideImportedOverCap(UUID sourceId, int cap) {
+        return cap <= 0 ? 0 : repository.hideImportedOverCap(sourceId, cap);
+    }
+
     /** Demo import stock check (ADR-0014 addendum (3)): the next cards whose pages to read. */
     public List<StockCandidate> stockCandidates(UUID sourceId, int limit) {
         return repository.stockCandidates(sourceId, limit);

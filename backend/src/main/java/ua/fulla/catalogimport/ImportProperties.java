@@ -11,9 +11,10 @@ import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * {@code fulla.import.*} from application-dev.yml (ADR-0014, addendum 2026-12-01: the whole
- * catalogue). There is no cap on products: a source's catalogue is walked over several runs, each
- * run within a budget of requests and time, and the next run goes on where the last one stopped.
+ * {@code fulla.import.*} from application-dev.yml (ADR-0014, addenda 2026-12-01 and 2026-12-02).
+ * A source's catalogue is walked over several runs, each run within a budget of requests and time,
+ * and the next run goes on where the last one stopped — until the source has
+ * {@code max-products-per-source} Published cards (300 by default; 0 = the whole catalogue).
  * The politeness limits are applied on top of whatever is configured: ≥ 2 s between requests,
  * ≤ {@value #MAX_REQUESTS_HARD} requests and ≤ 30 min per source and run, ≥ 10 min between two runs
  * of one source (6 h by default once a pass is done, {@code continue-interval} while one is going).
@@ -28,6 +29,7 @@ record ImportProperties(
         Duration maxRunDuration,
         Duration minRunInterval,
         Duration continueInterval,
+        Integer maxProductsPerSource,
         List<Source> sources) {
 
     static final Duration MIN_DELAY = Duration.ofSeconds(2);
@@ -51,7 +53,17 @@ record ImportProperties(
     static final Pattern SITEMAP_PATH = Pattern.compile("^/[A-Za-z0-9._/-]+$");
     static final int SITEMAP_PATH_MAX = 100;
 
+    /**
+     * Published cards of one source when {@code max-products-per-source} is not set (ADR-0014,
+     * addendum 2026-12-02); {@code 0} = no cap, the whole catalogue (addendum 2026-12-01).
+     */
+    static final int DEFAULT_MAX_PRODUCTS = 300;
+
     ImportProperties {
+        if (maxProductsPerSource != null && maxProductsPerSource < 0) {
+            throw new IllegalArgumentException("fulla.import.max-products-per-source must be 0 (no cap) or more, got "
+                + maxProductsPerSource);
+        }
         sources = sources == null ? List.of() : List.copyOf(sources);
         Set<String> codes = new HashSet<>();
         for (Source source : sources) {
@@ -188,6 +200,16 @@ record ImportProperties(
             return update;
         }
         return continueInterval.compareTo(MIN_RUN_INTERVAL) < 0 ? MIN_RUN_INTERVAL : continueInterval;
+    }
+
+    /**
+     * {@code fulla.import.max-products-per-source}: the most Published cards one source may have;
+     * 300 when not set, 0 = no cap. A negative value stops the start (checked above). Overrides the
+     * record accessor, so every caller gets the default.
+     */
+    @Override
+    public Integer maxProductsPerSource() {
+        return maxProductsPerSource == null ? DEFAULT_MAX_PRODUCTS : maxProductsPerSource;
     }
 
     /** {@code fulla.import.max-requests-per-run}: 300 when not set, 1 … 1000. */

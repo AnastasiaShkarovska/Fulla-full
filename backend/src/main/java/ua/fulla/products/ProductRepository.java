@@ -556,6 +556,38 @@ class ProductRepository {
             .list();
     }
 
+    /** The source's Published cards (ADR-0014, addendum 2026-12-02: the cap per source). Read-only. */
+    List<PublishedImport> publishedImported(UUID sourceId) {
+        return jdbc.sql("""
+                SELECT external_id, source_page_url, last_synced_at FROM products
+                WHERE source_id = :sourceId AND status = 'published'
+                """)
+            .param("sourceId", sourceId)
+            .query((rs, rowNum) -> new PublishedImport(rs.getString("external_id"), rs.getString("source_page_url"),
+                Timestamps.instant(rs, "last_synced_at")))
+            .list();
+    }
+
+    /**
+     * The cap per source (ADR-0014, addendum 2026-12-02): of the source's Published cards only the
+     * {@code cap} newest stay — the latest {@code published_at} (the cards that came to FULLA last,
+     * ties by ID) — the others go to Draft exactly like cards no longer on the site; nothing deleted.
+     * One statement, so the count can't change in between. Returns the number of hidden cards.
+     */
+    int hideImportedOverCap(UUID sourceId, int cap) {
+        return jdbc.sql("""
+                UPDATE products SET status = 'draft', published_at = NULL, updated_at = now()
+                WHERE id IN (
+                    SELECT id FROM products
+                    WHERE source_id = :sourceId AND status = 'published'
+                    ORDER BY published_at DESC, id DESC
+                    OFFSET :cap)
+                """)
+            .param("sourceId", sourceId)
+            .param("cap", cap)
+            .update();
+    }
+
     /** Dev import command (ADR-0014): how many cards of the source are Published now. Read-only. */
     int countPublishedImported(UUID sourceId) {
         return jdbc.sql("SELECT count(*) FROM products WHERE source_id = :sourceId AND status = 'published'")

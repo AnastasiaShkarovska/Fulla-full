@@ -42,6 +42,9 @@ import ua.fulla.products.ProductService;
  *   <li>{@code status}: a table of every source — Published cards, last run, the pass — read from
  *       the database only, no request to any site.</li>
  * </ul>
+ * Every command keeps the cap of {@code fulla.import.max-products-per-source} Published cards per
+ * source (300; ADR-0014, addendum 2026-12-02): {@code full} and {@code continue} end a source's
+ * runs once it is full. {@code --fulla.import.max-products-per-source=0} reads whole catalogues.
  * Every run is the normal one ({@link CatalogImportJob#runSource}): the same budget, robots.txt,
  * ≥ 2 s between requests to a host, and the database gate — a source's runs start at least
  * {@code continue-interval} (never below 10 min) apart, so {@code full} waits for it between
@@ -57,12 +60,13 @@ class ImportCommandConfig {
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
     ApplicationRunner importCommandRunner(CatalogImportJob job, CatalogSourceRepository sources,
-            ProductService products, ConfigurableApplicationContext context,
+            ProductService products, ImportProperties properties, ConfigurableApplicationContext context,
             @Value("${fulla.import-command.mode:now}") String mode,
             @Value("${fulla.import-command.sources:}") List<String> only) {
         return args -> {
             PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
             String chosen = mode.toLowerCase(Locale.ROOT);
+            out.println("[import] " + capText(properties.maxProductsPerSource()));
             List<CatalogImporter> importers = job.importers().stream()
                 .filter(importer -> only.isEmpty() || only.contains(importer.code()))
                 .toList();
@@ -180,6 +184,13 @@ class ImportCommandConfig {
             out.printf("[import] %-12s %8d  %-16s  %-10s  %s%n", code, cards, run.at(), run.status(),
                 sources.findId(code).isPresent() ? passText(sources, code) : "ще не запускався");
         }
+    }
+
+    /** The cap per source (ADR-0014, addendum 2026-12-02) as the commands print it. */
+    static String capText(int cap) {
+        return cap == 0
+            ? "ліміт карток на джерело: немає (увесь каталог)"
+            : "ліміт карток на джерело: " + cap + " (без ліміту: --fulla.import.max-products-per-source=0)";
     }
 
     private static String describe(RunStatus status) {
