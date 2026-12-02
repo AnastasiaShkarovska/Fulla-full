@@ -680,7 +680,9 @@ export const buyerProfileTexts = {
   save: "Зберегти",
   saving: "Зберігаємо…",
   cancel: "Скасувати",
-  saved: "Зміни збережено",
+  saved: "Збережено",
+  /** No answer within 15 s (PROFILE_SAVE_TIMEOUT_MS), or no connection. */
+  saveFailed: "Не вдалося зберегти. Спробуйте ще раз",
   contactRequired: "Вкажіть email або номер телефону",
   emailInvalid: "Введіть email у форматі name@mail.com",
   phoneInvalid: "Введіть номер телефону у форматі +380…",

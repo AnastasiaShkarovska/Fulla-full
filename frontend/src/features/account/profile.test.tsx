@@ -349,12 +349,12 @@ describe("/account/profile: server errors and success", () => {
     });
   });
 
-  it("too many attempts and no connection: one message under the button", () => {
+  it("too many attempts and no connection: one message over the buttons", () => {
     expect(profileErrors(new ApiError(429, "TOO_MANY_REQUESTS")).form).toBe(
       "Забагато спроб, спробуйте пізніше",
     );
     expect(profileErrors(new TypeError("fetch failed")).form).toBe(
-      "Не вдалося з'єднатися, спробуйте ще раз",
+      "Не вдалося зберегти. Спробуйте ще раз",
     );
   });
 

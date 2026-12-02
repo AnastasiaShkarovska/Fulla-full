@@ -18,7 +18,54 @@ import {
   messages,
 } from "../../shared/messages.uk";
 import { sessionQueryKey } from "../../shared/session";
-import { birthDateValue } from "../../shared/validation";
+import { birthDateValue, knownBirthDate } from "../../shared/validation";
+
+/** PATCH /api/me/profile waits at most this long, then «Не вдалося зберегти. Спробуйте ще раз». */
+export const PROFILE_SAVE_TIMEOUT_MS = 15_000;
+
+/** The server did not answer in time; the request is aborted. */
+export class RequestTimeoutError extends Error {
+  constructor() {
+    super("request timed out");
+    this.name = "RequestTimeoutError";
+  }
+}
+
+/**
+ * Starts a request with an AbortSignal and gives up after `ms`: the promise always settles, so
+ * a server that never answers can't leave the form at «Зберігаємо…» (2026-12-03 bug).
+ */
+export function withTimeout<T>(
+  start: (signal: AbortSignal) => Promise<T>,
+  ms: number,
+): Promise<T> {
+  const controller = new AbortController();
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      controller.abort();
+      reject(new RequestTimeoutError());
+    }, ms);
+    start(controller.signal)
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer));
+  });
+}
+
+/**
+ * Sets the «Зберігаємо…» state for the time of `task` and ALWAYS clears it — after a success,
+ * an error and a timeout alike.
+ */
+export async function whileSaving<T>(
+  setSaving: (saving: boolean) => void,
+  task: () => Promise<T>,
+): Promise<T> {
+  setSaving(true);
+  try {
+    return await task();
+  } finally {
+    setSaving(false);
+  }
+}
 
 /** The form of «Особисті дані» as typed (all texts). */
 export interface ProfileFormValues {
@@ -28,6 +75,40 @@ export interface ProfileFormValues {
   /** Optional (ADR-0027): "YYYY-MM-DD" from <input type="date">; empty = not given. */
   birthDate: string;
   currentPassword: string;
+}
+
+/** The saved account as the form shows it (all texts; none = ""). */
+export function profileFormValues(me: BuyerMe): ProfileFormValues {
+  return {
+    name: me.name,
+    email: me.email ?? "",
+    phone: me.phone ?? "",
+    birthDate: knownBirthDate(me.birthDate) ?? "",
+    currentPassword: "",
+  };
+}
+
+/** A blank text is «none», like null from the server. */
+const orNull = (value: string | null | undefined) => {
+  const text = (value ?? "").trim();
+  return text === "" ? null : text;
+};
+
+/**
+ * Whether the form differs from the saved account: name, email (any case), phone (empty = null)
+ * and the date of birth as "YYYY-MM-DD". The current password alone is not a change. Without a
+ * change «Зберегти» is disabled and nothing is sent.
+ */
+export function hasProfileChanges(
+  saved: BuyerMe,
+  form: ProfileFormValues,
+): boolean {
+  return (
+    form.name.trim() !== saved.name.trim() ||
+    orNull(form.email)?.toLowerCase() !== orNull(saved.email)?.toLowerCase() ||
+    orNull(form.phone) !== orNull(saved.phone) ||
+    orNull(form.birthDate) !== (knownBirthDate(saved.birthDate) ?? null)
+  );
 }
 
 /** PATCH /api/me/profile (api.md §2.3): blank email / phone / date of birth → null (removed). */
@@ -49,8 +130,15 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: BuyerProfileRequest) =>
-      apiPatch<BuyerMe>("/api/me/profile", body),
-    onSuccess: (me) => applySavedProfile(queryClient, me),
+      withTimeout(
+        (signal) => apiPatch<BuyerMe>("/api/me/profile", body, signal),
+        PROFILE_SAVE_TIMEOUT_MS,
+      ),
+    // Not awaited: the save is done once the answer is here; re-reading the session must not
+    // keep the button at «Зберігаємо…».
+    onSuccess: (me) => {
+      void applySavedProfile(queryClient, me);
+    },
   });
 }
 
@@ -117,8 +205,8 @@ function fieldText(
  * 429 and no connection once under the button. The entered data stays in the form.
  */
 export function profileErrors(error: unknown): FormErrorTexts<ProfileField> {
-  if (!(error instanceof ApiError))
-    return { fields: {}, form: buyerAuthTexts.network };
+  // No answer in 15 s, no connection, or a request the browser stopped.
+  if (!(error instanceof ApiError)) return { fields: {}, form: t.saveFailed };
   const { fields, form } = toFormErrors(error, {
     name: "name",
     email: "email",
@@ -135,6 +223,23 @@ export function profileErrors(error: unknown): FormErrorTexts<ProfileField> {
   }
   if (form !== null) result.form = commonFormText(form);
   return result;
+}
+
+/**
+ * The one line over the buttons: the form's message, else the first field's text in form order
+ * («Неправильний поточний пароль», «Цей email уже використовує інший акаунт»). The texts under
+ * the fields stay too.
+ */
+export function errorSummary<Field extends string>(
+  errors: FormErrorTexts<Field>,
+  order: readonly Field[],
+): string | null {
+  if (errors.form) return errors.form;
+  for (const field of order) {
+    const text = errors.fields[field];
+    if (text !== undefined) return text;
+  }
+  return null;
 }
 
 /** The error of POST /api/me/password: WRONG_PASSWORD and PASSWORD_TOO_SHORT under their fields. */

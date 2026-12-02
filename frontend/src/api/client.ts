@@ -78,6 +78,7 @@ async function request<T>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (method !== "GET") {
@@ -95,6 +96,7 @@ async function request<T>(
     headers,
     credentials: "same-origin",
     body: body === undefined || isForm ? body : JSON.stringify(body),
+    signal,
   });
   if (!response.ok) {
     const error = await toApiError(response);
@@ -118,8 +120,13 @@ export function apiPut<T>(path: string, body: unknown): Promise<T> {
   return request<T>("PUT", path, body);
 }
 
-export function apiPatch<T>(path: string, body: unknown): Promise<T> {
-  return request<T>("PATCH", path, body);
+/** `signal` stops the request (a timeout of the caller, e.g. profileApi.withTimeout). */
+export function apiPatch<T>(
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  return request<T>("PATCH", path, body, signal);
 }
 
 /** DELETE without a body; a 204 resolves to undefined. */
