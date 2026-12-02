@@ -8,7 +8,6 @@ import { formatConsentDate } from "../../shared/consentDate";
 import { cabinetHomeTexts as t } from "../../shared/messages.uk";
 import { brandKey } from "../catalog/catalog";
 import { monogram, monogramStyle } from "../catalog/brandGrid";
-import { CsvImportCard } from "../cabinet-import/CsvImportCard";
 import { SiteImportCard } from "../cabinet-import/SiteImportCard";
 import { LoadError } from "../cabinet-products/LoadError";
 import { useBrandProducts } from "../cabinet-products/queries";
@@ -190,10 +189,6 @@ export function BrandHomePage() {
       {/* Brand site import (ADR-0017): needs a saved name, like every card. */}
       {profile.isSuccess && profile.data.name !== null && (
         <SiteImportCard profile={profile.data} />
-      )}
-      {/* Brands without an online shop: the products as a table (ADR-0017 addendum (3)). */}
-      {profile.isSuccess && profile.data.name !== null && (
-        <CsvImportCard onProductsPage={false} />
       )}
 
       <section className={styles.products} aria-labelledby="home-products">

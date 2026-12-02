@@ -7,13 +7,11 @@ export function isNotOnSite(card: BrandCard): boolean {
   return typeof card.notOnSiteSince === "string";
 }
 
-/** What the row says under the price; «Немає у файлі» for a card of the brand's CSV file. */
-export type DisplayStatus =
-  "DRAFT" | "PUBLISHED" | "NOT_ON_SITE" | "NOT_IN_FILE";
+/** What the row says under the price. */
+export type DisplayStatus = "DRAFT" | "PUBLISHED" | "NOT_ON_SITE";
 
 export function displayStatus(card: BrandCard): DisplayStatus {
-  if (!isNotOnSite(card)) return card.status;
-  return card.importSource === "CSV" ? "NOT_IN_FILE" : "NOT_ON_SITE";
+  return isNotOnSite(card) ? "NOT_ON_SITE" : card.status;
 }
 
 /** A row with a selection circle: every card but «Немає на сайті» (drafts and published). */

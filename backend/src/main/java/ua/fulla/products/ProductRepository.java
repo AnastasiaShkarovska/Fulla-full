@@ -23,18 +23,12 @@ class ProductRepository {
     private static final String SELECT_CARD = """
         SELECT p.id, p.brand_id, p.name, bp.name AS brand_name, p.price_uah, p.photo_image_id, p.photo_url,
                p.product_url, p.status, p.published_at, p.created_at, p.updated_at, p.source_url,
-               array_to_string(p.edited_fields, ',') AS edited_fields, p.missing_since, p.category,
-               p.import_kind
+               array_to_string(p.edited_fields, ',') AS edited_fields, p.missing_since, p.category
         FROM products p
         JOIN brand_profiles bp ON bp.brand_id = p.brand_id
         """;
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-
-    /** {@code products.import_kind}: a card imported from the brand's site (ADR-0017). */
-    static final String SITE = "site";
-    /** {@code products.import_kind}: a card from the brand's CSV file (ADR-0017, addendum (3)). */
-    static final String CSV = "csv";
 
     private final JdbcClient jdbc;
 
@@ -127,7 +121,7 @@ class ProductRepository {
                     category_set_manually = old.category_set_manually
                         OR COALESCE(CAST(:category AS varchar) <> old.category, false),
                     updated_at = now(),
-                    edited_fields = CASE WHEN old.import_kind IS DISTINCT FROM 'site' THEN old.edited_fields ELSE ARRAY(
+                    edited_fields = CASE WHEN old.external_id IS NULL THEN old.edited_fields ELSE ARRAY(
                         SELECT DISTINCT f FROM unnest(old.edited_fields || array_remove(ARRAY[
                             CASE WHEN old.name IS DISTINCT FROM :name THEN 'name' END,
                             CASE WHEN old.price_uah IS DISTINCT FROM :priceUah THEN 'price_uah' END,
@@ -220,8 +214,7 @@ class ProductRepository {
                     removed_from_list_at = NULL,
                     updated_at = now()
                 FROM products old
-                WHERE p.id = old.id AND p.brand_id = :brandId AND p.import_kind = 'site'
-                  AND p.external_id = :externalId
+                WHERE p.id = old.id AND p.brand_id = :brandId AND p.external_id = :externalId
                 RETURNING (p.name, p.price_uah, p.photo_url, p.product_url, p.sizes, p.colors, p.material,
                            p.description, p.category)
                           IS DISTINCT FROM
@@ -244,7 +237,7 @@ class ProductRepository {
             .query(Boolean.class)
             .optional();
         if (changed.isPresent()) {
-            findIdsByExternalIds(card.brandId(), SITE, List.of(card.externalId())).forEach(this::indexed);
+            findIdsByExternalIds(card.brandId(), List.of(card.externalId())).forEach(this::indexed);
         }
         return changed;
     }
@@ -255,14 +248,14 @@ class ProductRepository {
      */
     Optional<UUID> insertBrandImported(BrandImportedCard card) {
         return jdbc.sql("""
-                INSERT INTO products (brand_id, import_kind, external_id, source_url, last_synced_at, name, price_uah,
-                                      photo_url, product_url, sizes, colors, material, description, status, category)
-                SELECT brand_id, 'site', :externalId, :sourceUrl, now(), :name, :priceUah, :photoUrl,
+                INSERT INTO products (brand_id, external_id, source_url, last_synced_at, name, price_uah, photo_url,
+                                      product_url, sizes, colors, material, description, status, category)
+                SELECT brand_id, :externalId, :sourceUrl, now(), :name, :priceUah, :photoUrl,
                        :productUrl, CAST(:sizes AS jsonb), CAST(:colors AS jsonb), CAST(:material AS varchar),
                        CAST(:description AS text), 'draft', :category
                 FROM brand_profiles
                 WHERE brand_id = :brandId AND name IS NOT NULL
-                ON CONFLICT (brand_id, import_kind, external_id) DO NOTHING
+                ON CONFLICT (brand_id, external_id) DO NOTHING
                 RETURNING id
                 """)
             .param("brandId", card.brandId())
@@ -282,20 +275,10 @@ class ProductRepository {
             .map(this::indexed);
     }
 
-    /**
-     * IDs of the brand's own cards of one import kind ({@link #SITE} or {@link #CSV}) with these
-     * external IDs (ADR-0022 dev demo seed; the CSV import).
-     */
-    List<UUID> findIdsByExternalIds(UUID brandId, String importKind, Collection<String> externalIds) {
-        if (externalIds.isEmpty()) {
-            return List.of();
-        }
-        return jdbc.sql("""
-                SELECT id FROM products
-                WHERE brand_id = :brandId AND import_kind = :kind AND external_id IN (:ids)
-                """)
+    /** IDs of the brand's own cards with these external IDs (ADR-0022, dev demo seed). */
+    List<UUID> findIdsByExternalIds(UUID brandId, Collection<String> externalIds) {
+        return jdbc.sql("SELECT id FROM products WHERE brand_id = :brandId AND external_id IN (:ids)")
             .param("brandId", brandId)
-            .param("kind", importKind)
             .param("ids", List.copyOf(externalIds))
             .query(UUID.class)
             .list();
@@ -308,8 +291,7 @@ class ProductRepository {
         }
         return jdbc.sql("""
                 UPDATE products SET status = 'draft', published_at = NULL, updated_at = now()
-                WHERE brand_id = :brandId AND status = 'published' AND import_kind = 'site'
-                  AND external_id IN (:ids)
+                WHERE brand_id = :brandId AND status = 'published' AND external_id IN (:ids)
                 """)
             .param("brandId", brandId)
             .param("ids", List.copyOf(externalIds))
@@ -331,7 +313,7 @@ class ProductRepository {
                 UPDATE products p SET status = 'draft', published_at = NULL, missing_since = now(),
                     updated_at = now()
                 FROM products old
-                WHERE p.id = old.id AND p.brand_id = :brandId AND p.import_kind = 'site'
+                WHERE p.id = old.id AND p.brand_id = :brandId AND p.external_id IS NOT NULL
                   AND p.missing_since IS NULL AND p.external_id NOT IN (:listed)
                 RETURNING old.status = 'published' AS was_published
                 """)
@@ -339,134 +321,6 @@ class ProductRepository {
             .param("listed", List.copyOf(listedExternalIds))
             .query(Boolean.class)
             .list().stream().filter(Boolean.TRUE::equals).count();
-    }
-
-    // ---------- brand CSV import (ADR-0017, addendum 2026-12-02 (3)) ----------
-
-    /**
-     * Updates the brand's CSV card of this «Артикул». The file wins: every field takes the file's
-     * value (no {@code edited_fields}); the category counts as chosen by the brand. Works on
-     * Published cards too (the import exception to INV-10). A card that was «Немає у файлі» is
-     * listed again: an ordinary Draft, back in the list, counted as changed. Empty when the brand
-     * has no such card; otherwise whether any stored value changed.
-     */
-    Optional<Boolean> updateCsvImported(CsvImportedCard card) {
-        Optional<Boolean> changed = jdbc.sql("""
-                UPDATE products p SET
-                    name = :name,
-                    price_uah = :priceUah,
-                    old_price_uah = CAST(:oldPriceUah AS integer),
-                    photo_url = :photoUrl,
-                    photo_image_id = NULL,
-                    extra_photo_urls = ARRAY(SELECT jsonb_array_elements_text(CAST(:extraPhotos AS jsonb))),
-                    product_url = :productUrl,
-                    sizes = CAST(:sizes AS jsonb),
-                    colors = CAST(:colors AS jsonb),
-                    description = CAST(:description AS text),
-                    category = :category,
-                    category_set_manually = true,
-                    last_synced_at = now(),
-                    missing_since = NULL,
-                    removed_from_list_at = NULL,
-                    updated_at = now()
-                FROM products old
-                WHERE p.id = old.id AND p.brand_id = :brandId AND p.import_kind = 'csv' AND p.external_id = :sku
-                RETURNING (p.name, p.price_uah, p.old_price_uah, p.photo_url, p.extra_photo_urls, p.product_url,
-                           p.sizes, p.colors, p.description, p.category)
-                          IS DISTINCT FROM
-                          (old.name, old.price_uah, old.old_price_uah, old.photo_url, old.extra_photo_urls,
-                           old.product_url, old.sizes, old.colors, old.description, old.category)
-                          OR old.missing_since IS NOT NULL OR old.photo_image_id IS NOT NULL AS changed
-                """)
-            .param("brandId", card.brandId())
-            .param("sku", card.sku())
-            .param("name", card.name())
-            .param("priceUah", card.priceUah())
-            .param("oldPriceUah", card.oldPriceUah())
-            .param("photoUrl", card.photoUrl())
-            .param("extraPhotos", JSON.writeValueAsString(card.extraPhotoUrls()))
-            .param("productUrl", card.productUrl())
-            .param("sizes", toJson(card.sizes()))
-            .param("colors", toJson(card.colors()))
-            .param("description", card.description())
-            .param("category", card.category().key())
-            .query(Boolean.class)
-            .optional();
-        if (changed.isPresent()) {
-            findIdsByExternalIds(card.brandId(), CSV, List.of(card.sku())).forEach(this::indexed);
-        }
-        return changed;
-    }
-
-    /**
-     * A new Draft from the brand's CSV file. T-2 in the same statement: only when the brand name
-     * is saved. Empty when the name is missing or the card already exists (a parallel upload).
-     */
-    Optional<UUID> insertCsvImported(CsvImportedCard card) {
-        return jdbc.sql("""
-                INSERT INTO products (brand_id, import_kind, external_id, last_synced_at, name, price_uah,
-                                      old_price_uah, photo_url, extra_photo_urls, product_url, sizes, colors,
-                                      description, status, category, category_set_manually)
-                SELECT brand_id, 'csv', :sku, now(), :name, :priceUah, CAST(:oldPriceUah AS integer), :photoUrl,
-                       ARRAY(SELECT jsonb_array_elements_text(CAST(:extraPhotos AS jsonb))), :productUrl,
-                       CAST(:sizes AS jsonb), CAST(:colors AS jsonb), CAST(:description AS text), 'draft',
-                       :category, true
-                FROM brand_profiles
-                WHERE brand_id = :brandId AND name IS NOT NULL
-                ON CONFLICT (brand_id, import_kind, external_id) DO NOTHING
-                RETURNING id
-                """)
-            .param("brandId", card.brandId())
-            .param("sku", card.sku())
-            .param("name", card.name())
-            .param("priceUah", card.priceUah())
-            .param("oldPriceUah", card.oldPriceUah())
-            .param("photoUrl", card.photoUrl())
-            .param("extraPhotos", JSON.writeValueAsString(card.extraPhotoUrls()))
-            .param("productUrl", card.productUrl())
-            .param("sizes", toJson(card.sizes()))
-            .param("colors", toJson(card.colors()))
-            .param("description", card.description())
-            .param("category", card.category().key())
-            .query(UUID.class)
-            .optional()
-            .map(this::indexed);
-    }
-
-    /**
-     * After an upload: the brand's CSV cards whose «Артикул» is not in the file become «Немає у
-     * файлі» ({@code missing_since}) in one statement; a Published one goes to Draft at the same
-     * time (it leaves the feed). Never deletes; site and hand-made cards are never touched. An
-     * empty list marks nothing. Returns, per marked card, whether it was Published.
-     */
-    List<Boolean> markMissingCsvImported(UUID brandId, Collection<String> skusInFile) {
-        if (skusInFile.isEmpty()) {
-            return List.of();
-        }
-        return jdbc.sql("""
-                UPDATE products p SET status = 'draft', published_at = NULL, missing_since = now(),
-                    updated_at = now()
-                FROM products old
-                WHERE p.id = old.id AND p.brand_id = :brandId AND p.import_kind = 'csv'
-                  AND p.missing_since IS NULL AND p.external_id NOT IN (:skus)
-                RETURNING old.status = 'published' AS was_published
-                """)
-            .param("brandId", brandId)
-            .param("skus", List.copyOf(skusInFile))
-            .query(Boolean.class)
-            .list();
-    }
-
-    /** Every photo URL the brand's CSV cards store now (they opened as images when imported). */
-    List<String> csvPhotoUrls(UUID brandId) {
-        return jdbc.sql("""
-                SELECT DISTINCT url FROM products p,
-                    unnest(array_prepend(p.photo_url, p.extra_photo_urls)) AS url
-                WHERE p.brand_id = :brandId AND p.import_kind = 'csv' AND url IS NOT NULL
-                """)
-            .param("brandId", brandId)
-            .query(String.class)
-            .list();
     }
 
     /**
@@ -785,8 +639,7 @@ class ProductRepository {
             rs.getString("source_url"),
             editedFields(rs.getString("edited_fields")),
             Timestamps.instant(rs, "missing_since"),
-            ProductCategory.fromColumn(rs.getString("category")),
-            rs.getString("import_kind"));
+            ProductCategory.fromColumn(rs.getString("category")));
     }
 
     private static List<String> editedFields(String joined) {

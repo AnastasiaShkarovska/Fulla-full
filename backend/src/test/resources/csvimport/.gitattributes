@@ -1,2 +1,0 @@
-# Sample files of the CSV import tests: keep their exact bytes (CRLF, windows-1251, BOM).
-*.csv binary

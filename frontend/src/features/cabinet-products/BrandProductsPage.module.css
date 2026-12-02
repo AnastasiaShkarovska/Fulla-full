@@ -163,9 +163,7 @@
   color: var(--color-gold-text-deep);
 }
 
-/* «Немає на сайті» and «Немає у файлі» (a CSV card the last file left out). */
-.statusNOT_ON_SITE,
-.statusNOT_IN_FILE {
+.statusNOT_ON_SITE {
   border: var(--border-width) dashed var(--color-text-muted);
   color: var(--color-text-muted);
 }

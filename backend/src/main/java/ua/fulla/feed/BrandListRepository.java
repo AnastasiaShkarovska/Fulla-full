@@ -2,6 +2,7 @@ package ua.fulla.feed;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -30,7 +31,12 @@ class BrandListRepository {
             /** A registered brand: the logo of its own site, found by its site import (ADR-0017). */
             String siteLogoUrl,
             /** The registered brand's store cities, joined with commas; empty for source brands. */
-            String storeCities) {}
+            String storeCities,
+            /**
+             * When the owner appeared in FULLA: the brand account's registration; for an imported
+             * brand the first import of its source brand, for a marketplace of its source.
+             */
+            Instant firstSeenAt) {}
 
     private final JdbcClient jdbc;
 
@@ -53,25 +59,29 @@ class BrandListRepository {
                        false AS owns_source_logo, NULL AS source_logo_url,
                        'light' AS source_logo_background,
                        bi.site_logo_url,
-                       COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = bp.brand_id), '') AS store_cities
+                       COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = bp.brand_id), '') AS store_cities,
+                       ba.created_at AS first_seen_at
                 FROM products p
                 JOIN brand_profiles bp ON bp.brand_id = p.brand_id
+                JOIN brand_accounts ba ON ba.id = bp.brand_id
                 LEFT JOIN brand_imports bi ON bi.brand_id = bp.brand_id
                 WHERE p.status = 'published'
                 GROUP BY bp.brand_id, bp.name, bp.consent_given_at, bp.logo_image_id, bp.logo_url,
-                         bi.site_logo_url
+                         bi.site_logo_url, ba.created_at
                 UNION ALL
                 SELECT owner.name, count(*), true, false, NULL, NULL,
                        owner.marketplace
                            OR (SELECT count(*) FROM source_brands other WHERE other.source_id = owner.source_id) = 1,
-                       owner.logo_url, owner.logo_background, NULL, ''
+                       owner.logo_url, owner.logo_background, NULL, '', min(owner.first_seen_at)
                 FROM (
                     -- A marketplace (ADR-0020) is one owner: all its source brands together.
                     SELECT COALESCE(cs.marketplace_name, sb.name) AS name,
                            cs.id AS source_id,
                            CASE WHEN cs.marketplace_name IS NULL THEN sb.id END AS source_brand_id,
                            cs.marketplace_name IS NOT NULL AS marketplace,
-                           cs.logo_url, cs.logo_background
+                           cs.logo_url, cs.logo_background,
+                           CASE WHEN cs.marketplace_name IS NULL THEN sb.created_at ELSE cs.created_at END
+                               AS first_seen_at
                     FROM products p
                     JOIN source_brands sb ON sb.id = p.source_brand_id
                     JOIN catalog_sources cs ON cs.id = sb.source_id
@@ -96,6 +106,7 @@ class BrandListRepository {
             rs.getString("source_logo_url"),
             rs.getString("source_logo_background"),
             rs.getString("site_logo_url"),
-            rs.getString("store_cities"));
+            rs.getString("store_cities"),
+            rs.getTimestamp("first_seen_at").toInstant());
     }
 }

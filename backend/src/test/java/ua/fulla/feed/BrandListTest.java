@@ -41,6 +41,9 @@ class BrandListTest {
     @Autowired
     BrandListRepository repository;
 
+    @Autowired
+    BrandClickRepository clicks;
+
     @Test
     void consentedBrandIsListedWithItsLogoUrlAndCount() throws Exception {
         String name = unique("Lileya");
@@ -55,7 +58,7 @@ class BrandListTest {
             .andReturn().getResponse().getContentAsString();
 
         assertThat(entry(json, name)).containsOnlyKeys("key", "name", "logoUrl", "productCount", "storeCities",
-                "logoBackground")
+                "logoBackground", "clicks30d", "firstSeenAt")
             .containsEntry("key", name.toLowerCase())
             .containsEntry("logoBackground", "light")
             .containsEntry("logoUrl", "https://brand-site.ua/logo.png")
@@ -112,7 +115,7 @@ class BrandListTest {
         assertThat(entry(json(), single)).containsEntry("logoUrl", null).containsEntry("productCount", 1);
 
         // With the flag of application-dev.yml: the logo of a single-brand source only.
-        List<BrandSummary> dev = new BrandListService(repository, true).brands();
+        List<BrandSummary> dev = new BrandListService(repository, clicks, true).brands();
         assertThat(summary(dev, single).logoUrl()).isEqualTo("https://solo.example.com/logo.svg");
         assertThat(summary(dev, market).logoUrl()).as("a marketplace logo is not the brand's").isNull();
     }
@@ -131,7 +134,7 @@ class BrandListTest {
         MockHttpSession plain = brand(none, null);
         publish(plain, createCard(plain));
 
-        List<BrandSummary> dev = new BrandListService(repository, true).brands();
+        List<BrandSummary> dev = new BrandListService(repository, clicks, true).brands();
         assertThat(summary(dev, withBoth).logoUrl()).as("the profile logo first")
             .isEqualTo("https://brand-site.ua/profile-logo.png");
         assertThat(summary(dev, siteOnly).logoUrl()).as("then the site logo (dev)")

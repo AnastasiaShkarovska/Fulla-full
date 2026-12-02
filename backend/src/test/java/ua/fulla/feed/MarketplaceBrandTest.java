@@ -36,6 +36,9 @@ class MarketplaceBrandTest {
     @Autowired
     BrandListRepository repository;
 
+    @Autowired
+    BrandClickRepository clicks;
+
     @Test
     void marketplaceCardsHaveTheMarketplaceAsBrandAndTheSourceBrandAsCollection() throws Exception {
         String market = unique("Всі. Свої");
@@ -81,7 +84,7 @@ class MarketplaceBrandTest {
         assertThat(names).as("collections are not brands").doesNotContain(sil, tim);
 
         // With the flag of application-dev.yml: the marketplace's own logo (it is the brand).
-        BrandSummary dev = new BrandListService(repository, true).brands().stream()
+        BrandSummary dev = new BrandListService(repository, clicks, true).brands().stream()
             .filter(b -> b.name().equals(market)).findFirst().orElseThrow();
         assertThat(dev.logoUrl()).isEqualTo("https://market.example.com/logo.png");
         assertThat(dev.productCount()).isEqualTo(3);

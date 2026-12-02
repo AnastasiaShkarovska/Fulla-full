@@ -32,9 +32,6 @@ const cabinetCss: Record<string, string> = {
   "cabinet-import/SiteImportCard.module.css": read(
     "../cabinet-import/SiteImportCard.module.css",
   ),
-  "cabinet-import/CsvImportCard.module.css": read(
-    "../cabinet-import/CsvImportCard.module.css",
-  ),
 };
 
 function rule(css: string, selector: string): string {
@@ -111,7 +108,6 @@ describe("brand cabinet: the buyer cabinet's theme, from the same place", () => 
       ["cabinet-products/NewProductForm.module.css", ".form"],
       ["cabinet-products/BrandProductsPage.module.css", ".consentHint"],
       ["cabinet-import/SiteImportCard.module.css", ".card"],
-      ["cabinet-import/CsvImportCard.module.css", ".card"],
     ];
     for (const [file, selector] of blocks) {
       const body = rule(cabinetCss[file]!, selector);
@@ -141,9 +137,6 @@ describe("brand cabinet: the buyer cabinet's theme, from the same place", () => 
         cabinetCss["cabinet-products/AddProductEntry.module.css"]!,
         ".filled",
       ),
-    ).toMatch(gold);
-    expect(
-      rule(cabinetCss["cabinet-import/CsvImportCard.module.css"]!, ".upload"),
     ).toMatch(gold);
   });
 

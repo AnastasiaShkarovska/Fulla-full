@@ -166,16 +166,6 @@ Clothing categories (ADR-0019, migrations `V20261203_1200` + Java data migration
 
 The same list lives in the Java enum `ProductCategory` and in `frontend/src/shared/categories.ts` (names in `messages.uk.ts`). Adding a category: see ADR-0019.
 
-Brand CSV import (ADR-0017 addendum (3), migration `V20261217_1200`, confirmed by the product owner before it, 2026-12-02):
-
-| Column | Type | Null | Constraint / default | Source |
-|---|---|---|---|---|
-| `import_kind` | `varchar(10)` | yes | `CHECK (import_kind IS NULL OR import_kind IN ('site', 'csv'))` (`products_import_kind_known`); existing brand cards with `external_id` were set to `'site'` | Where a brand's imported card comes from: its site (`external_id` = the product URL path) or its CSV file (`external_id` = «Артикул»). NULL for hand-made and demo-imported cards. «Немає у файлі» (`missing_since`) touches only `'csv'` cards, «Немає на сайті» and the automatic site sync only `'site'` ones |
-| `old_price_uah` | `integer` | yes | `CHECK (old_price_uah IS NULL OR (old_price_uah > 0 AND old_price_uah <= 1000000))` (`products_old_price_range`) | «Стара ціна» of the file. «Higher than the price» is checked by the import, not by a CHECK (a later hand edit of the price must not fail). Stored, not shown to buyers |
-| `extra_photo_urls` | `text[]` | no | default `'{}'`; `CHECK (cardinality(extra_photo_urls) <= 4)` (`products_extra_photo_urls_count`); each `https://`, checked by the import | «Фото 2…5» of the file. `photo_url` stays the card's one photo («Фото 1»). Stored, not shown to buyers |
-
-Changed by the same migration: `products_import_columns` — a brand's card has `external_id`, `import_kind` and `last_synced_at` all set or all NULL, and `source_url` exactly when `import_kind = 'site'` (a demo-imported card has `import_kind` NULL); `products_brand_external_uk` is now `UNIQUE (brand_id, import_kind, external_id)`, so an «Артикул» never collides with a site path. A CSV card takes every field from the file on each upload (the file wins: `edited_fields` stays empty, `category_set_manually = true`).
-
 ### 2.4. `images` (ADR-0007)
 
 | Column | Type | Null | Constraint / default | Source |
@@ -236,6 +226,20 @@ Directory order (regions as listed, cities inside each) is the order of `storeCi
 
 The buyer's chosen place (all of Ukraine, a region or a city) is **not** stored on the server: it lives in the browser (`fulla.city.v1`, `shared/cities.ts`), never in the URL (NFR-19).
 
+### 2.8. `brand_clicks` — popularity of brands (2026-12-02)
+
+Daily click counters per brand, for the order of the «Бренди» tiles on the home page (`api.md` §2.2, `POST /api/brands/clicks`, `clicks30d` of `GET /api/brands`). A click = a tap on a brand tile or «Перейти на сайт бренду». Migration `V20261215_1200__brand_clicks.sql`.
+
+| Column | Type | Null | Constraint / default | Source |
+|---|---|---|---|---|
+| `brand_key` | `varchar(100)` | no | PK `(brand_key, day)`; the catalogue's brand key (`BrandKey`, the same as `key` of `GET /api/brands`), only of a brand listed there (checked by `BrandListService`, not by a FK: a key covers registered and source brands alike) | `POST /api/brands/clicks` `key`, normalised |
+| `day` | `date` | no | the UTC date of the database clock | |
+| `clicks` | `integer` | no | `0`; `CHECK (clicks >= 0)` | |
+
+**No personal data:** no session, IP address, email or buyer ID — only the brand, the day and a count (NFR-19). A click is one statement: `INSERT … ON CONFLICT (brand_key, day) DO UPDATE SET clicks = brand_clicks.clicks + 1`. Rows are never deleted (no `DELETE` on business tables); `clicks30d` sums the days `day > today − 30` (today and the 29 days before it). Repeated clicks are dropped by the browser (one per brand and day per tab session, `shared/brandClicks.ts`); the server limits the requests per IP address in memory (`fulla.brands.max-clicks-per-minute`, 30), like the search.
+
+`firstSeenAt` of `GET /api/brands` needs no column: it is `brand_accounts.created_at` for a registered brand, `source_brands.created_at` for an imported brand and `catalog_sources.created_at` for a marketplace source (ADR-0020); owners with the same brand key take the earliest.
+
 ### 2.9. `buyer_password_reset_tokens` (ADR-0026, 2026-12-02)
 
 One row per reset link of a buyer (migration `V20261216_1410`). The token itself exists only in the link; rows are never deleted.
@@ -263,6 +267,7 @@ One row per reset link of a buyer (migration `V20261216_1410`). The token itself
 | `products` | `search_vector` | GIN | Product search, full text (ADR-0025, migration `V20261211_1200`) |
 | `products` | `search_text gin_trgm_ops` | GIN (pg_trgm) | Product search, misspelt words by trigram word similarity (ADR-0025) |
 | `images` | `uploaded_by` | B-tree | Ownership check when a card/profile references an image (Q-03) |
+| `brand_clicks` | `(brand_key, day)` | PK | One counter per brand and day (upsert); `clicks30d` (2026-12-02) |
 
 `GET /api/products?ids=…` uses the PK. At demo scale (A-20) nothing else is needed.
 

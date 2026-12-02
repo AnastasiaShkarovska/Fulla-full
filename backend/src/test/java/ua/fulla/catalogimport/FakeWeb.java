@@ -49,12 +49,6 @@ final class FakeWeb {
         return this;
     }
 
-    /** A binary answer, e.g. the first bytes of an image (the CSV import's photo check). */
-    FakeWeb bytes(String url, String contentType, byte[] body) {
-        answers.put(url, new Answer(200, Map.of("content-type", List.of(contentType)), body.clone()));
-        return this;
-    }
-
     FakeWeb html(String url, String body) {
         return page(url, "text/html; charset=utf-8", body);
     }
