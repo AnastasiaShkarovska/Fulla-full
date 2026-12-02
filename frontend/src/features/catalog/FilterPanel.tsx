@@ -18,10 +18,10 @@ import { SizeFilter } from "./SizeFilter";
 import { BrandFilter } from "./BrandFilter";
 import { FilterGroup } from "./FilterGroup";
 import { PriceFilter } from "./PriceFilter";
-import { SortChoice } from "./SortChoice";
 import { AppliedFilters } from "./AppliedFilters";
 import type { FilterChip } from "./catalog";
 import { DEFAULT_SORT, type ProductSort } from "../../shared/productSort";
+import { SortSelect } from "../../shared/SortSelect/SortSelect";
 import styles from "./CatalogPage.module.css";
 
 interface FilterPanelProps {
@@ -215,11 +215,7 @@ export function FilterPanel({
                 onReset={onResetPrice}
               />
               {sort !== null && (
-                <SortChoice
-                  id={id}
-                  value={sort.value}
-                  onChange={sort.onChange}
-                />
+                <SortSelect value={sort.value} onChange={sort.onChange} />
               )}
             </FilterGroup>
           ) : group === t.brandGroup ? (

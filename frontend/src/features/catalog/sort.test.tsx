@@ -172,35 +172,37 @@ describe("the filter panel's «Сортування»", () => {
     announcement: null,
   };
 
-  it("under the price slider: three radio pills, the chosen one checked; the price group opens for it", () => {
+  it("under the price slider: a «Сортування» list with the chosen value; the price group opens for it", () => {
     const html = renderToString(
       <FilterPanel
         {...props}
         sort={{ value: "price_desc", onChange: () => undefined }}
       />,
     );
-    const radios = [...html.matchAll(/<input[^>]*type="radio"[^>]*>/g)].map(
-      (match) => match[0],
-    );
-    expect(radios).toHaveLength(3);
-    expect(radios.filter((radio) => radio.includes("checked"))).toHaveLength(1);
-    expect(radios.find((radio) => radio.includes("checked"))).toContain(
-      'value="price_desc"',
-    );
-    expect(html).toContain("<legend");
+    // No pills any more: one native list.
+    expect(html).not.toContain('type="radio"');
+    expect(html).not.toContain("<legend");
+    const select = /<select[^>]*>[\s\S]*?<\/select>/.exec(html)?.[0] ?? "";
+    expect([...select.matchAll(/<option/g)]).toHaveLength(3);
+    expect(select).toMatch(/<option value="price_desc" selected="">/);
+    // The label is tied to the field.
+    const id = /<select[^>]*id="([^"]+)"/.exec(html)?.[1];
+    expect(id).toBeTruthy();
+    expect(html).toContain(`<label for="${id}"`);
+    expect(html).toMatch(/<label[^>]*>Сортування<\/label>/);
     // After the price slider (role="slider") inside the open «Ціна» group.
     expect(html.indexOf('role="slider"')).toBeGreaterThan(-1);
-    expect(html.indexOf('type="radio"')).toBeGreaterThan(
+    expect(html.indexOf("<select")).toBeGreaterThan(
       html.indexOf('role="slider"'),
     );
     for (const label of Object.values(sortTexts.options)) {
-      expect(html).toContain(label);
+      expect(select).toContain(`>${label}</option>`);
     }
   });
 
   it("not in the swipe feed's panel (no sort given)", () => {
     const html = renderToString(<FilterPanel {...props} />);
-    expect(html).not.toContain('type="radio"');
+    expect(html).not.toContain("<select");
   });
 });
 

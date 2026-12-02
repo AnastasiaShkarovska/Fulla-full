@@ -16,7 +16,7 @@ import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
 import { headerFilters, useHeaderFilters } from "../../shared/headerFilters";
-import type { ProductSort } from "../../shared/productSort";
+import { SortSelect } from "../../shared/SortSelect/SortSelect";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import { compareSizes } from "../../shared/sizes";
 import { CATEGORY_KEYS } from "../../shared/categories";
@@ -48,7 +48,6 @@ import {
   apiQuery,
   colorsOf,
   isSearchable,
-  SORTS,
   sortOf,
   withColorToggled,
   withSort,
@@ -274,22 +273,11 @@ export function SearchPage() {
       </h1>
 
       <div className={catalogStyles.toolbar}>
-        <label className={styles.sort}>
-          <span className={styles.sortLabel}>{t.sortLabel}</span>
-          <select
-            className={styles.sortSelect}
-            value={sort}
-            onChange={(event) =>
-              setParams(withSort(params, event.target.value as ProductSort))
-            }
-          >
-            {SORTS.map((value) => (
-              <option key={value} value={value}>
-                {t.sorts[value]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SortSelect
+          layout="inline"
+          value={sort}
+          onChange={(next) => setParams(withSort(params, next))}
+        />
       </div>
 
       <div className={catalogStyles.catalog} data-filters-open={filtersOpen}>
