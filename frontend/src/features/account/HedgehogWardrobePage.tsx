@@ -2,12 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { BuyerAvatar } from "../../shared/BuyerAvatar/BuyerAvatar";
 import { useAvatarItems } from "../../shared/avatar/useAvatarItems";
-import {
-  itemName,
-  removedMessage,
-  toggle,
-  WARDROBE,
-} from "../../shared/avatar/wardrobe";
+import { itemName, toggle, WARDROBE } from "../../shared/avatar/wardrobe";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import {
   buyerProfileTexts as t,
@@ -17,8 +12,8 @@ import styles from "./HedgehogWardrobePage.module.css";
 
 /**
  * /account/hedgehog: «Гардероб їжачка» (ADR-0023). The big hedgehog with everything it wears and
- * the item cards: a click puts an item on, another takes it off; «Зняти все». One item per slot;
- * a hoodie and the hat do not combine (the other one comes off, said in aria-live). Saved on the
+ * the item cards: a click puts an item on, another takes it off; «Зняти все». One item per slot
+ * (a crown replaces the bow); the glasses go with any hat. Saved on the
  * server (PUT /api/me/avatar), so the header and /account show the same hedgehog. Reached only
  * through RequireBuyer, like /account.
  */
@@ -34,11 +29,8 @@ export function HedgehogWardrobePage() {
       saveFailed={saveFailed}
       onToggle={(id) => {
         // From the newest set, so a second fast click builds on the first one.
-        update((current) => {
-          const result = toggle(current, id);
-          setMessage(removedMessage(result.removed) ?? "");
-          return result.items;
-        });
+        update((current) => toggle(current, id));
+        setMessage("");
       }}
       onTakeOffAll={() => {
         update(() => []);
@@ -50,7 +42,7 @@ export function HedgehogWardrobePage() {
 
 interface HedgehogWardrobeViewProps {
   items: readonly string[];
-  /** The aria-live line («Шапку знято: …»); empty = nothing to say. */
+  /** The aria-live line («Усе знято»); empty = nothing to say. */
   message?: string;
   saveFailed?: boolean;
   onToggle?: (id: string) => void;

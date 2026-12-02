@@ -68,4 +68,12 @@ class FavoritesRepository {
             .param("ids", productIds.toArray(new UUID[0]))
             .update();
     }
+
+    /** Removes one product of this buyer; 0 rows when it was not saved (idempotent). */
+    void delete(UUID buyerId, UUID productId) {
+        jdbc.sql("DELETE FROM favorites WHERE buyer_id = :buyer AND product_id = :product")
+            .param("buyer", buyerId)
+            .param("product", productId)
+            .update();
+    }
 }

@@ -117,6 +117,17 @@ HP = Happy Path, EC = Edge Case. Шляхи бекенду від `backend/src/t
 | Виправлення | Бекенд повертає `websiteUrl` (`string \| null`). `shared/links.ts#withUtm` і `features/cabinet-home/cabinetHome.ts#websiteLink` приймають `string \| null \| undefined` і повертають `null` без винятку. Додано `shared/RouteError.tsx` як `errorElement` («Щось пішло не так», для кабінету кнопка «До кабінету»). |
 | Тести | `shared/links.test.ts` (`it.each([undefined, null, "", "   "])`), `features/cabinet-home/BrandHomePage.test.tsx` (профіль без сайту), `shared/RouteError.test.tsx`. |
 
+### Баг 4. Після виходу й повторного входу «Вподобане» покупця порожнє
+
+| | |
+| --- | --- |
+| Джерело | `prompts/6.75_buyer_favorites_lost_after_relogin.md`, знайдено й виправлено 02.12.2026 |
+| Симптом | Покупець з акаунтом лайкає товари, натискає «Вийти», входить знову: на `/account` і `/favorites` «0 з 100», хоча `GET /api/me/favorites` повертає збережені ID. |
+| Причина | `useBuyerLogout` очищав локальний список (`clearList`), а `useBuyerLogin` / `mergeGuestFavorites` лише надсилали `POST /api/me/favorites` і ніколи не читали список із сервера: `GET /api/me/favorites` на фронтенді не викликався ніде. `/account` і `/favorites` читають тільки локальний список (`shared/productLists.ts`). До того ж лайки й видалення під час сесії взагалі не йшли на сервер (лише злиття при вході), а ендпоінта для видалення не було. |
+| Виправлення | Новий `frontend/src/shared/favoritesSync.ts`: після входу / реєстрації і при кожному відкритті сайту з сесією `BUYER` клієнт надсилає черговані зміни, читає `GET /api/me/favorites` і замінює локальний список. Дані карток беруться з `GET /api/feed` (усі Published-картки), тому нового ендпоінта для карток не знадобилося. Зняті з публікації товари просто не показуються. Кожен лайк під час сесії одразу йде `POST`, кожне видалення (серце, «Прибрати з Вподобаного», «Повернути попередню») — новим `DELETE /api/me/favorites/{productId}` (`buyer/FavoritesController`, `FavoritesService.remove`, `FavoritesRepository.delete`). Запит, що не вдався, лишається в черзі в `localStorage` (`fulla.favorites.pending.v1`) і надсилається під час наступної синхронізації. Запити йдуть послідовно, тож лайк і його скасування приходять на сервер у правильному порядку. `ProductList` отримав `replace` (список із сервера, без зворотного надсилання) і `onLocalChange`. Вихід, як і раніше, очищає локальний список, а також чергу. Контракт: `docs/architecture/api.md` §2.3. |
+| Тести | Бекенд `buyer/FavoritesTest` (6 → 12): `#deleteRemovesOneProductAndIsIdempotent`, `#deleteTouchesOnlyTheSessionBuyer`, `#deleteNeedsABuyerSessionCsrfAndAUuid`, `#likeLogoutLoginTheLikeIsStillThere`, `#twoBrowsersSeeTheSameList`, `#guestLikesMergeWithTheServerListWithoutDuplicatesUpToOneHundred`. Фронтенд `shared/favoritesSync.test.ts` (16): лайк → вихід → вхід → лайк на місці; видалення зберігається між входами; два браузери після оновлення бачать той самий список; гостьові лайки зливаються без дублікатів із лімітом 100; акаунт уже на 100; збій мережі не губить зміну; порядок лайк → скасування; зняті товари не ламають список; запити `GET` / `POST` / `DELETE`. |
+| Розбіжність документів | ADR-0012, `data-model.md` і `CLAUDE.md` §1.2, §5.3 описують «Вподобане» як append-only (US-17 Out of Scope). `DELETE` додано на прямий запит, бо видалення вже є в інтерфейсі (див. розбіжність нижче). Рішення щодо ADR — за людиною. |
+
 ## 4. Інженерна рефлексія щодо роботи ШІ
 
 | Що зробив ШІ | Де | Чому це погано | Як виправлено |

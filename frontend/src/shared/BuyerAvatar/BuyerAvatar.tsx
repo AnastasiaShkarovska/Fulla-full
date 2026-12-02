@@ -12,7 +12,7 @@ interface BuyerAvatarProps {
 
 /**
  * The buyer's avatar: the hedgehog (PNG, 512×512, transparent) on a round beige background,
- * with the worn items. A costume replaces the hedgehog's picture; overlays (hat, scarf) are
+ * with the worn items. A costume replaces the hedgehog's picture; overlays (hat, glasses) are
  * drawn over it with the fit the catalogue gives in % of the canvas, so any size works. The
  * alt says what is worn; the overlays themselves are decorative.
  */

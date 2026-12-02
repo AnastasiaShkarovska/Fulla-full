@@ -48,7 +48,8 @@
   padding-block: var(--space-2) var(--space-1);
 }
 
-/* «Категорія одягу» and «Фільтри» side by side in the left cell. */
+/* «Категорії» and «Фільтри» side by side in the left cell, centred in the header; the divider
+   between them is drawn by HeaderFiltersButton.module.css. */
 .cats {
   grid-area: cats;
   justify-self: start;

@@ -18,7 +18,7 @@
   object-fit: contain;
 }
 
-/* A worn overlay (hat, scarf): place and size in % of the avatar, from the catalogue; the
+/* A worn overlay (hat, glasses): place and size in % of the avatar, from the catalogue; the
    picture is square, so the height follows the width. */
 .overlay {
   position: absolute;

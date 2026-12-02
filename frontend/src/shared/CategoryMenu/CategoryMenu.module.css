@@ -11,8 +11,13 @@
   align-items: center;
 }
 
-/* ---------- The button ---------- */
+/* ---------- The button ----------
+   The same style as «Фільтри» next to it (shared/HeaderFiltersButton.module.css — keep the two
+   in step): no frame, no fill; gold text (--color-gold on the black header 8.0:1) with ☰ on the
+   left, ⌄ on the right and a thin half-transparent gold underline under the whole button.
+   Hover and open: the underline fully gold, the text a little lighter. */
 .menu .trigger {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -24,24 +29,39 @@
   border: none;
   border-radius: var(--radius-sm);
   background-color: transparent;
-  /* Gold like the site's other gold buttons (shared/goldButton.module.css): --color-gold on the
-     black header 8.0:1. */
   color: var(--color-gold);
   font-family: var(--font-body);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
+  white-space: nowrap;
   transition: color var(--transition-fast);
 }
 
+/* The underline: under ☰, the word and ⌄ together. Hidden on a phone (icons only there). */
+.menu .trigger::after {
+  position: absolute;
+  right: 0;
+  bottom: var(--space-1);
+  left: 0;
+  display: none;
+  height: var(--border-width);
+  background-color: color-mix(in srgb, var(--color-gold) 45%, transparent);
+  content: "";
+  transition: background-color var(--transition-fast);
+}
+
 .menu .trigger:hover:not(:disabled),
-.menu .trigger:focus-visible,
 .menu .trigger[aria-expanded="true"] {
   border: none;
   background-color: transparent;
-  /* The gold buttons' hover gold (6.0:1 on the black header, WCAG AA). */
-  color: var(--color-gold-hover);
+  color: color-mix(in srgb, var(--color-gold) 80%, var(--color-white));
+}
+
+.menu .trigger:hover:not(:disabled)::after,
+.menu .trigger[aria-expanded="true"]::after {
+  background-color: var(--color-gold);
 }
 
 /* The keyboard ring in the gold itself (8.0:1 on the black header). */
@@ -53,6 +73,17 @@
 .burgerIcon {
   display: inline-flex;
   font-size: var(--icon-size);
+}
+
+/* ⌄: from --bp-tablet only; turns up (⌃) while the menu is open. */
+.chevron {
+  display: none;
+  font-size: var(--icon-size-sm);
+  transition: transform var(--transition-fast);
+}
+
+.menu .trigger[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
 }
 
 /* Phone: the burger only; the word stays the button's name for screen readers. */
@@ -191,15 +222,21 @@
   }
 
   .menu .trigger,
+  .menu .trigger::after,
+  .chevron,
   .menu .link {
     transition: none;
   }
 }
 
-/* ---------- --bp-tablet: «КАТЕГОРІЯ ОДЯГУ» and a low panel under the header ---------- */
+/* ---------- --bp-tablet: ☰ «КАТЕГОРІЇ» ⌄ and a low panel under the header ---------- */
 @media (min-width: 768px) {
-  .burgerIcon {
-    display: none;
+  .menu .trigger::after {
+    display: block;
+  }
+
+  .chevron {
+    display: inline-flex;
   }
 
   .triggerText {

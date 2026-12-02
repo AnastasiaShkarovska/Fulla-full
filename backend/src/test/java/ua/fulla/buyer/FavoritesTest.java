@@ -3,6 +3,7 @@ package ua.fulla.buyer;
 import static io.zonky.test.db.AutoConfigureEmbeddedDatabase.DatabaseProvider.ZONKY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -28,7 +29,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * {@code POST /api/me/favorites} with the account limit of 100 (ADR-0012, api.md §2.3) and
- * {@code GET /api/me/favorites}. Products are inserted directly: only their IDs matter here.
+ * {@code GET /api/me/favorites}, {@code DELETE /api/me/favorites/{productId}} and the list kept across
+ * logout / login and between two browsers (the bug of 02.12.2026). Products are inserted directly: only their IDs matter here.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -140,12 +142,109 @@ class FavoritesTest {
             .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
     }
 
+    @Test
+    void deleteRemovesOneProductAndIsIdempotent() throws Exception {
+        MockHttpSession buyer = buyer();
+        List<UUID> products = products(3);
+        add(buyer, products).andExpect(status().isOk());
+
+        remove(buyer, products.get(1)).andExpect(status().isNoContent());
+        assertThat(saved(buyer)).containsExactly(products.get(0), products.get(2));
+
+        // again, and a product that was never saved: still 204, nothing changes
+        remove(buyer, products.get(1)).andExpect(status().isNoContent());
+        remove(buyer, UUID.randomUUID()).andExpect(status().isNoContent());
+        assertThat(saved(buyer)).containsExactly(products.get(0), products.get(2));
+
+        // a freed place can be liked again; it goes to the end
+        add(buyer, List.of(products.get(1))).andExpect(status().isOk());
+        assertThat(saved(buyer)).containsExactly(products.get(0), products.get(2), products.get(1));
+    }
+
+    @Test
+    void deleteTouchesOnlyTheSessionBuyer() throws Exception {
+        MockHttpSession sofia = buyer();
+        MockHttpSession maksym = buyer();
+        UUID product = products(1).get(0);
+        add(sofia, List.of(product)).andExpect(status().isOk());
+        add(maksym, List.of(product)).andExpect(status().isOk());
+
+        remove(maksym, product).andExpect(status().isNoContent());
+
+        assertThat(saved(sofia)).containsExactly(product);
+        assertThat(saved(maksym)).isEmpty();
+    }
+
+    @Test
+    void deleteNeedsABuyerSessionCsrfAndAUuid() throws Exception {
+        UUID product = UUID.randomUUID();
+        mvc.perform(delete("/api/me/favorites/" + product).with(csrf()))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/me/favorites/" + product).session(buyer()))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        mvc.perform(delete("/api/me/favorites/not-a-uuid").with(csrf()).session(buyer()))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void likeLogoutLoginTheLikeIsStillThere() throws Exception {
+        String login = "buyer-" + UUID.randomUUID() + "@example.com";
+        MockHttpSession first = buyer(login);
+        List<UUID> products = products(2);
+        add(first, products).andExpect(status().isOk());
+        remove(first, products.get(0)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/buyer/logout").with(csrf()).session(first)).andExpect(status().is2xxSuccessful());
+
+        MockHttpSession again = login(login);
+        assertThat(saved(again)).containsExactly(products.get(1));
+    }
+
+    @Test
+    void twoBrowsersSeeTheSameList() throws Exception {
+        String login = "buyer-" + UUID.randomUUID() + "@example.com";
+        MockHttpSession laptop = buyer(login);
+        MockHttpSession phone = login(login);
+        List<UUID> products = products(3);
+
+        add(laptop, products.subList(0, 2)).andExpect(status().isOk());
+        add(phone, List.of(products.get(2))).andExpect(status().isOk());
+        remove(phone, products.get(0)).andExpect(status().isNoContent());
+
+        assertThat(saved(laptop)).containsExactly(products.get(1), products.get(2));
+        assertThat(saved(phone)).containsExactly(products.get(1), products.get(2));
+    }
+
+    @Test
+    void guestLikesMergeWithTheServerListWithoutDuplicatesUpToOneHundred() throws Exception {
+        MockHttpSession buyer = buyer();
+        List<UUID> products = products(105);
+        add(buyer, products.subList(0, 90)).andExpect(status().isOk());
+
+        // the guest liked 5 already saved and 15 new ones in another browser, then logged in
+        List<UUID> guest = new ArrayList<>(products.subList(85, 90));
+        guest.addAll(products.subList(90, 105));
+        String body = add(buyer, guest)
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        List<String> skipped = JsonPath.read(body, "$.skippedIds");
+        assertThat(skipped).hasSize(5);
+        assertThat(saved(buyer)).hasSize(100).doesNotHaveDuplicates()
+            .containsAll(products.subList(0, 100));
+    }
+
     // ---------- helpers ----------
 
     private ResultActions add(MockHttpSession buyer, List<UUID> ids) throws Exception {
         String json = ids.stream().map(id -> "\"" + id + "\"").collect(Collectors.joining(","));
         return mvc.perform(post("/api/me/favorites").with(csrf()).session(buyer)
             .contentType(MediaType.APPLICATION_JSON).content("{\"productIds\":[" + json + "]}"));
+    }
+
+    private ResultActions remove(MockHttpSession buyer, UUID productId) throws Exception {
+        return mvc.perform(delete("/api/me/favorites/" + productId).with(csrf()).session(buyer));
     }
 
     private List<UUID> saved(MockHttpSession buyer) throws Exception {
@@ -168,10 +267,23 @@ class FavoritesTest {
     }
 
     private MockHttpSession buyer() throws Exception {
+        return buyer("buyer-" + UUID.randomUUID() + "@example.com");
+    }
+
+    private MockHttpSession buyer(String login) throws Exception {
         return (MockHttpSession) mvc.perform(post("/api/buyer/register").with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Софія\",\"login\":\"buyer-" + UUID.randomUUID() + "@example.com\",\"password\":\"secret-123\"}"))
+                .content("{\"name\":\"Софія\",\"login\":\"" + login + "\",\"password\":\"secret-123\"}"))
             .andExpect(status().isCreated())
+            .andReturn().getRequest().getSession(false);
+    }
+
+    /** A new browser: a fresh session logged in to the same account. */
+    private MockHttpSession login(String login) throws Exception {
+        return (MockHttpSession) mvc.perform(post("/api/buyer/login").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Софія\",\"login\":\"" + login + "\",\"password\":\"secret-123\"}"))
+            .andExpect(status().isOk())
             .andReturn().getRequest().getSession(false);
     }
 }

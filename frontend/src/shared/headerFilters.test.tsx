@@ -141,15 +141,26 @@ describe("«Фільтри» in the header: the button", () => {
     expect(renderToString(<HeaderFiltersButton />)).toBe("");
   });
 
-  it("gold like «Категорія одягу», a frame from --bp-desktop, existing tokens only", () => {
+  it("named by aria-label (the icon alone on a phone), with the count when there is one", () => {
+    expect(view(0)).toContain('aria-label="Фільтри"');
+    expect(view(2)).toContain('aria-label="Фільтри, активних фільтрів: 2"');
+  });
+
+  it("the style of «Категорії»: gold text, no frame, a thin gold underline, a divider from 768px, existing tokens only", () => {
     const css = readFileSync(
       new URL("./HeaderFiltersButton.module.css", import.meta.url),
       "utf8",
     );
     expect(css).toContain("color: var(--color-gold);");
-    expect(css).toContain("color: var(--color-gold-hover);");
+    expect(css).toContain(
+      "color: color-mix(in srgb, var(--color-gold) 80%, var(--color-white));",
+    );
+    expect(css).not.toMatch(/border-color: var\(--color-gold/);
     expect(css).toMatch(
-      /@media \(min-width: 1024px\)[\s\S]*border-color: var\(--color-gold\);/,
+      /\.button\.button::after \{[^}]*bottom: var\(--space-1\);/,
+    );
+    expect(css).toMatch(
+      /@media \(min-width: 768px\)[\s\S]*\.button\.button:not\(\[data-compact\]\)::before \{[^}]*width: var\(--border-width\);/,
     );
     expect(css).not.toMatch(/#[0-9a-f]{3,6}\b/i);
   });

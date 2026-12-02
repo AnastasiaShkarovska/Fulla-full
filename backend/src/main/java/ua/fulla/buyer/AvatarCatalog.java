@@ -14,11 +14,8 @@ import java.util.Set;
  */
 final class AvatarCatalog {
 
-    /** Item ID → slot. One item per slot; different slots combine unless listed below. */
+    /** Item ID → slot. One item per slot; different slots always combine. */
     static final Map<String, String> SLOTS = slots();
-
-    /** Slots that never combine: the hood of a hoodie leaves no room for a hat. */
-    static final List<Set<String>> INCOMPATIBLE_SLOTS = List.of(Set.of("head", "costume"));
 
     /** More IDs than this is never a valid set (there are only so many slots). */
     static final int MAX_ITEMS = 10;
@@ -28,9 +25,11 @@ final class AvatarCatalog {
     private static Map<String, String> slots() {
         Map<String, String> slots = new LinkedHashMap<>();
         slots.put("beanie-hat", "head");
-        slots.put("scarf", "neck");
-        slots.put("hoodie-bear", "costume");
-        slots.put("hoodie-frog", "costume");
+        slots.put("bow", "head");
+        slots.put("crown", "head");
+        slots.put("mushroom-hat", "head");
+        slots.put("wizard-hat", "head");
+        slots.put("sunglasses", "eyes");
         return Map.copyOf(slots);
     }
 
@@ -46,11 +45,14 @@ final class AvatarCatalog {
                 return "two items in the slot " + slot;
             }
         }
-        for (Set<String> pair : INCOMPATIBLE_SLOTS) {
-            if (usedSlots.containsAll(pair)) {
-                return "slots " + pair + " do not combine";
-            }
-        }
         return null;
+    }
+
+    /**
+     * The stored set without IDs that are no longer in the catalogue (scarf and the hoodies were
+     * removed on 2026-12-02): read as if they were not there; the next save drops them.
+     */
+    static List<String> known(List<String> storedIds) {
+        return storedIds.stream().filter(SLOTS::containsKey).toList();
     }
 }

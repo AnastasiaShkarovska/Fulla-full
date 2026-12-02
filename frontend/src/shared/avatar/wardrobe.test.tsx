@@ -10,9 +10,9 @@ import {
   BASE_HEDGEHOG,
   CANVAS_FIT,
   findItem,
-  INCOMPATIBLE_SLOTS,
   isValidSet,
-  removedMessage,
+  normalizeItems,
+  SLOTS,
   toggle,
   WARDROBE,
   wear,
@@ -22,11 +22,22 @@ import {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the catalogue", () => {
-  it("has the same IDs, slots and incompatible slots as the backend (avatarItems.examples.json)", () => {
+  it("has the same IDs and slots as the backend (avatarItems.examples.json)", () => {
     expect(WARDROBE.map(({ id, slot }) => ({ id, slot }))).toEqual(
       examples.items,
     );
-    expect(INCOMPATIBLE_SLOTS).toEqual(examples.incompatibleSlots);
+  });
+
+  it("five things for the head and the glasses, in the order of the cards; the glasses under the hat", () => {
+    expect(WARDROBE.map((item) => item.id)).toEqual([
+      "beanie-hat",
+      "bow",
+      "crown",
+      "mushroom-hat",
+      "wizard-hat",
+      "sunglasses",
+    ]);
+    expect(SLOTS).toEqual(["eyes", "head"]);
   });
 
   it("judges every shared set like AvatarCatalog.java", () => {
@@ -45,60 +56,49 @@ describe("wearing and taking off", () => {
     "%s goes on with one click and comes off with the next",
     (id) => {
       const on = toggle([], id);
-      expect(on.items).toEqual([id]);
-      expect(on.removed).toEqual([]);
-      expect(toggle(on.items, id).items).toEqual([]);
+      expect(on).toEqual([id]);
+      expect(avatarLayers(on).overlays.map((o) => o.item.id)).toEqual([id]);
+      expect(toggle(on, id)).toEqual([]);
     },
   );
 
-  it("the hat and the scarf are worn together", () => {
-    const both = toggle(toggle([], "beanie-hat").items, "scarf").items;
-    expect(both).toEqual(["scarf", "beanie-hat"]);
-    expect(isValidSet(both)).toBe(true);
+  it("one thing on the head at a time: the crown replaces the bow", () => {
+    const bow = toggle([], "bow");
+    expect(toggle(bow, "crown")).toEqual(["crown"]);
+    expect(wear(["sunglasses", "bow"], "crown")).toEqual([
+      "sunglasses",
+      "crown",
+    ]);
+    for (const hat of ["beanie-hat", "mushroom-hat", "wizard-hat"]) {
+      expect(wear(["crown"], hat)).toEqual([hat]);
+    }
   });
 
-  it("a hoodie takes the hat off, with the message", () => {
-    const result = wear(["beanie-hat", "scarf"], "hoodie-bear");
-    expect(result.items).toEqual(["hoodie-bear", "scarf"]);
-    expect(result.removed).toEqual(["beanie-hat"]);
-    expect(removedMessage(result.removed)).toBe(
-      "Шапку знято: під капюшон вона не влазить",
-    );
-  });
+  it.each(["beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat"])(
+    "the glasses go with %s, drawn under it",
+    (hat) => {
+      const both = toggle(toggle([], hat), "sunglasses");
+      expect(both).toEqual(["sunglasses", hat]);
+      expect(isValidSet(both)).toBe(true);
+      expect(avatarLayers(both).overlays.map((o) => o.item.id)).toEqual([
+        "sunglasses",
+        hat,
+      ]);
+      // and the other way round: a hat put on over the glasses keeps them
+      expect(toggle(["sunglasses"], hat)).toEqual(["sunglasses", hat]);
+    },
+  );
 
-  it("the hat takes the hoodie off, with the message", () => {
-    const result = wear(["hoodie-frog"], "beanie-hat");
-    expect(result.items).toEqual(["beanie-hat"]);
-    expect(result.removed).toEqual(["hoodie-frog"]);
-    expect(removedMessage(result.removed)).toBe(
-      "Худі знято: під капюшон шапка не влазить",
-    );
-  });
-
-  it("one item per slot: the other hoodie replaces the first one silently", () => {
-    const result = wear(["hoodie-bear", "scarf"], "hoodie-frog");
-    expect(result.items).toEqual(["hoodie-frog", "scarf"]);
-    expect(result.removed).toEqual([]);
-    expect(removedMessage(result.removed)).toBeNull();
-  });
-
-  it("the scarf sits on each hoodie at its own place", () => {
-    const onBase = avatarLayers(["scarf"]).overlays[0]?.fit;
-    const onBear = avatarLayers(["scarf", "hoodie-bear"]).overlays[0]?.fit;
-    const onFrog = avatarLayers(["hoodie-frog", "scarf"]).overlays[0]?.fit;
-    expect(onBase).toBeDefined();
-    expect(onBear).toBeDefined();
-    expect(onFrog).toBeDefined();
-    expect(onBear).not.toEqual(onBase);
-    expect(onFrog).not.toEqual(onBear);
-    expect(avatarLayers(["hoodie-bear", "scarf"]).body).toBe(
-      findItem("hoodie-bear")?.src,
-    );
-  });
-
-  it("unknown IDs (an item removed from the catalogue) are ignored", () => {
-    expect(avatarLayers(["crown", "scarf"]).overlays).toHaveLength(1);
-    expect(toggle(["crown"], "scarf").items).toEqual(["scarf"]);
+  it("old IDs (scarf, hoodies — removed from the catalogue) are ignored", () => {
+    const stored = ["scarf", "hoodie-bear", "crown", "hoodie-frog"];
+    expect(normalizeItems(stored)).toEqual(["crown"]);
+    expect(avatarLayers(stored).body).toBe(BASE_HEDGEHOG);
+    expect(avatarLayers(stored).overlays.map((o) => o.item.id)).toEqual([
+      "crown",
+    ]);
+    expect(avatarAlt(stored)).toBe("Аватар: їжачок у короні");
+    expect(toggle(["scarf"], "sunglasses")).toEqual(["sunglasses"]);
+    expect(avatarAlt(["hoodie-frog"])).toBe("Аватар: їжачок");
   });
 });
 
@@ -110,31 +110,41 @@ describe("BuyerAvatar", () => {
     expect(html.match(/<img/g)).toHaveLength(1);
   });
 
-  it("with the hat and the scarf: two overlays in % of the canvas, the alt says what is worn", () => {
+  it("with the wizard hat and the glasses: two overlays in % of the canvas, the alt says what is worn", () => {
     const html = renderToString(
-      <BuyerAvatar size={140} items={["beanie-hat", "scarf"]} />,
+      <BuyerAvatar size={140} items={["wizard-hat", "sunglasses"]} />,
     );
     expect(html).toContain(`src="${BASE_HEDGEHOG}"`);
-    expect(html).toContain('alt="Аватар: їжачок у шарфі та шапці"');
+    expect(html).toContain('alt="Аватар: їжачок у окулярах та шапці мага"');
     expect(html).toMatch(
-      /<img[^>]*alt=""[^>]*data-item="scarf"[^>]*style="left:37%;top:51%;width:46%;transform:rotate\(-10deg\)"/,
+      /<img[^>]*alt=""[^>]*data-item="sunglasses"[^>]*style="left:56%;top:30%;width:36%"/,
     );
-    expect(html).toMatch(/data-item="beanie-hat"[^>]*style="left:43%;top:8%/);
+    expect(html).toMatch(
+      /data-item="wizard-hat"[^>]*style="left:39%;top:4%;width:54%;transform:rotate\(12deg\)"/,
+    );
+    // the glasses are drawn first (under the hat)
+    expect(html.indexOf('data-item="sunglasses"')).toBeLessThan(
+      html.indexOf('data-item="wizard-hat"'),
+    );
   });
 
-  it("with a hoodie: the costume replaces the hedgehog's picture", () => {
+  it.each([
+    ["beanie-hat", "Аватар: їжачок у шапці"],
+    ["bow", "Аватар: їжачок у бантику"],
+    ["crown", "Аватар: їжачок у короні"],
+    ["mushroom-hat", "Аватар: їжачок у шапці-грибочку"],
+    ["wizard-hat", "Аватар: їжачок у шапці мага"],
+    ["sunglasses", "Аватар: їжачок у окулярах"],
+  ])("the alt with %s: «%s»", (id, alt) => {
+    expect(avatarAlt([id])).toBe(alt);
+  });
+
+  it("a decorative avatar has an empty alt", () => {
     const html = renderToString(
-      <BuyerAvatar size={32} decorative items={["hoodie-frog"]} />,
+      <BuyerAvatar size={32} decorative items={["crown"]} />,
     );
-    expect(html).toContain(`src="${findItem("hoodie-frog")?.src}"`);
-    expect(html).not.toContain(`src="${BASE_HEDGEHOG}"`);
     expect(html).toContain('alt=""');
-  });
-
-  it("the alt of a hoodie with the scarf", () => {
-    expect(avatarAlt(["scarf", "hoodie-frog"])).toBe(
-      "Аватар: їжачок у худі-жабці та шарфі",
-    );
+    expect(html).not.toContain("Аватар:");
   });
 });
 
@@ -154,12 +164,12 @@ describe("saved on the server (GET/PUT /api/me/avatar)", () => {
     });
     vi.stubGlobal("fetch", fetchSpy);
 
-    await putAvatarItems(["hoodie-bear", "scarf"]);
+    await putAvatarItems(["sunglasses", "crown"]);
     const put = fetchSpy.mock.calls[0];
     expect(put?.[1]?.method).toBe("PUT");
     // «Reload»: nothing is kept in the page; the next GET brings the set back.
     await expect(getAvatarItems()).resolves.toEqual({
-      itemIds: ["hoodie-bear", "scarf"],
+      itemIds: ["sunglasses", "crown"],
     });
   });
 });
@@ -172,7 +182,6 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
   function wardrobe() {
     let server: string[] = [];
     let shown: string[] = [];
-    const messages: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn((_path: string, init?: RequestInit) => {
@@ -205,10 +214,7 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
     });
     return {
       click(id: string) {
-        const result = toggle(shown, id);
-        shown = result.items;
-        const message = removedMessage(result.removed);
-        if (message) messages.push(message);
+        shown = toggle(shown, id);
         saver.save(shown);
       },
       takeOffAll() {
@@ -216,7 +222,6 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
         saver.save(shown);
       },
       shown: () => shown,
-      messages,
       saved: async () => {
         await saver.idle();
         return (await getAvatarItems()).itemIds;
@@ -224,35 +229,29 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
     };
   }
 
-  it("hat, then scarf → both; scarf again → off, the hat stays", async () => {
+  it("bow, then glasses → both; glasses again → off, the bow stays", async () => {
     const page = wardrobe();
-    page.click("beanie-hat");
-    page.click("scarf");
-    expect(page.shown()).toEqual(["scarf", "beanie-hat"]);
-    page.click("scarf");
-    expect(page.shown()).toEqual(["beanie-hat"]);
-    await expect(page.saved()).resolves.toEqual(["beanie-hat"]);
+    page.click("bow");
+    page.click("sunglasses");
+    expect(page.shown()).toEqual(["sunglasses", "bow"]);
+    page.click("sunglasses");
+    expect(page.shown()).toEqual(["bow"]);
+    await expect(page.saved()).resolves.toEqual(["bow"]);
   });
 
-  it("a hoodie takes the hat off and keeps the scarf; the hat then takes the hoodie off", async () => {
+  it("the crown replaces the bow and keeps the glasses", async () => {
     const page = wardrobe();
-    page.click("beanie-hat");
-    page.click("scarf");
-    page.click("hoodie-bear");
-    expect(page.shown()).toEqual(["hoodie-bear", "scarf"]);
-    page.click("beanie-hat");
-    expect(page.shown()).toEqual(["scarf", "beanie-hat"]);
-    expect(page.messages).toEqual([
-      "Шапку знято: під капюшон вона не влазить",
-      "Худі знято: під капюшон шапка не влазить",
-    ]);
-    await expect(page.saved()).resolves.toEqual(["scarf", "beanie-hat"]);
+    page.click("bow");
+    page.click("sunglasses");
+    page.click("crown");
+    expect(page.shown()).toEqual(["sunglasses", "crown"]);
+    await expect(page.saved()).resolves.toEqual(["sunglasses", "crown"]);
   });
 
   it("«Зняти все» empties the set on the server too", async () => {
     const page = wardrobe();
-    page.click("hoodie-frog");
-    page.click("scarf");
+    page.click("mushroom-hat");
+    page.click("sunglasses");
     page.takeOffAll();
     expect(page.shown()).toEqual([]);
     await expect(page.saved()).resolves.toEqual([]);
@@ -260,58 +259,31 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
 
   it("several items are there after a reload", async () => {
     const page = wardrobe();
-    page.click("scarf");
-    page.click("hoodie-frog");
+    page.click("sunglasses");
+    page.click("wizard-hat");
     // «reload»: nothing kept in the page, the GET brings both back
-    await expect(page.saved()).resolves.toEqual(["hoodie-frog", "scarf"]);
-    expect(avatarLayers(await page.saved()).overlays).toHaveLength(1);
+    await expect(page.saved()).resolves.toEqual(["sunglasses", "wizard-hat"]);
+    expect(avatarLayers(await page.saved()).overlays).toHaveLength(2);
   });
 });
 
 describe("fit of the overlays (fixed in the catalogue)", () => {
-  const scarf = findItem("scarf") as OverlayItem;
+  it.each([
+    ["beanie-hat", { x: 43, y: 8, scale: 47, rotate: 14 }],
+    ["bow", { x: 42, y: 22, scale: 30, rotate: -8 }],
+    ["crown", { x: 51, y: 17, scale: 30, rotate: 14 }],
+    ["mushroom-hat", { x: 43, y: 13, scale: 48, rotate: 14 }],
+    ["wizard-hat", { x: 39, y: 4, scale: 54, rotate: 12 }],
+    ["sunglasses", { x: 56, y: 30, scale: 36, rotate: 0 }],
+  ])("%s sits on the hedgehog at its checked place", (id, fit) => {
+    expect((findItem(id) as OverlayItem).fits).toEqual({ base: fit });
+  });
 
   it("the catalogue's fit is applied to the layer: shift, scale, rotation in % of the canvas", () => {
-    const html = renderToString(
-      <BuyerAvatar size={220} items={["hoodie-frog", "scarf"]} />,
-    );
+    const html = renderToString(<BuyerAvatar size={220} items={["bow"]} />);
     expect(html).toMatch(
-      /data-item="scarf"[^>]*style="left:38%;top:45%;width:52%;transform:rotate\(-12deg\)"/,
+      /data-item="bow"[^>]*style="left:42%;top:22%;width:30%;transform:rotate\(-8deg\)"/,
     );
-  });
-
-  it("the scarf wraps the neck, under the nose and mouth, as wide as the tummy, ends on the chest", () => {
-    // Checked on a render of the avatar (2026-12-01): the band's top edge runs under the
-    // mouth and the cheek, the ends hang down on the chest inside the circle.
-    expect(scarf.fits.base).toEqual({ x: 37, y: 51, scale: 46, rotate: -10 });
-    const html = renderToString(<BuyerAvatar size={220} items={["scarf"]} />);
-    expect(html).toMatch(
-      /data-item="scarf"[^>]*style="left:37%;top:51%;width:46%;transform:rotate\(-10deg\)"/,
-    );
-  });
-
-  it("the hat and the hoodie fits stay as they were", () => {
-    expect(findItem("beanie-hat")).toMatchObject({
-      fits: { base: { x: 43, y: 8, scale: 47, rotate: 14 } },
-    });
-    expect(scarf.fits["hoodie-bear"]).toEqual({
-      x: 40,
-      y: 44,
-      scale: 50,
-      rotate: -12,
-    });
-    expect(scarf.fits["hoodie-frog"]).toEqual({
-      x: 38,
-      y: 45,
-      scale: 52,
-      rotate: -12,
-    });
-  });
-
-  it("layers: equal layers keep the slot order (the hat over the scarf)", () => {
-    expect(
-      avatarLayers(["beanie-hat", "scarf"]).overlays.map((o) => o.item.id),
-    ).toEqual(["scarf", "beanie-hat"]);
   });
 
   it("an overlay drawn on the body's own canvas needs no fitting", () => {

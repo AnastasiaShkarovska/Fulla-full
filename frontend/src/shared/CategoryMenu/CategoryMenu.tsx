@@ -14,9 +14,10 @@ import type { ProductCategory } from "../../api/types";
 import { categoriesWithProducts } from "../categories";
 import { useFeed } from "../feedQuery";
 import { CATEGORY_PARAM } from "../filterLinks";
-import { BurgerIcon, CloseIcon } from "../icons";
+import { BurgerIcon, ChevronDownIcon, CloseIcon } from "../icons";
 import { categoryLabels, categoryMenuTexts as t } from "../messages.uk";
 import { SORT_PARAM } from "../productSort";
+import { RESULTS_SCROLL_STATE } from "../resultsScroll";
 import styles from "./CategoryMenu.module.css";
 
 /** The catalogue filtered by one category: shareable, the category is in the URL. */
@@ -36,14 +37,16 @@ interface CategoryMenuProps {
 }
 
 /**
- * «Категорія одягу» in the buyer header (left, opposite the icons). From --bp-tablet a low
+ * «Категорії» in the buyer header (left, opposite the icons). From --bp-tablet a low
  * panel under the header across the whole window, its links inside the page's container: the
  * quick links «Новинки» and «Всі товари», a thin line, and the categories that have products
  * in up to six columns. Its heading is for screen readers there (the button already says it). It opens on mouse hover, on a tap and from the
  * keyboard (Enter / Space on the button, then Tab into it); it closes when the mouse leaves,
  * on a click outside, on Esc and when a link is chosen. On a phone the button is a burger and
  * the list fills the screen. A disclosure: the button has aria-expanded / aria-controls and
- * the panel follows it in the DOM, so Tab goes straight into it.
+ * the panel follows it in the DOM, so Tab goes straight into it. Every link carries
+ * RESULTS_SCROLL_STATE: the catalogue then scrolls to its results and focuses their heading
+ * (shared/resultsScroll.ts), also when the link was chosen on another page.
  */
 export function CategoryMenu({ pathname }: CategoryMenuProps) {
   // Open only on the page where it was opened, so navigating closes it.
@@ -163,6 +166,7 @@ export function CategoryList({
         <li key={key}>
           <Link
             to={categoryHref(key)}
+            state={RESULTS_SCROLL_STATE}
             className={styles.link}
             onClick={onChoose}
           >
@@ -213,13 +217,17 @@ export function CategoryMenuView({
         className={styles.trigger}
         aria-expanded={open}
         aria-controls={panelId}
+        aria-label={t.trigger}
         onClick={onToggle}
       >
-        {/* A burger on a phone, «Категорія одягу» from the tablet; the words are the name in both. */}
+        {/* ☰ alone on a phone; from the tablet ☰ «Категорії» ⌄ (the ⌄ turns up while open). */}
         <span className={styles.burgerIcon} aria-hidden="true">
-          {open ? <CloseIcon /> : <BurgerIcon />}
+          <BurgerIcon />
         </span>
         <span className={styles.triggerText}>{t.trigger}</span>
+        <span className={styles.chevron} aria-hidden="true">
+          <ChevronDownIcon />
+        </span>
       </button>
 
       {open && (
@@ -244,6 +252,7 @@ export function CategoryMenuView({
                 <li>
                   <Link
                     to={NEWEST_HREF}
+                    state={RESULTS_SCROLL_STATE}
                     className={styles.link}
                     onClick={onChoose}
                   >
@@ -251,7 +260,12 @@ export function CategoryMenuView({
                   </Link>
                 </li>
                 <li>
-                  <Link to="/" className={styles.link} onClick={onChoose}>
+                  <Link
+                    to="/"
+                    state={RESULTS_SCROLL_STATE}
+                    className={styles.link}
+                    onClick={onChoose}
+                  >
                     {t.all}
                   </Link>
                 </li>

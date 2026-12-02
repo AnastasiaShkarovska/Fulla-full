@@ -6,11 +6,14 @@ import { BuyerHeader } from "./BuyerHeader";
 import { FavoritesLimitDialog } from "./FavoritesLimitDialog";
 import { errorMessage } from "./errors";
 import { confirmTexts } from "./messages.uk";
+import { useFavoritesSync } from "./favoritesSync";
 import { useSession } from "./session";
 
 export function Layout() {
   // Loaded on every page: the first POST of a form needs the CSRF cookie it sets.
   const session = useSession();
+  // A logged-in buyer's «Вподобане» comes from the server and every change goes there.
+  useFavoritesSync();
   const logout = useLogoutBrand();
   // «Вийти» only asks; the logout runs after the confirmation in the dialog.
   const [confirmLogout, setConfirmLogout] = useState(false);

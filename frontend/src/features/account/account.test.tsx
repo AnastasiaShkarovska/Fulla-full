@@ -3,13 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyDocumentTitle } from "../../shared/documentTitle";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { ApiError } from "../../api/client";
 import type { BuyerMe } from "../../api/types";
 import { BuyerHeaderView } from "../../shared/BuyerHeader";
 import { createProductList } from "../../shared/productLists";
 import { buyerRouteDecision } from "../../shared/RequireBuyer";
 import { memoryStorage } from "../../shared/testStorage";
-import { clearList, mergeGuestFavorites } from "../buyer-auth/api";
+import {
+  createPendingStore,
+  forgetLocalFavorites,
+} from "../../shared/favoritesSync";
 import { buyerProfileTexts } from "../../shared/messages.uk";
 import { AccountView } from "./AccountPage";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
@@ -197,51 +199,6 @@ describe("/account", () => {
   });
 });
 
-describe("merging the guest «Вподобане» after login or registration (ADR-0012)", () => {
-  it("sends the local IDs and keeps the ones the account holds", async () => {
-    const list = listWith("a", "b", "c");
-    const send = vi.fn(() =>
-      Promise.resolve({ productIds: ["x", "a", "b"], skippedIds: ["c"] }),
-    );
-    await expect(mergeGuestFavorites(list, send)).resolves.toEqual({
-      skipped: 1,
-    });
-    expect(send).toHaveBeenCalledWith(["a", "b", "c"]);
-    expect(list.read().map((item) => item.id)).toEqual(["a", "b"]);
-  });
-
-  it("sends nothing when the guest liked nothing", async () => {
-    const send = vi.fn();
-    await expect(mergeGuestFavorites(listWith(), send)).resolves.toEqual({
-      skipped: 0,
-    });
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("an account already at 100 (409): every local product is counted as not fitted", async () => {
-    const list = listWith("a", "b");
-    const send = () =>
-      Promise.reject(new ApiError(409, "FAVORITES_LIMIT_REACHED"));
-    await expect(mergeGuestFavorites(list, send)).resolves.toEqual({
-      skipped: 2,
-    });
-    expect(list.read()).toHaveLength(2);
-  });
-
-  it("posts to /api/me/favorites by default", async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ productIds: ["a"], skippedIds: [] }), {
-        status: 200,
-      }),
-    );
-    vi.stubGlobal("fetch", fetchSpy);
-    await mergeGuestFavorites(listWith("a"));
-    const [path, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-    expect(path).toBe("/api/me/favorites");
-    expect(JSON.parse(String(init.body))).toEqual({ productIds: ["a"] });
-  });
-});
-
 describe("logout", () => {
   it("asks first: «Ви точно хочете вийти з профілю?»", () => {
     expect(buyerProfileTexts.logoutConfirmTitle).toBe(
@@ -261,10 +218,14 @@ describe("logout", () => {
     expect(onLogout).toHaveBeenCalledTimes(1);
   });
 
-  it("empties the local «Вподобане» (it stays on the server)", () => {
+  it("empties the local «Вподобане» and its queue (it stays on the server)", () => {
     const list = listWith("a", "b");
-    clearList(list);
+    const storage = memoryStorage();
+    const pending = createPendingStore(() => storage);
+    pending.add("b");
+    forgetLocalFavorites(list, pending);
     expect(list.read()).toEqual([]);
+    expect(pending.read()).toEqual({ adds: [], removes: [] });
   });
 });
 

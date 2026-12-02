@@ -42,13 +42,13 @@ const view = (open: boolean, categoryList: ReactNode = null) =>
     </MemoryRouter>,
   );
 
-describe("the «Категорія одягу» button", () => {
-  it("is a disclosure: aria-expanded / aria-controls, «Категорія одягу» is its name", () => {
+describe("the «Категорії» button", () => {
+  it("is a disclosure: aria-expanded / aria-controls, «Категорії» is its name", () => {
     const closed = view(false);
     expect(closed).toMatch(
-      /<button[^>]*aria-expanded="false"[^>]*aria-controls="[^"]+"/,
+      /<button[^>]*aria-expanded="false"[^>]*aria-controls="[^"]+"[^>]*aria-label="Категорії"/,
     );
-    expect(closed).toContain(">Категорія одягу<");
+    expect(closed).toContain(">Категорії<");
     expect(closed).not.toContain(">Одяг<");
     // Closed: no panel and no request for the feed (nothing to render it from).
     expect(closed).not.toContain("<nav");
@@ -188,16 +188,32 @@ describe("the panel's size and look (CSS)", () => {
     );
   });
 
-  it("the button is gold on the black header: text, hover / focus / open, the focus ring", () => {
+  it("the button: gold text, no frame, a thin half-transparent gold underline; hover / open: the underline fully gold, the text lighter", () => {
     const button = rule(css, ".menu .trigger");
     expect(button).toMatch(/color: var\(--color-gold\);/);
+    expect(button).toMatch(/border: none;/);
+    expect(button).toMatch(/background-color: transparent;/);
+    expect(rule(css, ".menu .trigger::after")).toMatch(
+      /background-color: color-mix\(in srgb, var\(--color-gold\) 45%, transparent\);/,
+    );
     const states =
       /\.menu \.trigger\[aria-expanded="true"\] \{([^}]*)\}/.exec(css)?.[1] ??
       "";
     expect(css).toMatch(
-      /\.menu \.trigger:hover:not\(:disabled\),\s*\.menu \.trigger:focus-visible,\s*\.menu \.trigger\[aria-expanded="true"\] \{/,
+      /\.menu \.trigger:hover:not\(:disabled\),\s*\.menu \.trigger\[aria-expanded="true"\] \{/,
     );
-    expect(states).toMatch(/color: var\(--color-gold-hover\);/);
+    expect(states).toMatch(
+      /color: color-mix\(in srgb, var\(--color-gold\) 80%, var\(--color-white\)\);/,
+    );
+    expect(
+      /\.menu \.trigger\[aria-expanded="true"\]::after \{([^}]*)\}/.exec(
+        css,
+      )?.[1],
+    ).toMatch(/background-color: var\(--color-gold\);/);
+    // ⌄ turns up while the menu is open.
+    expect(css).toMatch(
+      /\.menu \.trigger\[aria-expanded="true"\] \.chevron \{[^}]*transform: rotate\(180deg\);/,
+    );
     expect(rule(css, ".menu .trigger:focus-visible")).toMatch(
       /outline: var\(--focus-ring-width\) solid var\(--color-gold\);/,
     );

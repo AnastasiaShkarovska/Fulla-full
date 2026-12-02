@@ -1,37 +1,35 @@
 import baseHedgehog from "../../assets/avatar/hedgehog-avatar.png";
 import beanieHat from "../../assets/avatar/wardrobe/beanie-hat.png";
-import bearHoodie from "../../assets/avatar/wardrobe/hedgehog-bear-hoodie.png";
-import frogHoodie from "../../assets/avatar/wardrobe/hedgehog-frog-hoodie.png";
-import scarf from "../../assets/avatar/wardrobe/scarf.png";
+import bow from "../../assets/avatar/wardrobe/bow.png";
+import crown from "../../assets/avatar/wardrobe/crown.png";
+import mushroomHat from "../../assets/avatar/wardrobe/mushroom-hat.png";
+import sunglasses from "../../assets/avatar/wardrobe/sunglasses.png";
+import wizardHat from "../../assets/avatar/wardrobe/wizard-hat.png";
 import { wardrobeTexts as t } from "../messages.uk";
 
 /**
  * «Гардероб їжачка» (ADR-0023): the static catalogue of items and the rules of wearing them.
- * The backend has the same IDs, slots and incompatible slots (AvatarCatalog.java); both are
+ * The backend has the same IDs and slots (AvatarCatalog.java); both are
  * checked against avatarItems.examples.json. A new item = an entry here + its picture (+ the
  * line in AvatarCatalog.java and its names in messages.uk.ts); a new slot = an entry in SLOTS.
  *
  * Two kinds of items (README, «Гардероб їжачка»):
- * - overlay: a layer over the body (hat, scarf). Its fit on each body (the plain hedgehog and
+ * - overlay: a layer over the body (hat, glasses). Its fit on each body (the plain hedgehog and
  *   each costume) is in `fits`. A picture drawn on the same 512×512 canvas and pose as the
  *   body needs no fitting: CANVAS_FIT (0/0/100%/0°). A picture of the item alone is moved,
  *   scaled and turned onto the body by fixed numbers written here; nothing else changes them.
- * - costume: a whole hedgehog already dressed; it replaces the body.
+ * - costume: a whole hedgehog already dressed; it replaces the body. None in the catalogue now;
+ *   the code keeps the kind so a costume can come back as one entry.
  */
 
-/** Where an item is worn. One item per slot. */
-export type SlotId = "head" | "neck" | "costume";
+/** Where an item is worn. One item per slot; different slots always combine. */
+export type SlotId = "head" | "eyes";
 
 /**
- * Slots in drawing order (the first is drawn lowest). The costume replaces the hedgehog
- * itself, so it is the body under every overlay.
+ * Slots in drawing order (the first is drawn lowest). The glasses are under the hat: the brims
+ * of the beanie and the mushroom hat (and the bow) cover the arm of the glasses.
  */
-export const SLOTS: readonly SlotId[] = ["costume", "neck", "head"];
-
-/** Slots that never combine: wearing one takes the other off (the hood leaves no room for a hat). */
-export const INCOMPATIBLE_SLOTS: readonly (readonly [SlotId, SlotId])[] = [
-  ["head", "costume"],
-];
+export const SLOTS: readonly SlotId[] = ["eyes", "head"];
 
 /**
  * The fit of an overlay on one body, in % of the square canvas (512×512 pictures), so it works
@@ -90,39 +88,49 @@ export const WARDROBE: readonly WardrobeItem[] = [
     kind: "overlay",
     src: beanieHat,
     priceUah: null,
-    // On the head, over the ear, above the eye; tilted with the head. Not on the hoodies (the
-    // slots do not combine).
+    // On the head, over the ear, above the eye; tilted with the head.
     fits: { base: { x: 43, y: 8, scale: 47, rotate: 14 } },
   },
   {
-    id: "scarf",
-    slot: "neck",
+    id: "bow",
+    slot: "head",
     kind: "overlay",
-    src: scarf,
+    src: bow,
     priceUah: null,
-    // Round the neck: on the line between the head and the white tummy, under the nose and
-    // mouth (muzzle, eyes and nose stay free), as wide as the tummy, the ends hanging down on
-    // the chest; tilted along the neck. On a hoodie at the lower edge of the hood. Each body
-    // has its own pose, so its own fit.
-    fits: {
-      base: { x: 37, y: 51, scale: 46, rotate: -10 },
-      "hoodie-bear": { x: 40, y: 44, scale: 50, rotate: -12 },
-      "hoodie-frog": { x: 38, y: 45, scale: 52, rotate: -12 },
-    },
+    fits: { base: { x: 42, y: 22, scale: 30, rotate: -8 } },
   },
   {
-    id: "hoodie-bear",
-    slot: "costume",
-    kind: "costume",
-    src: bearHoodie,
+    id: "crown",
+    slot: "head",
+    kind: "overlay",
+    src: crown,
     priceUah: null,
+    fits: { base: { x: 51, y: 17, scale: 30, rotate: 14 } },
   },
   {
-    id: "hoodie-frog",
-    slot: "costume",
-    kind: "costume",
-    src: frogHoodie,
+    id: "mushroom-hat",
+    slot: "head",
+    kind: "overlay",
+    src: mushroomHat,
     priceUah: null,
+    fits: { base: { x: 43, y: 13, scale: 48, rotate: 14 } },
+  },
+  {
+    id: "wizard-hat",
+    slot: "head",
+    kind: "overlay",
+    src: wizardHat,
+    priceUah: null,
+    fits: { base: { x: 39, y: 4, scale: 54, rotate: 12 } },
+  },
+  {
+    id: "sunglasses",
+    slot: "eyes",
+    kind: "overlay",
+    src: sunglasses,
+    priceUah: null,
+    // Over the eye, the bridge on the muzzle; under any hat.
+    fits: { base: { x: 56, y: 30, scale: 36, rotate: 0 } },
   },
 ];
 
@@ -158,7 +166,7 @@ export function normalizeItems(ids: readonly string[]): string[] {
   });
 }
 
-/** The same rule as AvatarCatalog.problem on the backend: known IDs, one per slot, no conflicts. */
+/** The same rule as AvatarCatalog.problem on the backend: known IDs, one per slot. */
 export function isValidSet(ids: readonly string[]): boolean {
   const slots = new Set<SlotId>();
   for (const id of ids) {
@@ -166,42 +174,23 @@ export function isValidSet(ids: readonly string[]): boolean {
     if (!item || slots.has(item.slot)) return false;
     slots.add(item.slot);
   }
-  return !INCOMPATIBLE_SLOTS.some(([a, b]) => slots.has(a) && slots.has(b));
+  return true;
 }
 
-export interface WearResult {
-  items: string[];
-  /** Items taken off because their slot does not combine with the new one (for aria-live). */
-  removed: string[];
-}
-
-/** Puts the item on: replaces the item of its slot and takes off the ones it does not combine with. */
-export function wear(current: readonly string[], id: string): WearResult {
+/** Puts the item on: it replaces the item of its slot (a crown takes the bow off). */
+export function wear(current: readonly string[], id: string): string[] {
   const item = findItem(id);
-  if (!item) return { items: normalizeItems(current), removed: [] };
-  const clashing = new Set<SlotId>(
-    INCOMPATIBLE_SLOTS.flatMap(([a, b]) =>
-      a === item.slot ? [b] : b === item.slot ? [a] : [],
-    ),
+  if (!item) return normalizeItems(current);
+  const kept = normalizeItems(current).filter(
+    (worn) => findItem(worn)?.slot !== item.slot,
   );
-  const kept: string[] = [];
-  const removed: string[] = [];
-  for (const worn of normalizeItems(current)) {
-    const slot = findItem(worn)?.slot;
-    if (slot === item.slot) continue;
-    if (slot !== undefined && clashing.has(slot)) removed.push(worn);
-    else kept.push(worn);
-  }
-  return { items: normalizeItems([...kept, id]), removed };
+  return normalizeItems([...kept, id]);
 }
 
 /** A card click: on if it was off, off if it was on. */
-export function toggle(current: readonly string[], id: string): WearResult {
+export function toggle(current: readonly string[], id: string): string[] {
   if (current.includes(id)) {
-    return {
-      items: normalizeItems(current.filter((x) => x !== id)),
-      removed: [],
-    };
+    return normalizeItems(current.filter((x) => x !== id));
   }
   return wear(current, id);
 }
@@ -241,23 +230,10 @@ export function avatarLayers(ids: readonly string[]): {
   return { body: costume?.src ?? BASE_HEDGEHOG, bodyId, overlays };
 }
 
-/** The alt of the avatar: «Аватар: їжачок» or «Аватар: їжачок у худі-жабці та шарфі». */
+/** The alt of the avatar: «Аватар: їжачок» or «Аватар: їжачок у окулярах та короні». */
 export function avatarAlt(ids: readonly string[]): string {
   const worn = normalizeItems(ids).map(
     (id) => lookup(t.itemWornIn, id) ?? itemName(id),
   );
   return worn.length === 0 ? t.avatarAlt : t.avatarAltWearing(worn);
-}
-
-/** The aria-live line after a click: which item came off because of the new one. */
-export function removedMessage(removed: readonly string[]): string | null {
-  const slots = removed
-    .map((id) => findItem(id)?.slot)
-    .filter((slot): slot is SlotId => slot !== undefined);
-  if (slots.length === 0) return null;
-  const lines = slots.flatMap((slot) => {
-    const line = lookup(t.removedBecauseOf, slot);
-    return line === undefined ? [] : [line];
-  });
-  return lines.length === 0 ? null : lines.join(" ");
 }
