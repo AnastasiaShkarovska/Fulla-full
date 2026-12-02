@@ -166,6 +166,16 @@ Clothing categories (ADR-0019, migrations `V20261203_1200` + Java data migration
 
 The same list lives in the Java enum `ProductCategory` and in `frontend/src/shared/categories.ts` (names in `messages.uk.ts`). Adding a category: see ADR-0019.
 
+Brand CSV import (ADR-0017 addendum (3), migration `V20261217_1200`, confirmed by the product owner before it, 2026-12-02):
+
+| Column | Type | Null | Constraint / default | Source |
+|---|---|---|---|---|
+| `import_kind` | `varchar(10)` | yes | `CHECK (import_kind IS NULL OR import_kind IN ('site', 'csv'))` (`products_import_kind_known`); existing brand cards with `external_id` were set to `'site'` | Where a brand's imported card comes from: its site (`external_id` = the product URL path) or its CSV file (`external_id` = «Артикул»). NULL for hand-made and demo-imported cards. «Немає у файлі» (`missing_since`) touches only `'csv'` cards, «Немає на сайті» and the automatic site sync only `'site'` ones |
+| `old_price_uah` | `integer` | yes | `CHECK (old_price_uah IS NULL OR (old_price_uah > 0 AND old_price_uah <= 1000000))` (`products_old_price_range`) | «Стара ціна» of the file. «Higher than the price» is checked by the import, not by a CHECK (a later hand edit of the price must not fail). Stored, not shown to buyers |
+| `extra_photo_urls` | `text[]` | no | default `'{}'`; `CHECK (cardinality(extra_photo_urls) <= 4)` (`products_extra_photo_urls_count`); each `https://`, checked by the import | «Фото 2…5» of the file. `photo_url` stays the card's one photo («Фото 1»). Stored, not shown to buyers |
+
+Changed by the same migration: `products_import_columns` — a brand's card has `external_id`, `import_kind` and `last_synced_at` all set or all NULL, and `source_url` exactly when `import_kind = 'site'` (a demo-imported card has `import_kind` NULL); `products_brand_external_uk` is now `UNIQUE (brand_id, import_kind, external_id)`, so an «Артикул» never collides with a site path. A CSV card takes every field from the file on each upload (the file wins: `edited_fields` stays empty, `category_set_manually = true`).
+
 ### 2.4. `images` (ADR-0007)
 
 | Column | Type | Null | Constraint / default | Source |

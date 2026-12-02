@@ -19,6 +19,7 @@ import {
   publishTexts,
 } from "../../shared/messages.uk";
 import { productsTitle, productsDocumentTitle } from "./productsTitle";
+import { CsvImportCard } from "../cabinet-import/CsvImportCard";
 import { SyncNow } from "../cabinet-import/SyncNow";
 import { AddProductEntry } from "./AddProductEntry";
 import { LoadError } from "./LoadError";
@@ -57,6 +58,7 @@ const statusText: Record<DisplayStatus, string> = {
   DRAFT: t.statusDraft,
   PUBLISHED: t.statusPublished,
   NOT_ON_SITE: t.statusNotOnSite,
+  NOT_IN_FILE: t.statusNotInFile,
 };
 
 /** Only the two photo sources of the contract ever reach `src`. */
@@ -372,7 +374,9 @@ export function ProductsListView({
                     </p>
                     {notOnSite && (
                       <p id={hintId} className={styles.notOnSiteHint}>
-                        {t.notOnSiteHint}
+                        {card.importSource === "CSV"
+                          ? t.notInFileHint
+                          : t.notOnSiteHint}
                       </p>
                     )}
                   </td>
@@ -589,6 +593,9 @@ export function BrandProductsPage() {
           </div>
         )}
       </div>
+
+      {/* «Імпорт з таблиці (CSV)» (ADR-0017 addendum (3)): needs a saved name, like every card. */}
+      {profile.data?.name != null && <CsvImportCard onProductsPage />}
 
       {products.isPending && <p>Завантаження…</p>}
 

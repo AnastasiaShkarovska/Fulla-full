@@ -1,5 +1,6 @@
 package ua.fulla.common;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -69,11 +70,19 @@ public class ApiExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, codeOf(first), textOf(first), fields);
     }
 
-    /** An upload above spring.servlet.multipart.max-file-size (5 MB), refused while the request is read (ADR-0007). */
+    /**
+     * An upload above spring.servlet.multipart.max-file-size (5 MB), refused while the request is
+     * read: an image (ADR-0007), or a brand's CSV file (ADR-0017 addendum (3), at most 1 MB).
+     */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    ResponseEntity<ErrorResponse> uploadTooLarge(MaxUploadSizeExceededException e) {
+    ResponseEntity<ErrorResponse> uploadTooLarge(MaxUploadSizeExceededException e, HttpServletRequest request) {
+        if (CSV_UPLOAD.equals(request.getRequestURI())) {
+            return error(HttpStatus.BAD_REQUEST, ErrorCode.CSV_INVALID, "The file must be at most 1 MB");
+        }
         return error(HttpStatus.BAD_REQUEST, ErrorCode.IMAGE_INVALID, "image must be at most 5242880 bytes");
     }
+
+    private static final String CSV_UPLOAD = "/api/brand/import/csv";
 
     @ExceptionHandler({
         HttpMessageNotReadableException.class,
