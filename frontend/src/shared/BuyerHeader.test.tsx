@@ -44,12 +44,11 @@ function clickOn(tag: "div" | "a" | "button") {
 }
 
 describe("buyer header: thin bar", () => {
-  it("appears once the page scrolls past the full header", () => {
+  it("appears once the page scrolls past 80px", () => {
     const scrolled = headerReducer(INITIAL_HEADER_STATE, {
       type: "scroll",
       y: 600,
       maxY: 5000,
-      fullHeight: 128,
     });
     expect(scrolled.mode).toBe("compact");
     // The bar's own markup: the hedgehog icon (no text) and the arrow.
@@ -88,7 +87,6 @@ describe("buyer header: thin bar", () => {
       type: "scroll",
       y: 600,
       maxY: 5000,
-      fullHeight: 128,
     });
     state = headerReducer(state, { type: "toggle", y: 600 });
     expect(state.mode).toBe("expanded");
@@ -121,7 +119,6 @@ describe("buyer header: thin bar", () => {
         type: "scroll",
         y: 600,
         maxY: 5000,
-        fullHeight: 128,
       }),
       { type: "toggle", y: 0 },
     );

@@ -9,39 +9,56 @@
   color: var(--color-black);
 }
 
-/* ---------- Banner: the whole block is a link to /feed ---------- */
-/* Real HTML text (h1, subtitle, «Почати свайпати») sits over the photo, see .bannerContent. */
-.banner {
-  display: block;
-  width: 100%;
-  min-height: calc(var(--banner-min-height) * 0.75);
-  margin-inline: auto;
-  /* Room between the edge and the thin frame (::before); the card sits inside the frame. */
-  --banner-frame-inset: var(--space-1);
-  position: relative;
-  /* The tilted card must not stick out of the banner. */
-  overflow: hidden;
-  /* Layers, bottom to top: light background picture, swiping card (.bannerCard), thin
-     frame (::before). Light gray while loading. */
-  background-color: var(--color-hero-placeholder);
-  background-image: url("../../assets/hero/fulla-hero-layer-bg.jpg");
-  background-image: image-set(
-    url("../../assets/hero/fulla-hero-layer-bg.webp") type("image/webp"),
-    url("../../assets/hero/fulla-hero-layer-bg.jpg") type("image/jpeg")
-  );
-  background-position: center;
-  background-size: cover;
-  cursor: pointer;
+/* Everything after the top block (banner or brand header): the same column with the same gap
+   as .page, so wrapping it changes nothing in the layout. */
+.pageBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
-/* Thin dark frame, inset from the edge of the banner. */
-.banner::before {
-  position: absolute;
-  inset: var(--banner-frame-inset);
-  z-index: 2;
-  border: var(--border-width) solid var(--color-frame-on-light);
-  content: "";
-  pointer-events: none;
+/* Under the hero banner this block slides over the sticky banner and covers it: an opaque
+   page background and a soft shadow on its top edge. Positioned but with z-index auto, so it
+   paints over the banner (z-index 0, earlier in the page) without becoming a stacking context
+   of its own: the filter drawer and other fixed layers inside it keep their global z-index
+   (--z-drawer etc.) above the header. */
+.overHero {
+  position: relative;
+  background-color: var(--color-background);
+  box-shadow: 0 -24px 48px rgba(0, 0, 0, 0.06);
+}
+
+/* ---------- Banner: the whole block is a link to /feed ---------- */
+/* .hero is the outer block: it sticks under the compact header while the page scrolls (see
+   "Covered while the page scrolls" below) and carries the entrance animation. Inside it
+   .banner, as wide as the page container (the same edges as «Бренди»): the photo fills it,
+   a light veil (::after) lies over the photo, the real HTML text (.bannerContent) over both.
+   --hero-progress (0…1, HeroBanner.tsx) fades it while the content slides over it. */
+.hero {
+  --hero-progress: 0;
+  /* The photo's own fade, 0 → 1 over ~0.4 of the banner's height (HeroBanner.tsx). */
+  --hero-photo-progress: 0;
+  position: static;
+  z-index: 0;
+  /* Half the usual distance to the header above: the header's margin (--space-3, --space-4
+     from --bp-tablet, BuyerHeader.module.css) plus the page's top padding (--space-2). */
+  margin-top: calc(-0.5 * (var(--space-3) + var(--space-2)));
+  /* Half the page's gap (--space-4) to «Бренди» below. */
+  margin-bottom: calc(-0.5 * var(--space-4));
+}
+
+.banner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: clamp(320px, 38vw, 520px);
+  overflow: hidden;
+  /* The heading's size is capped by the banner's width (cqi), see .bannerTitle. */
+  container-type: inline-size;
+  /* The photo's edge colour: fills the block while the photo loads and hides the corners the
+     tilting photo uncovers (.bannerPhotoSway). */
+  background-color: var(--color-hero-placeholder);
+  cursor: pointer;
 }
 
 /* Light veil over the photo (and its drawn ✕ / ❤) so the dark text reads; under the text. */
@@ -59,77 +76,62 @@
   outline-offset: var(--space-half);
 }
 
-/* ---------- The swiping card (its picture carries the banner's text) ---------- */
-/* Fills the inside of the frame. The picture (2:1) is fitted whole (object-fit: contain), so
-   every line of text and the drawn button stay in the frame on a phone and on a desktop. */
+/* ---------- The photo: fills the whole block, no empty sides ---------- */
 .bannerCard {
   position: absolute;
-  inset: var(--banner-frame-inset);
+  inset: 0;
   z-index: 0;
-  display: flex;
-  justify-content: center;
   pointer-events: none;
 }
 
 .bannerCard picture {
-  display: contents;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-/* Tilts right, back, left, back — with rests in the middle (see @keyframes heroSwipe).
-   Only transform is animated, so the browser moves one ready layer on the GPU. */
+/* Gentle sway of the photo only (text and button stay still). A separate inner layer, so its
+   transform never fights the scroll parallax on .bannerCard. Rotation only; the corners it
+   uncovers show the banner's background, the photo's own edge colour. */
+@keyframes heroSway {
+  0% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+  100% {
+    transform: rotate(-3deg);
+  }
+}
+
+.bannerPhotoSway {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: heroSway 5s ease-in-out infinite;
+  transform-origin: center bottom;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bannerPhotoSway {
+    animation: none;
+  }
+}
+
 .bannerCardImage {
   display: block;
   width: 100%;
   max-width: none;
   height: 100%;
-  object-fit: contain;
-  transform-origin: center bottom;
-  animation: heroSwipe var(--hero-swipe-duration) infinite;
-  will-change: transform;
+  object-fit: cover;
+  object-position: center;
   user-select: none;
 }
 
-/* IntersectionObserver in HeroBanner.tsx: no work while the banner is off screen. */
-.banner[data-animation="paused"] .bannerCardImage {
-  animation-play-state: paused;
-}
-
-@keyframes heroSwipe {
-  0%,
-  12% {
-    transform: none;
-    animation-timing-function: ease-in-out;
-  }
-  27% {
-    transform: translateX(var(--hero-swipe-shift))
-      rotate(var(--hero-swipe-tilt));
-    animation-timing-function: ease-in-out;
-  }
-  42%,
-  56% {
-    transform: none;
-    animation-timing-function: ease-in-out;
-  }
-  71% {
-    transform: translateX(calc(-1 * var(--hero-swipe-shift)))
-      rotate(calc(-1 * var(--hero-swipe-tilt)));
-    animation-timing-function: ease-in-out;
-  }
-  86%,
-  100% {
-    transform: none;
-  }
-}
-
-/* Reduced motion: the card stands still in the middle. */
-@media (prefers-reduced-motion: reduce) {
-  .bannerCardImage {
-    animation: none;
-  }
-}
-
-/* ---------- Text over the photo: centred both ways, above the photo and the frame ---------- */
-/* Above the light veil (.banner::after, z-index 1) that lies over the photo. */
+/* ---------- Text over the photo: centred both ways, above the veil ---------- */
 .bannerContent {
   position: absolute;
   top: 50%;
@@ -138,21 +140,26 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(var(--space-1), 2vw, var(--space-2));
-  width: calc(100% - 2 * var(--banner-frame-inset) - 2 * var(--space-2));
+  gap: clamp(var(--space-2), 2.5vw, var(--space-4));
+  width: calc(100% - 2 * var(--space-2));
   text-align: center;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
-/* The same wide heavy face as the wordmark (Unbounded 800), two lines. */
+/* The same wide heavy face as the wordmark (Unbounded 800), two lines. The longer line
+   («ЗНАХОДЬ СВОЄ») is ~10.6em wide: on a phone 2.5rem would break it into a third line, so the
+   size is also capped by the banner's inner width (only below ~570px; above it the clamp wins). */
 .bannerTitle {
   margin: 0;
   color: var(--color-hero-title);
   font-family: var(--font-heading);
-  font-size: clamp(1.375rem, 6vw, 3.25rem);
+  font-size: min(
+    clamp(calc(2.5rem - 13px), calc(7vw - 13px), calc(6.5rem - 13px)),
+    calc((100cqi - 2 * var(--space-2)) / 10.8 - 13px)
+  );
   font-weight: var(--font-weight-heading);
-  line-height: var(--line-height-heading);
+  line-height: 0.95;
   letter-spacing: var(--letter-spacing-heading);
   text-transform: uppercase;
   overflow-wrap: anywhere;
@@ -162,15 +169,6 @@
   display: block;
 }
 
-.bannerSubtitle {
-  margin: 0;
-  color: var(--color-hero-subtitle);
-  font-family: var(--font-body);
-  font-size: clamp(0.875rem, 2.4vw, 1.25rem);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
-}
-
 /* Looks like a button; the whole banner is the link, so this is a plain span. */
 .bannerButton {
   display: inline-flex;
@@ -178,12 +176,12 @@
   justify-content: center;
   min-height: var(--control-height);
   margin-top: clamp(var(--space-half), 1.5vw, var(--space-1));
-  padding: 0 clamp(var(--space-2), 4vw, var(--space-4));
+  padding: 22px 56px;
   border-radius: 0;
   background-color: var(--color-hero-button);
   color: var(--color-white);
   font-family: var(--font-body);
-  font-size: clamp(0.75rem, 1.8vw, 0.9375rem);
+  font-size: 1.15rem;
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -191,6 +189,13 @@
   /* .bannerContent lets clicks through; the button itself must catch :hover. A click on it
      still lands on the banner link around it. */
   pointer-events: auto;
+}
+
+@media (max-width: 600px) {
+  .bannerButton {
+    padding: 16px 36px;
+    font-size: 1rem;
+  }
 }
 
 /* The button wakes up while the cursor is anywhere over the banner, a bit brighter on the
@@ -211,6 +216,54 @@
 
   .banner:hover .bannerButton:hover {
     background-color: var(--color-hero-button-hover);
+  }
+}
+
+/* ---------- Covered while the page scrolls (--hero-progress 0 → 1) ----------
+   The banner's height never changes: .hero sticks right under the compact header and the
+   content after it (.overHero) slides over it; 1 = the banner is fully covered. Tied to the
+   scroll position, so it follows the finger both ways. Only transform and opacity change.
+   With prefers-reduced-motion none of it applies (.hero stays position: static, and
+   HeroBanner.tsx does not write the variable), so the banner is an ordinary still block. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero {
+    position: sticky;
+    top: var(--header-compact-offset);
+  }
+
+  /* The whole banner shrinks a little and fades towards 0.3 while it is being covered. */
+  .banner {
+    opacity: calc(1 - 0.7 * var(--hero-progress));
+    transform: scale(calc(1 - 0.08 * var(--hero-progress)));
+    will-change: transform, opacity;
+  }
+
+  /* Light parallax: the photo also drifts up a little (−6%). On top of that it melts away and
+     shrinks to 0.94 over its own, shorter progress (--hero-photo-progress), so it is fully
+     transparent before the content below reaches it: no cut-off edge is ever seen. On the
+     outer photo layer, so the sway (.bannerPhotoSway) inside keeps running. */
+  .bannerCard {
+    opacity: calc(1 - var(--hero-photo-progress));
+    transform: translateY(calc(var(--hero-progress) * -6%))
+      scale(calc(1 - 0.06 * var(--hero-photo-progress)));
+    transform-origin: center center;
+    will-change: transform, opacity;
+  }
+
+  /* Heading and button rise 40px and fade out by ~0.6 of the progress, the button a little
+     earlier (~0.45). Opacity only, never a colour change: the heading stays
+     --color-hero-title. `translate` (not `transform`), so it adds to the button's hover lift
+     instead of replacing it. */
+  .bannerTitle {
+    opacity: clamp(0, calc(1 - var(--hero-progress) / 0.6), 1);
+    translate: 0 calc(min(var(--hero-progress) / 0.6, 1) * -40px);
+    will-change: translate, opacity;
+  }
+
+  .bannerButton {
+    opacity: clamp(0, calc(1 - var(--hero-progress) / 0.45), 1);
+    translate: 0 calc(min(var(--hero-progress) / 0.45, 1) * -40px);
+    will-change: transform, translate, opacity;
   }
 }
 
@@ -1185,10 +1238,10 @@
     0 0 0 calc(2 * var(--focus-ring-width)) var(--color-range-focus);
 }
 
-/* --bp-tablet: 3 in a row; the banner gets its wide frame and side padding. */
+/* --bp-tablet: 3 in a row; the header's margin above the banner is --space-4 now. */
 @media (min-width: 768px) {
-  .banner {
-    --banner-frame-inset: var(--space-2);
+  .hero {
+    margin-top: calc(-0.5 * (var(--space-4) + var(--space-2)));
   }
 
   .grid {
@@ -1197,14 +1250,8 @@
   }
 }
 
-/* --bp-desktop: banner ~80% of the container, filters become a column beside the grid. */
+/* --bp-desktop: filters become a column beside the grid. */
 @media (min-width: 1024px) {
-  .banner {
-    width: 80%;
-    min-height: var(--banner-min-height);
-    max-height: var(--banner-max-height);
-  }
-
   .grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

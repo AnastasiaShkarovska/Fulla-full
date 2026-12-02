@@ -381,111 +381,124 @@ export function CatalogPage() {
         </>
       )}
 
-      {showBrandTiles({
-        status: feed.status,
-        activeFilters: activeCount,
-        singleBrandView: brandView !== null,
-        brandCount: options.length,
-      }) && <BrandTiles options={feed.isPending ? null : options} />}
-
-      <div ref={toolbarRefCallback} className={styles.toolbar}>
-        {brandView === null && (
-          // tabIndex -1: the focus comes here after a choice in the header menu (see above).
-          <h2 ref={titleRef} className={styles.title} tabIndex={-1}>
-            {/* One category chosen (the header's «Категорії» menu, ?category=): its name instead
-                of «Усі товари», with «×» that clears it; «Новинки» for the newest first. */}
-            {catalogTitle(chosenCategory, sort)}
-            {chosenCategory !== null && (
-              <button
-                type="button"
-                className={styles.titleReset}
-                aria-label={t.categoryReset(categoryLabels[chosenCategory])}
-                title={t.categoryReset(categoryLabels[chosenCategory])}
-                onClick={() => toggleCategory(chosenCategory)}
-              >
-                <CloseIcon />
-              </button>
-            )}
-            {feed.isSuccess && (
-              <span className={styles.count}>
-                {t.count(
-                  // Before every page is in, only the unfiltered total is known for sure.
-                  loadingMore && activeCount === 0
-                    ? (feed.data?.total ?? items.length)
-                    : items.length,
-                )}
-              </span>
-            )}
-          </h2>
-        )}
-      </div>
-      {loadingMore && (
-        <p className={styles.loadingMore} role="status">
-          {t.loadingMore(allItems.length, feed.data?.total ?? allItems.length)}
-        </p>
-      )}
-      {!announceInPanel && announcement}
-      {toRestore !== null && feed.isSuccess && (
-        <RestoreFiltersButton
-          label={restoreLabel(toRestore, options)}
-          onRestore={restore}
-        />
-      )}
-
+      {/* Everything after the top block. Under the hero banner it slides over the sticky
+          banner while the page scrolls (.overHero); on a brand page it is a plain column. */}
       <div
-        ref={catalogRef}
-        className={styles.catalog}
-        data-filters-open={filtersOpen}
+        className={
+          brandView === null
+            ? `${styles.pageBody} ${styles.overHero}`
+            : styles.pageBody
+        }
       >
-        {filtersOpen && (
-          <FilterPanel
-            id={PANEL_ID}
-            isDrawer={isDrawer}
-            onClose={closeFilters}
-            appliedPrice={priceRangeOf(filters)}
-            onApplyPrice={applyPrice}
-            onResetPrice={resetPrice}
-            brandOptions={feed.isPending ? null : options}
-            selectedBrands={filters.brands}
-            onToggleBrand={toggleBrand}
-            nearby={
-              place === null
-                ? null
-                : {
-                    label: t.nearbySwitchPlace(place),
-                    on: filters.nearby === true,
-                    onToggle: toggleNearby,
-                  }
-            }
-            sizeOptions={
-              feed.isPending ? null : withSelectedSizes(sizes, filters.sizes)
-            }
-            selectedSizes={filters.sizes}
-            onToggleSize={toggleSize}
-            onResetAll={resetAllHere}
-            resultCount={items.length}
-            applied={{ chips, onRemove: removeChip }}
-            announcement={announceInPanel ? announcement : null}
-            sort={{ value: sort, onChange: changeSort }}
+        {showBrandTiles({
+          status: feed.status,
+          activeFilters: activeCount,
+          singleBrandView: brandView !== null,
+          brandCount: options.length,
+        }) && <BrandTiles options={feed.isPending ? null : options} />}
+
+        <div ref={toolbarRefCallback} className={styles.toolbar}>
+          {brandView === null && (
+            // tabIndex -1: the focus comes here after a choice in the header menu (see above).
+            <h2 ref={titleRef} className={styles.title} tabIndex={-1}>
+              {/* One category chosen (the header's «Категорії» menu, ?category=): its name instead
+                of «Усі товари», with «×» that clears it; «Новинки» for the newest first. */}
+              {catalogTitle(chosenCategory, sort)}
+              {chosenCategory !== null && (
+                <button
+                  type="button"
+                  className={styles.titleReset}
+                  aria-label={t.categoryReset(categoryLabels[chosenCategory])}
+                  title={t.categoryReset(categoryLabels[chosenCategory])}
+                  onClick={() => toggleCategory(chosenCategory)}
+                >
+                  <CloseIcon />
+                </button>
+              )}
+              {feed.isSuccess && (
+                <span className={styles.count}>
+                  {t.count(
+                    // Before every page is in, only the unfiltered total is known for sure.
+                    loadingMore && activeCount === 0
+                      ? (feed.data?.total ?? items.length)
+                      : items.length,
+                  )}
+                </span>
+              )}
+            </h2>
+          )}
+        </div>
+        {loadingMore && (
+          <p className={styles.loadingMore} role="status">
+            {t.loadingMore(
+              allItems.length,
+              feed.data?.total ?? allItems.length,
+            )}
+          </p>
+        )}
+        {!announceInPanel && announcement}
+        {toRestore !== null && feed.isSuccess && (
+          <RestoreFiltersButton
+            label={restoreLabel(toRestore, options)}
+            onRestore={restore}
           />
         )}
 
-        <CatalogResults
-          favoritesLimit={limit}
-          badgeFor={(card) => storeBadge(card, city)}
-          // With a chosen order, the tiles wait for the whole catalogue (see sortWaits): the
-          // loading tiles and «Завантажуємо каталог…» until every page is in.
-          status={sortWaits ? "pending" : feed.status}
-          items={sortWaits ? NO_ITEMS : items}
-          visible={visible}
-          chips={chips}
-          emptyText={brandView === null ? undefined : t.brandPageEmpty}
-          favoriteIds={favoriteIds}
-          onRetry={() => void feed.refetch()}
-          onShowMore={showMore}
-          onResetAll={resetAllHere}
-          onOpenProduct={openProduct}
-        />
+        <div
+          ref={catalogRef}
+          className={styles.catalog}
+          data-filters-open={filtersOpen}
+        >
+          {filtersOpen && (
+            <FilterPanel
+              id={PANEL_ID}
+              isDrawer={isDrawer}
+              onClose={closeFilters}
+              appliedPrice={priceRangeOf(filters)}
+              onApplyPrice={applyPrice}
+              onResetPrice={resetPrice}
+              brandOptions={feed.isPending ? null : options}
+              selectedBrands={filters.brands}
+              onToggleBrand={toggleBrand}
+              nearby={
+                place === null
+                  ? null
+                  : {
+                      label: t.nearbySwitchPlace(place),
+                      on: filters.nearby === true,
+                      onToggle: toggleNearby,
+                    }
+              }
+              sizeOptions={
+                feed.isPending ? null : withSelectedSizes(sizes, filters.sizes)
+              }
+              selectedSizes={filters.sizes}
+              onToggleSize={toggleSize}
+              onResetAll={resetAllHere}
+              resultCount={items.length}
+              applied={{ chips, onRemove: removeChip }}
+              announcement={announceInPanel ? announcement : null}
+              sort={{ value: sort, onChange: changeSort }}
+            />
+          )}
+
+          <CatalogResults
+            favoritesLimit={limit}
+            badgeFor={(card) => storeBadge(card, city)}
+            // With a chosen order, the tiles wait for the whole catalogue (see sortWaits): the
+            // loading tiles and «Завантажуємо каталог…» until every page is in.
+            status={sortWaits ? "pending" : feed.status}
+            items={sortWaits ? NO_ITEMS : items}
+            visible={visible}
+            chips={chips}
+            emptyText={brandView === null ? undefined : t.brandPageEmpty}
+            favoriteIds={favoriteIds}
+            onRetry={() => void feed.refetch()}
+            onShowMore={showMore}
+            onResetAll={resetAllHere}
+            onOpenProduct={openProduct}
+          />
+        </div>
       </div>
 
       {/* The full card of ?product=<id> — the same modal as in «Вподобане», with the heart. */}
