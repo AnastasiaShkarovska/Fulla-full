@@ -167,6 +167,8 @@ export function CatalogPage() {
     nearbyAvailable: city.kind !== "all",
     remember: brandView === null,
     onChange: onFiltersChange,
+    // ?collection= of a collection that is not offered falls back to «Усі» once all is loaded.
+    collectionItems: feed.isSuccess && !loadingMore ? allItems : null,
   });
   const items = useMemo(
     () =>

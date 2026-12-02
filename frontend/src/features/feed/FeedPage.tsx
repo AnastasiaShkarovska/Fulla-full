@@ -172,6 +172,9 @@ export function FeedPage() {
     nearbyAvailable: city.kind !== "all",
     remember: true,
     onChange: onFiltersChange,
+    // ?collection= of a collection that is not offered is dropped once the catalogue is in.
+    collectionItems:
+      !feed.isPending && !isFeedLoading(feed.data) ? items : null,
   });
   // «Фільтри» is in the header (shared/headerFilters.ts) and opens this page's drawer.
   const { open: filtersOpen, close: closeFilterPanel } = useHeaderFilters(
