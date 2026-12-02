@@ -56,22 +56,15 @@
   --color-on-primary: var(--color-white);
   /* Hover of a black button: dark olive under white text (10:1). */
   --color-primary-hover: var(--color-olive-dark);
-  /* Hero banner (catalog/HeroBanner.tsx): light picture with the swiping card. */
-  --color-hero-placeholder: #eeedea; /* shown while the background picture loads */
-  --color-frame-on-light: rgb(
-    13 13 13 / 0.25
-  ); /* thin frame inside the banner */
+  /* Hero banner (catalog/HeroBanner.tsx): a full-width photo under a light veil. */
+  /* The hero photo's own edge colour: shown while it loads and in the corners the sway uncovers. */
+  --color-hero-placeholder: #e7e6e2;
   /* Text over the hero photo (on the light veil, see .banner::after). */
   --color-hero-title: #141414;
-  --color-hero-subtitle: #2e2e2b;
   --color-hero-button: #5e7046;
   --color-hero-button-active: #73904f; /* cursor anywhere over the banner */
   --color-hero-button-hover: #7fa057; /* cursor on the button itself */
   --shadow-hero-button: 0 8px 20px rgba(94, 112, 70, 0.35);
-  /* Swiping card: one cycle (right, centre, left, centre, with rests) and its reach. */
-  --hero-swipe-duration: 6s;
-  --hero-swipe-shift: 40px;
-  --hero-swipe-tilt: 6deg;
 
   /* Font families */
   --font-heading:
@@ -263,7 +256,9 @@
   --header-compact-offset: calc(
     var(--header-compact-height) + env(safe-area-inset-top, 0px)
   );
-  --header-expand-duration: 250ms;
+  /* Full header ↔ thin bar: the background, the logos' cross-fade and the arrow. */
+  --header-expand-duration: 400ms;
+  --header-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* z-index scale. Page-local layers (banner frame, tile hearts, card overlays, tooltips)
      stay in 1–5 inside their own components. Native modal <dialog>s (ConfirmDialog, the hint,
@@ -279,10 +274,7 @@
   /* Product cards: white, thin gray frame, a barely visible shadow. */
   --shadow-card: 0 8px 24px rgb(13 13 13 / 0.08);
 
-  /* Catalogue home page (features/catalog). */
-  --banner-min-height: 320px;
-  --banner-max-height: 400px;
-  /* Filters: a column beside the grid on a laptop, a drawer over the page below it. */
+  /* Catalogue home page (features/catalog). Filters: a column beside the grid on a laptop, a drawer over the page below it. */
   --filter-panel-width: 240px;
   --drawer-width: 320px;
   --z-drawer: 20;

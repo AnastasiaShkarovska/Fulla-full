@@ -1,36 +1,30 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { preload } from "react-dom";
 import { Link, useLocation } from "react-router";
 import mainPng from "../../assets/hero/fulla-hero-layer-main.png";
 import mainWebp from "../../assets/hero/fulla-hero-layer-main.webp";
-import bgWebp from "../../assets/hero/fulla-hero-layer-bg.webp";
 import { withFilterParams } from "../../shared/filterLinks";
 import { catalogTexts as t } from "../../shared/messages.uk";
 import { revealDelay, useReveal } from "../../shared/reveal";
+import { HERO_FOLD_SHARE, heroFoldProgress } from "./heroFold";
 import styles from "./CatalogPage.module.css";
 
 /**
- * Hero banner of the home page: the whole block is a link to /feed. A photo "swipes" left and
- * right over a light background (CSS animation, transform only). Real HTML text sits on top of
- * it, centred: the h1, the subtitle and «Почати свайпати» (a span styled as a button, because
- * the whole banner is already the link and a link may not contain a button). A light veil
- * (CSS ::after) lies between the photo and the text so the dark text reads. With
- * prefers-reduced-motion the photo stands still; off screen the animation is paused.
+ * Hero banner of the home page: the whole block is a link to /feed. The photo fills the block
+ * (object-fit: cover); a light veil (CSS ::after) lies between it and the real HTML text: the
+ * h1 and «Почати свайпати» (a span styled as a button, because the whole banner is already the
+ * link and a link may not contain a button).
+ *
+ * While the page scrolls, the banner folds: its progress 0…1 goes to --hero-progress and CSS
+ * computes the clip-path, the photo's parallax and the text's scale and fade from it. With
+ * prefers-reduced-motion the banner stays still.
  */
 export function HeroBanner() {
-  // The background layer is the first thing the banner paints: fetch it early.
-  preload(bgWebp, { as: "image", type: "image/webp", fetchPriority: "high" });
+  // The photo is the first thing the banner paints: fetch it early.
+  preload(mainWebp, { as: "image", type: "image/webp", fetchPriority: "high" });
 
-  const ref = useRef<HTMLAnchorElement>(null);
-  const onScreen = useOnScreen(ref);
-
-  // Entrance: the banner block rises into place; the card layer keeps its own animation.
+  const ref = useRef<HTMLAnchorElement | null>(null);
+  // Entrance: the banner block rises into place.
   const revealBanner = useReveal<HTMLAnchorElement>(revealDelay.banner, true);
   const bannerRef = useCallback(
     (element: HTMLAnchorElement | null) => {
@@ -39,6 +33,7 @@ export function HeroBanner() {
     },
     [revealBanner],
   );
+  useHeroFold(ref);
   // The swipe feed opens with the catalogue's current filters (shared through the URL).
   const { search } = useLocation();
 
@@ -47,18 +42,19 @@ export function HeroBanner() {
       ref={bannerRef}
       to={withFilterParams("/feed", search)}
       className={styles.banner}
-      data-animation={onScreen ? "running" : "paused"}
     >
       <div className={styles.bannerCard} aria-hidden="true">
-        <picture>
-          <source srcSet={mainWebp} type="image/webp" />
-          <img
-            className={styles.bannerCardImage}
-            src={mainPng}
-            alt=""
-            decoding="async"
-          />
-        </picture>
+        <div className={styles.bannerPhotoSway}>
+          <picture>
+            <source srcSet={mainWebp} type="image/webp" />
+            <img
+              className={styles.bannerCardImage}
+              src={mainPng}
+              alt=""
+              decoding="async"
+            />
+          </picture>
+        </div>
       </div>
       <div className={styles.bannerContent}>
         <h1 className={styles.bannerTitle}>
@@ -69,24 +65,51 @@ export function HeroBanner() {
             {t.bannerTitleLines[1]}
           </span>
         </h1>
-        <p className={styles.bannerSubtitle}>{t.bannerSubtitle}</p>
         <span className={styles.bannerButton}>{t.bannerCta}</span>
       </div>
     </Link>
   );
 }
 
-/** True while the element is (partly) in the viewport; true where IntersectionObserver is missing. */
-function useOnScreen(ref: RefObject<Element | null>): boolean {
-  const [onScreen, setOnScreen] = useState(true);
+/**
+ * Writes the fold progress (heroFold.ts) to --hero-progress on the banner: one passive scroll
+ * (and resize) listener, read at most once per animation frame, no React state, so scrolling
+ * re-renders nothing. With prefers-reduced-motion the variable is removed (CSS ignores it too).
+ */
+function useHeroFold(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const element = ref.current;
-    if (element === null || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry !== undefined) setOnScreen(entry.isIntersecting);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
+    if (element === null) return;
+    const reduce =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    let frame = 0;
+    function update() {
+      frame = 0;
+      if (element === null) return;
+      if (reduce?.matches) {
+        element.style.removeProperty("--hero-progress");
+        return;
+      }
+      const progress = heroFoldProgress(
+        window.scrollY,
+        element.offsetHeight * HERO_FOLD_SHARE,
+      );
+      element.style.setProperty("--hero-progress", progress.toFixed(4));
+    }
+    function schedule() {
+      if (frame === 0) frame = requestAnimationFrame(update);
+    }
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    reduce?.addEventListener("change", schedule);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      reduce?.removeEventListener("change", schedule);
+      if (frame !== 0) cancelAnimationFrame(frame);
+    };
   }, [ref]);
-  return onScreen;
 }

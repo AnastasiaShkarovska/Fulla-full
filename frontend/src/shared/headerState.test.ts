@@ -13,13 +13,11 @@ import {
   type HeaderState,
 } from "./headerState";
 
-const FULL_HEIGHT = 128;
 const MAX_Y = 5000;
 const scroll = (y: number): HeaderEvent => ({
   type: "scroll",
   y,
   maxY: MAX_Y,
-  fullHeight: FULL_HEIGHT,
 });
 
 function run(events: HeaderEvent[], from = INITIAL_HEADER_STATE): HeaderState {
@@ -34,22 +32,22 @@ describe("headerReducer: full ↔ compact by window.scrollY with hysteresis", ()
     expect(INITIAL_HEADER_STATE.mode).toBe("full");
   });
 
-  it("shows the bar only past the whole full header + 16px", () => {
-    expect(run([scroll(FULL_HEIGHT + COMPACT_AFTER_PX)]).mode).toBe("full");
-    expect(run([scroll(FULL_HEIGHT + COMPACT_AFTER_PX + 1)]).mode).toBe(
-      "compact",
-    );
+  it("shows the bar only after more than 80px of scrolling", () => {
+    expect(COMPACT_AFTER_PX).toBe(80);
+    expect(run([scroll(COMPACT_AFTER_PX)]).mode).toBe("full");
+    expect(run([scroll(COMPACT_AFTER_PX + 1)]).mode).toBe("compact");
   });
 
-  it("goes back to the full header only within 8px of the top", () => {
+  it("goes back to the full header only below 40px", () => {
+    expect(FULL_BEFORE_PX).toBe(40);
     expect(run([scroll(FULL_BEFORE_PX)], compact).mode).toBe("compact");
     expect(run([scroll(FULL_BEFORE_PX - 1)], compact).mode).toBe("full");
     expect(run([scroll(0)], expandedAt(500)).mode).toBe("full");
   });
 
   it("does not flip when the scroll position hovers around a threshold", () => {
-    // around the bar's threshold (144): one switch when clearly past it, none back
-    const nearDown = [140, 146, 143, 145, 140, 146, 141].map(scroll);
+    // around the bar's threshold (80): one switch when past it, none back
+    const nearDown = [76, 82, 79, 81, 76, 82, 77].map(scroll);
     let state = INITIAL_HEADER_STATE;
     const modes = nearDown.map(
       (event) => (state = headerReducer(state, event)).mode,
@@ -64,8 +62,8 @@ describe("headerReducer: full ↔ compact by window.scrollY with hysteresis", ()
       "compact",
     ]);
 
-    // what used to loop (y 70 → 0 with the page jumping): compact until the top 8px, once
-    const nearUp = [70, 64, 58, 52, 160, 30, 120, 9, 7, 12, 3].map(scroll);
+    // scrolling up around both thresholds: compact until below 40px, then full, once
+    const nearUp = [78, 64, 52, 41, 160, 45, 70, 40, 39, 60, 79, 3].map(scroll);
     state = compact;
     const up = nearUp.map(
       (event) => (state = headerReducer(state, event)).mode,
@@ -146,7 +144,6 @@ describe("headerReducer: a page shorter than the full header (/account on a lapt
     type: "scroll",
     y,
     maxY,
-    fullHeight: 138,
   });
 
   it("scrolled to its end the header folds into the bar, and comes back at the top", () => {
@@ -160,9 +157,10 @@ describe("headerReducer: a page shorter than the full header (/account on a lapt
       "compact",
     );
     // Back up: the bar stays until the top, then the full header returns.
-    expect(run([short(30), short(FULL_BEFORE_PX)], folded).mode).toBe(
+    expect(run([short(60), short(FULL_BEFORE_PX)], folded).mode).toBe(
       "compact",
     );
+    expect(run([short(FULL_BEFORE_PX - 1)], folded).mode).toBe("full");
     expect(run([short(0)], folded).mode).toBe("full");
   });
 
@@ -177,9 +175,9 @@ describe("headerReducer: a page shorter than the full header (/account on a lapt
   });
 
   it("a page that barely scrolls keeps the full header (the hysteresis band stays)", () => {
-    expect(compactFromY(138, 10)).toBe(MIN_COMPACT_Y);
+    expect(compactFromY(10)).toBe(MIN_COMPACT_Y);
     expect(run([short(10, 10)]).mode).toBe("full");
-    // A long page: the threshold is still just past the full header.
-    expect(compactFromY(138, 5000)).toBe(138 + COMPACT_AFTER_PX + 1);
+    // A long page: the threshold is just past 80px.
+    expect(compactFromY(5000)).toBe(COMPACT_AFTER_PX + 1);
   });
 });

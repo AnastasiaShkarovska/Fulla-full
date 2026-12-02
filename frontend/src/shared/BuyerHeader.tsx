@@ -12,7 +12,13 @@ import {
   type RefObject,
 } from "react";
 import { Link, useLocation } from "react-router";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  AnimatePresence,
+  motion,
+  MotionConfig,
+  useReducedMotion,
+  type Variants,
+} from "motion/react";
 import styles from "./BuyerHeader.module.css";
 import {
   BurgerIcon,
@@ -59,8 +65,25 @@ const languageOptions: readonly DropdownOption<Language>[] = LANGUAGES.map(
   (code) => ({ value: code, label: code }),
 );
 
-/** Height animation bar ↔ expanded header, in seconds (0 with prefers-reduced-motion). */
-const EXPAND_SECONDS = 0.25;
+/** Bar ↔ full header, in seconds (0 with prefers-reduced-motion); same as
+ * --header-expand-duration in tokens.css. */
+const EXPAND_SECONDS = 0.4;
+/** The same curve as --header-ease in tokens.css: a quick start, a long soft landing. */
+const HEADER_EASE = [0.22, 1, 0.36, 1] as const;
+
+/**
+ * Cross-fade of the two logos, driven by the shell contents' variants ("shown" / "hidden"):
+ * the big FULLA image shrinks towards the top and fades, the small hedgehog grows into its
+ * place. Only transform and opacity.
+ */
+const bigLogoVariants: Variants = {
+  hidden: { opacity: 0, scale: 0.4 },
+  shown: { opacity: 1, scale: 1 },
+};
+const barLogoVariants: Variants = {
+  hidden: { opacity: 0, scale: 0.5 },
+  shown: { opacity: 1, scale: 1 },
+};
 
 type IconLinkProps = {
   to: string;
@@ -210,7 +233,8 @@ function HeaderContent({
       >
         {/* The hedgehog + FULLA + SWIPING image (PNG, 1200 px wide, light letters for the dark
             bar); its name is the link's aria-label, so the image itself is decorative. */}
-        <img
+        <motion.img
+          variants={bigLogoVariants}
           className={styles.logoImage}
           src={logoPng}
           width={1200}
@@ -354,7 +378,8 @@ export function CompactBarView({
           onClick={onLogo}
         >
           {/* Only the hedgehog (256×256) in the thin bar. */}
-          <img
+          <motion.img
+            variants={barLogoVariants}
             className={styles.barLogoImage}
             src={hedgehogPng}
             width={256}
@@ -498,6 +523,11 @@ export function BuyerHeaderView({
       ? Math.min(1, barHeight / fullHeight)
       : 1;
   const fade = reduceMotion ? 0 : EXPAND_SECONDS;
+  // The leaving contents go a little faster than the new ones arrive.
+  const contentVariants: Variants = {
+    hidden: { opacity: 0, transition: { duration: fade * 0.6 } },
+    shown: { opacity: 1 },
+  };
   return (
     <header ref={headerRef} className={styles.header}>
       {/* The full header's place in the page: never changes with the state. */}
@@ -523,33 +553,37 @@ export function BuyerHeaderView({
           onTransitionEnd={onBackgroundDone}
           aria-hidden="true"
         />
-        {/* The leaving contents fade out fast (popLayout takes them out of the flow), the new
-            ones fade in: opacity only. Full and expanded share a key, so they are one element. */}
-        <AnimatePresence initial={false} mode="popLayout">
-          <motion.div
-            key={mode === "compact" ? "bar" : "full"}
-            ref={measureRef}
-            data-kind={mode === "compact" ? "bar" : "full"}
-            className={styles.shellContent}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: fade } }}
-            exit={{ opacity: 0, transition: { duration: fade / 2 } }}
-          >
-            {mode === "compact" ? (
-              <CompactBarView
-                onToggle={() => onToggle(false)}
-                onLogo={onLogo}
-                search={content.search}
-              />
-            ) : (
-              <HeaderContent
-                reveal={reveal}
-                firstLinkRef={mode === "expanded" ? firstLinkRef : undefined}
-                {...content}
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
+        {/* The leaving contents fade out (popLayout takes them out of the flow) while the new
+            ones fade in; the two logos inside scale with them (bigLogoVariants,
+            barLogoVariants). Full and expanded share a key, so they are one element. */}
+        <MotionConfig transition={{ duration: fade, ease: HEADER_EASE }}>
+          <AnimatePresence initial={false} mode="popLayout">
+            <motion.div
+              key={mode === "compact" ? "bar" : "full"}
+              ref={measureRef}
+              data-kind={mode === "compact" ? "bar" : "full"}
+              className={styles.shellContent}
+              variants={contentVariants}
+              initial="hidden"
+              animate="shown"
+              exit="hidden"
+            >
+              {mode === "compact" ? (
+                <CompactBarView
+                  onToggle={() => onToggle(false)}
+                  onLogo={onLogo}
+                  search={content.search}
+                />
+              ) : (
+                <HeaderContent
+                  reveal={reveal}
+                  firstLinkRef={mode === "expanded" ? firstLinkRef : undefined}
+                  {...content}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </MotionConfig>
         {/* After the contents in both fixed states: the same element, not remounted. */}
         {mode !== "full" && (
           <HeaderToggle
@@ -662,7 +696,6 @@ function useContentsMeasure(
  */
 function useScrollState(
   stateRef: RefObject<HeaderState>,
-  fullHeightRef: RefObject<number>,
   dispatch: (event: HeaderEvent) => void,
 ) {
   useEffect(() => {
@@ -674,7 +707,6 @@ function useScrollState(
         type: "scroll",
         y: window.scrollY,
         maxY: root.scrollHeight - window.innerHeight,
-        fullHeight: fullHeightRef.current,
       };
       if (headerReducer(stateRef.current, event) !== stateRef.current) {
         dispatch(event);
@@ -689,7 +721,7 @@ function useScrollState(
       window.removeEventListener("scroll", onScroll);
       if (frame !== 0) cancelAnimationFrame(frame);
     };
-  }, [stateRef, fullHeightRef, dispatch]);
+  }, [stateRef, dispatch]);
 }
 
 /**
@@ -760,14 +792,12 @@ export function BuyerHeader() {
     dispatch({ type: "collapse" });
   }
 
-  // The scroll handler reads the latest state and height through refs (no re-subscribing).
+  // The scroll handler reads the latest state through a ref (no re-subscribing).
   const stateRef = useRef(state);
-  const fullHeightRef = useRef(fullHeight ?? 0);
   useEffect(() => {
     stateRef.current = state;
-    fullHeightRef.current = fullHeight ?? headerRef.current?.offsetHeight ?? 0;
   });
-  useScrollState(stateRef, fullHeightRef, dispatch);
+  useScrollState(stateRef, dispatch);
   useToggleRow(mode, shellRef, toggleRef);
   useCanvasColours();
 
