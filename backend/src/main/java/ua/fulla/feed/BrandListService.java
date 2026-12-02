@@ -7,9 +7,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import ua.fulla.common.ApiException;
 import ua.fulla.common.CityDirectory;
+import ua.fulla.common.ErrorCode;
 import ua.fulla.feed.BrandListRepository.BrandRow;
 
 /**
@@ -35,26 +38,45 @@ class BrandListService {
     private static final Comparator<Object> UKRAINIAN = Collator.getInstance(Locale.forLanguageTag("uk"));
 
     private final BrandListRepository repository;
+    private final BrandClickRepository clicks;
     private final boolean sourceLogos;
 
-    BrandListService(BrandListRepository repository,
+    BrandListService(BrandListRepository repository, BrandClickRepository clicks,
             @Value("${fulla.brands.source-logos:false}") boolean sourceLogos) {
         this.repository = repository;
+        this.clicks = clicks;
         this.sourceLogos = sourceLogos;
     }
 
+    /**
+     * Counts one click on a brand of the catalogue (tile or «Перейти на сайт бренду»). Only
+     * brands that {@link #brands()} lists are counted, so no other key reaches the table;
+     * an unknown key → 404 NOT_FOUND. Repeated clicks are dropped by the browser (one per brand
+     * and day per tab session); the controller limits the requests per IP address.
+     */
+    void click(String brandKey) {
+        String key = BrandKey.of(brandKey);
+        boolean listed = repository.listWithPublishedCards().stream()
+            .anyMatch(row -> BrandKey.of(row.name()).equals(key));
+        if (!listed) {
+            throw new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "Unknown brand");
+        }
+        clicks.record(key);
+    }
+
     List<BrandSummary> brands() {
+        Map<String, Integer> clicksByKey = clicks.clicksInWindow();
         Map<String, List<BrandRow>> byKey = new LinkedHashMap<>();
         for (BrandRow row : repository.listWithPublishedCards()) {
             byKey.computeIfAbsent(BrandKey.of(row.name()), key -> new ArrayList<>()).add(row);
         }
         List<BrandSummary> brands = new ArrayList<>();
-        byKey.forEach((key, rows) -> brands.add(merge(key, rows)));
+        byKey.forEach((key, rows) -> brands.add(merge(key, rows, clicksByKey.getOrDefault(key, 0))));
         brands.sort(Comparator.comparing(BrandSummary::name, UKRAINIAN));
         return brands;
     }
 
-    private BrandSummary merge(String key, List<BrandRow> rows) {
+    private BrandSummary merge(String key, List<BrandRow> rows, int clicks30d) {
         BrandRow main = rows.stream().max(Comparator.comparingInt(BrandRow::productCount)).orElseThrow();
         int count = rows.stream().mapToInt(BrandRow::productCount).sum();
         // The owner whose logo is shown: a registered brand before a source.
@@ -63,7 +85,11 @@ class BrandListService {
         String logo = logoOwner == null ? null : logoUrl(logoOwner);
         List<String> cities = CityDirectory.sorted(rows.stream()
             .flatMap(row -> FeedRepository.storeCities(row.storeCities()).stream()).toList());
-        return new BrandSummary(key, main.name().strip(), logo, count, cities, logoBackground(logoOwner));
+        // A brand of several owners appeared with the first of them.
+        java.time.Instant firstSeenAt = rows.stream().map(BrandRow::firstSeenAt)
+            .min(Comparator.naturalOrder()).orElseThrow();
+        return new BrandSummary(key, main.name().strip(), logo, count, cities, logoBackground(logoOwner),
+            clicks30d, firstSeenAt);
     }
 
     /**

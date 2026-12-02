@@ -120,7 +120,7 @@ class BrandImportRepository {
                   AND bp.website_url IS NOT NULL
                   AND bi.status <> 'running'
                   AND (bi.started_at IS NULL OR bi.started_at < now() - :seconds * interval '1 second')
-                  AND EXISTS (SELECT 1 FROM products p WHERE p.brand_id = bi.brand_id AND p.external_id IS NOT NULL)
+                  AND EXISTS (SELECT 1 FROM products p WHERE p.brand_id = bi.brand_id AND p.import_kind = 'site')
                 ORDER BY bi.started_at NULLS FIRST
                 LIMIT :limit
                 """)

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type Ref } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CloseIcon, HeartIcon } from "../icons";
+import { recordBrandClick } from "../brandClicks";
 import { withUtm } from "../links";
 import { savedProductsTexts as t } from "../messages.uk";
 import { handleCancelEvent, lockPageScroll } from "../modalControl";
@@ -117,6 +118,7 @@ export function ProductModalView({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={t.goToBrandSiteLabel(product.name)}
+                onClick={() => recordBrandClick(product.brandName)}
               >
                 {t.goToBrandSite}
               </a>

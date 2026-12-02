@@ -48,8 +48,10 @@ describe("cabinet styles stay in the cabinets", () => {
 
   it("index.css uses the milky background only for .layout--cabinet", () => {
     const index = readFileSync(join(src, "index.css"), "utf8");
+    // --color-cream) — the background itself, not --color-cream-border (the warm frame of the
+    // brand cabinet's bar).
     const uses = [
-      ...index.matchAll(/([^{}]+)\{[^}]*--color-cream[^}]*\}/g),
+      ...index.matchAll(/([^{}]+)\{[^}]*--color-cream\)[^}]*\}/g),
     ].map((match) => match[1]!.trim().split("\n").pop()!.trim());
     expect(uses).toEqual([".layout--cabinet"]);
   });

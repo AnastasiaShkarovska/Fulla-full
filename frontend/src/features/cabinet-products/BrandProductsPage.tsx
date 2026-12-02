@@ -19,6 +19,7 @@ import {
   publishTexts,
 } from "../../shared/messages.uk";
 import { productsTitle, productsDocumentTitle } from "./productsTitle";
+import { CsvImportCard } from "../cabinet-import/CsvImportCard";
 import { SyncNow } from "../cabinet-import/SyncNow";
 import { AddProductEntry } from "./AddProductEntry";
 import { LoadError } from "./LoadError";
@@ -57,6 +58,7 @@ const statusText: Record<DisplayStatus, string> = {
   DRAFT: t.statusDraft,
   PUBLISHED: t.statusPublished,
   NOT_ON_SITE: t.statusNotOnSite,
+  NOT_IN_FILE: t.statusNotInFile,
 };
 
 /** Only the two photo sources of the contract ever reach `src`. */
@@ -372,7 +374,9 @@ export function ProductsListView({
                     </p>
                     {notOnSite && (
                       <p id={hintId} className={styles.notOnSiteHint}>
-                        {t.notOnSiteHint}
+                        {card.importSource === "CSV"
+                          ? t.notInFileHint
+                          : t.notOnSiteHint}
                       </p>
                     )}
                   </td>
@@ -462,7 +466,7 @@ export function ProductsListView({
 }
 
 /**
- * «Товари бренду BEVZA (demo)»: the brand name from the profile in the same heading, in green;
+ * «Товари бренду BEVZA (demo)»: the brand name from the profile in the same heading, in gold;
  * it wraps under «Товари бренду» on a narrow screen. Without a name (loading, or none saved)
  * just «Товари бренду».
  */
@@ -576,7 +580,7 @@ export function BrandProductsPage() {
     <section className={styles.page}>
       <div className={styles.header}>
         <ProductsTitle brandName={brandName} />
-        {/* One group under the title, on the left: the green «Оновити з сайту» (or the way to
+        {/* One group under the title, on the left: the gold «Оновити з сайту» (or the way to
             the profile without a website) and «Додати вручну» with a frame. */}
         {profile.data && (
           <div className={styles.actionGroup}>
@@ -589,6 +593,9 @@ export function BrandProductsPage() {
           </div>
         )}
       </div>
+
+      {/* «Імпорт з таблиці (CSV)» (ADR-0017 addendum (3)): needs a saved name, like every card. */}
+      {profile.data?.name != null && <CsvImportCard onProductsPage />}
 
       {products.isPending && <p>Завантаження…</p>}
 

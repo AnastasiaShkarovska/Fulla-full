@@ -35,7 +35,7 @@ describe("/account pages are tall enough for the header to fold (like the home p
     ]) {
       expect(isBrandCabinetPath(path)).toBe(true);
       expect(layoutClassName(path, true)).toBe(
-        "layout layout--wide layout--cabinet",
+        "layout layout--wide layout--cabinet layout--brand",
       );
     }
     expect(isBrandCabinetPath("/brands")).toBe(false);
@@ -48,6 +48,7 @@ describe("/account pages are tall enough for the header to fold (like the home p
       "/brands",
     ]) {
       expect(layoutClassName(path, true)).not.toContain("layout--cabinet");
+      expect(layoutClassName(path, true)).not.toContain("layout--brand");
     }
   });
 

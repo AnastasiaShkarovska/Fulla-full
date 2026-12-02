@@ -15,6 +15,7 @@ import {
   buyerProfileSchema,
   isOptionalEmail,
   isOptionalPhone,
+  todayIso,
 } from "../../shared/validation";
 import { AccountView } from "./AccountPage";
 import { BuyerProfileView } from "./BuyerProfilePage";
@@ -31,7 +32,7 @@ const buyer: BuyerMe = {
   name: "Софія",
   email: "sofia@mail.com",
   phone: null,
-  birthYear: null,
+  birthDate: null,
   createdAt: "2026-11-30T10:00:00Z",
 };
 
@@ -74,7 +75,7 @@ describe("/account: «Особисті дані»", () => {
     expect(block).toMatch(/<h2[^>]*>Особисті дані<\/h2>/);
     expect(block).toContain("<dd>Софія</dd>");
     expect(block).toContain("<dd>sofia@mail.com</dd>");
-    // Every field is shown, an empty one as «Не вказано» (birthYear.test.tsx).
+    // Every field is shown, an empty one as «Не вказано» (birthDate.test.tsx).
     expect(block).toContain("<dt>Телефон</dt>");
     // The fields right under the title (no row of their own for the button), then
     // «Редагувати» with a pencil and the text, after the fields.
@@ -132,7 +133,7 @@ describe("/account/profile: the page", () => {
   it("two forms with labelled fields", () => {
     expect(html).toMatch(/<h1[^>]*>Редагування профілю<\/h1>/);
     expect(html).toMatch(/<h2[^>]*>Особисті дані<\/h2>/);
-    expect(html).toMatch(/<h2[^>]*>Зміна пароля<\/h2>/);
+    expect(html).toMatch(/<h2[^>]*>Змінити пароль<\/h2>/);
     for (const id of [
       "profile-name",
       "profile-email",
@@ -152,6 +153,62 @@ describe("/account/profile: the page", () => {
     expect(html).toContain("Потрібен, якщо змінюєте email або номер телефону");
   });
 
+  it("«Змінити пароль» is a block collapsed by default: its title is the <summary>", () => {
+    const block = /<details[^>]*>[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
+    // closed: no `open` attribute
+    expect(block).toMatch(/^<details class="[^"]*"(?! open)>/);
+    expect(block).toMatch(
+      /^<details[^>]*><summary[^>]*><h2[^>]*>Змінити пароль<\/h2><\/summary>/,
+    );
+    for (const id of ["password-current", "password-new", "password-confirm"])
+      expect(block).toContain(`id="${id}"`);
+    // «Особисті дані» stays open, with its own «Поточний пароль» for the email / phone.
+    expect(block).not.toContain('id="profile-current-password"');
+  });
+
+  it("«Забули поточний пароль?» under both «Поточний пароль»: to /forgot-password with the email", () => {
+    const links = html.match(/<a[^>]*>Забули поточний пароль\?<\/a>/g) ?? [];
+    expect(links).toHaveLength(2);
+    for (const link of links)
+      expect(link).toContain(
+        'href="/forgot-password?for=buyer&amp;email=sofia%40mail.com"',
+      );
+    // each one right after its password field
+    for (const id of ["profile-current-password", "password-current"]) {
+      const field = html.indexOf(`id="${id}"`);
+      const next = html.indexOf("Забули поточний пароль?", field);
+      expect(next).toBeGreaterThan(field);
+    }
+  });
+
+  it("a phone-only buyer gets the link without an email", () => {
+    const phoneOnly = renderToString(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <BuyerProfileView
+            buyer={{ ...buyer, email: null, phone: "+380671234567" }}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(phoneOnly).toContain('href="/forgot-password?for=buyer"');
+  });
+
+  it("«Дата народження»: a native date field from 1900-01-01 to today, «Необовʼязково» under it", () => {
+    const input =
+      html.match(/<input[^>]*id="profile-birth-date"[^>]*>/)?.[0] ?? "";
+    expect(input).toContain('type="date"');
+    expect(input).toContain('min="1900-01-01"');
+    expect(input).toContain(`max="${todayIso()}"`);
+    expect(input).toContain('aria-describedby="profile-birth-date-hint"');
+    expect(html).toMatch(
+      /<label[^>]*for="profile-birth-date"[^>]*>Дата народження<\/label>/,
+    );
+    expect(html).toMatch(
+      /<p id="profile-birth-date-hint"[^>]*>Необовʼязково<\/p>/,
+    );
+  });
+
   it("«Зберегти» and «Скасувати» (back to /account) in both forms; no sizes here", () => {
     expect(
       html.match(/<button[^>]*type="submit"[^>]*>Зберегти<\/button>/g),
@@ -169,7 +226,7 @@ describe("/account/profile: validation (the rules of the server)", () => {
     name: "Софія",
     email: "sofia@mail.com",
     phone: "",
-    birthYear: "",
+    birthDate: "",
     currentPassword: "",
     ...patch,
   });
@@ -331,7 +388,7 @@ describe("/account/profile: server errors and success", () => {
         name: " Софія П. ",
         email: " ",
         phone: "0671234567",
-        birthYear: " 2002 ",
+        birthDate: " 2002-03-15 ",
         currentPassword: "secret-123",
       },
       async (body) => {
@@ -344,7 +401,7 @@ describe("/account/profile: server errors and success", () => {
       name: "Софія П.",
       email: null,
       phone: "0671234567",
-      birthYear: 2002,
+      birthDate: "2002-03-15",
       currentPassword: "secret-123",
     });
 

@@ -4,7 +4,8 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: var(--border-width) solid var(--color-border);
+  /* The warm frame of the cabinets' cards (as on /account). */
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
 }
@@ -75,9 +76,9 @@
   gap: var(--space-1);
   min-width: 0;
   padding: var(--space-2);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-md);
-  background-color: var(--color-background);
+  background-color: var(--color-cream);
 }
 
 .methodTitle {
@@ -155,7 +156,8 @@
   align-items: center;
   gap: var(--space-1);
   margin: 0;
-  color: var(--color-success);
+  /* «Сайт підтверджено»: deep gold (6.1:1 on white); errors stay red. */
+  color: var(--color-gold-text-deep);
   font-weight: var(--font-weight-medium);
 }
 
@@ -225,7 +227,7 @@
   inset: 0 auto 0 0;
   width: 30%;
   border-radius: inherit;
-  background-color: var(--color-accent);
+  background-color: var(--color-gold);
   content: "";
   animation: slide 1.4s ease-in-out infinite;
 }

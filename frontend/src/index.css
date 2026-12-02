@@ -298,6 +298,39 @@ button:disabled {
   background-color: var(--color-cream);
 }
 
+/* The brand cabinet (Layout.tsx layout--brand) in the buyer cabinet's gold: links are
+   underlined and focus rings drawn in the deep gold (--color-gold-text, 5.0:1 on white, 4.6:1
+   on the cream; ≥ 3:1 for the ring). :where() keeps the specificity of the global rules above,
+   so a component's own ring or underline still wins. The colours are the gold tokens of
+   tokens.css, the same ones /account uses: one place for both cabinets. */
+:where(.layout--brand) a {
+  text-decoration-color: var(--color-gold-text);
+}
+
+:where(.layout--brand) :focus-visible {
+  outline-color: var(--color-gold-text-deep);
+}
+
+/* Fields of the brand cabinet: the frame of the active field is deep gold, not black. */
+:where(.layout--brand) :is(input, select, textarea):focus {
+  border-color: var(--color-gold-text);
+  box-shadow: 0 0 0 var(--border-width) var(--color-gold-text);
+}
+
+/* Error frames stay red, also while the field is active. */
+:where(.layout--brand) :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
+:where(.layout--brand) :is(input, select, textarea)[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 var(--border-width) var(--color-error);
+}
+
+/* Checkboxes and radios (the consent): gold tick box. */
+:where(.layout--brand) :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--color-gold-text);
+}
+
 /* /account and its pages (Layout.tsx): at least one screen tall below the header's place, so
    the page always scrolls past the full header and it folds into the thin bar (headerState.ts)
    even when the cabinet's content is shorter than the window. */
@@ -305,10 +338,11 @@ button:disabled {
   min-height: 100dvh;
 }
 
-/* Full-width bar; its content is aligned with the page container. */
+/* Full-width bar; its content is aligned with the page container. White on the cabinet's
+   cream, with the warm frame of the cabinets' cards (the bar exists only in the brand cabinet). */
 .layout-header {
   margin-bottom: var(--space-3);
-  border-bottom: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-cream-border);
   background-color: var(--color-surface);
 }
 
@@ -375,19 +409,20 @@ button:disabled {
 }
 
 .layout-nav a:hover {
-  color: var(--color-primary);
+  color: var(--color-gold-text-deep);
 }
 
-/* Active item: a thin line under the text. */
+/* Active item: deep gold (5.0:1 on the white bar) with a thin gold line under the text. */
 .layout-nav a[aria-current="page"] {
-  color: var(--color-primary);
+  color: var(--color-gold-text);
   text-decoration: underline;
-  text-decoration-color: var(--color-primary);
+  text-decoration-color: var(--color-gold-text);
   text-decoration-thickness: var(--border-width);
   text-underline-offset: 6px;
 }
 
-/* «Вийти»: secondary — outlined, green on hover; not a black block in the bar. */
+/* «Вийти»: secondary — outlined; on hover and keyboard focus the light gold of the buyer's
+   «Вийти» (/account): a very light gold fill under the deeper gold text and frame (5.3:1). */
 .layout-nav .layout-logout {
   margin-left: auto;
   padding: 0 var(--space-2);
@@ -396,10 +431,11 @@ button:disabled {
   color: var(--color-text);
 }
 
-.layout-nav .layout-logout:hover:not(:disabled) {
-  border-color: var(--color-green);
-  background-color: var(--color-green);
-  color: var(--color-white);
+.layout-nav .layout-logout:hover:not(:disabled),
+.layout-nav .layout-logout:focus-visible:not(:disabled) {
+  border-color: var(--color-gold-text-deep);
+  background-color: var(--color-gold-tint);
+  color: var(--color-gold-text-deep);
 }
 
 /* The cabinet bar shows a focus ring only for the keyboard, never after a click. */

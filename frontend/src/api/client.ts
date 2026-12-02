@@ -1,4 +1,5 @@
 import type {
+  CsvImportReport,
   ApiErrorBody,
   BrandCard,
   BulkPublishResponse,
@@ -6,6 +7,7 @@ import type {
   ImportStatus,
   SiteVerifyResponse,
   UpdateProductRequest,
+  BrandClickRequest,
   BrandSummary,
   CreateProductRequest,
   ErrorCode,
@@ -130,6 +132,13 @@ export function apiUpload<T>(path: string, form: FormData): Promise<T> {
   return request<T>("POST", path, form);
 }
 
+/** POST /api/brand/import/csv (ADR-0017 addendum (3)): the brand's products as a table. */
+export function uploadProductsCsv(file: File): Promise<CsvImportReport> {
+  const form = new FormData();
+  form.append("file", file);
+  return apiUpload<CsvImportReport>("/api/brand/import/csv", form);
+}
+
 /** One page of the Published cards in the feed order (api.md §2.2 «Feed pages»). */
 export function getFeedPage(
   cursor: string | null,
@@ -157,6 +166,11 @@ export function getSearchSuggestions(q: string): Promise<SearchSuggestions> {
 /** Brands of the catalogue with their logos (api.md §2.2, ADR-0015). */
 export function getBrands(): Promise<BrandSummary[]> {
   return apiGet<BrandSummary[]>("/api/brands");
+}
+
+/** One click on a brand for the order of the «Бренди» tiles (api.md §2.2); 204, no body. */
+export function postBrandClick(body: BrandClickRequest): Promise<void> {
+  return apiPost<void>("/api/brands/clicks", body);
 }
 
 export function getBrandProducts(): Promise<BrandCard[]> {

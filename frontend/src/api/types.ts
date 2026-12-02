@@ -37,6 +37,10 @@ export type ErrorCode =
   | "IMPORT_TOO_FREQUENT"
   | "IMPORT_FAILED"
   | "PRODUCT_NOT_ON_SITE"
+  // Brand CSV import (ADR-0017, addendum (3))
+  | "CSV_INVALID"
+  // Buyer password reset (ADR-0026)
+  | "RESET_TOKEN_INVALID"
   | "TOO_MANY_REQUESTS"
   | "SERVICE_UNAVAILABLE";
 
@@ -103,8 +107,8 @@ export interface BuyerMe {
   name: string;
   email: string | null;
   phone: string | null;
-  /** Optional (ADR-0024): the year only; null = not given. Shown on /account as an age. */
-  birthYear: number | null;
+  /** Optional (ADR-0027): the date of birth "YYYY-MM-DD"; null = not given. Shown on /account as an age. */
+  birthDate: string | null;
   createdAt: string;
 }
 
@@ -163,9 +167,26 @@ export interface BuyerProfileRequest {
   name: string;
   email: string | null;
   phone: string | null;
-  /** 1920 … current year − 13; null clears it (ADR-0024). No password needed. */
-  birthYear: number | null;
+  /** "YYYY-MM-DD", from 1900-01-01 to today; null clears it (ADR-0027). No password needed. */
+  birthDate: string | null;
   currentPassword: string | null;
+}
+
+/**
+ * POST /api/buyer/password-reset (api.md §2.3, ADR-0026): always 204, whether or not the email
+ * has an account; a link to /reset-password is sent if it has.
+ */
+export interface BuyerPasswordResetRequest {
+  email: string;
+}
+
+/**
+ * POST /api/buyer/password-reset/confirm (ADR-0026): 204; the password is changed and every
+ * session of the buyer ends. Unknown, expired or used token → 400 RESET_TOKEN_INVALID.
+ */
+export interface BuyerPasswordResetConfirmRequest {
+  token: string;
+  newPassword: string;
 }
 
 /** POST /api/me/password (api.md §2.3): 204; the buyer's other sessions end. */
@@ -377,6 +398,18 @@ export interface BrandSummary {
    * 2026-11-30); else `"light"` (white). Missing = `"light"`.
    */
   logoBackground?: LogoBackground;
+  /**
+   * Clicks of the last 30 days: taps on the brand's tile and «Перейти на сайт бренду»
+   * (POST /api/brands/clicks). Missing (an older server) = 0.
+   */
+  clicks30d?: number;
+  /** When the brand appeared in FULLA (registration / first import), ISO-8601 UTC. */
+  firstSeenAt?: string;
+}
+
+/** POST /api/brands/clicks: one click on a brand (its key or name; the server normalises it). */
+export interface BrandClickRequest {
+  key: string;
 }
 
 /** Background of a brand logo on its tile (GET /api/brands): white, dark or `#rrggbb`. */
@@ -397,7 +430,59 @@ export type BrandCard = PublicCard & {
    * brand's site. Left out while the site lists it. Such a card is a DRAFT that can't be published.
    */
   notOnSiteSince?: string;
+  /**
+   * Where an imported card comes from: the brand's site (ADR-0017) or its CSV file (addendum
+   * (3)); left out for a hand-made card. On a CSV card `notOnSiteSince` means «Немає у файлі».
+   */
+  importSource?: "SITE" | "CSV";
 };
+
+/** Why a row of the brand's CSV file was not imported (api.md §2.1, POST /api/brand/import/csv). */
+export type CsvRowCode =
+  | "MISSING_COLUMN"
+  | "NO_SKU"
+  | "SKU_TOO_LONG"
+  | "DUPLICATE_SKU"
+  | "NO_NAME"
+  | "NAME_TOO_LONG"
+  | "NO_CATEGORY"
+  | "UNKNOWN_CATEGORY"
+  | "NO_PRICE"
+  | "BAD_PRICE"
+  | "BAD_OLD_PRICE"
+  | "OLD_PRICE_NOT_HIGHER"
+  | "NO_LINK"
+  | "BAD_LINK"
+  | "NO_PHOTO"
+  | "PHOTO_NOT_HTTPS"
+  | "PHOTO_NOT_IMAGE"
+  | "DESCRIPTION_TOO_LONG"
+  | "NOT_SAVED";
+
+/** One problem of the file: the spreadsheet row (1 = the header) and the column's title. */
+export interface CsvRowError {
+  row: number;
+  column: string | null;
+  code: CsvRowCode;
+}
+
+/** 200 of POST /api/brand/import/csv: what the upload did. */
+export interface CsvImportReport {
+  /** Product rows in the file (blank rows not counted). */
+  rows: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  /** Rows with problems: not imported. */
+  skipped: number;
+  /** The brand's CSV cards the file left out: now «Немає у файлі». */
+  notInFile: number;
+  /** Of them, how many were published (out of the feed now). */
+  unpublished: number;
+  /** Photos accepted without the check (the time ran out). */
+  photosUnchecked: number;
+  errors: CsvRowError[];
+}
 
 /** A field of an imported card that the brand edited by hand (api.md §2.1). */
 export type EditedField = "name" | "priceUah" | "photo" | "productUrl";

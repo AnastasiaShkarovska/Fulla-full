@@ -63,9 +63,17 @@ erDiagram
         varchar phone UK "E.164, null if email"
         varchar display_name "required for new rows"
         text_array avatar_items "ADR-0023"
-        smallint birth_year "optional, ADR-0024"
+        date birth_date "optional, ADR-0027"
         varchar password_hash
         timestamptz created_at
+    }
+    buyer_password_reset_tokens {
+        uuid id PK
+        uuid buyer_id FK
+        varchar token_hash UK "SHA-256 hex"
+        timestamptz created_at
+        timestamptz expires_at "created_at + 30 min"
+        timestamptz used_at "null = open"
     }
     favorites {
         uuid buyer_id PK,FK
@@ -158,6 +166,16 @@ Clothing categories (ADR-0019, migrations `V20261203_1200` + Java data migration
 
 The same list lives in the Java enum `ProductCategory` and in `frontend/src/shared/categories.ts` (names in `messages.uk.ts`). Adding a category: see ADR-0019.
 
+Brand CSV import (ADR-0017 addendum (3), migration `V20261217_1200`, confirmed by the product owner before it, 2026-12-02):
+
+| Column | Type | Null | Constraint / default | Source |
+|---|---|---|---|---|
+| `import_kind` | `varchar(10)` | yes | `CHECK (import_kind IS NULL OR import_kind IN ('site', 'csv'))` (`products_import_kind_known`); existing brand cards with `external_id` were set to `'site'` | Where a brand's imported card comes from: its site (`external_id` = the product URL path) or its CSV file (`external_id` = «Артикул»). NULL for hand-made and demo-imported cards. «Немає у файлі» (`missing_since`) touches only `'csv'` cards, «Немає на сайті» and the automatic site sync only `'site'` ones |
+| `old_price_uah` | `integer` | yes | `CHECK (old_price_uah IS NULL OR (old_price_uah > 0 AND old_price_uah <= 1000000))` (`products_old_price_range`) | «Стара ціна» of the file. «Higher than the price» is checked by the import, not by a CHECK (a later hand edit of the price must not fail). Stored, not shown to buyers |
+| `extra_photo_urls` | `text[]` | no | default `'{}'`; `CHECK (cardinality(extra_photo_urls) <= 4)` (`products_extra_photo_urls_count`); each `https://`, checked by the import | «Фото 2…5» of the file. `photo_url` stays the card's one photo («Фото 1»). Stored, not shown to buyers |
+
+Changed by the same migration: `products_import_columns` — a brand's card has `external_id`, `import_kind` and `last_synced_at` all set or all NULL, and `source_url` exactly when `import_kind = 'site'` (a demo-imported card has `import_kind` NULL); `products_brand_external_uk` is now `UNIQUE (brand_id, import_kind, external_id)`, so an «Артикул» never collides with a site path. A CSV card takes every field from the file on each upload (the file wins: `edited_fields` stays empty, `category_set_manually = true`).
+
 ### 2.4. `images` (ADR-0007)
 
 | Column | Type | Null | Constraint / default | Source |
@@ -182,9 +200,9 @@ The columns and checks of `brand_accounts` (§2.1), and since migration `V202611
 | `display_name` | `varchar(50)` | yes (column) | `CHECK (char_length(btrim(display_name)) BETWEEN 1 AND 50)`; since `V20261128_1200` also `CHECK (display_name IS NOT NULL) NOT VALID` — required for every new or changed row, while accounts created when the name was optional (NULL) are left as they are | ADR-0016 |
 | — | | | `CHECK (email IS NOT NULL OR phone IS NOT NULL)` — at least one way to log in; both are allowed, so a phone can later be added to an email account | ADR-0016 |
 | `avatar_items` | `text[]` | no | `DEFAULT '{}'`; IDs of the items the avatar wears, checked by the service against the static catalogue (`AvatarCatalog`: known IDs, one per slot, `head` ✕ `costume`) before every write; replaced as a whole | ADR-0023 (migration `V20261208_1200`) |
-| `birth_year` | `smallint` | yes | `CONSTRAINT buyer_accounts_birth_year_ck CHECK (birth_year BETWEEN 1920 AND 2100)` — a coarse guard; the service (`@BirthYear`) allows only current year − 100 … current year − 14 (ADR-0024 addendum (2)), always inside the CHECK. NULL = not given; never asked at registration | ADR-0024 (migration `V20261210_1200`) |
+| `birth_date` | `date` | yes | `CONSTRAINT buyer_accounts_birth_date_ck CHECK (birth_date >= DATE '1900-01-01')`; "not in the future" moves daily and is enforced by the service (`@BirthDate`) and the zod schema. NULL = not given; never asked at registration. Replaces `birth_year` (ADR-0024): migration `V20261216_1400` set every saved year to 1 January of that year and dropped the old column | ADR-0027 (migration `V20261216_1400`) |
 
-Nothing else about a buyer is stored (NFR-19, amended by ADR-0023 and ADR-0024): the login, the password hash, the name, the liked product IDs, the IDs of the avatar's items and, only if the buyer enters it, the birth year.
+Nothing else about a buyer is stored (NFR-19, amended by ADR-0023, ADR-0026 and ADR-0027): the login, the password hash, the name, the liked product IDs, the IDs of the avatar's items, only if the buyer enters it the date of birth, and the hashes of their password reset links (§2.9).
 
 ### 2.6. `favorites` (US-02, US-03, US-09)
 
@@ -218,6 +236,35 @@ Directory order (regions as listed, cities inside each) is the order of `storeCi
 
 The buyer's chosen place (all of Ukraine, a region or a city) is **not** stored on the server: it lives in the browser (`fulla.city.v1`, `shared/cities.ts`), never in the URL (NFR-19).
 
+### 2.8. `brand_clicks` — popularity of brands (2026-12-02)
+
+Daily click counters per brand, for the order of the «Бренди» tiles on the home page (`api.md` §2.2, `POST /api/brands/clicks`, `clicks30d` of `GET /api/brands`). A click = a tap on a brand tile or «Перейти на сайт бренду». Migration `V20261215_1200__brand_clicks.sql`.
+
+| Column | Type | Null | Constraint / default | Source |
+|---|---|---|---|---|
+| `brand_key` | `varchar(100)` | no | PK `(brand_key, day)`; the catalogue's brand key (`BrandKey`, the same as `key` of `GET /api/brands`), only of a brand listed there (checked by `BrandListService`, not by a FK: a key covers registered and source brands alike) | `POST /api/brands/clicks` `key`, normalised |
+| `day` | `date` | no | the UTC date of the database clock | |
+| `clicks` | `integer` | no | `0`; `CHECK (clicks >= 0)` | |
+
+**No personal data:** no session, IP address, email or buyer ID — only the brand, the day and a count (NFR-19). A click is one statement: `INSERT … ON CONFLICT (brand_key, day) DO UPDATE SET clicks = brand_clicks.clicks + 1`. Rows are never deleted (no `DELETE` on business tables); `clicks30d` sums the days `day > today − 30` (today and the 29 days before it). Repeated clicks are dropped by the browser (one per brand and day per tab session, `shared/brandClicks.ts`); the server limits the requests per IP address in memory (`fulla.brands.max-clicks-per-minute`, 30), like the search.
+
+`firstSeenAt` of `GET /api/brands` needs no column: it is `brand_accounts.created_at` for a registered brand, `source_brands.created_at` for an imported brand and `catalog_sources.created_at` for a marketplace source (ADR-0020); owners with the same brand key take the earliest.
+
+### 2.9. `buyer_password_reset_tokens` (ADR-0026, 2026-12-02)
+
+One row per reset link of a buyer (migration `V20261216_1410`). The token itself exists only in the link; rows are never deleted.
+
+| Column | Type | Null | Constraint / default | Source |
+|---|---|---|---|---|
+| `id` | `uuid` | no | PK, `gen_random_uuid()` | |
+| `buyer_id` | `uuid` | no | FK → `buyer_accounts(id)`; partial index `buyer_password_reset_tokens_buyer_idx ON (buyer_id) WHERE used_at IS NULL` | ADR-0026 |
+| `token_hash` | `varchar(64)` | no | `UNIQUE` (`buyer_password_reset_tokens_hash_uk`); `CHECK (token_hash ~ '^[0-9a-f]{64}$')` — SHA-256 of the token, lower-case hex | ADR-0026 |
+| `created_at` | `timestamptz` | no | `now()` | |
+| `expires_at` | `timestamptz` | no | `now() + 30 min` (`fulla.password-reset.token-ttl`); `CHECK (expires_at > created_at)` | ADR-0026 |
+| `used_at` | `timestamptz` | yes | NULL = open; set when the link is used, when a newer link is asked for, or after a reset | ADR-0026 |
+
+**T-19 (code-enforced):** a link works once — `UPDATE … SET used_at = now() WHERE token_hash = :h AND used_at IS NULL AND expires_at > now() RETURNING buyer_id`, then the new password hash, in one transaction; 0 rows → `400 RESET_TOKEN_INVALID`.
+
 ## 3. Unique constraints and indexes
 
 | Table | Index | Kind | Serves |
@@ -230,6 +277,7 @@ The buyer's chosen place (all of Ukraine, a region or a city) is **not** stored 
 | `products` | `search_vector` | GIN | Product search, full text (ADR-0025, migration `V20261211_1200`) |
 | `products` | `search_text gin_trgm_ops` | GIN (pg_trgm) | Product search, misspelt words by trigram word similarity (ADR-0025) |
 | `images` | `uploaded_by` | B-tree | Ownership check when a card/profile references an image (Q-03) |
+| `brand_clicks` | `(brand_key, day)` | PK | One counter per brand and day (upsert); `clicks30d` (2026-12-02) |
 
 `GET /api/products?ids=…` uses the PK. At demo scale (A-20) nothing else is needed.
 
@@ -286,6 +334,7 @@ These are enforced in the service/repository code, **inside one transaction** wh
 | T-12 | **Exact formats** (US-21, US-02, US-26) | Regex CHECKs are coarse | Bean Validation is the authority: email `name@domain.tld`, `@HttpUrl` = `java.net.URI` parses, scheme `http`/`https`, non-empty host. The DB CHECKs are a safety net only. |
 | T-13 | **Image type by magic bytes, size ≤ 5 MB** (ADR-0007) | The DB sees only the declared `content_type` | `images` service sniffs the first bytes (PNG `89 50 4E 47`, JPEG `FF D8 FF`, WEBP `RIFF….WEBP`) and sets `content_type` itself; multipart limit 5 MB. |
 | T-14 | **Like/skip once per card on a device** (INV-05, US-10 S2) | Not server data at all | Frontend reducer in `features/feed/session.ts`, keyed by card ID. |
+| T-19 | **A password reset link works once and for 30 minutes** (ADR-0026) | Expiry is relative to now; "used" is a state change | `UPDATE buyer_password_reset_tokens SET used_at = now() WHERE token_hash = :h AND used_at IS NULL AND expires_at > now() RETURNING buyer_id`, then the new password hash and ending the buyer's other open links, in one transaction (`PasswordResetService.confirmReset`); 0 rows → `400 RESET_TOKEN_INVALID`. Never check-then-update. |
 
 ---
 

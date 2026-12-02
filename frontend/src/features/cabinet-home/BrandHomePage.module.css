@@ -17,6 +17,9 @@
   white-space: nowrap;
 }
 
+/* The cabinets' look (as on /account): white blocks on the cream page with a thin warm frame
+   (--color-cream-border), gold accents from tokens.css. */
+
 /* ---------- Profile header: logo | name, website, consent | «Редагувати профіль» ---------- */
 .profile {
   display: grid;
@@ -24,7 +27,7 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
 }
@@ -86,7 +89,7 @@
   font-size: var(--font-size-sm);
 }
 
-/* Green dot and dark text with consent, a grey dot without. */
+/* Deep gold dot (5.0:1 on white) and dark text with consent, a grey dot without. */
 .dot {
   width: var(--space-1);
   height: var(--space-1);
@@ -99,10 +102,11 @@
 }
 
 .consentLine[data-consent="true"] .dot {
-  background-color: var(--color-green);
+  background-color: var(--color-gold-text);
 }
 
-/* Secondary: outlined; green on hover (white text on green 5.4:1). */
+/* Secondary: outlined in black; on hover and keyboard focus the light gold of «Вийти» on
+   /account — a very light gold fill under the deeper gold text and frame (5.3:1). */
 .editProfile,
 .noticeAction {
   display: inline-flex;
@@ -126,13 +130,15 @@
 }
 
 .editProfile:hover,
-.noticeAction:hover {
-  border-color: var(--color-green);
-  background-color: var(--color-green);
-  color: var(--color-white);
+.noticeAction:hover,
+.editProfile:focus-visible,
+.noticeAction:focus-visible {
+  border-color: var(--color-gold-text-deep);
+  background-color: var(--color-gold-tint);
+  color: var(--color-gold-text-deep);
 }
 
-/* ---------- Notices: light background, a green bar on the left; calm, not alarming ---------- */
+/* ---------- Notices: white, a gold bar on the left; calm, not alarming ---------- */
 .notice {
   display: flex;
   flex-wrap: wrap;
@@ -140,7 +146,7 @@
   justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border-left: var(--space-half) solid var(--color-green);
+  border-left: var(--space-half) solid var(--color-gold);
   background-color: var(--color-surface);
 }
 
@@ -164,7 +170,7 @@
   width: min(100%, var(--cabinet-products-width));
   margin: var(--space-2) auto 0;
   padding: var(--space-4) var(--space-3);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-md);
@@ -208,27 +214,17 @@
   color: var(--color-text-muted);
 }
 
-/* The main action: green like the other main buttons (white on green 5.4:1). */
-.addProduct,
-.addProduct:hover:not(:disabled) {
+/* The main action: the cabinets' gold button (shared/goldButton.module.css, as «Перейти у
+   вподобане» on /account): black text 8.2:1, hover 6.2:1. Disabled (no name yet): the gray of
+   every disabled button (index.css), not gold. */
+.addProduct {
+  composes: gold from "../../shared/goldButton.module.css";
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: min(100%, var(--cabinet-action-max-width));
   min-height: var(--auth-control-height);
-  border: var(--border-width) solid var(--color-auth-accent);
-  background-color: var(--color-auth-accent);
-  color: var(--color-on-auth-accent);
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-wide);
-  text-decoration: none;
-  text-transform: uppercase;
-}
-
-.addProduct:hover:not(:disabled) {
-  border-color: var(--color-auth-accent-hover);
-  background-color: var(--color-auth-accent-hover);
 }
 
 .addHint {

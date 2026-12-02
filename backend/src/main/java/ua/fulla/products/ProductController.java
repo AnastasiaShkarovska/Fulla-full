@@ -87,8 +87,13 @@ class ProductController {
             Instant createdAt,
             @JsonInclude(JsonInclude.Include.NON_NULL) String sourceUrl,
             @JsonInclude(JsonInclude.Include.NON_NULL) List<String> editedFields,
-            /** «Немає на сайті» since (ADR-0017); left out while the site lists the card. */
-            @JsonInclude(JsonInclude.Include.NON_NULL) Instant notOnSiteSince) {
+            /**
+             * «Немає на сайті» since (ADR-0017); for a CSV card «Немає у файлі» since the upload
+             * that left it out. Left out while the site (the file) lists the card.
+             */
+            @JsonInclude(JsonInclude.Include.NON_NULL) Instant notOnSiteSince,
+            /** {@code SITE} or {@code CSV} for an imported card; left out for a hand-made one. */
+            @JsonInclude(JsonInclude.Include.NON_NULL) String importSource) {
 
         /** DB names of {@code products.edited_fields} → the JSON field names of the card. */
         private static final Map<String, String> EDITED_FIELD_NAMES = Map.of(
@@ -113,7 +118,8 @@ class ProductController {
                 // Only an imported card has the list (ADR-0017); hand-made cards leave the key out.
                 card.sourceUrl() == null ? null
                     : card.editedFields().stream().map(f -> EDITED_FIELD_NAMES.getOrDefault(f, f)).toList(),
-                card.missingSince());
+                card.missingSince(),
+                card.importKind() == null ? null : card.importKind().toUpperCase(java.util.Locale.ROOT));
         }
     }
 

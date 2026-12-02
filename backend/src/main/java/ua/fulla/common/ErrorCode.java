@@ -44,6 +44,13 @@ public enum ErrorCode {
     IMPORT_FAILED,
     /** Publish of a card the brand's site no longer lists («Немає на сайті», ADR-0017). */
     PRODUCT_NOT_ON_SITE,
+    /**
+     * Brand CSV import (ADR-0017, addendum (3)): the upload is not a usable table — no file, over
+     * 1 MB, not text, no header or product rows, more than 1000 rows.
+     */
+    CSV_INVALID,
+    /** Buyer password reset (ADR-0026): the link's token is unknown, expired or already used. */
+    RESET_TOKEN_INVALID,
     TOO_MANY_REQUESTS,
     SERVICE_UNAVAILABLE
 }

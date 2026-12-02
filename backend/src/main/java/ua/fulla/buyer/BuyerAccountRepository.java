@@ -2,6 +2,8 @@ package ua.fulla.buyer;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,7 +44,7 @@ class BuyerAccountRepository {
     }
 
     private static final String SELECT = """
-        SELECT id, email, phone, password_hash, display_name, birth_year, created_at FROM buyer_accounts
+        SELECT id, email, phone, password_hash, display_name, birth_date, created_at FROM buyer_accounts
         """;
 
     /** The account of a normalized email (T-10). */
@@ -81,26 +83,26 @@ class BuyerAccountRepository {
     }
 
     /**
-     * Name, email, phone and birth year of the account (api.md, PATCH /api/me/profile), already
-     * normalized; one of email / phone may be null (the CHECK requires at least one), the birth
-     * year may be null (cleared). A taken email or phone fails on its UNIQUE index with
+     * Name, email, phone and date of birth of the account (api.md, PATCH /api/me/profile), already
+     * normalized; one of email / phone may be null (the CHECK requires at least one), the date of
+     * birth may be null (cleared, ADR-0027). A taken email or phone fails on its UNIQUE index with
      * DuplicateKeyException (no check before the update, NFR-04).
      */
-    void updateProfile(UUID id, String displayName, String email, String phone, Integer birthYear) {
+    void updateProfile(UUID id, String displayName, String email, String phone, LocalDate birthDate) {
         jdbc.sql("""
                 UPDATE buyer_accounts SET display_name = :displayName, email = :email, phone = :phone,
-                       birth_year = :birthYear
+                       birth_date = :birthDate
                 WHERE id = :id
                 """)
             .param("displayName", displayName)
             .param("email", email)
             .param("phone", phone)
-            .param("birthYear", birthYear, java.sql.Types.SMALLINT)
+            .param("birthDate", birthDate, Types.DATE)
             .param("id", id)
             .update();
     }
 
-    /** The new BCrypt hash (POST /api/me/password). */
+    /** The new BCrypt hash (POST /api/me/password, POST /api/buyer/password-reset/confirm). */
     void updatePasswordHash(UUID id, String passwordHash) {
         jdbc.sql("UPDATE buyer_accounts SET password_hash = :passwordHash WHERE id = :id")
             .param("passwordHash", passwordHash)
@@ -115,7 +117,7 @@ class BuyerAccountRepository {
             rs.getString("phone"),
             rs.getString("password_hash"),
             rs.getString("display_name"),
-            rs.getObject("birth_year", Integer.class),
+            rs.getObject("birth_date", LocalDate.class),
             Timestamps.instant(rs, "created_at"));
     }
 }

@@ -58,10 +58,11 @@ class BuyerAuthController {
     }
 
     /** GET /api/buyer/me (and the answer of PATCH /api/me/profile). */
-    record MeResponse(UUID id, String name, String email, String phone, Integer birthYear, Instant createdAt) {
+    record MeResponse(UUID id, String name, String email, String phone, String birthDate, Instant createdAt) {
 
         static MeResponse of(BuyerAccount buyer) {
-            return new MeResponse(buyer.id(), buyer.displayName(), buyer.email(), buyer.phone(), buyer.birthYear(),
+            return new MeResponse(buyer.id(), buyer.displayName(), buyer.email(), buyer.phone(),
+                buyer.birthDate() == null ? null : buyer.birthDate().toString(),
                 buyer.createdAt());
         }
     }

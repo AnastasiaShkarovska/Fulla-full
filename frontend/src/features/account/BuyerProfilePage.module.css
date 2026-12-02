@@ -16,6 +16,90 @@
   font-size: var(--font-size-lg);
 }
 
+/* «Змінити пароль»: the whole title row opens and closes the block (≥ 44px touch target), a
+   chevron on the right turns when it is open. While closed the card is only this row. */
+.passwordForm {
+  margin-top: var(--space-3);
+}
+
+.passwordSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--icon-button-size);
+  cursor: pointer;
+  list-style: none;
+}
+
+.passwordSummary::-webkit-details-marker {
+  display: none;
+}
+
+.passwordSummary::after {
+  flex: none;
+  width: 0.6em;
+  height: 0.6em;
+  border-right: var(--border-width-thick) solid currentColor;
+  border-bottom: var(--border-width-thick) solid currentColor;
+  content: "";
+  transform: translateY(-25%) rotate(45deg);
+  transition: transform var(--transition-fast);
+}
+
+.passwordBlock[open] > .passwordSummary::after {
+  transform: translateY(25%) rotate(-135deg);
+}
+
+.passwordSummary:hover {
+  color: var(--color-gold-text-deep);
+}
+
+.passwordSummary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
+  outline-offset: var(--focus-ring-width);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .passwordSummary::after {
+    transition: none;
+  }
+}
+
+/* The date of birth: the native date field, as tall as the other fields; its text on the left
+   (iOS Safari centres it by default). */
+.dateInput {
+  text-align: left;
+}
+
+.dateInput::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* «Забули поточний пароль?» under the field, on the right: small and muted like «Забули
+   пароль?» on /login, deep gold on hover and keyboard focus (the cabinet's colour). */
+.forgot {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-sm);
+  text-align: right;
+}
+
+.forgotLink {
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.forgotLink:hover,
+.forgotLink:focus-visible {
+  color: var(--color-gold-text-deep);
+  text-decoration: underline;
+}
+
+.forgotLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
+  outline-offset: var(--focus-ring-width);
+}
+
 /* «Зберегти» and «Скасувати»: one column on a phone, side by side from 480px. */
 .buttons {
   display: flex;

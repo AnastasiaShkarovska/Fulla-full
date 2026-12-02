@@ -1,6 +1,7 @@
 import { useEffect, useRef, type SyntheticEvent } from "react";
 import type { FeedCard } from "../../api/types";
 import { ExternalLinkIcon } from "../../shared/icons";
+import { recordBrandClick } from "../../shared/brandClicks";
 import { withUtm } from "../../shared/links";
 import { feedTexts as t } from "../../shared/messages.uk";
 import styles from "./FeedPage.module.css";
@@ -39,6 +40,7 @@ export function BrandSiteButton({
       linkRef={ref}
       href={href}
       label={t.toBrandSiteLabel(card.name, card.brandName)}
+      onOpen={() => recordBrandClick(card.brandName)}
     />
   );
 }
@@ -48,10 +50,13 @@ export function BrandSiteLink({
   href,
   label,
   linkRef,
+  onOpen,
 }: {
   href: string;
   label: string;
   linkRef?: React.Ref<HTMLAnchorElement>;
+  /** The brand site is opened: counts a click on the brand (popularity of the tiles). */
+  onOpen?: () => void;
 }) {
   const stop = (event: SyntheticEvent) => event.stopPropagation();
   return (
@@ -64,7 +69,10 @@ export function BrandSiteLink({
       aria-label={label}
       title={label}
       // Keeps the card from treating the tap as a click (flip / select) and the drag off it.
-      onClick={stop}
+      onClick={(event) => {
+        stop(event);
+        onOpen?.();
+      }}
       onPointerDown={stop}
       draggable={false}
       data-no-swipe=""
