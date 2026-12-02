@@ -873,12 +873,12 @@ export const confirmTexts = {
 export const siteImportTexts = {
   title: "Імпорт з сайту",
   intro:
-    "Перенесіть товари зі свого сайту в кабінет: вони з'являться як чернетки, і ви вирішите, що публікувати.",
+    "Товари з вашого сайту з'являються як чернетки — ви вирішуєте, що публікувати.",
   addWebsite: "Додайте сайт бренду в профілі",
   loading: "Завантаження…",
-  /** Demo mode (profile dev, ADR-0017): no ownership check. */
-  demoNote:
-    "Демо-режим: товари імпортуються лише локально для розробки і не публікуються для покупців",
+  /** Demo mode (profile dev, ADR-0017): no ownership check. A small badge by the title. */
+  demoBadge: "Демо",
+  demoHint: "Товари імпортуються лише локально і не публікуються для покупців",
   stepVerify: "Крок 1. Підтвердіть, що сайт ваш",
   verifyIntro: (domain: string) =>
     `Оберіть один зі способів для ${domain}, потім натисніть «Перевірити».`,
@@ -913,13 +913,22 @@ export const siteImportTexts = {
     SHOPIFY: "Формат: Shopify-каталог",
     SITEMAP: "Формат: сторінки сайту",
   },
-  report: (fromFeed: boolean, total: number, imported: number) =>
-    fromFeed
-      ? `У фіді ${productsCount(total)}, імпортовано ${imported}`
-      : `На сайті знайдено ${productsCount(total)}, імпортовано ${imported}`,
+  /** The three numbers of the last import: the listing's total, in FULLA, the rest. */
+  statFound: "Знайдено",
+  statImported: "Імпортовано",
+  statSkipped: "Пропущено",
+  /** «+3 нові чернетки, 5 оновлено»; only the parts that are > 0. */
   changes: (created: number, updated: number) =>
-    `Нових чернеток: ${created}, оновлено: ${updated}`,
-  skippedTitle: "Не імпортовано:",
+    [
+      created > 0
+        ? `+${created} ${pluralUk(created, ["нова чернетка", "нові чернетки", "нових чернеток"])}`
+        : null,
+      updated > 0 ? `${updated} оновлено` : null,
+    ]
+      .filter((part) => part !== null)
+      .join(", "),
+  skippedTitle: (count: number) =>
+    `Чому ${productsCount(count)} не імпортовано?`,
   skippedReasons: {
     notClothing: (n: number) => `не одяг (сумки, взуття, прикраси…) — ${n}`,
     soldOut: (n: number) => `нові товари, яких немає в наявності — ${n}`,
@@ -929,6 +938,8 @@ export const siteImportTexts = {
   },
   failed: "Імпорт не вдався",
   viewDrafts: "Переглянути чернетки",
+  /** The tooltip of the «i» by «Оновлено …». */
+  autoRefreshLabel: "Як оновлюються товари",
   autoRefresh:
     "Ціни, розміри й наявність оновлюються автоматично. Нові товари з'являються як чернетки, а товари, яких більше немає на сайті, знімаються з публікації.",
   /** «Оновити з сайту зараз» (/brand/products and /brand): the same import, same rate limit. */
@@ -937,6 +948,8 @@ export const siteImportTexts = {
   /** /brand/products, a website that is not verified yet (outside demo mode). */
   verifyFirst: "Підтвердіть, що сайт ваш, на головній кабінету",
   syncedAt: (when: string) => `Оновлено: ${when}`,
+  /** The meta line of the import card: «Оновлено сьогодні о 13:16». */
+  updatedAt: (when: string) => `Оновлено ${when}`,
   neverSynced: "Ще не оновлювалося з сайту",
   syncFailed: "Останнє оновлення не вдалося",
   today: (time: string) => `сьогодні о ${time}`,
@@ -945,11 +958,29 @@ export const siteImportTexts = {
   /** Only in the title of the disabled button while the 10-minute limit lasts. */
   syncAgainAt: (time: string) => `Оновити знову можна о ${time}`,
   feedLabel: "Посилання на товарний фід (необов'язково)",
-  feedHint:
-    "Товарний фід — це XML-файл з усіма товарами. Підходить фід для Google Merchant / Facebook або для Rozetka / Prom (YML) — формат ми визначимо самі. Він дає найточніші дані. Де взяти: Horoshop — «Маркетинг → Експорт» (Google Merchant або Rozetka); Prom — «Налаштування → Експорт товарів» (XML для Google або YML); KeyCRM та інші CRM — експорт товарів для Rozetka / Prom (YML); Shopify — застосунок Google & YouTube (або залиште поле порожнім: Shopify-каталог ми знайдемо самі). Посилання має бути на домені вашого сайту.",
+  feedSettings: "Налаштування фіду",
+  feedHint: "Посилання має бути на домені вашого сайту",
+  /** A verified site (ADR-0017, addendum 2026-12-02 (4)): a feed may be on another host. */
+  feedHintVerified:
+    "Посилання на домені вашого сайту або експорт платформи, наприклад Prom",
+  /** Why a feed on another domain is not accepted yet (no verified site). */
+  feedForeignLocked:
+    "Посилання з іншого домену (наприклад, експорт Prom) можна додати після підтвердження, що сайт ваш",
+  feedInvalidHttps: "Вкажіть посилання, що починається з https://",
+  /** 304 Not Modified (ADR-0017, addendum (4)): nothing was read or re-imported. */
+  feedUnchanged: (when: string) => `Фід не змінювався з ${when}`,
+  feedWhere: "Де взяти посилання на фід?",
+  feedSources: [
+    "Horoshop — Маркетинг → Експорт",
+    "Prom — Налаштування → Експорт товарів",
+    "KeyCRM та інші CRM — експорт для Rozetka/Prom (YML)",
+    "Shopify — нічого не потрібно, каталог знайдемо самі",
+  ],
+  feedFormats:
+    "Підтримувані формати: Google Merchant / Facebook (XML), YML (Rozetka/Prom), Shopify-каталог.",
   feedInvalid: (domain: string) =>
     `Вкажіть посилання https:// на домені ${domain}`,
-  saveFeed: "Зберегти посилання на фід",
+  saveFeed: "Зберегти",
   savingFeed: "Зберігаємо…",
   feedSaved: "Посилання на фід збережено",
 } as const;

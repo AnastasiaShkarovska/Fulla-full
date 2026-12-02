@@ -1,8 +1,10 @@
-/* «Імпорт з сайту» on /brand (ADR-0017): desktop-first (ADR-0002), works down to 320 px. */
+/* «Імпорт з сайту» on /brand (ADR-0017): desktop-first (ADR-0002), works down to 320 px.
+   One left-aligned column on the token spacing; the gold is the cabinets' action colour. */
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  min-width: 0;
   padding: var(--space-3);
   /* The warm frame of the cabinets' cards (as on /account). */
   border: var(--border-width) solid var(--color-cream-border);
@@ -10,18 +12,45 @@
   background-color: var(--color-surface);
 }
 
+/* ---------- Header: title, «Демо», one line ---------- */
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .title {
   margin: 0;
   font-size: var(--font-size-h2);
 }
 
-.text,
-.summary {
-  margin: 0;
+/* «Демо»: a small light-gold label; deep gold text 5.3:1 on the tint. */
+.badge {
+  padding: var(--space-half) var(--space-1);
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-gold-tint);
+  color: var(--color-gold-text-deep);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  cursor: help;
 }
 
-.summary {
-  font-weight: var(--font-weight-semibold);
+.intro {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.text {
+  margin: 0;
 }
 
 .small {
@@ -34,18 +63,214 @@
   display: none;
 }
 
-/* «Не імпортовано:» — one line per reason. */
-.reasons {
+.list {
   margin: 0;
   padding-left: var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
 }
 
 .error {
   margin: 0;
   color: var(--color-error);
   font-size: var(--font-size-sm);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- The last import: three numbers, one muted line ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* The number above its label (dt comes first for screen readers). */
+.stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-half);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background-color: var(--color-cream);
+}
+
+.statValue {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.statLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* The positioning box of the «i» hint: it spans the line, so it never leaves the card. */
+.meta {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-half);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* The «i» and its hint: shown on hover and on keyboard focus (WCAG 1.4.13). */
+.info {
+  display: inline-flex;
+}
+
+.infoButton,
+.infoButton:hover:not(:disabled) {
+  min-height: 0;
+  width: var(--space-3);
+  height: var(--space-3);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+}
+
+.infoButton:hover:not(:disabled),
+.infoButton:focus-visible {
+  color: var(--color-gold-text-deep);
+}
+
+.tooltip {
+  position: absolute;
+  top: calc(100% + var(--space-half));
+  left: 0;
+  z-index: 2;
+  width: max-content;
+  max-width: min(22rem, 100%);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background-color: var(--color-text);
+  color: var(--color-surface);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-base);
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--transition-fast),
+    visibility var(--transition-fast);
+}
+
+.info:hover .tooltip,
+.infoButton:focus-visible + .tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* ---------- Actions: «Оновити з сайту» (gold) + «Переглянути чернетки» (outlined) ---------- */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------- Folded blocks: «Чому … не імпортовано?», «Налаштування фіду» ---------- */
+.disclosure {
+  border-top: var(--border-width) solid var(--color-cream-border);
+  interpolate-size: allow-keywords;
+}
+
+.disclosure.nested {
+  border-top: none;
+}
+
+.summaryLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  font-weight: var(--font-weight-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.summaryLine::-webkit-details-marker {
+  display: none;
+}
+
+.summaryLine:hover {
+  color: var(--color-gold-text-deep);
+}
+
+.summaryLine:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
+  outline-offset: var(--focus-ring-width);
+}
+
+.nested > .summaryLine {
+  justify-content: flex-start;
+  min-height: 0;
+  color: var(--color-gold-text-deep);
+  font-size: var(--font-size-sm);
+}
+
+.chevron {
+  flex: none;
+  font-size: var(--font-size-lg);
+  transition: transform var(--transition-fast);
+}
+
+.disclosure[open] > .summaryLine > .chevron {
+  transform: rotate(180deg);
+}
+
+/* A smooth opening where the browser animates ::details-content; elsewhere it just opens. */
+.disclosure::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition:
+    block-size 200ms ease,
+    content-visibility 200ms allow-discrete;
+}
+
+.disclosure[open]::details-content {
+  block-size: auto;
+}
+
+.disclosureBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+}
+
+.nested .disclosureBody {
+  padding-top: var(--space-1);
+  padding-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .disclosure::details-content,
+  .tooltip {
+    transition: none;
+  }
 }
 
 /* ---------- Step 1: verification ---------- */
@@ -105,47 +330,53 @@
   gap: var(--space-1);
 }
 
-/* ---------- Buttons ---------- */
+/* ---------- Buttons: one height, one font, no upper case ---------- */
+/* The main action: the cabinets' gold button (shared/goldButton.module.css). */
+.primary {
+  composes: gold from "../../shared/goldButton.module.css";
+}
+
 .primary,
+.primary:hover:not(:disabled),
 .secondary,
-.secondaryLink {
+.secondary:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: var(--control-height);
-  padding-inline: var(--space-2);
-  border: var(--border-width) solid var(--color-primary);
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-weight: var(--font-weight-semibold);
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-sm);
   text-decoration: none;
-  cursor: pointer;
 }
 
-.primary {
+/* «Перевірити» of step 1 keeps its own width in the column. */
+.step > .primary {
   align-self: flex-start;
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
 }
 
-.primary:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
+.primary:disabled {
+  opacity: 0.7;
+  cursor: progress;
 }
 
+/* Outlined: the warm frame, gold on hover (as «Завантажити шаблон» of the CSV card). */
 .secondary,
-.secondaryLink {
+.secondary:hover:not(:disabled) {
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: var(--radius-md);
   background-color: var(--color-surface);
   color: var(--color-text);
+  font-family: var(--font-body);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
-.secondaryLink {
-  align-self: flex-start;
+.secondary:hover:not(:disabled) {
+  border-color: var(--color-gold-text);
 }
 
-.primary:disabled,
 .secondary:disabled {
-  border-color: var(--color-border);
-  background-color: var(--color-background);
   color: var(--color-text-muted);
   cursor: progress;
 }
@@ -172,9 +403,11 @@
 }
 
 .label {
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
 }
 
+/* The field and «Зберегти» side by side, the same height; they wrap on a narrow phone. */
 .feedRow {
   display: flex;
   flex-wrap: wrap;
@@ -182,7 +415,7 @@
 }
 
 .feedRow input {
-  flex: 1 1 16rem;
+  flex: 1 1 10rem;
   min-width: 0;
   min-height: var(--control-height);
   padding-inline: var(--space-1);
@@ -195,11 +428,10 @@
   border-color: var(--color-error);
 }
 
-.importRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+.feedRow .secondary,
+.feedRow .secondary:hover:not(:disabled) {
+  flex: none;
+  padding: 0 var(--space-2);
 }
 
 .progress {
@@ -257,12 +489,21 @@
   }
 }
 
-/* Demo mode (profile dev): a small grey note above the feed field and the import button. */
-.demoNote {
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
-  background-color: var(--color-background);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+/* Phones: the numbers and the two actions in a column. */
+@media (max-width: 767.98px) {
+  .stats {
+    grid-template-columns: 1fr;
+  }
+
+  .stat {
+    flex-direction: row-reverse;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .actions > * {
+    width: 100%;
+  }
 }

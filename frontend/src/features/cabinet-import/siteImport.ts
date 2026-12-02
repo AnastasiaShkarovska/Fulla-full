@@ -69,15 +69,52 @@ export function isRunning(status: ImportStatus | null | undefined): boolean {
  * profile `feedUrl`); empty means no feed.
  */
 export function isFeedUrlOnSite(value: string, domain: string): boolean {
+  const host = feedHost(value);
+  if (host === "") return true;
+  return host !== null && (host === domain || host.endsWith(`.${domain}`));
+}
+
+/**
+ * The host of an https:// feed link: "" for an empty field, null when it is not an https URL.
+ */
+function feedHost(value: string): string | null {
   const url = value.trim();
-  if (url === "") return true;
-  if (!url.startsWith("https://")) return false;
+  if (url === "") return "";
+  if (!url.startsWith("https://")) return null;
   try {
-    const host = new URL(url).hostname.toLowerCase();
-    return host === domain || host.endsWith(`.${domain}`);
+    return new URL(url).hostname.toLowerCase() || null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** What is wrong with a feed link, if anything (ADR-0017, addendum 2026-12-02 (4)). */
+export type FeedUrlProblem = "not-https" | "needs-verified-site" | null;
+
+/**
+ * Once the site is verified the feed may be on any host (a Prom export, a platform's CDN);
+ * before that only on the website's domain. The server is the authority (api.md, PUT profile).
+ */
+export function feedUrlProblem(
+  value: string,
+  domain: string,
+  siteVerified: boolean,
+): FeedUrlProblem {
+  const host = feedHost(value);
+  if (host === null) return "not-https";
+  if (host === "" || siteVerified || isFeedUrlOnSite(value, domain)) {
+    return null;
+  }
+  return "needs-verified-site";
+}
+
+/** The profile's site is verified and the website is still on that domain. */
+export function isSiteVerified(profile: BrandProfileResponse): boolean {
+  return (
+    Boolean(profile.siteVerifiedAt) &&
+    Boolean(profile.siteDomain) &&
+    profile.siteDomain === websiteDomain(profile.websiteUrl)
+  );
 }
 
 const dateTime = new Intl.DateTimeFormat("uk-UA", {

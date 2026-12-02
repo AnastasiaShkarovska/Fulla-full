@@ -546,6 +546,13 @@ export interface ImportStatus {
   verificationRequired: boolean;
   /** `!verificationRequired`. */
   demoMode: boolean;
+  /**
+   * The last run asked the feed with If-None-Match / If-Modified-Since and got 304: nothing was
+   * read or re-imported (ADR-0017, addendum 2026-12-02 (4)).
+   */
+  feedNotModified: boolean;
+  /** With `feedNotModified`: when the feed was last downloaded and imported; else null. */
+  feedUnchangedSince: string | null;
 }
 
 /** POST /api/brand/products — exactly one of photoImageId / photoUrl is set (api.md §4.1). */

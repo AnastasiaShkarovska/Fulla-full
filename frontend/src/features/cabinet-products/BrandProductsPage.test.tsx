@@ -323,6 +323,8 @@ function importStatus(lastSyncedAt: string | null): ImportStatus {
     errorCode: null,
     verificationRequired: true,
     demoMode: false,
+    feedNotModified: false,
+    feedUnchangedSince: null,
   };
 }
 

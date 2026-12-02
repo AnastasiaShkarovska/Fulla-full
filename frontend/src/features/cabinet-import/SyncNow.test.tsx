@@ -27,6 +27,8 @@ const done: ImportStatus = {
   errorCode: null,
   verificationRequired: true,
   demoMode: false,
+  feedNotModified: false,
+  feedUnchangedSince: null,
 };
 
 function render(props: Partial<SyncNowViewProps> = {}): string {
