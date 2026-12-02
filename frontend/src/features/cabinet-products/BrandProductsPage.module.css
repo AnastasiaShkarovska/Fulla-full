@@ -11,10 +11,11 @@
   overflow-wrap: anywhere;
 }
 
-/* «BEVZA (demo)» in the title: the same font, the brand's green (5.4:1 on the page). On a
+/* «BEVZA (demo)» in the title: the same font, the cabinets' deep gold (4.6:1 on the cream
+   page, large text). On a
    narrow screen it simply continues on the next line. */
 .brandName {
-  color: var(--color-green);
+  color: var(--color-gold-text);
 }
 
 /* The title, then one group of actions under it, on the left. */
@@ -59,7 +60,7 @@
 .consentHint {
   margin: 0;
   padding: var(--space-2);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
   font-size: var(--font-size-sm);
@@ -91,16 +92,13 @@
 }
 
 .selectable:hover {
-  background-color: var(--color-background);
+  background-color: var(--color-cream);
 }
 
+/* A selected row: the very light gold of the cabinets. */
 .selected,
 .selected:hover {
-  background-color: color-mix(
-    in srgb,
-    var(--color-green) 8%,
-    var(--color-surface)
-  );
+  background-color: var(--color-gold-tint);
 }
 
 /* «Немає на сайті»: muted, at the end of the list. The text keeps ≥ 4.5:1 (no opacity on it). */
@@ -159,13 +157,10 @@
   color: var(--color-text);
 }
 
+/* «Опубліковано»: deep gold text on the light gold (5.3:1). */
 .statusPUBLISHED {
-  background-color: color-mix(
-    in srgb,
-    var(--color-green) 14%,
-    var(--color-surface)
-  );
-  color: var(--color-success);
+  background-color: var(--color-gold-tint);
+  color: var(--color-gold-text-deep);
 }
 
 .statusNOT_ON_SITE {
@@ -230,23 +225,25 @@ input[type="checkbox"].selector {
 }
 
 input[type="checkbox"].selector:hover:not(:disabled) {
-  border-color: var(--color-green);
+  border-color: var(--color-gold-text);
 }
 
-/* Selected: the green circle with a white tick (white on green 5.4:1). */
+/* Selected: the gold circle with a black tick (as the text on the gold buttons, 8.2:1) and a
+   deep gold edge, visible on white (5.0:1). The tick repeats the value of --color-on-gold:
+   a data: URL cannot read a CSS variable. */
 input[type="checkbox"].selector:checked {
-  border-color: var(--color-green);
-  background-color: var(--color-green);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  border-color: var(--color-gold-text);
+  background-color: var(--color-gold);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%230d0d0d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 input[type="checkbox"].selector:checked:hover:not(:disabled) {
-  border-color: var(--color-green-hover);
-  background-color: var(--color-green-hover);
+  border-color: var(--color-gold-text-deep);
+  background-color: var(--color-gold-hover);
 }
 
 input[type="checkbox"].selector:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-green);
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
   outline-offset: var(--focus-ring-width);
 }
 
@@ -297,14 +294,15 @@ input[type="checkbox"].selector:disabled {
     flex-direction: column;
     gap: var(--space-1);
     padding: var(--space-2);
-    border: var(--border-width) solid var(--color-border);
+    border: var(--border-width) solid var(--color-cream-border);
     border-radius: var(--radius-lg);
     background-color: var(--color-surface);
     box-shadow: var(--shadow-sm);
   }
 
   .table tbody tr.selected {
-    border-color: var(--color-green);
+    border-color: var(--color-gold-text);
+    background-color: var(--color-gold-tint);
   }
 
   .table td {
@@ -352,7 +350,7 @@ input[type="checkbox"].selector:disabled {
 /* --bp-tablet: a table in a white card like the forms of the cabinet. */
 @media (min-width: 768px) {
   .table {
-    border: var(--border-width) solid var(--color-border);
+    border: var(--border-width) solid var(--color-cream-border);
     border-radius: var(--radius-lg);
     background-color: var(--color-surface);
     box-shadow: var(--shadow-md);
@@ -371,7 +369,7 @@ input[type="checkbox"].selector:disabled {
   }
 
   .table td {
-    border-top: var(--border-width) solid var(--color-border);
+    border-top: var(--border-width) solid var(--color-cream-border);
   }
 
   /* Every column but the product takes only what it needs; the product gets the rest. */
@@ -486,7 +484,8 @@ input[type="checkbox"].selector:disabled {
 }
 
 /* «Зняти з публікації» / «Зняти вибрані з публікації»: a secondary button with a frame; on
-   hover the frame and the text turn green (index.css styles every <button>, hence the
+   hover and keyboard focus the light gold of «Вийти» on /account — a very light gold fill under
+   the deeper gold text and frame, 5.3:1 (index.css styles every <button>, hence the
    :hover:not(:disabled) pair). */
 .unpublish,
 .unpublish:hover:not(:disabled) {
@@ -498,13 +497,15 @@ input[type="checkbox"].selector:disabled {
   color: var(--color-text);
 }
 
-.unpublish:hover:not(:disabled) {
-  border-color: var(--color-green);
-  color: var(--color-green);
+.unpublish:hover:not(:disabled),
+.unpublish:focus-visible:not(:disabled) {
+  border-color: var(--color-gold-text-deep);
+  background-color: var(--color-gold-tint);
+  color: var(--color-gold-text-deep);
 }
 
 .unpublish:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-green);
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
   outline-offset: var(--focus-ring-width);
 }
 
@@ -525,9 +526,10 @@ input[type="checkbox"].selector:disabled {
   display: none;
 }
 
+/* «Опубліковано 3 товари»: deep gold (6.1:1 on white, 5.6:1 on the cream); errors stay red. */
 .outcome {
   margin: 0;
-  color: var(--color-success);
+  color: var(--color-gold-text-deep);
   font-size: var(--font-size-sm);
 }
 

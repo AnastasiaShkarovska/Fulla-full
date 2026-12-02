@@ -11,7 +11,8 @@
   margin-bottom: var(--space-3);
 }
 
-/* White card like the auth pages; the gap separates the form blocks.
+/* White card with the warm frame of the cabinets (as on /account); the gap separates the form
+   blocks.
    Phone: one column. --bp-tablet: fields in two columns. --bp-desktop: photo on the right. */
 .form {
   display: flex;
@@ -19,7 +20,7 @@
   gap: var(--space-3);
   min-width: 0;
   padding: var(--space-4) var(--space-3);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-md);
@@ -33,7 +34,7 @@
   min-width: 0;
   margin: 0;
   padding: var(--space-2);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-md);
 }
 
@@ -73,7 +74,7 @@
 }
 
 .fileInput:hover::file-selector-button {
-  border-color: var(--color-accent);
+  border-color: var(--color-gold-text);
   background-color: var(--color-surface);
 }
 
@@ -196,14 +197,14 @@
   color: var(--color-text-muted);
 }
 
-/* «змінено вручну, не оновлюється з сайту» after a label */
+/* «змінено вручну, не оновлюється з сайту» after a label: a gold badge, deep gold text (6.1:1). */
 .editedMark {
   display: inline-block;
   margin-inline-start: var(--space-1);
   padding: 0 var(--space-1);
-  border: var(--border-width) solid var(--color-olive-light);
+  border: var(--border-width) solid var(--color-gold);
   border-radius: var(--radius-pill);
-  color: var(--color-olive-dark);
+  color: var(--color-gold-text-deep);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
 }

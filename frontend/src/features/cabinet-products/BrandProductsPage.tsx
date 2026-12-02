@@ -462,7 +462,7 @@ export function ProductsListView({
 }
 
 /**
- * «Товари бренду BEVZA (demo)»: the brand name from the profile in the same heading, in green;
+ * «Товари бренду BEVZA (demo)»: the brand name from the profile in the same heading, in gold;
  * it wraps under «Товари бренду» on a narrow screen. Without a name (loading, or none saved)
  * just «Товари бренду».
  */
@@ -576,7 +576,7 @@ export function BrandProductsPage() {
     <section className={styles.page}>
       <div className={styles.header}>
         <ProductsTitle brandName={brandName} />
-        {/* One group under the title, on the left: the green «Оновити з сайту» (or the way to
+        {/* One group under the title, on the left: the gold «Оновити з сайту» (or the way to
             the profile without a website) and «Додати вручну» with a frame. */}
         {profile.data && (
           <div className={styles.actionGroup}>

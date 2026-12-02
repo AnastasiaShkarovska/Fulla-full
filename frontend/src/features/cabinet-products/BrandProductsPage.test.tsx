@@ -181,7 +181,7 @@ describe("/brand/products: imported cards", () => {
     expect(selectors.filter((tag) => tag.includes('checked=""'))).toHaveLength(
       1,
     );
-    // the selected row is marked for the green frame
+    // the selected row is marked for the gold frame
     expect(html).toMatch(/<tr class="[^"]*_selected[^"]*"/);
   });
 
@@ -352,7 +352,7 @@ function pageWithSite(
 }
 
 describe("/brand/products: the top of the page", () => {
-  it("names the brand in the title, in its own green span", () => {
+  it("names the brand in the title, in its own gold span", () => {
     const html = pageWithSite(importStatus(null));
     expect(html).toMatch(
       /<h1 class="[^"]*_title[^"]*">Товари бренду <span class="[^"]*_brandName[^"]*">BEVZA \(demo\)<\/span><\/h1>/,
