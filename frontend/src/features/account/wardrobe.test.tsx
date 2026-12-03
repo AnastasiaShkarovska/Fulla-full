@@ -248,7 +248,7 @@ describe("/account/hedgehog without the fit editor, with a gold way back", () =>
     expect(html).not.toContain("fit-editor");
     expect(existsSync(new URL("./FitEditor.tsx", import.meta.url))).toBe(false);
     expect(html).toMatch(
-      /data-item="crown"[^>]*style="left:51%;top:17%;width:30%;transform:rotate\(14deg\)"/,
+      /data-item="crown"[^>]*style="left:48%;top:14%;width:30%;transform:rotate\(4deg\)"/,
     );
   });
 
