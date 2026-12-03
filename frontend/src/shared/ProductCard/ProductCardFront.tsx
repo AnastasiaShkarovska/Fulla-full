@@ -90,6 +90,10 @@ export function ProductCardFront({
           {card.name}
         </h2>
         <ColorList colors={card.colors} />
+        {/* Tiles in a grid: the colour row keeps its place without colours, so tiles match. */}
+        {layout === "tile" && (card.colors ?? []).length === 0 && (
+          <div className={styles.reserveColorRow} aria-hidden="true" />
+        )}
         {brandLink === undefined ? (
           <p className={styles.brand} title={card.brandName}>
             {card.brandName}
@@ -110,8 +114,12 @@ export function ProductCardFront({
           </Link>
         )}
         <CollectionLine name={card.collectionName} />
+        {layout === "tile" && (card.collectionName ?? "") === "" && (
+          <div className={styles.reserveCollectionRow} aria-hidden="true" />
+        )}
         <StoreBadge label={storeBadge} />
         <p className={styles.price}>{formatPrice(card.priceUah)}</p>
+        {/* In a tile the sizes are pressed to the bottom (CSS), so the bottom edges line up. */}
         <SizeRow
           sizes={card.sizes}
           variant={layout === "tile" ? "tile" : "card"}

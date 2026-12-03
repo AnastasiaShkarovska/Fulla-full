@@ -477,10 +477,18 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
   gap: var(--space-3) var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Each tile is as tall as its row: the bottom edges of a row line up. */
+.grid > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 /* «Повернути фільтри: …»: a quiet underlined text line, left-aligned; may wrap on a phone. */
