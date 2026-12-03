@@ -40,7 +40,10 @@ describe("«Категорія» in the card form (ADR-0019)", () => {
       expect(html).toMatch(
         /<label for="card-category">Категорія<\/label><select id="card-category" required=""/,
       );
-      expect(html.match(/<option /g)).toHaveLength(13);
+      // The options of «Категорія» only («Для кого» below has its own three).
+      const categorySelect =
+        /<select id="card-category"[^]*?<\/select>/.exec(html)?.[0] ?? "";
+      expect(categorySelect.match(/<option /g)).toHaveLength(13);
       expect(html).toContain('<option value="dresses">Сукні</option>');
       expect(html).toContain('<option value="other">Інше</option>');
       expect(html.indexOf("card-name")).toBeLessThan(

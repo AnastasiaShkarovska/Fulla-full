@@ -203,7 +203,7 @@ class CsvImportTest {
         publish(brand, List.of(handMade.toString())).andExpect(status().isOk());
         products.storeBrandImported(new BrandImportedCard(brand.id(), "/p/LY-002", "https://lileya.example/p/LY-002",
             "Сорочка з сайту", 1700, IMG + "shirt-2.webp", "https://lileya.example/p/LY-002", List.of(), List.of(),
-            null, null, ProductCategory.SHIRTS), true);
+            null, null, ProductCategory.SHIRTS, ua.fulla.products.ProductGender.UNISEX), true);
         int photoRequests = WEB.requestedUrls().size();
 
         // LY-001 at a new price, LY-002 left out, LY-003 as it was.
@@ -361,7 +361,7 @@ class CsvImportTest {
         // The same «Артикул» as a site card's external ID is another card.
         products.storeBrandImported(new BrandImportedCard(brand.id(), "LY-001", "https://lileya.example/p",
             "З сайту", 1000, IMG + "dress-1.jpg", "https://lileya.example/p", List.of(), List.of(), null, null,
-            ProductCategory.DRESSES), true);
+            ProductCategory.DRESSES, ua.fulla.products.ProductGender.WOMEN), true);
         assertThat(jdbc.sql("SELECT count(*) FROM products WHERE brand_id = :b AND external_id = 'LY-001'")
             .param("b", brand.id()).query(Integer.class).single()).isEqualTo(2);
     }

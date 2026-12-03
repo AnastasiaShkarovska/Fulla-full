@@ -14,11 +14,18 @@ import java.util.Set;
  */
 final class AvatarCatalog {
 
-    /** Item ID → slot (body, neck, hand, eyes, head). One item per slot; different slots always combine. */
+    /**
+     * Item ID → slot (look, neck, hand, eyes, head). One item per slot; different slots
+     * combine, except a ready-made look (slot "look": one static picture of a dressed hedgehog),
+     * which is always worn alone.
+     */
     static final Map<String, String> SLOTS = slots();
 
     /** More IDs than this is never a valid set (there are only so many slots). */
     static final int MAX_ITEMS = 10;
+
+    /** The slot of the ready-made looks: such an item is the whole set. */
+    static final String LOOK = "look";
 
     private AvatarCatalog() {}
 
@@ -32,11 +39,14 @@ final class AvatarCatalog {
         slots.put("headphones", "head");
         slots.put("cap", "head");
         slots.put("sunglasses", "eyes");
-        slots.put("hoodie-fulla", "body");
+        slots.put("fulla-hedgehog-hoodie", "look");
         slots.put("heart-glasses", "eyes");
         slots.put("scarf", "neck");
         slots.put("coffee", "hand");
         slots.put("magic-wand", "hand");
+        slots.put("fulla-hedgehog-dino", "look");
+        slots.put("fulla-hedgehog-bear-hoodie", "look");
+        slots.put("fulla-hedgehog-sneakers", "look");
         return Map.copyOf(slots);
     }
 
@@ -51,12 +61,15 @@ final class AvatarCatalog {
             if (!usedSlots.add(slot)) {
                 return "two items in the slot " + slot;
             }
+            if (LOOK.equals(slot) && itemIds.size() > 1) {
+                return "a ready-made look is worn alone: " + id;
+            }
         }
         return null;
     }
 
     /**
-     * The stored set without IDs that are no longer in the catalogue (hoodie-bear, hoodie-frog): read
+     * The stored set without IDs that are no longer in the catalogue (hoodie-bear, hoodie-frog, hoodie-fulla): read
      * as if they were not there; the next save drops them.
      */
     static List<String> known(List<String> storedIds) {

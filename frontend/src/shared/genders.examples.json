@@ -1,0 +1,102 @@
+{
+  "names": [
+    { "name": "Сукня міді плісе", "gender": "WOMEN" },
+    { "name": "Сукні вечірні", "gender": "WOMEN" },
+    { "name": "Спідниця-олівець", "gender": "WOMEN" },
+    { "name": "Бюстгальтер мереживний", "gender": "WOMEN" },
+    { "name": "Linen dress", "gender": "WOMEN" },
+    { "name": "Жіноча сорочка з льону", "gender": "WOMEN" },
+    { "name": "Сорочка для жінок", "gender": "WOMEN" },
+    { "name": "Women's oversized shirt", "gender": "WOMEN" },
+    { "name": "Чоловіче темно-сіре поло", "gender": "MEN" },
+    { "name": "Сорочка для чоловіків", "gender": "MEN" },
+    { "name": "Men's linen trousers", "gender": "MEN" },
+    { "name": "Худі унісекс", "gender": "UNISEX" },
+    { "name": "Футболка жіноча та чоловіча", "gender": "UNISEX" },
+    { "name": "Худі оверсайз", "gender": "UNISEX" },
+    { "name": "Футболка базова", "gender": "UNISEX" },
+    { "name": "Сорочка вишита Мирослава", "gender": "UNISEX" },
+    { "name": "Шопер Mango", "gender": "UNISEX" }
+  ],
+  "sources": [
+    {
+      "sources": ["Жіночий одяг > Сорочки"],
+      "url": null,
+      "name": "Сорочка Ліна",
+      "gender": "WOMEN"
+    },
+    {
+      "sources": ["Men > Shirts"],
+      "url": null,
+      "name": "Сорочка Ліна",
+      "gender": "MEN"
+    },
+    {
+      "sources": ["Women"],
+      "url": null,
+      "name": "Футболка",
+      "gender": "WOMEN"
+    },
+    {
+      "sources": ["Новинки"],
+      "url": "https://brand.ua/dlya-zhinok/futbolky/f-1",
+      "name": "Футболка",
+      "gender": "WOMEN"
+    },
+    {
+      "sources": [],
+      "url": "https://brand.ua/dlya-cholovikiv/shtany/s-2",
+      "name": "Штани прямі",
+      "gender": "MEN"
+    },
+    {
+      "sources": [],
+      "url": "https://brand.ua/collections/men/products/tee",
+      "name": "Tee",
+      "gender": "MEN"
+    },
+    {
+      "sources": [],
+      "url": "https://brand.ua/collections/women/products/tee",
+      "name": "Tee",
+      "gender": "WOMEN"
+    },
+    {
+      "sources": [],
+      "url": "https://brand.ua/catalog/zhinochi-sorochky/s-3",
+      "name": "Сорочка",
+      "gender": "WOMEN"
+    },
+    {
+      "sources": [],
+      "url": "https://brand.ua/catalog/cholovichi-sorochky/s-4",
+      "name": "Сорочка",
+      "gender": "MEN"
+    },
+    {
+      "sources": [],
+      "url": "https://man-brand.ua/products/tee",
+      "name": "Футболка",
+      "gender": "UNISEX"
+    },
+    {
+      "sources": [],
+      "url": "https://brand.ua/products/manifest-tee",
+      "name": "Футболка",
+      "gender": "UNISEX"
+    },
+    { "sources": ["Чоловікам"], "url": null, "name": "Сукня", "gender": "MEN" },
+    {
+      "sources": ["Unisex"],
+      "url": "https://brand.ua/women/hoodie",
+      "name": "Худі",
+      "gender": "UNISEX"
+    },
+    {
+      "sources": ["Сукні"],
+      "url": null,
+      "name": "Модель 12",
+      "gender": "WOMEN"
+    }
+  ]
+}

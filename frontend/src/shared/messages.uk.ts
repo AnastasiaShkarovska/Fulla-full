@@ -281,6 +281,34 @@ export const headerTexts = {
   compactCollapse: "Згорнути меню",
 } as const;
 
+/** «Жіноче» / «Чоловіче»: the sections of the catalogue, the header menu and the feed. */
+export const genderTexts = {
+  women: "Жіноче",
+  men: "Чоловіче",
+  all: "Все",
+  unisex: "Унісекс",
+  /** The tab list's name for screen readers. */
+  tabs: "Розділ каталогу",
+  /** Under the tabs while no section has ever been chosen. */
+  offer: "Показуємо все. Оберіть розділ, щоб бачити лише своє",
+  /** The catalogue's category pills under the tabs. */
+  categories: "Категорії розділу",
+  /** The cabinet card form. */
+  formLabel: "Для кого",
+  formHint: "Унісекс бачать і в «Жіночому», і в «Чоловічому»",
+  /** The options of «Для кого»: «Жіноче», «Чоловіче», «Унісекс». */
+  option: { WOMEN: "Жіноче", MEN: "Чоловіче", UNISEX: "Унісекс" },
+  /** The step before swiping (features/feed). */
+  stepTitle: "Що показати?",
+  stepCategoriesTitle: "Які категорії?",
+  stepCategoriesHint: "Можна кілька. Не обрали жодної — покажемо всі",
+  stepStart: "Почати свайпати",
+  stepBack: "Назад",
+  /** The feed's button that opens the step again: «Розділ: Жіноче». */
+  feedSection: (label: string) => `Розділ: ${label}`,
+  feedSectionAll: "Розділ: Все",
+} as const;
+
 /** «Категорія одягу» in the buyer header (shared/CategoryMenu): the catalogue's categories. */
 export const categoryMenuTexts = {
   /** The header button (shortened; the panel's heading keeps the full words). */
@@ -704,7 +732,6 @@ export const buyerProfileTexts = {
   openWardrobe: "Відкрити гардероб їжачка",
   /** /account/hedgehog (ADR-0023); the rest of its texts are in wardrobeTexts. */
   wardrobePageTitle: "Гардероб їжачка — FULLA",
-  wardrobeTitle: "Гардероб їжачка",
   backToAccount: "Назад до кабінету",
   /** After the merge of the guest «Вподобане» (POST /api/me/favorites) some did not fit. */
   favoritesSkipped: (count: number, limit: number) =>
@@ -727,11 +754,14 @@ export const wardrobeTexts = {
     headphones: "Навушники",
     cap: "Кепка",
     sunglasses: "Окуляри",
-    "hoodie-fulla": "Худі FULLA",
+    "fulla-hedgehog-hoodie": "Худі FULLA",
     "heart-glasses": "Окуляри-сердечка",
     scarf: "Шарф",
     coffee: "Кава",
     "magic-wand": "Чарівна паличка",
+    "fulla-hedgehog-dino": "Динозаврик",
+    "fulla-hedgehog-bear-hoodie": "Худі Ведмедик",
+    "fulla-hedgehog-sneakers": "Кросівочки",
   },
   /** «у …» in the avatar's alt, by item ID. */
   itemWornIn: {
@@ -743,9 +773,12 @@ export const wardrobeTexts = {
     headphones: "навушниках",
     cap: "кепці",
     sunglasses: "окулярах",
-    "hoodie-fulla": "худі FULLA",
+    "fulla-hedgehog-hoodie": "худі FULLA",
     "heart-glasses": "окулярах-сердечках",
     scarf: "шарфі",
+    "fulla-hedgehog-dino": "костюмі динозаврика",
+    "fulla-hedgehog-bear-hoodie": "худі-ведмедику",
+    "fulla-hedgehog-sneakers": "кросівочках",
   },
   itemsTitle: "Речі",
   worn: "Вдягнено",
@@ -754,11 +787,15 @@ export const wardrobeTexts = {
   namePlaceholder: "Придумай ім'я своєму їжачку",
   nameLabel: "Ім'я їжачка",
   nameSave: "Зберегти",
-  nameEdit: (name: string) => `Змінити ім'я їжачка: ${name}`,
+  /** The pencil button next to the name: its aria-label and its tooltip. */
+  nameEditLabel: "Змінити ім'я їжачка",
+  nameEditHint: "Змінити ім'я",
+  /** The small link under the name; it opens the field too. */
+  nameEditLink: "Змінити ім'я",
+  nameCancel: "Скасувати",
   nameInvalid: "Від 1 до 20 символів: літери, цифри, пробіл, дефіс",
   nameSaveFailed: "Не вдалося зберегти ім'я. Спробуйте ще раз.",
-  /** Under «Гардероб» in the title when the hedgehog has a name. */
-  titleOf: (name: string) => `їжачка ${name}`,
+  /** The wardrobe's title; with a name, the name in the genitive goes under it (toGenitiveUk). */
   titleWord: "Гардероб",
   /** Over «Зняти все» (hover, keyboard focus) or under it on a phone, while nothing is worn. */
   takeOffAllNothingWorn: "Їжачок поки без обновок, знімати нічого 🦔",

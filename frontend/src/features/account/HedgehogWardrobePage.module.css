@@ -5,8 +5,12 @@
   composes: page from "./AccountPage.module.css";
 }
 
+/* The card is the size container of the name and the item names (cqi = 1% of the card's
+   width): they follow the card, not the viewport. Its width is set by .page, never by its
+   content, so the containment cannot shrink it. */
 .card {
   composes: card from "./AccountPage.module.css";
+  container-type: inline-size;
 }
 
 .title {
@@ -28,39 +32,87 @@
   font-weight: var(--font-weight-regular);
 }
 
-/* The hedgehog's name under the avatar: the heading font, smaller (~24px), with ✎ beside it;
-   a click on either edits it. */
-.nameShow,
-.nameShow:hover:not(:disabled) {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-1);
+/* The hedgehog's name under the avatar: the name in the heading font with the pencil button
+   beside it, and a small «Змінити ім'я» under them; a click on any of the three edits it.
+   Each button here overrides the global button look (uppercase, fill, 48px), hover included. */
+.nameShow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  max-width: 320px;
+}
+
+.nameLine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-half);
   max-width: 100%;
-  padding: 0 var(--space-1);
+}
+
+/* A long name wraps inside the column, never wider than it. */
+.nameText,
+.nameText:hover:not(:disabled) {
+  display: inline;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--color-black);
+  font-family: var(--font-heading);
+  /* About 3% of the screen width: the card is 60–100% of it. */
+  font-size: clamp(20px, 4cqi, 28px);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-align: center;
+  text-transform: none;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.nameText {
-  overflow-wrap: anywhere;
-  font-family: var(--font-heading);
-  font-size: 24px;
-  line-height: 1.2;
+/* The pencil: a 20px icon in the brand green inside a 36×36 square, easy to hit. */
+.namePencil,
+.namePencil:hover:not(:disabled) {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-green);
 }
 
-.namePencil {
+.namePencil:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--color-green) 12%, transparent);
+}
+
+/* «Змінити ім'я»: small grey text, underlined on hover. */
+.nameEditLink,
+.nameEditLink:hover:not(:disabled) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  font-size: 13px;
+  font-weight: var(--font-weight-regular);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
-.nameShow:hover .namePencil,
-.nameShow:focus-visible .namePencil {
-  color: var(--color-black);
+.nameEditLink:hover:not(:disabled) {
+  text-decoration: underline;
 }
 
-.nameShow:focus-visible {
+.nameText:focus-visible,
+.namePencil:focus-visible,
+.nameEditLink:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
   outline-offset: var(--focus-ring-width);
 }
@@ -74,14 +126,17 @@
   max-width: 320px;
 }
 
+/* The field and its buttons; on a narrow phone the buttons go under the field. */
 .nameRow {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-1);
   width: 100%;
 }
 
 .nameInput {
-  flex: 1 1 auto;
+  flex: 1 1 140px;
   min-width: 0;
   margin: 0;
   font-size: var(--font-size-sm);
@@ -99,6 +154,30 @@
   background-color: var(--color-border);
   color: var(--color-text-muted);
   cursor: not-allowed;
+}
+
+/* «Скасувати»: transparent with a frame, as tall as «Зберегти». */
+.nameCancel,
+.nameCancel:hover:not(:disabled) {
+  flex: 0 0 auto;
+  min-height: var(--auth-control-height);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.nameCancel:hover:not(:disabled) {
+  border-color: var(--color-text);
+}
+
+.nameCancel:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
+  outline-offset: var(--focus-ring-width);
 }
 
 .nameError {
@@ -205,9 +284,15 @@
   object-fit: contain;
 }
 
+/* The item's name: whole words (a long one is hyphenated, never cut mid-letter), a little
+   smaller in the narrow cards so «Динозаврик» fits one line. */
 .name {
+  /* About 1.4% of the screen width (see .card). */
+  font-size: clamp(14px, 2cqi, 18px);
   font-weight: var(--font-weight-semibold);
-  overflow-wrap: anywhere;
+  hyphens: auto;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 /* «Вдягнено»: one line high also when empty, so the cards never jump. */

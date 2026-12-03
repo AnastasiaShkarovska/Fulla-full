@@ -91,7 +91,8 @@ class AvatarTest {
     void everyNewItemGoesOnAndTheGlassesGoWithAnyHat() throws Exception {
         MockHttpSession buyer = register("g");
         for (String id : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "headphones", "cap", "sunglasses",
-                "hoodie-fulla", "heart-glasses", "scarf", "coffee", "magic-wand")) {
+                "fulla-hedgehog-hoodie", "heart-glasses", "scarf", "coffee", "magic-wand", "fulla-hedgehog-dino",
+                "fulla-hedgehog-bear-hoodie")) {
             wear(buyer, List.of(id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itemIds.length()").value(1))
@@ -105,10 +106,10 @@ class AvatarTest {
         mvc.perform(get("/api/me/avatar").session(buyer))
             .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"))
             .andExpect(jsonPath("$.itemIds[1]").value("cap"));
-        // one item in each of the five slots
-        wear(buyer, List.of("hoodie-fulla", "scarf", "coffee", "heart-glasses", "crown"))
+        // one item in each of the four overlay slots
+        wear(buyer, List.of("scarf", "coffee", "heart-glasses", "crown"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.itemIds.length()").value(5));
+            .andExpect(jsonPath("$.itemIds.length()").value(4));
         // the coffee and the magic wand are both in the paw: 400
         wear(buyer, List.of("coffee", "magic-wand"))
             .andExpect(status().isBadRequest())
@@ -174,16 +175,16 @@ class AvatarTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.itemIds.length()").value(0));
 
-        // the FULLA hoodie, the heart glasses and the scarf are in the catalogue again: kept
+        // the old FULLA hoodie layer (hoodie-fulla, now the look fulla-hedgehog-hoodie) is left
+        // out like the other old IDs; the scarf, the heart glasses and the hat are kept
         jdbc.sql("UPDATE buyer_accounts SET avatar_items = ARRAY['hoodie-fulla', 'scarf', 'hoodie-frog', 'heart-glasses', 'wizard-hat'] WHERE email = :email")
             .param("email", login).update();
         mvc.perform(get("/api/me/avatar").session(buyer))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.itemIds.length()").value(4))
-            .andExpect(jsonPath("$.itemIds[0]").value("hoodie-fulla"))
-            .andExpect(jsonPath("$.itemIds[1]").value("scarf"))
-            .andExpect(jsonPath("$.itemIds[2]").value("heart-glasses"))
-            .andExpect(jsonPath("$.itemIds[3]").value("wizard-hat"));
+            .andExpect(jsonPath("$.itemIds.length()").value(3))
+            .andExpect(jsonPath("$.itemIds[0]").value("scarf"))
+            .andExpect(jsonPath("$.itemIds[1]").value("heart-glasses"))
+            .andExpect(jsonPath("$.itemIds[2]").value("wizard-hat"));
 
         wear(buyer, List.of("crown")).andExpect(status().isOk());
         assertThat(jdbc.sql("SELECT avatar_items FROM buyer_accounts WHERE email = :email")
@@ -205,7 +206,8 @@ class AvatarTest {
     @Test
     void theNewItemsAreSavedAndReadBack() throws Exception {
         MockHttpSession buyer = register("n");
-        for (String id : List.of("hoodie-fulla", "heart-glasses", "scarf", "coffee", "magic-wand")) {
+        for (String id : List.of("fulla-hedgehog-hoodie", "heart-glasses", "scarf", "coffee", "magic-wand",
+                "fulla-hedgehog-bear-hoodie")) {
             wear(buyer, List.of(id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itemIds[0]").value(id));
@@ -214,11 +216,11 @@ class AvatarTest {
                 .andExpect(jsonPath("$.itemIds.length()").value(1))
                 .andExpect(jsonPath("$.itemIds[0]").value(id));
         }
-        // all four together with a hat: one per slot, all kept
-        wear(buyer, List.of("hoodie-fulla", "scarf", "coffee", "heart-glasses", "cap")).andExpect(status().isOk());
+        // the three together with a hat: one per slot, all kept
+        wear(buyer, List.of("scarf", "coffee", "heart-glasses", "cap")).andExpect(status().isOk());
         mvc.perform(get("/api/me/avatar").session(buyer))
-            .andExpect(jsonPath("$.itemIds.length()").value(5))
-            .andExpect(jsonPath("$.itemIds[3]").value("heart-glasses"));
+            .andExpect(jsonPath("$.itemIds.length()").value(4))
+            .andExpect(jsonPath("$.itemIds[2]").value("heart-glasses"));
     }
 
     @Test
@@ -226,7 +228,96 @@ class AvatarTest {
         Map<String, String> shared = EXAMPLES.items().stream().collect(Collectors.toMap(Item::id, Item::slot));
         assertThat(AvatarCatalog.SLOTS).isEqualTo(shared);
         assertThat(Set.copyOf(AvatarCatalog.SLOTS.values()))
-            .containsExactlyInAnyOrder("body", "neck", "hand", "eyes", "head");
+            .containsExactlyInAnyOrder("look", "neck", "hand", "eyes", "head");
+    }
+
+    @Test
+    void eachReadyMadeLookIsSavedWith200AndStored() throws Exception {
+        String login = "buyer-looks-" + UUID.randomUUID() + "@example.com";
+        MockHttpSession buyer = register(login);
+        for (String look : List.of("fulla-hedgehog-dino", "fulla-hedgehog-bear-hoodie", "fulla-hedgehog-hoodie",
+                "fulla-hedgehog-sneakers")) {
+            assertThat(AvatarCatalog.SLOTS).containsEntry(look, AvatarCatalog.LOOK);
+            wear(buyer, List.of(look))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemIds.length()").value(1))
+                .andExpect(jsonPath("$.itemIds[0]").value(look));
+            assertThat(jdbc.sql("SELECT avatar_items FROM buyer_accounts WHERE email = :email")
+                    .param("email", login)
+                    .query((rs, rowNum) -> List.of((String[]) rs.getArray("avatar_items").getArray()))
+                    .single())
+                .containsExactly(look);
+        }
+    }
+
+    @Test
+    void theSneakersLookIsSavedWith200AndIsThereAfterANewLogin() throws Exception {
+        String login = "buyer-sneakers-" + UUID.randomUUID() + "@example.com";
+        MockHttpSession buyer = register(login);
+        wear(buyer, List.of("crown", "scarf")).andExpect(status().isOk());
+        wear(buyer, List.of("fulla-hedgehog-sneakers"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds.length()").value(1))
+            .andExpect(jsonPath("$.itemIds[0]").value("fulla-hedgehog-sneakers"));
+        // «after a reload»: a new session of the same account reads the look back
+        MockHttpSession again = (MockHttpSession) mvc.perform(post("/api/buyer/login").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Софія\",\"login\":\"" + login + "\",\"password\":\"secret-123\"}"))
+            .andExpect(status().isOk())
+            .andReturn().getRequest().getSession(false);
+        mvc.perform(get("/api/me/avatar").session(again))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds.length()").value(1))
+            .andExpect(jsonPath("$.itemIds[0]").value("fulla-hedgehog-sneakers"));
+    }
+
+    @Test
+    void everyCatalogueItemIsSavedAndIsThereAfterANewLogin() throws Exception {
+        String login = "buyer-every-" + UUID.randomUUID() + "@example.com";
+        MockHttpSession buyer = register(login);
+        for (String id : AvatarCatalog.SLOTS.keySet()) {
+            wear(buyer, List.of(id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemIds.length()").value(1))
+                .andExpect(jsonPath("$.itemIds[0]").value(id));
+            // «after a reload»: a new session of the same account reads the saved item back
+            MockHttpSession again = (MockHttpSession) mvc.perform(post("/api/buyer/login").with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"Софія\",\"login\":\"" + login + "\",\"password\":\"secret-123\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getRequest().getSession(false);
+            mvc.perform(get("/api/me/avatar").session(again))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemIds.length()").value(1))
+                .andExpect(jsonPath("$.itemIds[0]").value(id));
+        }
+    }
+
+    @Test
+    void theDinoLookIsSavedAloneAndNothingGoesWithIt() throws Exception {
+        MockHttpSession buyer = register("look");
+        wear(buyer, List.of("fulla-hedgehog-dino"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds.length()").value(1))
+            .andExpect(jsonPath("$.itemIds[0]").value("fulla-hedgehog-dino"));
+        mvc.perform(get("/api/me/avatar").session(buyer))
+            .andExpect(jsonPath("$.itemIds.length()").value(1))
+            .andExpect(jsonPath("$.itemIds[0]").value("fulla-hedgehog-dino"));
+        // a look with the wand, a hat or the hoodie: 400, the saved look stays
+        for (String other : List.of("magic-wand", "coffee", "crown", "fulla-hedgehog-hoodie", "fulla-hedgehog-bear-hoodie",
+                "fulla-hedgehog-sneakers")) {
+            wear(buyer, List.of("fulla-hedgehog-dino", other))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.itemIds").value("VALIDATION_FAILED"));
+        }
+        mvc.perform(get("/api/me/avatar").session(buyer))
+            .andExpect(jsonPath("$.itemIds.length()").value(1))
+            .andExpect(jsonPath("$.itemIds[0]").value("fulla-hedgehog-dino"));
+        // the wand replaces the look (the page sends the wand alone)
+        wear(buyer, List.of("magic-wand"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds[0]").value("magic-wand"));
     }
 
     @Test

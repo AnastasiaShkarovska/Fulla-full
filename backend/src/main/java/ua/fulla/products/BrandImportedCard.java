@@ -22,7 +22,9 @@ public record BrandImportedCard(
         String material,
         String description,
         /** ADR-0019: guessed by CategoryClassifier; not applied over a category the brand chose. */
-        ProductCategory category) {
+        ProductCategory category,
+        /** Guessed by GenderClassifier; not applied over a gender the brand chose. */
+        ProductGender gender) {
 
     public BrandImportedCard {
         sizes = List.copyOf(sizes);

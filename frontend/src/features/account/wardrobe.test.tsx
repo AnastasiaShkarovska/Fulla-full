@@ -126,7 +126,8 @@ describe("«Гардероб їжачка»", () => {
         <HedgehogWardrobeView items={["sunglasses", "crown"]} />
       </MemoryRouter>,
     );
-    expect(html).toMatch(/<h1[^>]*>Гардероб їжачка<\/h1>/);
+    // no name: only «Гардероб»
+    expect(html).toMatch(/<h1[^>]*><span[^>]*>Гардероб<\/span><\/h1>/);
     expect(html).toContain('alt="Аватар: їжачок у окулярах та короні"');
     const cards = [
       ["beanie-hat", "Шапка", false],
@@ -137,11 +138,14 @@ describe("«Гардероб їжачка»", () => {
       ["headphones", "Навушники", false],
       ["cap", "Кепка", false],
       ["sunglasses", "Окуляри", true],
-      ["hoodie-fulla", "Худі FULLA", false],
+      ["fulla-hedgehog-hoodie", "Худі FULLA", false],
       ["heart-glasses", "Окуляри-сердечка", false],
       ["scarf", "Шарф", false],
       ["coffee", "Кава", false],
       ["magic-wand", "Чарівна паличка", false],
+      ["fulla-hedgehog-dino", "Динозаврик", false],
+      ["fulla-hedgehog-bear-hoodie", "Худі Ведмедик", false],
+      ["fulla-hedgehog-sneakers", "Кросівочки", false],
     ] as const;
     for (const [id, name, pressed] of cards) {
       expect(html).toMatch(
@@ -170,12 +174,10 @@ describe("«Гардероб їжачка»", () => {
     ["crown", "crown-thumb.png", "crown.png"],
     ["mushroom-hat", "mushroom-hat-thumb.png", "mushroom-hat.png"],
     ["bow", "bow-thumb.png", "bow.png"],
-    ["hoodie-fulla", "hoodie-fulla-thumb.png", "hoodie-fulla.png"],
     ["heart-glasses", "heart-glasses-thumb.png", "heart-glasses.png"],
     ["scarf", "scarf-thumb.png", "scarf.png"],
     ["coffee", "coffee-thumb.png", "coffee.png"],
-    // The wand's picture is the wand alone on its square: card and layer share it.
-    ["magic-wand", "magic-wand.png", "magic-wand.png"],
+    ["magic-wand", "magic-wand-thumb.png", "magic-wand.png"],
   ])(
     "the %s card shows its own thumbnail, the layer on the hedgehog keeps its picture",
     (id, thumb, src) => {
@@ -205,6 +207,31 @@ describe("«Гардероб їжачка»", () => {
     )?.[0];
     expect(cap).toMatch(/<img[^>]*src="[^"]*\/cap\.png"/);
   });
+
+  it.each([
+    ["fulla-hedgehog-hoodie", "Аватар: їжачок у худі FULLA"],
+    ["fulla-hedgehog-dino", "Аватар: їжачок у костюмі динозаврика"],
+    ["fulla-hedgehog-bear-hoodie", "Аватар: їжачок у худі-ведмедику"],
+    ["fulla-hedgehog-sneakers", "Аватар: їжачок у кросівочках"],
+  ])(
+    "the %s look: the same picture on its card and as the whole avatar, nothing drawn over it",
+    (id, alt) => {
+      const html = renderToString(
+        <MemoryRouter>
+          <HedgehogWardrobeView items={[id]} />
+        </MemoryRouter>,
+      );
+      const card = new RegExp(
+        `<button[^>]*data-item="${id}"[^>]*>.*?</button>`,
+      ).exec(html)?.[0];
+      expect(card).toMatch(/aria-pressed="true"/);
+      expect(card).toMatch(new RegExp(`<img[^>]*src="[^"]*/${id}\\.png"`));
+      expect(html).toContain(`alt="${alt}"`);
+      expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+      // no layer over the look
+      expect(html).not.toMatch(/<img[^>]*data-item=/);
+    },
+  );
 
   it("old IDs stored on the server (bear and frog hoodies) are not drawn and press no card", () => {
     const html = renderToString(
@@ -334,7 +361,7 @@ describe("«Гардероб їжачка»", () => {
 
   it("a guest does not see the wardrobe (sent to the login page)", async () => {
     const html = await renderAsGuest("/account/hedgehog");
-    expect(html).not.toContain("Гардероб їжачка</h1>");
+    expect(html).not.toContain('id="wardrobe-title"');
     expect(html).not.toContain("Зняти все");
   });
 });

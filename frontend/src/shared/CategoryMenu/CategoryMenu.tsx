@@ -9,20 +9,36 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import type { ProductCategory } from "../../api/types";
-import { categoriesWithProducts } from "../categories";
 import { useFeed } from "../feedQuery";
-import { CATEGORY_PARAM } from "../filterLinks";
+import { CATEGORY_PARAM, GENDER_PARAM } from "../filterLinks";
+import {
+  rememberedSection,
+  sectionCategories,
+  sectionInUrl,
+  useSectionChoice,
+  type Section,
+} from "../genders";
+import { GenderTabs } from "../GenderTabs/GenderTabs";
 import { BurgerIcon, ChevronDownIcon, CloseIcon } from "../icons";
 import { categoryLabels, categoryMenuTexts as t } from "../messages.uk";
 import { SORT_PARAM } from "../productSort";
 import { RESULTS_SCROLL_STATE } from "../resultsScroll";
 import styles from "./CategoryMenu.module.css";
 
-/** The catalogue filtered by one category: shareable, the category is in the URL. */
-export function categoryHref(key: ProductCategory): string {
-  return `/?${new URLSearchParams({ [CATEGORY_PARAM]: key }).toString()}`;
+/**
+ * The catalogue filtered by one category: shareable, the category is in the URL; with a section
+ * («Жіноче» / «Чоловіче») the section too: «/?gender=women&category=dresses».
+ */
+export function categoryHref(
+  key: ProductCategory,
+  section: Section | null = null,
+): string {
+  const params = new URLSearchParams();
+  if (section !== null) params.set(GENDER_PARAM, section);
+  params.set(CATEGORY_PARAM, key);
+  return `/?${params.toString()}`;
 }
 
 /** «Новинки»: the whole catalogue, the newest first (shared/productSort.ts). */
@@ -111,15 +127,30 @@ export function CategoryMenu({ pathname }: CategoryMenuProps) {
   );
 }
 
-/** The categories that have products, from the feed (the open menu only). */
+/**
+ * «ЖІНОЧЕ» / «ЧОЛОВІЧЕ» and the categories that have products in that section, from the feed
+ * (the open menu only). It opens in the page's section (?gender=), else the remembered one;
+ * a tab here only changes the list, the chosen link takes the section along.
+ */
 function FeedCategoryList({ onChoose }: { onChoose: () => void }) {
   const feed = useFeed();
+  const [params] = useSearchParams();
+  const remembered = rememberedSection(useSectionChoice());
+  const [section, setSection] = useState<Section | null>(
+    () => sectionInUrl(params) ?? remembered,
+  );
   return (
-    <CategoryList
-      categories={feed.data ? categoriesWithProducts(feed.data.items) : null}
-      failed={feed.isError}
-      onChoose={onChoose}
-    />
+    <>
+      <GenderTabs section={section} onSelect={setSection} compact />
+      <CategoryList
+        categories={
+          feed.data ? sectionCategories(feed.data.items, section) : null
+        }
+        failed={feed.isError}
+        onChoose={onChoose}
+        section={section}
+      />
+    </>
   );
 }
 
@@ -128,6 +159,8 @@ interface CategoryListProps {
   categories: readonly ProductCategory[] | null;
   failed?: boolean;
   onChoose?: () => void;
+  /** The section the links open (?gender=); null = all cards. */
+  section?: Section | null;
 }
 
 /** Rows that `count` links need in `columns` columns (at least one). */
@@ -140,6 +173,7 @@ export function CategoryList({
   categories,
   failed = false,
   onChoose = () => undefined,
+  section = null,
 }: CategoryListProps) {
   if (categories === null) {
     return (
@@ -165,7 +199,7 @@ export function CategoryList({
       {categories.map((key) => (
         <li key={key}>
           <Link
-            to={categoryHref(key)}
+            to={categoryHref(key, section)}
             state={RESULTS_SCROLL_STATE}
             className={styles.link}
             onClick={onChoose}

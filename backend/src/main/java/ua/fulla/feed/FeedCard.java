@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import ua.fulla.products.ProductGender;
 
 /**
  * A card of {@code GET /api/feed}: {@code PublicCard} (api.md §2.2) plus the optional details of
@@ -24,6 +25,8 @@ record FeedCard(
         String productUrl,
         /** ADR-0019: the category key («dresses», …, «other»); every card has one. */
         String category,
+        /** Who the card is for: WOMEN, MEN or UNISEX (a unisex card is in both sections). */
+        ProductGender gender,
         /**
          * Store cities of the card's brand (data-model.md §2.7), city-directory keys in directory
          * order; always present, [] for an online-only brand and for imported demo cards.

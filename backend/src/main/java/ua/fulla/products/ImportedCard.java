@@ -26,13 +26,16 @@ public record ImportedCard(
         /** The page the item was read from (sitemap URL or product URL); null when unknown. */
         String pageUrl,
         /** That page's {@code <lastmod>} / {@code updated_at} as the site gave it, or null. */
-        String lastmod) {
+        String lastmod,
+        /** Who the item is for, guessed by GenderClassifier from the source's data, URL and name. */
+        ProductGender gender) {
 
     /** A card without crawl data (one-shot imports and tests). */
     public ImportedCard(UUID sourceId, UUID sourceBrandId, String externalId, String name, int priceUah,
             String photoUrl, String productUrl, boolean available, List<ProductSize> sizes,
-            List<ProductColor> colors, String material, String description, ProductCategory category) {
+            List<ProductColor> colors, String material, String description, ProductCategory category,
+            ProductGender gender) {
         this(sourceId, sourceBrandId, externalId, name, priceUah, photoUrl, productUrl, available, sizes, colors,
-            material, description, category, null, null);
+            material, description, category, null, null, gender);
     }
 }

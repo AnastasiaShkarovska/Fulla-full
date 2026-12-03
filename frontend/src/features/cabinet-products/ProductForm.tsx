@@ -4,10 +4,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "react-router";
 import type { EditedField, ErrorCode } from "../../api/types";
 import { CATEGORY_KEYS, guessCategory } from "../../shared/categories";
+import { GENDER_KEYS, guessGender } from "../../shared/genders";
 import {
   categoryLabels,
   editProductTexts,
   errorText,
+  genderTexts,
 } from "../../shared/messages.uk";
 import {
   cardFormSchema,
@@ -110,6 +112,17 @@ export function ProductForm({
   const categoryField = register("category", {
     onChange: () => setCategoryPicked(true),
   });
+  // «Для кого» the same way: «Сукня…» preselects «Жіноче» until the brand picks.
+  const [genderPicked, setGenderPicked] = useState(false);
+  const category = useWatch({ control, name: "category" });
+  useEffect(() => {
+    if (guessCategoryFromName && !genderPicked) {
+      setValue("gender", guessGender(name, category));
+    }
+  }, [guessCategoryFromName, genderPicked, name, category, setValue]);
+  const genderField = register("gender", {
+    onChange: () => setGenderPicked(true),
+  });
 
   function showError(error: unknown) {
     const { fields, form } = toCardFormErrors(error);
@@ -181,6 +194,31 @@ export function ProductForm({
             id="card-category-error"
             code={errors.category?.message}
           />
+        </div>
+
+        <div className={styles.categoryField}>
+          <label htmlFor="card-gender">{genderTexts.formLabel}</label>
+          <select
+            id="card-gender"
+            required
+            aria-invalid={errors.gender ? true : undefined}
+            aria-describedby={
+              errors.gender ? "card-gender-error" : "card-gender-hint"
+            }
+            {...genderField}
+          >
+            {GENDER_KEYS.map((key) => (
+              <option key={key} value={key}>
+                {genderTexts.option[key]}
+              </option>
+            ))}
+          </select>
+          {!errors.gender && (
+            <p id="card-gender-hint" className={styles.photoHint}>
+              {genderTexts.formHint}
+            </p>
+          )}
+          <FieldError id="card-gender-error" code={errors.gender?.message} />
         </div>
 
         <div className={styles.priceField}>

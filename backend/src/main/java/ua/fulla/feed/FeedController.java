@@ -14,10 +14,20 @@ class FeedController {
         this.service = service;
     }
 
-    /** {@code { items: FeedCard[], nextCursor, total }}; an empty list is valid (US-08.1 CL). */
+    /**
+     * {@code { items: FeedCard[], nextCursor, total }}; an empty list is valid (US-08.1 CL).
+     * {@code gender=women|men}: only that section, unisex cards included; left out = every card.
+     */
     @GetMapping("/api/feed")
     FeedService.FeedPage feed(@RequestParam(required = false) Integer limit,
-            @RequestParam(required = false) String cursor) {
-        return service.page(limit, cursor);
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) String gender) {
+        return service.page(limit, cursor, gender);
+    }
+
+    /** {@code { women: ["dresses", …], men: [...] }}: the categories with cards in each section. */
+    @GetMapping("/api/feed/categories")
+    FeedService.SectionCategories categories() {
+        return service.sectionCategories();
     }
 }

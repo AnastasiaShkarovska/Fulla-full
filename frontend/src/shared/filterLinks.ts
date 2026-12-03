@@ -18,7 +18,13 @@ export const NEARBY_PARAM = "nearby";
  * the key follows brandKey. Without exactly one ?brand= it is ignored.
  */
 export const COLLECTION_PARAM = "collection";
+/**
+ * ?gender=women|men: the section «Жіноче» / «Чоловіче» (unisex cards are in both); missing = all
+ * cards. Carried between / and /feed like the filters (shared/genders.ts).
+ */
+export const GENDER_PARAM = "gender";
 export const FILTER_PARAMS: readonly string[] = [
+  GENDER_PARAM,
   CATEGORY_PARAM,
   NEARBY_PARAM,
   MIN_PRICE_PARAM,

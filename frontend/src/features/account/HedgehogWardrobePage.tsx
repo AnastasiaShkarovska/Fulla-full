@@ -4,6 +4,7 @@ import { BuyerAvatar } from "../../shared/BuyerAvatar/BuyerAvatar";
 import { useAvatarItems } from "../../shared/avatar/useAvatarItems";
 import { itemName, toggle, WARDROBE } from "../../shared/avatar/wardrobe";
 import { useDocumentTitle } from "../../shared/documentTitle";
+import { toGenitiveUk } from "../../shared/genitiveUk";
 import {
   buyerProfileTexts as t,
   wardrobeTexts as w,
@@ -72,15 +73,17 @@ export function HedgehogWardrobeView({
   return (
     <section className={styles.page} aria-labelledby="wardrobe-title">
       <div className={styles.card}>
-        {/* With a name: «Гардероб» and under it a small line «їжачка Фунтик» (no cases to
-            decline); without one, as before. */}
+        {/* «Гардероб» and, with a name, a small grey line under it with the name in the
+            genitive, so the two read together: «Гардероб Шопоголіка». Without a name only
+            «Гардероб». Everywhere else the name stays as the buyer typed it. */}
         <h1 id="wardrobe-title" className={styles.title}>
-          {hedgehogName === null ? (
-            t.wardrobeTitle
-          ) : (
+          <span className={styles.titleWord}>{w.titleWord}</span>
+          {hedgehogName !== null && (
             <>
-              <span className={styles.titleWord}>{w.titleWord}</span>{" "}
-              <span className={styles.titleOf}>{w.titleOf(hedgehogName)}</span>
+              {" "}
+              <span className={styles.titleOf}>
+                {toGenitiveUk(hedgehogName)}
+              </span>
             </>
           )}
         </h1>

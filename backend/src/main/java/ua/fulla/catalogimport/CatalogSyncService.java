@@ -155,6 +155,11 @@ class CatalogSyncService {
      * stands. At the end of a complete pass whose every page was read, the source's Published
      * cards not synced since the pass began are no longer on the site and go to Draft.
      */
+    /** One log line per brand: how many of its Published cards are WOMEN, MEN and UNISEX. */
+    void logGenderCounts() {
+        products.genderCountsByBrand().forEach(count -> log.info("Gender of Published cards — {}", count));
+    }
+
     RunStatus applyCrawl(String code, Crawl crawl) {
         return applyCrawl(code, crawl, item -> true);
     }
@@ -186,7 +191,7 @@ class CatalogSyncService {
                 UUID brandId = brandIds.computeIfAbsent(item.brandName(), name -> sources.sourceBrandId(sourceId, name));
                 products.upsertImported(new ImportedCard(sourceId, brandId, item.externalId(), item.name(),
                     item.priceUah(), item.photoUrl(), item.productUrl(), item.available(), item.sizes(), item.colors(),
-                    item.material(), item.description(), item.category(), read.pageUrl(), read.lastmod()));
+                    item.material(), item.description(), item.category(), read.pageUrl(), read.lastmod(), item.gender()));
                 stored++;
             } catch (DataIntegrityViolationException e) {
                 log.warn("Imported item {} rejected by the database: {}", item.externalId(), e.getMostSpecificCause().getMessage());
@@ -247,7 +252,8 @@ class CatalogSyncService {
                     item.colors(),
                     item.material(),
                     item.description(),
-                    item.category()));
+                    item.category(),
+                    item.gender()));
                 stored++;
             } catch (DataIntegrityViolationException e) {
                 // Still counted as seen, so an existing card of this item is not hidden by mistake.

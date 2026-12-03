@@ -91,6 +91,14 @@ describe("a backend older than the page (2026-11-30: every save failed)", () => 
     expect(staleBackendHint(notFound)).toMatch(/V20261208_1200/);
   });
 
+  it("a 400 on itemIds (an item the running backend does not know) gets the restart hint", () => {
+    const unknownItem = new ApiError(400, "VALIDATION_FAILED", {
+      itemIds: "VALIDATION_FAILED",
+    });
+    expect(staleBackendHint(unknownItem)).toMatch(/AvatarCatalog\.java/);
+    expect(staleBackendHint(unknownItem)).toMatch(/npm run dev/);
+  });
+
   it("other failures get no such hint", () => {
     expect(staleBackendHint(new ApiError(400, "VALIDATION_FAILED"))).toBeNull();
     expect(staleBackendHint(new ApiError(404, "UNAUTHENTICATED"))).toBeNull();

@@ -19,6 +19,7 @@ const URL_TEXT =
 const s1Form: CardFormValues = {
   name: "Лляна сукня міді",
   category: "dresses",
+  gender: "WOMEN",
   priceUah: "2400",
   photo: { file: null, url: "https://cdn.brand-site.ua/linen-dress.webp" },
   productUrl: "https://brand-site.ua/linen-dress",

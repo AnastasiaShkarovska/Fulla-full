@@ -22,7 +22,9 @@ public record CsvImportedCard(
         List<ProductSize> sizes,
         List<ProductColor> colors,
         String description,
-        ProductCategory category) {
+        ProductCategory category,
+        /** Guessed by GenderClassifier from the name and link; not applied over the brand's choice. */
+        ProductGender gender) {
 
     public CsvImportedCard {
         extraPhotoUrls = List.copyOf(extraPhotoUrls);

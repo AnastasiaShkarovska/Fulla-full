@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ua.fulla.brandauth.BrandAuthService;
 import ua.fulla.brandprofile.BrandProfileService;
 import ua.fulla.products.BrandImportedCard;
+import ua.fulla.products.GenderClassifier;
 import ua.fulla.products.ProductCategory;
 import ua.fulla.products.ProductService;
 
@@ -58,7 +59,8 @@ class DemoBrandSeeder {
                 .orElseThrow(() -> new IllegalStateException("Unknown category " + p.category() + " of " + p.externalId()));
             BrandImportedCard card = new BrandImportedCard(brandId, p.externalId(), demo.sourceUrl(), p.name(),
                 p.priceUah(), p.photoUrl(), p.productUrl(), orEmpty(p.sizes()), orEmpty(p.colors()),
-                p.material(), p.description(), category);
+                p.material(), p.description(), category,
+                GenderClassifier.classify(List.of(), p.productUrl(), p.name(), category));
             if (products.storeBrandImported(card, true) != BrandImportedCard.Result.CREATED) {
                 throw new IllegalStateException("Demo card " + p.externalId() + " was not created");
             }

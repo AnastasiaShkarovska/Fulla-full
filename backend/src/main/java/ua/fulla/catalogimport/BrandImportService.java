@@ -204,6 +204,7 @@ class BrandImportService {
         boolean fromFeed = "feed".equals(batch.method()) || "yml".equals(batch.method());
         repository.saveFeedFetch(brandId, fromFeed ? batch.sourceUrl() : null, batch.validators());
         log.info("Brand import of {} done via {}: {}", brandId, batch.method(), counts);
+        products.genderCountsByBrand().forEach(count -> log.info("Gender of Published cards — {}", count));
     }
 
     /**
@@ -228,7 +229,7 @@ class BrandImportService {
             String sourceUrl = batch.sourceUrl() != null ? batch.sourceUrl() : item.productUrl();
             var card = new BrandImportedCard(brandId, item.externalId(), sourceUrl, item.name(), item.priceUah(),
                 item.photoUrl(), item.productUrl(), item.sizes(), item.colors(), item.material(), item.description(),
-                item.category());
+                item.category(), item.gender());
             switch (products.storeBrandImported(card, item.available())) {
                 case CREATED -> created++;
                 case UPDATED -> updated++;
