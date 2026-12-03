@@ -163,7 +163,6 @@ export function ProductCard({
             card={card}
             layout={layout}
             heart={heart}
-            onFlip={() => setFlipped(true)}
             onOpen={onOpen}
             brandLink={brandLink}
             photoStub={photoStub}

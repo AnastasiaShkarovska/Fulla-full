@@ -19,7 +19,7 @@ export interface ProductCardBackProps {
   card: FeedCard;
   layout: CardLayout;
   heart?: CardHeart;
-  /** «Назад до фото»: shows the front again. */
+  /** «Перевернути»: shows the front again. */
   onFlipBack: () => void;
 }
 
@@ -27,7 +27,7 @@ export interface ProductCardBackProps {
  * The back of the ONE product card (NFR-17), the same on every page: the name with its colours,
  * brand (and collection), price, the sizes in the same style as the front (sold-out ones grey
  * and struck through, one availability line under them), material, description, and the
- * buttons «Назад до фото», ♥ and «Перейти на сайт бренду». A field without data is left out.
+ * buttons «Перевернути», ♥ and «Перейти на сайт бренду». A field without data is left out.
  */
 export function ProductCardBack({
   card,
@@ -106,7 +106,7 @@ export function ProductCardBack({
           }}
         >
           <RotateIcon className={styles.flipIcon} />
-          {t.back}
+          {t.flip}
         </button>
         {heart !== undefined && <HeartButton heart={heart} placement="row" />}
         <BrandSiteLink card={card} />

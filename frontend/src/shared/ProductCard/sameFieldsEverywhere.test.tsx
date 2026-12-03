@@ -103,14 +103,15 @@ const FRONT = {
   onlySizeLeft: true,
   description: false, // on the back
   heart: true,
-  flip: true,
-  brandSite: true,
+  flip: false, // only on the back
+  brandSite: false, // only on the back
 };
 
 const BACK = {
   ...FRONT,
   description: true,
-  flip: true, // «Назад до фото»
+  flip: true, // «Перевернути» back to the front
+  brandSite: true,
 };
 
 describe("the same product shows the same fields on every page", () => {

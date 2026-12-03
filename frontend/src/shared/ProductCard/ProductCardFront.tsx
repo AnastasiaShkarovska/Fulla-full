@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { FeedCard } from "../../api/types";
-import { RotateIcon } from "../icons";
-import { productCardTexts as t, savedProductsTexts } from "../messages.uk";
+import { savedProductsTexts } from "../messages.uk";
 import { formatPrice } from "../price";
 import { StoreBadge } from "../StoreBadge";
 import {
   AvailabilityLine,
-  BrandSiteLink,
   CardPhoto,
   CollectionLine,
   ColorList,
@@ -29,8 +27,6 @@ export interface ProductCardFrontProps {
   layout: CardLayout;
   /** ♥ in the photo's corner; the page decides what it does. */
   heart?: CardHeart;
-  /** «Перевернути»: shows the back. */
-  onFlip: () => void;
   /**
    * A click on the card (not on its buttons and links) opens the full card: a transparent
    * button «Відкрити картку: …» under them. Omitted where a tap flips (the feed) or nothing
@@ -54,14 +50,14 @@ export interface ProductCardFrontProps {
 /**
  * The front of the ONE product card (NFR-17), the same fields on every page: photo with ♥,
  * name with its colours, brand (and collection), store badge, price, the sizes (sold-out ones
- * grey and struck through) with one line of availability under them, «Перевернути» and
- * «Перейти на сайт бренду». A field without data is left out. The brand logo is never shown.
+ * grey and struck through) with one line of availability under them. «Перевернути» and
+ * «Перейти на сайт бренду» are only on the back. A field without data is left out. The brand
+ * logo is never shown.
  */
 export function ProductCardFront({
   card,
   layout,
   heart,
-  onFlip,
   onOpen,
   brandLink,
   photoStub,
@@ -94,6 +90,10 @@ export function ProductCardFront({
           {card.name}
         </h2>
         <ColorList colors={card.colors} />
+        {/* Tiles in a grid: the colour row keeps its place without colours, so tiles match. */}
+        {layout === "tile" && (card.colors ?? []).length === 0 && (
+          <div className={styles.reserveColorRow} aria-hidden="true" />
+        )}
         {brandLink === undefined ? (
           <p className={styles.brand} title={card.brandName}>
             {card.brandName}
@@ -114,29 +114,17 @@ export function ProductCardFront({
           </Link>
         )}
         <CollectionLine name={card.collectionName} />
+        {layout === "tile" && (card.collectionName ?? "") === "" && (
+          <div className={styles.reserveCollectionRow} aria-hidden="true" />
+        )}
         <StoreBadge label={storeBadge} />
         <p className={styles.price}>{formatPrice(card.priceUah)}</p>
+        {/* In a tile the sizes are pressed to the bottom (CSS), so the bottom edges line up. */}
         <SizeRow
           sizes={card.sizes}
           variant={layout === "tile" ? "tile" : "card"}
         />
         <AvailabilityLine sizes={card.sizes} />
-
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.flipButton}
-            aria-label={t.flipLabel}
-            onClick={(event) => {
-              event.stopPropagation();
-              onFlip();
-            }}
-          >
-            <RotateIcon className={styles.flipIcon} />
-            {t.flip}
-          </button>
-          <BrandSiteLink card={card} />
-        </div>
       </div>
     </>
   );

@@ -536,15 +536,45 @@
 }
 
 /* ---------- Tile layout: catalogue, brand page, search, «Вподобане» ---------- */
-/* The front sets the height (photo 3:4 + info); the back lies over it and scrolls. */
+/* Every tile of a grid row is as tall as the row: photo 3:4, then the info with the same
+   structure (name in 2 lines, a colour row, a collection row, price), the sizes pressed to the
+   bottom. The back lies over the front and scrolls. */
 .card[data-layout="tile"],
 .card[data-layout="tile"] .inner {
-  height: auto;
+  height: 100%;
 }
 
 .card[data-layout="tile"] .front {
   position: relative;
   inset: auto;
+  height: 100%;
+}
+
+.card[data-layout="tile"] .info {
+  flex: 1 1 auto;
+}
+
+/* Room for 2 lines of the name, even when it is shorter. */
+.card[data-layout="tile"] .name {
+  min-height: calc(2em * var(--line-height-tight));
+}
+
+/* An empty colour row / collection row: the same height as a filled one. */
+.reserveColorRow {
+  min-height: max(
+    0.875rem,
+    calc(var(--font-size-xs) * var(--line-height-base))
+  );
+}
+
+.reserveCollectionRow {
+  min-height: calc(var(--font-size-xs) * var(--line-height-tight));
+}
+
+/* The sizes (or, without them, the availability line) right after the price: pressed to the
+   bottom of the tile. */
+.card[data-layout="tile"] .price + * {
+  margin-top: auto;
 }
 
 .card[data-layout="tile"] .photoArea {

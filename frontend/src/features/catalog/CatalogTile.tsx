@@ -37,8 +37,8 @@ export function likeFromCatalog(card: FeedCard, limit: number) {
 /**
  * A product in the catalogue grid (catalogue, brand page, search): the ONE ProductCard
  * (NFR-17) in its tile layout, so it shows the same fields as the swipe feed and «Вподобане» —
- * photo with ♥, name with its colours, brand, price, sizes with the availability line,
- * «Перевернути» (the back: material, description) and «Перейти на сайт бренду». The brand name
+ * photo with ♥, name with its colours, brand, price, sizes with the availability line
+ * («Перевернути» and «Перейти на сайт бренду» are only on the back). The brand name
  * links to the clothes of that brand (/?brand=<key>). A click anywhere else on the front opens
  * the full card. The brand logo is never shown to buyers.
  */
