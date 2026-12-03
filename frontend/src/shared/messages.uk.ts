@@ -104,6 +104,27 @@ export const messages: Record<ErrorCode, string> = {
   // From the task text (ADR-0012 limits), no story yet.
   FAVORITES_LIMIT_REACHED:
     "Вподобане заповнене (100 з 100). Видаліть кілька товарів, щоб додати нові.",
+  // Checkout on the platform (ADR-0029). PROVISIONAL: no story gives these texts yet.
+  VARIANTS_INVALID:
+    "Перевірте розміри: кожен розмір один раз, залишок — ціле число від 0, артикул — латиниця й цифри",
+  SIZE_REQUIRED: "Оберіть розмір",
+  QUANTITY_INVALID: "Кількість — від 1 до 99",
+  OUT_OF_STOCK: "Стільки немає в наявності. Зменште кількість",
+  PRODUCT_UNAVAILABLE:
+    "Цей товар зараз не можна купити на FULLA. Його можна знайти на сайті бренду",
+  CART_EMPTY: "Кошик порожній",
+  PRICE_CHANGED:
+    "Ціна змінилася, поки ви оформлювали замовлення. Перевірте нову суму й підтвердьте ще раз",
+  CHECKOUT_NAME_INVALID: "Вкажіть імʼя та прізвище літерами",
+  CHECKOUT_PHONE_INVALID: "Вкажіть номер у форматі +380 XX XXX XX XX",
+  CHECKOUT_EMAIL_INVALID: "Вкажіть email у форматі name@example.com",
+  DELIVERY_INVALID:
+    "Оберіть місто й відділення (або вкажіть адресу для курʼєра)",
+  TERMS_NOT_ACCEPTED: "Щоб оформити замовлення, погодьтеся з умовами",
+  RESERVATION_EXPIRED: "Час на оплату минув. Оформіть замовлення ще раз",
+  PAYMENT_SIGNATURE_INVALID: "Не вдалося підтвердити оплату",
+  TTN_INVALID: "ТТН Нової Пошти — 14 цифр",
+  CANCEL_REASON_REQUIRED: "Вкажіть причину скасування",
 };
 
 /**
@@ -1213,4 +1234,209 @@ export const csvInstructionTexts = {
     "Рядки з помилками пропускаються — звіт покаже номер рядка й що виправити. Нові товари з'являються чернетками.",
   ],
   categoriesTitle: "Категорія — одна з цих (як написано):",
+} as const;
+
+/* ---------- Checkout on the platform (ADR-0029), shown only while checkout is on ---------- */
+
+export const cartTexts = {
+  addToCart: "В кошик",
+  adding: "Додаємо…",
+  added: "Додано в кошик",
+  goToCart: "Перейти до кошика",
+  size: "Розмір",
+  chooseSize: "Оберіть розмір",
+  oneSize: "Єдиний розмір",
+  onOrder: "під замовлення",
+  onOrderHint: "Під замовлення: бренд підтвердить наявність",
+  soldOut: "немає",
+  left: (count: number) => `залишилось ${count}`,
+  sizeLabel: (size: string) => `Розмір ${size}`,
+  headerLink: "Кошик",
+  title: "Кошик",
+  emptyTitle: "Кошик порожній",
+  emptyText: "Свайпайте, вподобайте й додавайте речі, які хочете купити.",
+  startSwiping: "Почати свайпати",
+  brandSubtotal: "Разом у бренду",
+  total: "Разом",
+  delivery: "Доставка — за тарифами перевізника, оплачує отримувач",
+  checkout: "Оформити замовлення",
+  quantity: "Кількість",
+  decrease: "Менше",
+  increase: "Більше",
+  remove: "Видалити",
+  removeLabel: (name: string) => `Видалити з кошика: ${name}`,
+  fixProblems:
+    "Приберіть товари, яких немає в наявності, щоб оформити замовлення",
+  itemsCount: (count: number) =>
+    `${count} ${pluralUk(count, ["товар", "товари", "товарів"])}`,
+  parcelsNote: (count: number) =>
+    count > 1
+      ? `Кожен бренд надсилає свою посилку: ${count} ${pluralUk(count, ["посилка", "посилки", "посилок"])}`
+      : "",
+  loading: "Завантаження…",
+} as const;
+
+export const checkoutTexts = {
+  title: "Оформлення замовлення",
+  stepContacts: "Контакти",
+  stepDelivery: "Доставка",
+  stepPayment: "Оплата",
+  stepConfirm: "Підтвердження",
+  firstName: "Імʼя",
+  lastName: "Прізвище",
+  phone: "Телефон",
+  email: "Email",
+  next: "Далі",
+  edit: "Змінити",
+  npWarehouse: "У відділення Нової Пошти",
+  npPostomat: "У поштомат Нової Пошти",
+  npCourier: "Курʼєром Нової Пошти",
+  city: "Місто",
+  cityPlaceholder: "Почніть вводити назву міста",
+  warehouse: "Відділення",
+  postomat: "Поштомат",
+  warehousePlaceholder: "Номер або адреса",
+  address: "Адреса (вулиця, будинок, квартира)",
+  deliveryCost:
+    "Вартість доставки — за тарифами перевізника, оплачує отримувач при отриманні.",
+  mockData: "Тестові дані Нової Пошти (немає ключа API)",
+  nothingFound: "Нічого не знайдено",
+  payCard: "Карткою онлайн",
+  payCardHint:
+    "Оплата на захищеній сторінці платіжного сервісу. Дані картки FULLA не бачить.",
+  payCod: "Накладений платіж",
+  payCodHint:
+    "Оплата при отриманні у Новій Пошті (перевізник бере комісію за переказ).",
+  reservationNote: "Товари резервуються на 15 хвилин, поки ви оплачуєте.",
+  summary: "Ваше замовлення",
+  terms: "Я погоджуюся з",
+  termsLink: "умовами покупки",
+  submitCard: "Перейти до оплати",
+  submitCod: "Підтвердити замовлення",
+  submitting: "Оформлюємо…",
+  emptyCart: "У кошику немає товарів для оформлення.",
+  backToCart: "Повернутися до кошика",
+  priceChanged: "Ціни оновлено — перевірте суму й підтвердіть ще раз.",
+} as const;
+
+export const paymentTexts = {
+  fakeTitle: "Тестова оплата",
+  fakeNote:
+    "Це тестова сторінка для розробки (FakeProvider). Справжні гроші не списуються.",
+  fakeAmount: (amount: string, order: string) =>
+    `Замовлення ${order}, до сплати ${amount}`,
+  fakeSuccess: "Оплата успішна",
+  fakeFail: "Оплата не пройшла",
+  redirecting: "Переходимо до оплати…",
+  checking: "Перевіряємо оплату…",
+  successTitle: "Дякуємо! Замовлення прийнято",
+  successNumber: (number: string) => `Номер замовлення: ${number}`,
+  successPaid:
+    "Оплату отримано. Бренди підтвердять замовлення й надішлють ТТН.",
+  successCod:
+    "Бренди підтвердять наявність і надішлють посилки. Оплата — при отриманні.",
+  emailSent: (email: string) => `Підтвердження надіслано на ${email}.`,
+  failedTitle: "Оплата не пройшла",
+  failedText:
+    "Гроші не списано. Можна спробувати ще раз, поки товари в резерві.",
+  retry: "Спробувати ще раз",
+  myOrders: "Мої замовлення",
+  continueShopping: "Продовжити покупки",
+  notFound: "Замовлення не знайдено в цьому браузері.",
+} as const;
+
+export const orderStatusTexts = {
+  payment: {
+    PENDING: "Очікує оплати",
+    PAID: "Оплачено",
+    FAILED: "Не оплачено",
+    REFUNDED: "Кошти повернуто",
+    COD: "Накладений платіж",
+  },
+  brand: {
+    NEW: "Очікує підтвердження бренду",
+    CONFIRMED: "Підтверджено",
+    SHIPPED: "Відправлено",
+    DELIVERED: "Доставлено",
+    CANCELLED: "Скасовано",
+  },
+  delivery: {
+    NP_WAREHOUSE: "Нова Пошта, відділення",
+    NP_POSTOMAT: "Нова Пошта, поштомат",
+    NP_COURIER: "Нова Пошта, курʼєр",
+  },
+} as const;
+
+export const myOrdersTexts = {
+  title: "Мої замовлення",
+  empty: "Замовлень ще немає.",
+  order: (number: string) => `Замовлення ${number}`,
+  from: (date: string) => `від ${date}`,
+  items: (count: number) =>
+    `${count} ${pluralUk(count, ["товар", "товари", "товарів"])}`,
+  total: "Сума",
+  payment: "Оплата",
+  delivery: "Доставка",
+  recipient: "Отримувач",
+  ttn: "ТТН",
+  track: "Відстежити посилку",
+  cancelReason: (reason: string) => `Причина: ${reason}`,
+  back: "Усі замовлення",
+  loading: "Завантаження…",
+} as const;
+
+export const brandOrdersTexts = {
+  title: "Замовлення",
+  navLabel: (count: number) =>
+    count > 0 ? `Замовлення (${count} нових)` : "Замовлення",
+  empty:
+    "Замовлень ще немає. Вони зʼявляться тут, щойно покупець оформить замовлення.",
+  newCount: (count: number) =>
+    `${count} ${pluralUk(count, ["нове", "нові", "нових"])}`,
+  order: (number: string) => `Замовлення ${number}`,
+  buyer: "Покупець",
+  contacts: "Контакти",
+  delivery: "Доставка",
+  items: "Товари",
+  sku: (sku: string) => `арт. ${sku}`,
+  confirm: "Підтвердити",
+  cancel: "Скасувати",
+  cancelReason: "Причина скасування",
+  cancelConfirm: "Скасувати замовлення",
+  ttn: "ТТН Нової Пошти",
+  ship: "Відправлено",
+  deliver: "Позначити доставленим",
+  close: "Закрити",
+  reportTitle: "Звіт про продажі",
+  reportNote:
+    "Розрахунки з FULLA (комісія, виплати) поки відбуваються поза платформою; тут лише сума продажів.",
+  from: "З",
+  to: "По",
+  showReport: "Показати",
+  reportLine: (
+    orders: number,
+    items: number,
+    sales: string,
+    delivered: string,
+  ) =>
+    `Замовлень: ${orders}, товарів: ${items}. Продажі: ${sales}, з них доставлено: ${delivered}.`,
+  loading: "Завантаження…",
+} as const;
+
+export const stockTexts = {
+  title: "Залишки по розмірах",
+  note: "Для продажу на FULLA. Порожній залишок — «під замовлення»: покупець може купити, ви підтвердите наявність вручну.",
+  size: "Розмір",
+  sku: "Артикул",
+  stock: "Залишок",
+  addSize: "Додати розмір",
+  removeSize: "Прибрати",
+  save: "Зберегти залишки",
+  saved: "Залишки збережено",
+  loading: "Завантаження…",
+} as const;
+
+export const termsTexts = {
+  title: "Умови покупки",
+  draft: "Чернетка. Потребує юридичної перевірки перед запуском продажів.",
 } as const;

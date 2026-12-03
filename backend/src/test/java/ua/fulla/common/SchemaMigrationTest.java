@@ -37,6 +37,9 @@ class SchemaMigrationTest {
             // popularity of brands (data-model.md §2.8)
             "brand_clicks",
             // buyer password reset codes, DEMO (data-model.md §2.9)
-            "buyer_password_reset_codes");
+            "buyer_password_reset_codes",
+            // checkout on the platform, behind fulla.checkout.enabled (ADR-0029)
+            "product_variants", "carts", "cart_items", "orders", "brand_orders", "order_items",
+            "payments", "payment_events");
     }
 }

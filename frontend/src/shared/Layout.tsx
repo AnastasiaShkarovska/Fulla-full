@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useState } from "react";
 import { useLogoutBrand } from "../features/cabinet-auth/api";
+import { BrandOrdersNavLink } from "../features/orders/BrandOrdersPage";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { BuyerHeader } from "./BuyerHeader";
 import { FavoritesLimitDialog } from "./FavoritesLimitDialog";
@@ -66,6 +67,7 @@ export function Layout() {
                 </NavLink>
                 <NavLink to="/brand/profile">{h.profile}</NavLink>
                 <NavLink to="/brand/products">{h.products}</NavLink>
+                <BrandOrdersNavLink />
                 <button
                   type="button"
                   className="layout-logout"

@@ -8,6 +8,7 @@ import { ProductCard, type CardHeart } from "../ProductCard/ProductCard";
 import type { DetailedProduct } from "../productLists";
 import styles from "./ProductModal.module.css";
 import { PurchaseNote } from "../PurchaseNote/PurchaseNote";
+import { AddToCart } from "../cart/AddToCart";
 
 interface ProductModalProps {
   /** The product to show; null keeps the modal closed. */
@@ -101,6 +102,10 @@ export function ProductModalView({
                 flipOnClick
               />
             </div>
+            {/* ADR-0029: «В кошик» under the card; nothing while checkout is off. */}
+            {product !== null && (
+              <AddToCart productId={product.id} tone="onDark" />
+            )}
             {href !== null && <PurchaseNote variant="short" tone="onDark" />}
           </motion.div>
         )}

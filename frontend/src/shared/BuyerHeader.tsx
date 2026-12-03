@@ -1,5 +1,7 @@
+import { QueryClientContext } from "@tanstack/react-query";
 import {
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -21,6 +23,7 @@ import {
 } from "motion/react";
 import styles from "./BuyerHeader.module.css";
 import {
+  BagIcon,
   BurgerIcon,
   ChevronDownIcon,
   CloseIcon,
@@ -49,7 +52,9 @@ import { CityPicker } from "./CityPicker";
 import { useAvatarItems } from "./avatar/useAvatarItems";
 import { useBuyerSession } from "./buyerSession";
 import { withFilterParams } from "./filterLinks";
-import { buyerProfileTexts, headerTexts as t } from "./messages.uk";
+import { buyerProfileTexts, cartTexts, headerTexts as t } from "./messages.uk";
+import { useCheckoutEnabled } from "./appConfig";
+import { useCartCount } from "./cart/cartApi";
 import { favoritesSeen, useNewItemsCount } from "./newItems";
 import { favoriteList } from "./productLists";
 import { revealDelay, useReveal } from "./reveal";
@@ -100,6 +105,29 @@ type IconLinkProps = {
   title?: string;
   children: ReactNode;
 };
+
+/** «Кошик» with the number of items (ADR-0029); nothing while checkout is off. */
+export function CartIconLink({ active }: { active: boolean }) {
+  // Outside the app's QueryClientProvider (static renders in tests) there is no cart.
+  if (useContext(QueryClientContext) === undefined) return null;
+  return <CartIconLinkInner active={active} />;
+}
+
+function CartIconLinkInner({ active }: { active: boolean }) {
+  const enabled = useCheckoutEnabled();
+  const count = useCartCount();
+  if (!enabled) return null;
+  return (
+    <IconLink
+      to="/cart"
+      label={cartTexts.headerLink}
+      active={active}
+      count={count}
+    >
+      <BagIcon className={styles.icon} />
+    </IconLink>
+  );
+}
 
 function IconLink({
   to,
@@ -331,6 +359,8 @@ function HeaderContent({
           >
             <HeartIcon className={styles.icon} />
           </IconLink>
+          {/* ADR-0029: only while checkout is on (renders nothing otherwise). */}
+          <CartIconLink active={pathname === "/cart"} />
           {buyerName === null ? (
             <IconLink
               to="/login"

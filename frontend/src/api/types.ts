@@ -41,6 +41,23 @@ export type ErrorCode =
   | "CSV_INVALID"
   // Buyer password reset (ADR-0026)
   | "RESET_CODE_INVALID"
+  // Checkout on the platform (ADR-0029)
+  | "VARIANTS_INVALID"
+  | "SIZE_REQUIRED"
+  | "QUANTITY_INVALID"
+  | "OUT_OF_STOCK"
+  | "PRODUCT_UNAVAILABLE"
+  | "CART_EMPTY"
+  | "PRICE_CHANGED"
+  | "CHECKOUT_NAME_INVALID"
+  | "CHECKOUT_PHONE_INVALID"
+  | "CHECKOUT_EMAIL_INVALID"
+  | "DELIVERY_INVALID"
+  | "TERMS_NOT_ACCEPTED"
+  | "RESERVATION_EXPIRED"
+  | "PAYMENT_SIGNATURE_INVALID"
+  | "TTN_INVALID"
+  | "CANCEL_REASON_REQUIRED"
   | "TOO_MANY_REQUESTS"
   | "SERVICE_UNAVAILABLE";
 
@@ -595,4 +612,233 @@ export interface CreateProductRequest {
 export interface ImageUploadResponse {
   id: string;
   url: string;
+}
+
+/* ---------- Checkout on the platform (ADR-0029), only while checkoutEnabled ---------- */
+
+/** GET /api/config: the backend flags. */
+export interface AppConfig {
+  checkoutEnabled: boolean;
+}
+
+/** One size of a card; `stock` left out = «під замовлення / уточнюється». */
+export interface ProductVariant {
+  id: string;
+  size: string;
+  color: string;
+  sku?: string;
+  stock?: number;
+  available: boolean;
+}
+
+/** GET /api/products/{id}/variants. `purchasable: false` = buy on the brand's site only. */
+export interface PublicVariants {
+  productId: string;
+  purchasable: boolean;
+  variants: ProductVariant[];
+}
+
+/** GET/PUT /api/brand/products/{id}/variants. */
+export interface BrandVariants {
+  variants: ProductVariant[];
+}
+
+/** One line of the brand's «Залишки» form; `stock: null` = під замовлення. */
+export interface VariantInput {
+  size: string;
+  color?: string;
+  sku?: string | null;
+  stock: number | null;
+}
+
+export type CartProblem = "OUT_OF_STOCK" | "PRODUCT_UNAVAILABLE";
+
+export interface CartLine {
+  variantId: string;
+  productId: string;
+  name: string;
+  brandName: string;
+  photoUrl: string | null;
+  size: string;
+  color: string;
+  priceUah: number;
+  quantity: number;
+  lineTotalUah: number;
+  stock?: number;
+  /** Why the line can't be ordered now; left out when it can. */
+  problem?: CartProblem;
+}
+
+export interface CartBrandGroup {
+  brandName: string;
+  items: CartLine[];
+  subtotalUah: number;
+}
+
+/** GET /api/cart and the answer of every cart change. */
+export interface Cart {
+  groups: CartBrandGroup[];
+  totalUah: number;
+  itemCount: number;
+  readyForCheckout: boolean;
+}
+
+export type DeliveryMethod = "NP_WAREHOUSE" | "NP_POSTOMAT" | "NP_COURIER";
+export type PaymentMethod = "CARD" | "COD";
+export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "REFUNDED" | "COD";
+export type BrandOrderStatus =
+  "NEW" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+
+export interface NpCity {
+  ref: string;
+  name: string;
+  area: string;
+}
+
+export interface NpWarehouse {
+  ref: string;
+  name: string;
+  number: string;
+  type: "WAREHOUSE" | "POSTOMAT";
+}
+
+/** GET /api/delivery/cities, /warehouses; `mock: true` = the built-in development list. */
+export interface Found<T> {
+  items: T[];
+  mock: boolean;
+}
+
+/** POST /api/checkout/orders. */
+export interface PlaceOrderRequest {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+  deliveryMethod: DeliveryMethod;
+  cityRef: string;
+  cityName: string;
+  warehouseRef: string | null;
+  warehouseName: string | null;
+  address: string | null;
+  paymentMethod: PaymentMethod;
+  expectedTotalUah: number;
+  acceptTerms: boolean;
+}
+
+/** Where to pay: a GET of `url`, or a form POST of `fields` to `url`. */
+export interface PaymentRedirect {
+  url: string;
+  method: "GET" | "POST";
+  fields: Record<string, string>;
+}
+
+export interface PlacedOrder {
+  orderNumber: string;
+  paymentStatus: PaymentStatus;
+  totalUah: number;
+  payment?: PaymentRedirect;
+}
+
+export interface OrderContact {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+}
+
+export interface OrderDelivery {
+  method: DeliveryMethod;
+  cityName: string;
+  warehouseName?: string;
+  address?: string;
+}
+
+export interface OrderItem {
+  productId: string;
+  name: string;
+  size: string;
+  color?: string;
+  sku?: string;
+  photoUrl?: string;
+  priceUah: number;
+  quantity: number;
+}
+
+export interface BrandOrderView {
+  id: string;
+  brandName: string;
+  status: BrandOrderStatus;
+  subtotalUah: number;
+  ttn?: string;
+  trackingUrl?: string;
+  cancelReason?: string;
+  items: OrderItem[];
+}
+
+/** GET /api/checkout/orders/{number}, GET /api/me/orders/{number}. */
+export interface OrderDetails {
+  number: string;
+  createdAt: string;
+  contact: OrderContact;
+  delivery: OrderDelivery;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  totalUah: number;
+  reservedUntil?: string;
+  brandOrders: BrandOrderView[];
+}
+
+/** GET /api/me/orders: newest first. */
+export interface OrderSummary {
+  number: string;
+  createdAt: string;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  totalUah: number;
+  itemCount: number;
+  brands: { brandName: string; status: BrandOrderStatus; ttn?: string }[];
+}
+
+export interface BrandOrderSummary {
+  id: string;
+  orderNumber: string;
+  createdAt: string;
+  status: BrandOrderStatus;
+  subtotalUah: number;
+  itemCount: number;
+  buyerName: string;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+}
+
+/** GET /api/brand/orders: NEW first, then newest. */
+export interface BrandOrderList {
+  newCount: number;
+  orders: BrandOrderSummary[];
+}
+
+export interface BrandOrderDetails {
+  id: string;
+  orderNumber: string;
+  createdAt: string;
+  status: BrandOrderStatus;
+  subtotalUah: number;
+  contact: OrderContact;
+  delivery: OrderDelivery;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  ttn?: string;
+  trackingUrl?: string;
+  cancelReason?: string;
+  items: OrderItem[];
+}
+
+/** GET /api/brand/orders/report?from=&to= (Kyiv dates, inclusive). */
+export interface SalesReport {
+  from: string;
+  to: string;
+  ordersCount: number;
+  itemsCount: number;
+  salesUah: number;
+  deliveredUah: number;
 }

@@ -211,3 +211,13 @@ export function EyeOffIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A shopping bag: the cart (ADR-0029, only while checkout is on). */
+export function BagIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5.5 8.5h13l-1 11.5h-11Z" />
+      <path d="M9 10.5V7a3 3 0 0 1 6 0v3.5" />
+    </Icon>
+  );
+}

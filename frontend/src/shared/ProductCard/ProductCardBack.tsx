@@ -14,6 +14,7 @@ import {
 } from "./parts";
 import styles from "./ProductCard.module.css";
 import { SizeRow } from "./SizeRow";
+import { AddToCart } from "../cart/AddToCart";
 import type { CardLayout } from "./ProductCardFront";
 
 export interface ProductCardBackProps {
@@ -79,6 +80,8 @@ export function ProductCardBack({
             )}
           </section>
         )}
+        {/* ADR-0029: «В кошик» with the size, only while checkout is on and the card can be bought. */}
+        <AddToCart productId={card.id} />
         {card.material && (
           <section className={styles.section}>
             <h3 className={styles.sectionTitle}>{t.material}</h3>

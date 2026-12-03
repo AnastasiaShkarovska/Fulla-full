@@ -20,6 +20,17 @@ import { BrandHomePage } from "./features/cabinet-home/BrandHomePage";
 import { BrandProfilePage } from "./features/cabinet-profile/BrandProfilePage";
 import { BrandProductsPage } from "./features/cabinet-products/BrandProductsPage";
 import { BrandProductPage } from "./features/cabinet-products/BrandProductPage";
+import { CartPage } from "./features/cart/CartPage";
+import { CheckoutPage } from "./features/checkout/CheckoutPage";
+import {
+  FakePayPage,
+  OrderFailedPage,
+  OrderSuccessPage,
+  PaymentReturnPage,
+} from "./features/checkout/ResultPages";
+import { TermsPage } from "./features/checkout/TermsPage";
+import { BrandOrdersPage } from "./features/orders/BrandOrdersPage";
+import { MyOrderPage, MyOrdersPage } from "./features/orders/MyOrdersPage";
 
 /**
  * Routes from ADR-0008 and overview.md §5. A page that throws shows «Щось пішло не так»
@@ -41,6 +52,14 @@ export const routes: RouteObject[] = [
           ...legacyRoutes,
           { path: "/favorites", element: <FavoritesPage /> },
           { path: "/search", element: <SearchPage /> },
+          // Checkout on the platform (ADR-0029): each page is a 404 while the flag is off.
+          { path: "/cart", element: <CartPage /> },
+          { path: "/checkout", element: <CheckoutPage /> },
+          { path: "/checkout/pay/fake", element: <FakePayPage /> },
+          { path: "/checkout/return", element: <PaymentReturnPage /> },
+          { path: "/checkout/success", element: <OrderSuccessPage /> },
+          { path: "/checkout/failed", element: <OrderFailedPage /> },
+          { path: "/terms", element: <TermsPage /> },
           { path: "/register", element: <BuyerRegisterPage /> },
           { path: "/login", element: <LoginPage /> },
           {
@@ -49,6 +68,8 @@ export const routes: RouteObject[] = [
               { path: "/account", element: <AccountPage /> },
               { path: "/account/hedgehog", element: <HedgehogWardrobePage /> },
               { path: "/account/profile", element: <BuyerProfilePage /> },
+              { path: "/account/orders", element: <MyOrdersPage /> },
+              { path: "/account/orders/:number", element: <MyOrderPage /> },
             ],
           },
           { path: "/forgot-password", element: <ForgotPasswordPage /> },
@@ -62,6 +83,7 @@ export const routes: RouteObject[] = [
               { path: "/brand/profile", element: <BrandProfilePage /> },
               { path: "/brand/products", element: <BrandProductsPage /> },
               { path: "/brand/products/:id", element: <BrandProductPage /> },
+              { path: "/brand/orders", element: <BrandOrdersPage /> },
             ],
           },
           { path: "*", element: <NotFoundPage /> },

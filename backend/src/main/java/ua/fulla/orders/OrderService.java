@@ -314,7 +314,7 @@ public class OrderService {
         String clean = ttn == null ? "" : ttn.replaceAll("\\s", "");
         if (!clean.matches("\\d{14}")) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.TTN_INVALID,
-                "ТТН is 14 digits", Map.of("ttn", ErrorCode.TTN_INVALID));
+                "The TTN is 14 digits", Map.of("ttn", ErrorCode.TTN_INVALID));
         }
         step(brandId, id, BrandOrderStatus.SHIPPED, List.of(BrandOrderStatus.CONFIRMED), clean, null);
         BrandOrderRow bo = repository.visibleBrandOrder(brandId, id).orElseThrow();
