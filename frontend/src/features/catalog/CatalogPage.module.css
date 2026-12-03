@@ -492,14 +492,6 @@
 }
 
 /* «Повернути фільтри: …»: a quiet underlined text line, left-aligned; may wrap on a phone. */
-.restoreButton {
-  composes: textButton;
-  align-self: flex-start;
-  max-width: 100%;
-  text-align: left;
-  white-space: normal;
-}
-
 .more {
   display: flex;
   justify-content: center;

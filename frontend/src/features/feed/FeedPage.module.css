@@ -21,11 +21,9 @@
   );
   /* The room left under the page. */
   --feed-bottom: var(--space-1);
-  /* Chips of the active filters (data-has-filter-row). */
-  --feed-filter-row: 0px;
   --feed-chrome: calc(
     var(--feed-header) + var(--feed-header-gap) + var(--feed-top) +
-      var(--feed-filter-row) + var(--feed-actions) + var(--feed-bottom)
+      var(--feed-actions) + var(--feed-bottom)
   );
   /* Column for a side button with its caption (laptop). */
   --feed-side-width: var(--swipe-side-width);
@@ -60,19 +58,6 @@
   gap: var(--space-1);
   width: 100%;
   min-height: 0;
-}
-
-/* Chips of the active filters and «Повернути фільтри», between «Фільтри» and the card. */
-.filterRow {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  width: 100%;
-}
-
-/* The row takes room above the card: the card gets that much less height. */
-.page[data-has-filter-row="true"] {
-  --feed-filter-row: calc(var(--icon-button-size) + var(--space-1));
 }
 
 /* «?»: a small tooltip on hover and keyboard focus, the instruction on click. */

@@ -556,6 +556,9 @@ export const catalogTexts = {
   emptyFiltered: "Немає одягу за цими фільтрами",
   /** Offered on / and /feed opened without filters while some are remembered. */
   restoreFilters: (labels: string) => `Повернути фільтри: ${labels}`,
+  /** The toast with «Повернути фільтри: …»: its gold button and its ✕. */
+  restoreFiltersAction: "Повернути",
+  restoreFiltersClose: "Закрити підказку",
   loading: "Завантажуємо товари…",
   empty: "Товарів поки немає",
   error: "Не вдалося завантажити товари",

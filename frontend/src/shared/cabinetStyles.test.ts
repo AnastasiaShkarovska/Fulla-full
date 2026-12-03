@@ -29,6 +29,8 @@ const ALLOWED = new Set([
   "shared/ConfirmDialog.module.css",
   // «Фільтри» in the header: the same gold as the header's «Категорії».
   "shared/HeaderFiltersButton.module.css",
+  // «Повернути» of the «Повернути фільтри» toast (/ and /feed): the gold button on the dark plate.
+  "features/catalog/RestoreFiltersToast.module.css",
 ]);
 const CABINET_TOKEN = /--color-cream|--color-gold|goldButton\.module\.css/;
 

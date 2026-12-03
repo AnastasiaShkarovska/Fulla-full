@@ -42,7 +42,7 @@ import {
   selectionToString,
   useCitySelection,
 } from "../../shared/cities";
-import { RestoreFiltersButton } from "../catalog/FilterChips";
+import { RestoreFiltersToast } from "../catalog/RestoreFiltersToast";
 import { FilterPanel } from "../catalog/FilterPanel";
 import { restoreLabel, withFilters } from "../catalog/filterState";
 import { useCatalogFilters } from "../catalog/useCatalogFilters";
@@ -654,12 +654,7 @@ export function FeedPage() {
   }
 
   return (
-    <section
-      className={styles.page}
-      aria-labelledby="feed-title"
-      // Only «Повернути фільтри» takes a row above the card; the chips are in the panel.
-      data-has-filter-row={toRestore !== null && loaded}
-    >
+    <section className={styles.page} aria-labelledby="feed-title">
       <div className={styles.topBar}>
         <h1 id="feed-title" className={styles.visuallyHidden}>
           {t.title}
@@ -682,15 +677,13 @@ export function FeedPage() {
       </div>
 
       {/* The active filters live in the panel («Застосовані фільтри»); the green count on
-          «Фільтри» says they are on. Only the offer to bring remembered ones back stays here. */}
-      {toRestore !== null && loaded && (
-        <div className={styles.filterRow}>
-          <RestoreFiltersButton
-            label={restoreLabel(toRestore, allOptions)}
-            onRestore={restore}
-          />
-        </div>
-      )}
+          «Фільтри» says they are on. Remembered ones are offered back by a short toast. */}
+      <RestoreFiltersToast
+        filters={toRestore}
+        label={toRestore === null ? "" : restoreLabel(toRestore, allOptions)}
+        ready={loaded}
+        onRestore={restore}
+      />
       {!filtersOpen && announcement}
 
       {content}

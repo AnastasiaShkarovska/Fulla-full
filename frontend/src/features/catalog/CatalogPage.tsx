@@ -37,7 +37,7 @@ import {
   type FilterChip,
   type PriceRange,
 } from "./catalog";
-import { RestoreFiltersButton } from "./FilterChips";
+import { RestoreFiltersToast } from "./RestoreFiltersToast";
 import { restoreLabel } from "./filterState";
 import { useCatalogFilters } from "./useCatalogFilters";
 import { BrandTiles } from "./BrandTiles";
@@ -435,12 +435,12 @@ export function CatalogPage() {
           </p>
         )}
         {!announceInPanel && announcement}
-        {toRestore !== null && feed.isSuccess && (
-          <RestoreFiltersButton
-            label={restoreLabel(toRestore, options)}
-            onRestore={restore}
-          />
-        )}
+        <RestoreFiltersToast
+          filters={toRestore}
+          label={toRestore === null ? "" : restoreLabel(toRestore, options)}
+          ready={feed.isSuccess}
+          onRestore={restore}
+        />
 
         <div
           ref={catalogRef}
