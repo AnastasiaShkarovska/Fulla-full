@@ -156,7 +156,7 @@ describe("BuyerAvatar", () => {
       /<img[^>]*alt=""[^>]*data-item="sunglasses"[^>]*style="left:56%;top:30%;width:36%"/,
     );
     expect(html).toMatch(
-      /data-item="wizard-hat"[^>]*style="left:39%;top:4%;width:54%;transform:rotate\(12deg\)"/,
+      /data-item="wizard-hat"[^>]*style="left:30%;top:10%;width:56%"/,
     );
     // the glasses are drawn first (under the hat)
     expect(html.indexOf('data-item="sunglasses"')).toBeLessThan(
@@ -326,7 +326,7 @@ describe("fit of the overlays (fixed in the catalogue)", () => {
     ["bow", { x: 42, y: 22, scale: 30, rotate: -8 }],
     ["crown", { x: 51, y: 17, scale: 30, rotate: 14 }],
     ["mushroom-hat", { x: 43, y: 13, scale: 48, rotate: 14 }],
-    ["wizard-hat", { x: 39, y: 4, scale: 54, rotate: 12 }],
+    ["wizard-hat", { x: 30, y: 10, scale: 56, rotate: 0 }],
     ["headphones", { x: 40.6, y: 12.5, scale: 47.5, rotate: 0 }],
     ["cap", { x: 32.7, y: 2.3, scale: 56.1, rotate: 0 }],
     ["sunglasses", { x: 56, y: 30, scale: 36, rotate: 0 }],

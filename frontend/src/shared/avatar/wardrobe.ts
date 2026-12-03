@@ -121,7 +121,7 @@ export const WARDROBE: readonly WardrobeItem[] = [
     kind: "overlay",
     src: wizardHat,
     priceUah: null,
-    fits: { base: { x: 39, y: 4, scale: 54, rotate: 12 } },
+    fits: { base: { x: 30, y: 10, scale: 56, rotate: 0 } },
   },
   {
     id: "headphones",
