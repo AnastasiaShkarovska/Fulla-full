@@ -53,7 +53,7 @@ function renderFeed(cards: FeedCard[], url = "/feed") {
   );
 }
 
-/** «Перейти на сайт бренду» links (the card's front and back each have one). */
+/** «Перейти на сайт бренду» links (only the card's back has one). */
 const brandSiteLinks = (html: string) =>
   html.match(/<a[^>]*_brandSite[^>]*>[\s\S]*?<\/a>/g) ?? [];
 
@@ -64,9 +64,9 @@ const LABEL =
   "Перейти на сайт бренду: Лляна сукня (відкриється в новій вкладці)";
 
 describe("«Перейти на сайт бренду» is on the swipe card itself (same as every page)", () => {
-  it("on the front and on the back, nowhere under the card", () => {
+  it("only on the back, nowhere under the card", () => {
     const html = swipe(card);
-    expect(brandSiteLinks(html)).toHaveLength(2);
+    expect(brandSiteLinks(html)).toHaveLength(1);
     expect(html).toContain("Перейти на сайт бренду");
     expect(renderFeed([card])).not.toContain("_brandLine");
   });

@@ -100,10 +100,7 @@ describe("brand name on a catalogue tile", () => {
       (element) => element.type === ProductCard,
     );
     const link = elements(
-      ProductCardFront({
-        ...(productCard?.props as unknown as ProductCardFrontProps),
-        onFlip: () => {},
-      }),
+      ProductCardFront(productCard?.props as unknown as ProductCardFrontProps),
     ).find((element) => element.type === Link);
     try {
       expect(link?.props.to).toBe("/?brand=mint");
