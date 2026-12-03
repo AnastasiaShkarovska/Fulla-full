@@ -325,7 +325,7 @@ describe("fit of the overlays (fixed in the catalogue)", () => {
     ["beanie-hat", { x: 36, y: 6, scale: 50, rotate: -4 }],
     ["bow", { x: 42, y: 22, scale: 30, rotate: -8 }],
     ["crown", { x: 48, y: 14, scale: 30, rotate: 4 }],
-    ["mushroom-hat", { x: 43, y: 13, scale: 48, rotate: 14 }],
+    ["mushroom-hat", { x: 34, y: 10, scale: 54, rotate: -10 }],
     ["wizard-hat", { x: 30, y: 10, scale: 56, rotate: 0 }],
     ["headphones", { x: 40.6, y: 12.5, scale: 47.5, rotate: 0 }],
     ["cap", { x: 32.7, y: 2.3, scale: 56.1, rotate: 0 }],
