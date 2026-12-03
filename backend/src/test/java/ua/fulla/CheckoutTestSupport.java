@@ -1,0 +1,78 @@
+package ua.fulla;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import ua.fulla.common.SessionAccount;
+import ua.fulla.common.SessionAccount.AccountType;
+
+/** Test data of the checkout (ADR-0029): brands, cards, variants and logged-in principals. */
+public final class CheckoutTestSupport {
+
+    private CheckoutTestSupport() {}
+
+    /** A brand account with a name and the consent (it may publish). */
+    public static UUID brand(JdbcClient jdbc, String name) {
+        UUID id = jdbc.sql("INSERT INTO brand_accounts (email, password_hash) VALUES (:email, 'x') RETURNING id")
+            .param("email", "brand-" + UUID.randomUUID() + "@example.com").query(UUID.class).single();
+        jdbc.sql("""
+                INSERT INTO brand_profiles (brand_id, name, consent_given_at, consent_text)
+                VALUES (:id, :name, now(), 'test consent')
+                """)
+            .param("id", id).param("name", name).update();
+        return id;
+    }
+
+    public static UUID buyer(JdbcClient jdbc) {
+        return jdbc.sql("""
+                INSERT INTO buyer_accounts (email, password_hash, display_name)
+                VALUES (:email, 'x', 'Софія') RETURNING id
+                """)
+            .param("email", "buyer-" + UUID.randomUUID() + "@example.com").query(UUID.class).single();
+    }
+
+    /** A Published card of the brand with the given sizes ({@code products.sizes}). */
+    public static UUID publishedProduct(JdbcClient jdbc, UUID brandId, String name, int priceUah, String sizesJson) {
+        return jdbc.sql("""
+                INSERT INTO products (brand_id, name, price_uah, photo_url, product_url, status, published_at, sizes)
+                VALUES (:brand, :name, :price, 'https://example.com/p.jpg', 'https://example.com/p', 'published',
+                        now(), CAST(:sizes AS jsonb))
+                RETURNING id
+                """)
+            .param("brand", brandId).param("name", name).param("price", priceUah).param("sizes", sizesJson)
+            .query(UUID.class).single();
+    }
+
+    /** A variant managed by the brand with a known (or null) stock. */
+    public static UUID variant(JdbcClient jdbc, UUID productId, String size, Integer stock) {
+        return jdbc.sql("""
+                INSERT INTO product_variants (product_id, size_label, stock, managed_by)
+                VALUES (:p, :size, :stock, 'brand') RETURNING id
+                """)
+            .param("p", productId).param("size", size).param("stock", stock).query(UUID.class).single();
+    }
+
+    public static Integer stock(JdbcClient jdbc, UUID variantId) {
+        return jdbc.sql("SELECT stock FROM product_variants WHERE id = :id").param("id", variantId)
+            .query((rs, n) -> (Integer) rs.getObject("stock")).single();
+    }
+
+    public static RequestPostProcessor asBrand(UUID brandId) {
+        return as(AccountType.BRAND, brandId);
+    }
+
+    public static RequestPostProcessor asBuyer(UUID buyerId) {
+        return as(AccountType.BUYER, buyerId);
+    }
+
+    private static RequestPostProcessor as(AccountType type, UUID id) {
+        var account = new SessionAccount(type, id, type.name().toLowerCase() + "@example.com");
+        return authentication(UsernamePasswordAuthenticationToken.authenticated(
+            account, null, List.of(new SimpleGrantedAuthority("ROLE_" + type.name()))));
+    }
+}

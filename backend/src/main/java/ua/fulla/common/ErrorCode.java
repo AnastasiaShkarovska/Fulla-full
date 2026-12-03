@@ -54,6 +54,32 @@ public enum ErrorCode {
      * used or replaced, or tried 5 times; also for an email without an account.
      */
     RESET_CODE_INVALID,
+    // Checkout on the platform (ADR-0029), only while fulla.checkout.enabled
+    /** The brand's list of sizes / stock / SKU is not valid (cabinet «Залишки»). */
+    VARIANTS_INVALID,
+    /** A cart item without a size (variantId). */
+    SIZE_REQUIRED,
+    /** Quantity below 1 or above 99. */
+    QUANTITY_INVALID,
+    /** More than the stock of the variant (in the cart or when the order is placed). */
+    OUT_OF_STOCK,
+    /** The product can't be bought on FULLA: unpublished, a demo-import brand, or a removed size. */
+    PRODUCT_UNAVAILABLE,
+    CART_EMPTY,
+    /** The total the buyer saw is not the one from the database: the cart is shown again. */
+    PRICE_CHANGED,
+    CHECKOUT_NAME_INVALID,
+    CHECKOUT_PHONE_INVALID,
+    CHECKOUT_EMAIL_INVALID,
+    DELIVERY_INVALID,
+    TERMS_NOT_ACCEPTED,
+    /** The 15 minutes of an order waiting for card payment are over: the stock is released. */
+    RESERVATION_EXPIRED,
+    /** A payment callback whose signature does not match (never processed). */
+    PAYMENT_SIGNATURE_INVALID,
+    /** «ТТН»: 14 digits of a Nova Poshta waybill. */
+    TTN_INVALID,
+    CANCEL_REASON_REQUIRED,
     TOO_MANY_REQUESTS,
     SERVICE_UNAVAILABLE
 }
