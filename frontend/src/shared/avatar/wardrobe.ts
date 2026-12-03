@@ -2,6 +2,7 @@ import baseHedgehog from "../../assets/avatar/hedgehog-avatar.png";
 import beanieHat from "../../assets/avatar/wardrobe/beanie-hat.png";
 import beanieHatThumb from "../../assets/avatar/wardrobe/beanie-hat-thumb.png";
 import bow from "../../assets/avatar/wardrobe/bow.png";
+import bowThumb from "../../assets/avatar/wardrobe/bow-thumb.png";
 import cap from "../../assets/avatar/wardrobe/cap.png";
 import coffee from "../../assets/avatar/wardrobe/coffee.png";
 import coffeeThumb from "../../assets/avatar/wardrobe/coffee-thumb.png";
@@ -116,8 +117,9 @@ export const WARDROBE: readonly WardrobeItem[] = [
     slot: "head",
     kind: "overlay",
     src: bow,
+    thumb: bowThumb,
     priceUah: null,
-    fits: { base: { x: 42, y: 22, scale: 30, rotate: -8 } },
+    fits: { base: { x: 38, y: 14, scale: 30, rotate: -14 } },
   },
   {
     id: "crown",

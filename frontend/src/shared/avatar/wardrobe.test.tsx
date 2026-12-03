@@ -369,7 +369,7 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
 describe("fit of the overlays (fixed in the catalogue)", () => {
   it.each([
     ["beanie-hat", { x: 36, y: 6, scale: 50, rotate: -4 }],
-    ["bow", { x: 42, y: 22, scale: 30, rotate: -8 }],
+    ["bow", { x: 38, y: 14, scale: 30, rotate: -14 }],
     ["crown", { x: 48, y: 14, scale: 30, rotate: 4 }],
     ["mushroom-hat", { x: 34, y: 10, scale: 54, rotate: -10 }],
     ["wizard-hat", { x: 30, y: 10, scale: 56, rotate: 0 }],
@@ -387,7 +387,7 @@ describe("fit of the overlays (fixed in the catalogue)", () => {
   it("the catalogue's fit is applied to the layer: shift, scale, rotation in % of the canvas", () => {
     const html = renderToString(<BuyerAvatar size={220} items={["bow"]} />);
     expect(html).toMatch(
-      /data-item="bow"[^>]*style="left:42%;top:22%;width:30%;transform:rotate\(-8deg\)"/,
+      /data-item="bow"[^>]*style="left:38%;top:14%;width:30%;transform:rotate\(-14deg\)"/,
     );
   });
 });

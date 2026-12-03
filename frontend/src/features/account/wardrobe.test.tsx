@@ -168,6 +168,7 @@ describe("«Гардероб їжачка»", () => {
     ["beanie-hat", "beanie-hat-thumb.png", "beanie-hat.png"],
     ["crown", "crown-thumb.png", "crown.png"],
     ["mushroom-hat", "mushroom-hat-thumb.png", "mushroom-hat.png"],
+    ["bow", "bow-thumb.png", "bow.png"],
     ["hoodie-fulla", "hoodie-fulla-thumb.png", "hoodie-fulla.png"],
     ["heart-glasses", "heart-glasses-thumb.png", "heart-glasses.png"],
     ["scarf", "scarf-thumb.png", "scarf.png"],
