@@ -9,8 +9,6 @@ import { SwipeCard } from "../../features/feed/SwipeCard";
 import { productCardTexts as t } from "../messages.uk";
 import { withCurrentDetails, type SavedProduct } from "../productLists";
 import { ProductModalView } from "../SavedProducts/ProductModal";
-import { SavedProductsView } from "../SavedProducts/SavedProducts";
-import { initialSavedProductsState } from "../SavedProducts/savedProductsState";
 import {
   LOW_STOCK_QUANTITY,
   lowStockQuantity,
@@ -462,26 +460,6 @@ describe("the sizes are everywhere the product is, never with an aggregate count
     const feedCard = renderToString(<ProductCard card={stockCard} />);
     expect(front(feedCard)).not.toContain(note);
     expect(back(feedCard)).toContain(note);
-  });
-
-  it("on the cards of «Вподобане»", () => {
-    const html = renderToString(
-      SavedProductsView({
-        titleId: "favorites-title",
-        title: "Вподобане",
-        items: [fewCard],
-        emptyText: "Порожньо",
-        emptyLinks: [{ to: "/feed", text: "Почати свайпати" }],
-        listLabel: "Вподобані товари",
-        removeLabel: (name) => `Прибрати: ${name}`,
-        onRemove: vi.fn(),
-        state: initialSavedProductsState,
-        dispatch: vi.fn(),
-        reduceMotion: true,
-        requestFocus: vi.fn(),
-      }),
-    );
-    expect(hasSizesWithoutCount(html)).toBe(true);
   });
 });
 

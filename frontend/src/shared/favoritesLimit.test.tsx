@@ -200,7 +200,7 @@ describe("the counter next to «Вподобане»", () => {
           emptyText="—"
           emptyLinks={[]}
           listLabel="Вподобані товари"
-          removeLabel={(name) => name}
+          removeLabel="Прибрати з вподобаного"
           onRemove={() => {}}
           limit={25}
           state={initialSavedProductsState}

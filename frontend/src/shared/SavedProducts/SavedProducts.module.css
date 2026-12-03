@@ -1,5 +1,5 @@
-/* Grid of «Вподобане»: compact cards (the whole card opens the full one), «×» on the photo,
-   the «Видалити?» question over the blurred photo.
+/* Grid of «Вподобане»: compact cards (the whole card opens the full one), a round «✕» on the
+   photo that removes the product.
    Same olive palette (tokens.css)
    as the feed and the card. Phone: one column. --bp-tablet: 3 in a row. --bp-desktop: 4. */
 .page {
@@ -71,78 +71,127 @@
   min-width: 0;
 }
 
-/* The card fills its parent (ProductCard), so the parent sets the height.
-   The «×» is placed over the top right corner of the photo. */
-/* The card sets its own height (the tile layout: photo 3:4 + info). */
-.cardBox,
-.cardButton {
+/* The compact card; the «✕» is placed over the top right corner of the photo. */
+.cardBox {
+  position: relative;
   width: 100%;
 }
 
-/* The question over the blurred photo of its own card: small, centred, dark see-through
-   so the light text reads on any photo. Fits a 320 px phone and a narrow laptop column. */
-.question {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  width: min(100%, 260px);
-  padding: var(--space-2);
+/* The whole compact card opens the full card. */
+.cardButton {
+  width: 100%;
   border-radius: var(--radius-lg);
-  background-color: var(--color-photo-overlay);
-  color: var(--color-on-photo-overlay);
-  text-align: center;
-  cursor: default;
+  cursor: pointer;
 }
 
-.questionText {
-  margin: 0;
+/* White, thin frame, a barely visible shadow: photo 3:4, then name, brand, price. */
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.photoBox {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  background-color: var(--color-offwhite);
+}
+
+.photo,
+.photoPlaceholder {
+  position: absolute;
+  inset: 0;
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photoPlaceholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-half);
+  color: var(--color-olive-dark);
   font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  padding: var(--space-2);
+  min-width: 0;
+}
+
+.name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-black);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
+  letter-spacing: normal;
+  text-transform: none;
   overflow-wrap: anywhere;
 }
 
-.questionActions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.questionConfirm,
-.questionCancel {
-  width: 100%;
-  min-height: var(--icon-button-size);
-  padding: 0 var(--space-2);
-  border: var(--border-width-thick) solid var(--color-on-photo-overlay);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-body);
+.brand {
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-olive-dark);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: normal;
-  text-transform: none;
+  letter-spacing: var(--letter-spacing-wide);
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-/* «Видалити»: filled light; «Скасувати»: outlined. */
-.questionConfirm {
-  background-color: var(--color-on-photo-overlay);
+.price {
+  margin: 0;
   color: var(--color-black);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
 }
 
-.questionCancel {
-  background-color: transparent;
-  color: var(--color-on-photo-overlay);
+/* Round, ≥ 44×44 px, a dark see-through disc so it reads on any photo. */
+.removeButton {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  z-index: 1;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: var(--icon-button-size);
+  padding: 0;
+  border-color: transparent;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-photo-button);
+  color: var(--color-on-photo-button);
+  font-size: var(--icon-size);
 }
 
-.questionConfirm:hover:not(:disabled),
-.questionCancel:hover:not(:disabled) {
-  border-color: var(--color-olive-light);
-  background-color: var(--color-olive-light);
-  color: var(--color-black);
-}
-
-/* On the dark block the ring is light, not the page's brown. */
-.page .question :focus-visible {
-  outline-color: var(--color-on-photo-overlay);
+.removeButton:hover:not(:disabled) {
+  border-color: transparent;
+  background-color: var(--color-photo-button-hover);
+  color: var(--color-on-photo-button);
 }
 
 .primaryLink,

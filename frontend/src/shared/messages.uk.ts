@@ -149,9 +149,6 @@ export const savedProductsTexts = {
   goToBrandSite: "Перейти на сайт бренду",
   goToBrandSiteLabel: (name: string) =>
     `Перейти на сайт бренду: ${name} (відкриється в новій вкладці)`,
-  /** The pressed ♥ on a photo asks first; «Скасувати» is confirmTexts.cancel. */
-  removeQuestion: "Впевнені, що хочете видалити товар?",
-  removeConfirm: "Видалити",
   /** A compact card in the list opens the full card over the page. */
   openCardLabel: (name: string) => `Відкрити картку: ${name}`,
   closeCard: "Закрити картку",
@@ -187,7 +184,8 @@ export const favoritesTexts = {
   toFeed: "Почати свайпати",
   toCatalog: "До каталогу",
   listLabel: "Вподобані товари",
-  removeLabel: (name: string) => `Прибрати з Вподобаного: ${name}`,
+  /** The round «✕» in the top right corner of each card: removes the product. */
+  removeLabel: "Прибрати з вподобаного",
 } as const;
 
 /** «Вподобане» is full (shared/FavoritesLimitDialog, the counter on /favorites). */

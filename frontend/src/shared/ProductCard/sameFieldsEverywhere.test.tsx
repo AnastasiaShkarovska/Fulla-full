@@ -6,8 +6,7 @@ import type { FeedCard } from "../../api/types";
 import { CatalogPage } from "../../features/catalog/CatalogPage";
 import { brandHref } from "../../features/catalog/catalog";
 import { FeedPage, feedQueryKey } from "../../features/feed/FeedPage";
-import { SavedProductsView } from "../SavedProducts/SavedProducts";
-import { initialSavedProductsState } from "../SavedProducts/savedProductsState";
+import { ProductCard } from "./ProductCard";
 
 // The entrance animation of the catalogue tiles is not under test.
 vi.mock("../reveal", async (importOriginal) => ({
@@ -16,9 +15,10 @@ vi.mock("../reveal", async (importOriginal) => ({
 }));
 
 /**
- * ONE product, every page: the swipe feed, the catalogue, the brand page and «Вподобане» draw
- * it with the same shared card (ProductCardFront + ProductCardBack), so the same fields show
- * everywhere — only the layout differs.
+ * ONE product, every page: the swipe feed, the catalogue and the brand page draw it with the
+ * same shared card (ProductCardFront + ProductCardBack), so the same fields show everywhere —
+ * only the layout differs. «Вподобане» has its own compact card (photo, name, brand, price, «✕»):
+ * shared/SavedProducts.
  */
 const product: FeedCard = {
   id: "same-1",
@@ -92,25 +92,6 @@ const pages: Record<string, () => string> = {
   "swipe feed": () => withFeed("/feed", <FeedPage />),
   catalogue: () => withFeed("/", <CatalogPage />),
   "brand page": () => withFeed(brandHref(product.brandName), <CatalogPage />),
-  "«Вподобане»": () =>
-    renderToString(
-      <MemoryRouter>
-        {SavedProductsView({
-          titleId: "favorites-title",
-          title: "Вподобане",
-          items: [product],
-          emptyText: "Порожньо",
-          emptyLinks: [{ to: "/feed", text: "Почати свайпати" }],
-          listLabel: "Вподобані товари",
-          removeLabel: (name) => `Прибрати з Вподобаного: ${name}`,
-          onRemove: vi.fn(),
-          state: initialSavedProductsState,
-          dispatch: vi.fn(),
-          reduceMotion: true,
-          requestFocus: vi.fn(),
-        })}
-      </MemoryRouter>,
-    ),
 };
 
 const FRONT = {
@@ -145,7 +126,7 @@ describe("the same product shows the same fields on every page", () => {
     const layout = (name: string) =>
       cardOf(pages[name]!()).match(/data-layout="(\w+)"/)?.[1];
     expect(layout("swipe feed")).toBe("full");
-    for (const name of ["catalogue", "brand page", "«Вподобане»"]) {
+    for (const name of ["catalogue", "brand page"]) {
       expect(layout(name)).toBe("tile");
     }
   });
@@ -158,24 +139,7 @@ describe("the same product shows the same fields on every page", () => {
       material: undefined,
       description: undefined,
     };
-    const html = renderToString(
-      <MemoryRouter>
-        {SavedProductsView({
-          titleId: "t",
-          title: "Вподобане",
-          items: [bare],
-          emptyText: "",
-          emptyLinks: [],
-          listLabel: "Вподобані товари",
-          removeLabel: (name) => name,
-          onRemove: vi.fn(),
-          state: initialSavedProductsState,
-          dispatch: vi.fn(),
-          reduceMotion: true,
-          requestFocus: vi.fn(),
-        })}
-      </MemoryRouter>,
-    );
+    const html = renderToString(<ProductCard card={bare} layout="tile" />);
     expect(html).not.toContain("_colors");
     expect(html).not.toContain("Доступні розміри");
     expect(html).not.toContain("_availability");
