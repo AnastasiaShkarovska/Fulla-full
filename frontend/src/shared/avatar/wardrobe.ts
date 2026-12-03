@@ -89,7 +89,7 @@ export const WARDROBE: readonly WardrobeItem[] = [
     src: beanieHat,
     priceUah: null,
     // On the head, over the ear, above the eye; tilted with the head.
-    fits: { base: { x: 43, y: 8, scale: 47, rotate: 14 } },
+    fits: { base: { x: 36, y: 6, scale: 50, rotate: -4 } },
   },
   {
     id: "bow",

@@ -322,7 +322,7 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
 
 describe("fit of the overlays (fixed in the catalogue)", () => {
   it.each([
-    ["beanie-hat", { x: 43, y: 8, scale: 47, rotate: 14 }],
+    ["beanie-hat", { x: 36, y: 6, scale: 50, rotate: -4 }],
     ["bow", { x: 42, y: 22, scale: 30, rotate: -8 }],
     ["crown", { x: 48, y: 14, scale: 30, rotate: 4 }],
     ["mushroom-hat", { x: 43, y: 13, scale: 48, rotate: 14 }],
