@@ -134,6 +134,8 @@ describe("«Гардероб їжачка»", () => {
       ["crown", "Корона", true],
       ["mushroom-hat", "Шапка-грибочок", false],
       ["wizard-hat", "Шапка мага", false],
+      ["headphones", "Навушники", false],
+      ["cap", "Кепка", false],
       ["sunglasses", "Окуляри", true],
     ] as const;
     for (const [id, name, pressed] of cards) {

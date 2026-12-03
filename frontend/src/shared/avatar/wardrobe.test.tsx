@@ -27,13 +27,15 @@ describe("the catalogue", () => {
     );
   });
 
-  it("five things for the head and the glasses, in the order of the cards; the glasses under the hat", () => {
+  it("seven things for the head and the glasses, in the order of the cards; the glasses under the hat", () => {
     expect(WARDROBE.map((item) => item.id)).toEqual([
       "beanie-hat",
       "bow",
       "crown",
       "mushroom-hat",
       "wizard-hat",
+      "headphones",
+      "cap",
       "sunglasses",
     ]);
     // The FULLA hoodie and the heart glasses were removed (2026-12-02): not offered any more.
@@ -71,25 +73,36 @@ describe("wearing and taking off", () => {
       "sunglasses",
       "crown",
     ]);
-    for (const hat of ["beanie-hat", "mushroom-hat", "wizard-hat"]) {
+    for (const hat of [
+      "beanie-hat",
+      "mushroom-hat",
+      "wizard-hat",
+      "headphones",
+      "cap",
+    ]) {
       expect(wear(["crown"], hat)).toEqual([hat]);
     }
   });
 
-  it.each(["beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat"])(
-    "the glasses go with %s, drawn under it",
-    (hat) => {
-      const both = toggle(toggle([], hat), "sunglasses");
-      expect(both).toEqual(["sunglasses", hat]);
-      expect(isValidSet(both)).toBe(true);
-      expect(avatarLayers(both).overlays.map((o) => o.item.id)).toEqual([
-        "sunglasses",
-        hat,
-      ]);
-      // and the other way round: a hat put on over the glasses keeps them
-      expect(toggle(["sunglasses"], hat)).toEqual(["sunglasses", hat]);
-    },
-  );
+  it.each([
+    "beanie-hat",
+    "bow",
+    "crown",
+    "mushroom-hat",
+    "wizard-hat",
+    "headphones",
+    "cap",
+  ])("the glasses go with %s, drawn under it", (hat) => {
+    const both = toggle(toggle([], hat), "sunglasses");
+    expect(both).toEqual(["sunglasses", hat]);
+    expect(isValidSet(both)).toBe(true);
+    expect(avatarLayers(both).overlays.map((o) => o.item.id)).toEqual([
+      "sunglasses",
+      hat,
+    ]);
+    // and the other way round: a hat put on over the glasses keeps them
+    expect(toggle(["sunglasses"], hat)).toEqual(["sunglasses", hat]);
+  });
 
   it("a removed item cannot be put on: the outfit stays as it was", () => {
     expect(toggle(["sunglasses"], "heart-glasses")).toEqual(["sunglasses"]);
@@ -157,6 +170,8 @@ describe("BuyerAvatar", () => {
     ["crown", "Аватар: їжачок у короні"],
     ["mushroom-hat", "Аватар: їжачок у шапці-грибочку"],
     ["wizard-hat", "Аватар: їжачок у шапці мага"],
+    ["headphones", "Аватар: їжачок у навушниках"],
+    ["cap", "Аватар: їжачок у кепці"],
     ["sunglasses", "Аватар: їжачок у окулярах"],
   ])("the alt with %s: «%s»", (id, alt) => {
     expect(avatarAlt([id])).toBe(alt);
@@ -312,6 +327,8 @@ describe("fit of the overlays (fixed in the catalogue)", () => {
     ["crown", { x: 51, y: 17, scale: 30, rotate: 14 }],
     ["mushroom-hat", { x: 43, y: 13, scale: 48, rotate: 14 }],
     ["wizard-hat", { x: 39, y: 4, scale: 54, rotate: 12 }],
+    ["headphones", { x: 40.6, y: 12.5, scale: 47.5, rotate: 0 }],
+    ["cap", { x: 42, y: 1.4, scale: 53.5, rotate: 0 }],
     ["sunglasses", { x: 56, y: 30, scale: 36, rotate: 0 }],
   ])("%s sits on the hedgehog at its checked place", (id, fit) => {
     expect((findItem(id) as OverlayItem).fits).toEqual({ base: fit });

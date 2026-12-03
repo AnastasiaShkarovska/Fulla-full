@@ -1,7 +1,9 @@
 import baseHedgehog from "../../assets/avatar/hedgehog-avatar.png";
 import beanieHat from "../../assets/avatar/wardrobe/beanie-hat.png";
 import bow from "../../assets/avatar/wardrobe/bow.png";
+import cap from "../../assets/avatar/wardrobe/cap.png";
 import crown from "../../assets/avatar/wardrobe/crown.png";
+import headphones from "../../assets/avatar/wardrobe/headphones.png";
 import mushroomHat from "../../assets/avatar/wardrobe/mushroom-hat.png";
 import sunglasses from "../../assets/avatar/wardrobe/sunglasses.png";
 import wizardHat from "../../assets/avatar/wardrobe/wizard-hat.png";
@@ -120,6 +122,22 @@ export const WARDROBE: readonly WardrobeItem[] = [
     src: wizardHat,
     priceUah: null,
     fits: { base: { x: 39, y: 4, scale: 54, rotate: 12 } },
+  },
+  {
+    id: "headphones",
+    slot: "head",
+    kind: "overlay",
+    src: headphones,
+    priceUah: null,
+    fits: { base: { x: 40.6, y: 12.5, scale: 47.5, rotate: 0 } },
+  },
+  {
+    id: "cap",
+    slot: "head",
+    kind: "overlay",
+    src: cap,
+    priceUah: null,
+    fits: { base: { x: 42, y: 1.4, scale: 53.5, rotate: 0 } },
   },
   {
     id: "sunglasses",

@@ -5,6 +5,8 @@
     { "id": "crown", "slot": "head" },
     { "id": "mushroom-hat", "slot": "head" },
     { "id": "wizard-hat", "slot": "head" },
+    { "id": "headphones", "slot": "head" },
+    { "id": "cap", "slot": "head" },
     { "id": "sunglasses", "slot": "eyes" }
   ],
   "sets": [
@@ -14,12 +16,16 @@
     { "itemIds": ["crown"], "valid": true },
     { "itemIds": ["mushroom-hat"], "valid": true },
     { "itemIds": ["wizard-hat"], "valid": true },
+    { "itemIds": ["headphones"], "valid": true },
+    { "itemIds": ["cap"], "valid": true },
     { "itemIds": ["sunglasses"], "valid": true },
     { "itemIds": ["sunglasses", "beanie-hat"], "valid": true },
     { "itemIds": ["sunglasses", "bow"], "valid": true },
     { "itemIds": ["crown", "sunglasses"], "valid": true },
     { "itemIds": ["sunglasses", "mushroom-hat"], "valid": true },
     { "itemIds": ["wizard-hat", "sunglasses"], "valid": true },
+    { "itemIds": ["sunglasses", "headphones"], "valid": true },
+    { "itemIds": ["cap", "sunglasses"], "valid": true },
     { "itemIds": ["scarf"], "valid": false },
     { "itemIds": ["hoodie-bear"], "valid": false },
     { "itemIds": ["sunglasses", "hoodie-frog"], "valid": false },
@@ -29,6 +35,7 @@
     { "itemIds": ["crown", "heart-glasses"], "valid": false },
     { "itemIds": [""], "valid": false },
     { "itemIds": ["crown", "bow"], "valid": false },
+    { "itemIds": ["cap", "headphones"], "valid": false },
     { "itemIds": ["sunglasses", "sunglasses"], "valid": false },
     { "itemIds": ["wizard-hat", "sunglasses", "mushroom-hat"], "valid": false }
   ]

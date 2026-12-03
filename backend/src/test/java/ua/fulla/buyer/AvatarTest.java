@@ -90,20 +90,20 @@ class AvatarTest {
     @Test
     void everyNewItemGoesOnAndTheGlassesGoWithAnyHat() throws Exception {
         MockHttpSession buyer = register("g");
-        for (String id : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "sunglasses")) {
+        for (String id : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "headphones", "cap", "sunglasses")) {
             wear(buyer, List.of(id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itemIds.length()").value(1))
                 .andExpect(jsonPath("$.itemIds[0]").value(id));
         }
-        for (String hat : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat")) {
+        for (String hat : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "headphones", "cap")) {
             wear(buyer, List.of("sunglasses", hat))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itemIds.length()").value(2));
         }
         mvc.perform(get("/api/me/avatar").session(buyer))
             .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"))
-            .andExpect(jsonPath("$.itemIds[1]").value("wizard-hat"));
+            .andExpect(jsonPath("$.itemIds[1]").value("cap"));
     }
 
     @Test

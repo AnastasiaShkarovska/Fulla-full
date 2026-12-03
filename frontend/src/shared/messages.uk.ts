@@ -718,6 +718,8 @@ export const wardrobeTexts = {
     crown: "Корона",
     "mushroom-hat": "Шапка-грибочок",
     "wizard-hat": "Шапка мага",
+    headphones: "Навушники",
+    cap: "Кепка",
     sunglasses: "Окуляри",
   },
   /** «у …» in the avatar's alt, by item ID. */
@@ -727,6 +729,8 @@ export const wardrobeTexts = {
     crown: "короні",
     "mushroom-hat": "шапці-грибочку",
     "wizard-hat": "шапці мага",
+    headphones: "навушниках",
+    cap: "кепці",
     sunglasses: "окулярах",
   },
   itemsTitle: "Речі",
