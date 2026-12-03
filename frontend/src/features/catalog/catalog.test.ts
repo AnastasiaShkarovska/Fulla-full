@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   newShuffleSeed,
   shuffleBySeed,
+  spreadBrands,
   applyPriceFilter,
   visibleBrands,
   formatThousands,
@@ -747,6 +748,25 @@ describe("shuffleBySeed: the catalogue tiles in a random order per visit", () =>
     const before = ids(shuffleBySeed(items, 42));
     const after = ids(shuffleBySeed([...items, { id: "new" }], 42));
     expect(after.filter((id) => id !== "new")).toEqual(before);
+  });
+
+  it("spreadBrands: one brand's cards do not stand in a row where another brand can go between", () => {
+    const cards = ["A", "A", "A", "A", "B", "B", "C", "C"].map((brand, i) => ({
+      id: `${brand}${i}`,
+      brandName: brand,
+    }));
+    const spread = spreadBrands(shuffleBySeed(cards, 5));
+    expect([...ids(spread)].sort()).toEqual([...ids(cards)].sort());
+    for (let i = 1; i < spread.length; i += 1) {
+      expect(spread[i]?.brandName).not.toBe(spread[i - 1]?.brandName);
+    }
+    // the same input, the same order
+    expect(ids(spreadBrands(shuffleBySeed(cards, 5)))).toEqual(ids(spread));
+    // the card before the batch counts too
+    expect(
+      spreadBrands(cards.slice(0, 1).concat(cards.slice(4, 5)), "a")[0]
+        ?.brandName,
+    ).toBe("B");
   });
 
   it("newShuffleSeed is a whole number in the 32-bit range", () => {

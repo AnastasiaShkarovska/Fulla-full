@@ -175,6 +175,8 @@ export const sortTexts = {
     price_desc: "Спочатку дорожчі",
     newest: "Спочатку нові",
   },
+  /** The catalogue (/) without a chosen order: a new random order on every page load. */
+  none: "Без сортування",
 } as const;
 
 /** «Вподобане» (/favorites): likes from the swipe feed and hearts from the catalogue. */

@@ -26,6 +26,26 @@ export function sortOf(params: URLSearchParams): ProductSort {
   return SORTS.find((s) => s === sort) ?? DEFAULT_SORT;
 }
 
+/**
+ * The catalogue (/): the order the buyer chose in ?sort=, or null when none is chosen — then the
+ * catalogue shows its own random order (features/catalog/catalog.ts). The search keeps sortOf.
+ */
+export function chosenSortOf(params: URLSearchParams): ProductSort | null {
+  const sort = params.get(SORT_PARAM);
+  return SORTS.find((s) => s === sort) ?? null;
+}
+
+/** The catalogue's `params` with the order chosen (every one stays in the URL); null removes it. */
+export function withChosenSort(
+  params: URLSearchParams,
+  sort: ProductSort | null,
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  if (sort === null) next.delete(SORT_PARAM);
+  else next.set(SORT_PARAM, sort);
+  return next;
+}
+
 /** `params` with the sort chosen; the default leaves the URL. Other parameters stay. */
 export function withSort(
   params: URLSearchParams,

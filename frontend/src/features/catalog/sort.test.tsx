@@ -6,8 +6,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FeedCard, FeedResponse } from "../../api/types";
 import { searchTexts, sortTexts } from "../../shared/messages.uk";
 import {
+  chosenSortOf,
   sortOf,
   sortProducts,
+  withChosenSort,
   withSort,
   SORTS,
   DEFAULT_SORT,
@@ -135,17 +137,67 @@ describe("the catalogue sorts the whole set", () => {
       complete: false,
     });
     expect(tileOrder(html)).toEqual([]);
-    // The default («Спочатку дешевші», no ?sort=) waits the same way.
+    // Once every page is in: the cheapest first.
+    expect(
+      tileOrder(
+        page("/?sort=price_asc", { items: CATALOGUE, complete: true }),
+      ).map(priceOf),
+    ).toEqual([900, 900, 2400, 5100]);
+  });
+
+  it("no order chosen (no ?sort=): the random order of this page load, not by price", () => {
+    // Without a choice the cards already in are shown at once, in the random order.
     const plain = page("/", {
       items: CATALOGUE.slice(0, 2),
       total: 4,
       complete: false,
     });
-    expect(tileOrder(plain)).toEqual([]);
-    // Once every page is in: the cheapest first.
+    expect([...tileOrder(plain)].sort()).toEqual(["a", "b"]);
+    // Two page loads with different seeds: different orders; the same seed: the same order.
+    const many = Array.from({ length: 12 }, (_, i) =>
+      card(`p${i}`, 1000 + i * 100),
+    );
+    const load = (random: number) => {
+      const spy = vi.spyOn(Math, "random").mockReturnValue(random);
+      try {
+        return tileOrder(page("/", { items: many, complete: true }));
+      } finally {
+        spy.mockRestore();
+      }
+    };
+    expect(load(0.1)).toEqual(load(0.1));
+    expect(load(0.1)).not.toEqual(load(0.6));
+    expect([...load(0.6)].sort()).toEqual(many.map((c) => c.id).sort());
+    // a chosen order is shown as chosen, without the shuffle
+    for (const random of [0.1, 0.6]) {
+      const spy = vi.spyOn(Math, "random").mockReturnValue(random);
+      try {
+        expect(
+          tileOrder(page("/?sort=price_asc", { items: many, complete: true })),
+        ).toEqual(many.map((c) => c.id));
+      } finally {
+        spy.mockRestore();
+      }
+    }
+  });
+
+  it("«Сортування» in the catalogue offers «Без сортування» first; choosing an order keeps it in the URL", () => {
+    expect(sortTexts.none).toBe("Без сортування");
+    expect(chosenSortOf(new URLSearchParams(""))).toBeNull();
+    expect(chosenSortOf(new URLSearchParams("sort=relevance"))).toBeNull();
+    expect(chosenSortOf(new URLSearchParams("sort=price_asc"))).toBe(
+      "price_asc",
+    );
+    const params = new URLSearchParams("brand=mint");
+    expect(withChosenSort(params, "price_asc").toString()).toBe(
+      "brand=mint&sort=price_asc",
+    );
     expect(
-      tileOrder(page("/", { items: CATALOGUE, complete: true })).map(priceOf),
-    ).toEqual([900, 900, 2400, 5100]);
+      withChosenSort(
+        new URLSearchParams("brand=mint&sort=newest"),
+        null,
+      ).toString(),
+    ).toBe("brand=mint");
   });
 });
 

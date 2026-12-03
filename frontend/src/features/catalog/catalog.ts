@@ -55,10 +55,11 @@ function shuffleRank(seed: number, id: string): number {
 
 /**
  * `previous` order kept (with the cards' fresh data, cards no longer there dropped), the cards
- * that are new go after it in the order of `shuffleBySeed`: a page of the feed that arrives
- * later (shared/feedQuery.ts) never moves the tiles already on screen.
+ * that are new go after it in the order of `shuffleBySeed`, with the brands spread
+ * (`spreadBrands`): a page of the feed that arrives later (shared/feedQuery.ts) never moves the
+ * tiles already on screen, and no card is shown twice.
  */
-export function appendBySeed<T extends { id: string }>(
+export function appendBySeed<T extends { id: string; brandName: string }>(
   previous: readonly { id: string }[],
   items: readonly T[],
   seed: number,
@@ -72,7 +73,63 @@ export function appendBySeed<T extends { id: string }>(
       byId.delete(id);
     }
   }
-  return [...kept, ...shuffleBySeed([...byId.values()], seed)];
+  const last = kept[kept.length - 1];
+  return [
+    ...kept,
+    ...spreadBrands(
+      shuffleBySeed([...byId.values()], seed),
+      last === undefined ? null : brandKey(last.brandName),
+    ),
+  ];
+}
+
+/**
+ * The same cards with the brands taking turns, so one brand's cards do not stand in a row
+ * wherever another brand can go between them. Each step takes, among the brands other than the
+ * previous card's (`previousBrand` before the first), the one with the most cards left (a tie:
+ * the one whose next card comes first in `items`), and its next card in the order of `items`.
+ * Pure: the same input gives the same order. Returns a new array.
+ */
+export function spreadBrands<T extends { brandName: string }>(
+  items: readonly T[],
+  previousBrand: string | null = null,
+): T[] {
+  const queues = new Map<string, { item: T; index: number }[]>();
+  items.forEach((item, index) => {
+    const key = brandKey(item.brandName);
+    const queue = queues.get(key);
+    if (queue === undefined) queues.set(key, [{ item, index }]);
+    else queue.push({ item, index });
+  });
+  const result: T[] = [];
+  let previous = previousBrand;
+  while (result.length < items.length) {
+    let best: string | null = null;
+    let bestQueue: { item: T; index: number }[] = [];
+    for (const avoidPrevious of [true, false]) {
+      for (const [key, queue] of queues) {
+        if (queue.length === 0 || (avoidPrevious && key === previous)) continue;
+        const head = queue[0];
+        const bestHead = bestQueue[0];
+        if (
+          best === null ||
+          bestHead === undefined ||
+          head === undefined ||
+          queue.length > bestQueue.length ||
+          (queue.length === bestQueue.length && head.index < bestHead.index)
+        ) {
+          best = key;
+          bestQueue = queue;
+        }
+      }
+      if (best !== null) break;
+    }
+    const next = bestQueue.shift();
+    if (next === undefined) break;
+    result.push(next.item);
+    previous = best;
+  }
+  return result;
 }
 
 /**
