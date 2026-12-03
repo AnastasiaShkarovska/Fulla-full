@@ -721,6 +721,10 @@ export const wardrobeTexts = {
     headphones: "Навушники",
     cap: "Кепка",
     sunglasses: "Окуляри",
+    "hoodie-fulla": "Худі FULLA",
+    "heart-glasses": "Окуляри-сердечка",
+    scarf: "Шарф",
+    coffee: "Кава",
   },
   /** «у …» in the avatar's alt, by item ID. */
   itemWornIn: {
@@ -732,6 +736,9 @@ export const wardrobeTexts = {
     headphones: "навушниках",
     cap: "кепці",
     sunglasses: "окулярах",
+    "hoodie-fulla": "худі FULLA",
+    "heart-glasses": "окулярах-сердечках",
+    scarf: "шарфі",
   },
   itemsTitle: "Речі",
   worn: "Вдягнено",

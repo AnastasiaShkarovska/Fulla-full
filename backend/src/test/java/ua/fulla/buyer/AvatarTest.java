@@ -90,7 +90,8 @@ class AvatarTest {
     @Test
     void everyNewItemGoesOnAndTheGlassesGoWithAnyHat() throws Exception {
         MockHttpSession buyer = register("g");
-        for (String id : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "headphones", "cap", "sunglasses")) {
+        for (String id : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "headphones", "cap", "sunglasses",
+                "hoodie-fulla", "heart-glasses", "scarf", "coffee")) {
             wear(buyer, List.of(id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itemIds.length()").value(1))
@@ -104,6 +105,14 @@ class AvatarTest {
         mvc.perform(get("/api/me/avatar").session(buyer))
             .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"))
             .andExpect(jsonPath("$.itemIds[1]").value("cap"));
+        // one item in each of the five slots
+        wear(buyer, List.of("hoodie-fulla", "scarf", "coffee", "heart-glasses", "crown"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds.length()").value(5));
+        // two things for the eyes: 400
+        wear(buyer, List.of("sunglasses", "heart-glasses"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
     }
 
     @Test
@@ -129,8 +138,7 @@ class AvatarTest {
         MockHttpSession buyer = register("b");
         wear(buyer, List.of("sunglasses")).andExpect(status().isOk());
 
-        for (String removed : List.of("scarf", "hoodie-bear", "hoodie-frog", "hoodie-fulla", "heart-glasses",
-                "tiara")) {
+        for (String removed : List.of("hoodie-bear", "hoodie-frog", "tiara")) {
             wear(buyer, List.of(removed))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
@@ -146,8 +154,8 @@ class AvatarTest {
     void oldIdsStillStoredAreIgnoredOnReadAndDroppedByTheNextSave() throws Exception {
         String login = "buyer-old-" + UUID.randomUUID() + "@example.com";
         MockHttpSession buyer = register(login);
-        // saved before 2026-12-02, when the scarf and the hoodies were in the catalogue
-        jdbc.sql("UPDATE buyer_accounts SET avatar_items = ARRAY['scarf', 'hoodie-frog', 'beanie-hat'] WHERE email = :email")
+        // saved when the bear and frog hoodies were in the catalogue
+        jdbc.sql("UPDATE buyer_accounts SET avatar_items = ARRAY['hoodie-bear', 'hoodie-frog', 'beanie-hat'] WHERE email = :email")
             .param("email", login).update();
 
         mvc.perform(get("/api/me/avatar").session(buyer))
@@ -156,19 +164,22 @@ class AvatarTest {
             .andExpect(jsonPath("$.itemIds[0]").value("beanie-hat"));
 
         // only old IDs: an empty set, no error
-        jdbc.sql("UPDATE buyer_accounts SET avatar_items = ARRAY['scarf', 'hoodie-bear'] WHERE email = :email")
+        jdbc.sql("UPDATE buyer_accounts SET avatar_items = ARRAY['hoodie-frog', 'hoodie-bear'] WHERE email = :email")
             .param("email", login).update();
         mvc.perform(get("/api/me/avatar").session(buyer))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.itemIds.length()").value(0));
 
-        // saved before the FULLA hoodie and the heart glasses were removed (2026-12-02)
-        jdbc.sql("UPDATE buyer_accounts SET avatar_items = ARRAY['hoodie-fulla', 'heart-glasses', 'wizard-hat'] WHERE email = :email")
+        // the FULLA hoodie, the heart glasses and the scarf are in the catalogue again: kept
+        jdbc.sql("UPDATE buyer_accounts SET avatar_items = ARRAY['hoodie-fulla', 'scarf', 'hoodie-frog', 'heart-glasses', 'wizard-hat'] WHERE email = :email")
             .param("email", login).update();
         mvc.perform(get("/api/me/avatar").session(buyer))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.itemIds.length()").value(1))
-            .andExpect(jsonPath("$.itemIds[0]").value("wizard-hat"));
+            .andExpect(jsonPath("$.itemIds.length()").value(4))
+            .andExpect(jsonPath("$.itemIds[0]").value("hoodie-fulla"))
+            .andExpect(jsonPath("$.itemIds[1]").value("scarf"))
+            .andExpect(jsonPath("$.itemIds[2]").value("heart-glasses"))
+            .andExpect(jsonPath("$.itemIds[3]").value("wizard-hat"));
 
         wear(buyer, List.of("crown")).andExpect(status().isOk());
         assertThat(jdbc.sql("SELECT avatar_items FROM buyer_accounts WHERE email = :email")
@@ -191,8 +202,8 @@ class AvatarTest {
     void theCatalogueMatchesTheFrontendOne() {
         Map<String, String> shared = EXAMPLES.items().stream().collect(Collectors.toMap(Item::id, Item::slot));
         assertThat(AvatarCatalog.SLOTS).isEqualTo(shared);
-        // nothing is worn on the body since the FULLA hoodie was removed (2026-12-02)
-        assertThat(Set.copyOf(AvatarCatalog.SLOTS.values())).containsExactlyInAnyOrder("head", "eyes");
+        assertThat(Set.copyOf(AvatarCatalog.SLOTS.values()))
+            .containsExactlyInAnyOrder("body", "neck", "hand", "eyes", "head");
     }
 
     @Test

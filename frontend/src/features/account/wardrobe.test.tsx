@@ -120,7 +120,7 @@ describe("«Гардероб їжачка»", () => {
     );
   });
 
-  it("the page: title, the big hedgehog, eight item cards (aria-pressed), «Зняти все» and the way back", () => {
+  it("the page: title, the big hedgehog, twelve item cards (aria-pressed), «Зняти все» and the way back", () => {
     const html = renderToString(
       <MemoryRouter>
         <HedgehogWardrobeView items={["sunglasses", "crown"]} />
@@ -137,6 +137,10 @@ describe("«Гардероб їжачка»", () => {
       ["headphones", "Навушники", false],
       ["cap", "Кепка", false],
       ["sunglasses", "Окуляри", true],
+      ["hoodie-fulla", "Худі FULLA", false],
+      ["heart-glasses", "Окуляри-сердечка", false],
+      ["scarf", "Шарф", false],
+      ["coffee", "Кава", false],
     ] as const;
     for (const [id, name, pressed] of cards) {
       expect(html).toMatch(
@@ -145,14 +149,12 @@ describe("«Гардероб їжачка»", () => {
         ),
       );
     }
-    // in this order, and nothing else (no scarf, no hoodies, no heart glasses)
+    // in this order, and nothing else (no bear or frog hoodies)
     const order = [...html.matchAll(/<button[^>]*data-item="([^"]+)"/g)].map(
       (m) => m[1],
     );
     expect(order).toEqual(cards.map(([id]) => id));
-    expect(html).not.toMatch(
-      /Шарф|hoodie-bear|hoodie-frog|hoodie-fulla|heart-glasses|Худі|сердечка/,
-    );
+    expect(html).not.toMatch(/hoodie-bear|hoodie-frog/);
     expect(html.match(/>Вдягнено</g)).toHaveLength(2);
     // no price while everything is free
     expect(html).not.toContain("грн");
@@ -166,6 +168,10 @@ describe("«Гардероб їжачка»", () => {
     ["beanie-hat", "beanie-hat-thumb.png", "beanie-hat.png"],
     ["crown", "crown-thumb.png", "crown.png"],
     ["mushroom-hat", "mushroom-hat-thumb.png", "mushroom-hat.png"],
+    ["hoodie-fulla", "hoodie-fulla-thumb.png", "hoodie-fulla.png"],
+    ["heart-glasses", "heart-glasses-thumb.png", "heart-glasses.png"],
+    ["scarf", "scarf-thumb.png", "scarf.png"],
+    ["coffee", "coffee-thumb.png", "coffee.png"],
   ])(
     "the %s card shows its own thumbnail, the layer on the hedgehog keeps its picture",
     (id, thumb, src) => {
@@ -196,26 +202,16 @@ describe("«Гардероб їжачка»", () => {
     expect(cap).toMatch(/<img[^>]*src="[^"]*\/cap\.png"/);
   });
 
-  it("old IDs stored on the server (scarf, hoodies) are not drawn and press no card", () => {
+  it("old IDs stored on the server (bear and frog hoodies) are not drawn and press no card", () => {
     const html = renderToString(
       <MemoryRouter>
-        <HedgehogWardrobeView
-          items={[
-            "scarf",
-            "hoodie-bear",
-            "hoodie-fulla",
-            "heart-glasses",
-            "bow",
-          ]}
-        />
+        <HedgehogWardrobeView items={["hoodie-bear", "hoodie-frog", "bow"]} />
       </MemoryRouter>,
     );
     expect(html).toContain('alt="Аватар: їжачок у бантику"');
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
-    expect(html).not.toContain('data-item="scarf"');
     expect(html).not.toContain('data-item="hoodie-bear"');
-    expect(html).not.toContain('data-item="hoodie-fulla"');
-    expect(html).not.toContain('data-item="heart-glasses"');
+    expect(html).not.toContain('data-item="hoodie-frog"');
   });
 
   it("«Зняти все» is off when nothing is worn and calls its action otherwise", () => {

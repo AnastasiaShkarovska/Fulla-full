@@ -14,7 +14,7 @@ import java.util.Set;
  */
 final class AvatarCatalog {
 
-    /** Item ID → slot. One item per slot; different slots always combine. */
+    /** Item ID → slot (body, neck, hand, eyes, head). One item per slot; different slots always combine. */
     static final Map<String, String> SLOTS = slots();
 
     /** More IDs than this is never a valid set (there are only so many slots). */
@@ -32,6 +32,10 @@ final class AvatarCatalog {
         slots.put("headphones", "head");
         slots.put("cap", "head");
         slots.put("sunglasses", "eyes");
+        slots.put("hoodie-fulla", "body");
+        slots.put("heart-glasses", "eyes");
+        slots.put("scarf", "neck");
+        slots.put("coffee", "hand");
         return Map.copyOf(slots);
     }
 
@@ -51,8 +55,8 @@ final class AvatarCatalog {
     }
 
     /**
-     * The stored set without IDs that are no longer in the catalogue (scarf and the hoodies, the
-     * FULLA hoodie and the heart glasses were removed on 2026-12-02): read as if they were not there; the next save drops them.
+     * The stored set without IDs that are no longer in the catalogue (hoodie-bear, hoodie-frog): read
+     * as if they were not there; the next save drops them.
      */
     static List<String> known(List<String> storedIds) {
         return storedIds.stream().filter(SLOTS::containsKey).toList();

@@ -27,7 +27,7 @@ describe("the catalogue", () => {
     );
   });
 
-  it("seven things for the head and the glasses, in the order of the cards; the glasses under the hat", () => {
+  it("twelve items in the order of the cards; drawn hoodie, scarf, coffee, glasses, hat", () => {
     expect(WARDROBE.map((item) => item.id)).toEqual([
       "beanie-hat",
       "bow",
@@ -37,11 +37,12 @@ describe("the catalogue", () => {
       "headphones",
       "cap",
       "sunglasses",
+      "hoodie-fulla",
+      "heart-glasses",
+      "scarf",
+      "coffee",
     ]);
-    // The FULLA hoodie and the heart glasses were removed (2026-12-02): not offered any more.
-    expect(findItem("hoodie-fulla")).toBeUndefined();
-    expect(findItem("heart-glasses")).toBeUndefined();
-    expect(SLOTS).toEqual(["body", "eyes", "head"]);
+    expect(SLOTS).toEqual(["body", "neck", "hand", "eyes", "head"]);
   });
 
   it("judges every shared set like AvatarCatalog.java", () => {
@@ -105,36 +106,61 @@ describe("wearing and taking off", () => {
   });
 
   it("a removed item cannot be put on: the outfit stays as it was", () => {
-    expect(toggle(["sunglasses"], "heart-glasses")).toEqual(["sunglasses"]);
-    expect(wear(["crown"], "hoodie-fulla")).toEqual(["crown"]);
-    expect(isValidSet(["hoodie-fulla"])).toBe(false);
-    expect(isValidSet(["heart-glasses"])).toBe(false);
+    expect(toggle(["sunglasses"], "hoodie-bear")).toEqual(["sunglasses"]);
+    expect(wear(["crown"], "hoodie-frog")).toEqual(["crown"]);
+    expect(isValidSet(["hoodie-bear"])).toBe(false);
   });
 
-  it("old IDs (scarf, hoodies — removed from the catalogue) are ignored", () => {
-    const stored = ["scarf", "hoodie-bear", "crown", "hoodie-frog"];
+  it("the heart glasses replace the sunglasses (one thing for the eyes)", () => {
+    expect(wear(["sunglasses", "crown"], "heart-glasses")).toEqual([
+      "heart-glasses",
+      "crown",
+    ]);
+    expect(isValidSet(["sunglasses", "heart-glasses"])).toBe(false);
+  });
+
+  it("one item in every slot: drawn hoodie, scarf, coffee, glasses, hat", () => {
+    let outfit: string[] = [];
+    for (const id of [
+      "crown",
+      "sunglasses",
+      "coffee",
+      "scarf",
+      "hoodie-fulla",
+    ]) {
+      outfit = toggle(outfit, id);
+    }
+    expect(outfit).toEqual([
+      "hoodie-fulla",
+      "scarf",
+      "coffee",
+      "sunglasses",
+      "crown",
+    ]);
+    expect(isValidSet(outfit)).toBe(true);
+    expect(avatarLayers(outfit).overlays.map((o) => o.item.id)).toEqual(outfit);
+  });
+
+  it("old IDs (bear and frog hoodies — removed from the catalogue) are ignored", () => {
+    const stored = ["hoodie-bear", "crown", "hoodie-frog"];
     expect(normalizeItems(stored)).toEqual(["crown"]);
     expect(avatarLayers(stored).body).toBe(BASE_HEDGEHOG);
     expect(avatarLayers(stored).overlays.map((o) => o.item.id)).toEqual([
       "crown",
     ]);
     expect(avatarAlt(stored)).toBe("Аватар: їжачок у короні");
-    expect(toggle(["scarf"], "sunglasses")).toEqual(["sunglasses"]);
+    expect(toggle(["hoodie-bear"], "sunglasses")).toEqual(["sunglasses"]);
     expect(avatarAlt(["hoodie-frog"])).toBe("Аватар: їжачок");
   });
 
-  it("saved before 2026-12-02 with the FULLA hoodie or the heart glasses: those are dropped", () => {
-    const stored = ["hoodie-fulla", "heart-glasses", "crown"];
-    expect(normalizeItems(stored)).toEqual(["crown"]);
-    expect(avatarLayers(stored).overlays.map((o) => o.item.id)).toEqual([
+  it("saved before 2026-12-02 with the FULLA hoodie, the heart glasses or the scarf: worn again", () => {
+    const stored = ["hoodie-fulla", "heart-glasses", "scarf", "crown"];
+    expect(normalizeItems(stored)).toEqual([
+      "hoodie-fulla",
+      "scarf",
+      "heart-glasses",
       "crown",
     ]);
-    expect(avatarAlt(stored)).toBe("Аватар: їжачок у короні");
-    expect(avatarLayers(["hoodie-fulla", "heart-glasses"]).overlays).toEqual(
-      [],
-    );
-    // a later click starts from the known items only
-    expect(toggle(stored, "sunglasses")).toEqual(["sunglasses", "crown"]);
   });
 });
 
@@ -173,23 +199,43 @@ describe("BuyerAvatar", () => {
     ["headphones", "Аватар: їжачок у навушниках"],
     ["cap", "Аватар: їжачок у кепці"],
     ["sunglasses", "Аватар: їжачок у окулярах"],
+    ["hoodie-fulla", "Аватар: їжачок у худі FULLA"],
+    ["heart-glasses", "Аватар: їжачок у окулярах-сердечках"],
+    ["scarf", "Аватар: їжачок у шарфі"],
   ])("the alt with %s: «%s»", (id, alt) => {
     expect(avatarAlt([id])).toBe(alt);
   });
 
-  it("an avatar saved with the old hoodie-fulla renders without error and without that layer", () => {
+  it("an avatar saved with the old hoodie-bear renders without error and without that layer", () => {
     const render = () =>
       renderToString(
-        <BuyerAvatar size={140} items={["hoodie-fulla", "sunglasses"]} />,
+        <BuyerAvatar size={140} items={["hoodie-bear", "sunglasses"]} />,
       );
     expect(render).not.toThrow();
     const html = render();
-    expect(html).not.toContain("hoodie-fulla");
+    expect(html).not.toContain("hoodie-bear");
     expect(html).toContain(`src="${BASE_HEDGEHOG}"`);
     expect(html).toContain('alt="Аватар: їжачок у окулярах"');
     // the hedgehog and the glasses only: no empty layer for the hoodie
     expect(html.match(/<img/g)).toHaveLength(2);
     expect(html).toContain('data-item="sunglasses"');
+  });
+
+  it("the four in-place pictures cover the whole canvas, drawn from src (not the thumb)", () => {
+    const html = renderToString(
+      <BuyerAvatar
+        size={140}
+        items={["hoodie-fulla", "scarf", "coffee", "heart-glasses"]}
+      />,
+    );
+    for (const id of ["hoodie-fulla", "scarf", "coffee", "heart-glasses"]) {
+      expect(html).toMatch(
+        new RegExp(
+          `<img[^>]*src="[^"]*/${id}\\.png"[^>]*data-item="${id}"[^>]*style="left:0%;top:0%;width:100%"`,
+        ),
+      );
+    }
+    expect(html).not.toContain("-thumb.png");
   });
 
   it("a decorative avatar has an empty alt", () => {
@@ -330,6 +376,10 @@ describe("fit of the overlays (fixed in the catalogue)", () => {
     ["headphones", { x: 40.6, y: 12.5, scale: 47.5, rotate: 0 }],
     ["cap", { x: 32.7, y: 2.3, scale: 56.1, rotate: 0 }],
     ["sunglasses", { x: 56, y: 30, scale: 36, rotate: 0 }],
+    ["hoodie-fulla", { x: 0, y: 0, scale: 100, rotate: 0 }],
+    ["heart-glasses", { x: 0, y: 0, scale: 100, rotate: 0 }],
+    ["scarf", { x: 0, y: 0, scale: 100, rotate: 0 }],
+    ["coffee", { x: 0, y: 0, scale: 100, rotate: 0 }],
   ])("%s sits on the hedgehog at its checked place", (id, fit) => {
     expect((findItem(id) as OverlayItem).fits).toEqual({ base: fit });
   });
