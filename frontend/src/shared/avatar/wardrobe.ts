@@ -4,9 +4,11 @@ import beanieHatThumb from "../../assets/avatar/wardrobe/beanie-hat-thumb.png";
 import bow from "../../assets/avatar/wardrobe/bow.png";
 import cap from "../../assets/avatar/wardrobe/cap.png";
 import crown from "../../assets/avatar/wardrobe/crown.png";
+import crownThumb from "../../assets/avatar/wardrobe/crown-thumb.png";
 import headphones from "../../assets/avatar/wardrobe/headphones.png";
 import headphonesThumb from "../../assets/avatar/wardrobe/headphones-thumb.png";
 import mushroomHat from "../../assets/avatar/wardrobe/mushroom-hat.png";
+import mushroomHatThumb from "../../assets/avatar/wardrobe/mushroom-hat-thumb.png";
 import sunglasses from "../../assets/avatar/wardrobe/sunglasses.png";
 import wizardHat from "../../assets/avatar/wardrobe/wizard-hat.png";
 import { wardrobeTexts as t } from "../messages.uk";
@@ -109,6 +111,7 @@ export const WARDROBE: readonly WardrobeItem[] = [
     slot: "head",
     kind: "overlay",
     src: crown,
+    thumb: crownThumb,
     priceUah: null,
     fits: { base: { x: 48, y: 14, scale: 30, rotate: 4 } },
   },
@@ -117,6 +120,7 @@ export const WARDROBE: readonly WardrobeItem[] = [
     slot: "head",
     kind: "overlay",
     src: mushroomHat,
+    thumb: mushroomHatThumb,
     priceUah: null,
     fits: { base: { x: 34, y: 10, scale: 54, rotate: -10 } },
   },

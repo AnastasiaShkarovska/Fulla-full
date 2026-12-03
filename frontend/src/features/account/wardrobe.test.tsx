@@ -164,6 +164,8 @@ describe("«Гардероб їжачка»", () => {
   it.each([
     ["headphones", "headphones-thumb.png", "headphones.png"],
     ["beanie-hat", "beanie-hat-thumb.png", "beanie-hat.png"],
+    ["crown", "crown-thumb.png", "crown.png"],
+    ["mushroom-hat", "mushroom-hat-thumb.png", "mushroom-hat.png"],
   ])(
     "the %s card shows its own thumbnail, the layer on the hedgehog keeps its picture",
     (id, thumb, src) => {
