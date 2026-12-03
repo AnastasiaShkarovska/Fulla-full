@@ -137,7 +137,7 @@ export const WARDROBE: readonly WardrobeItem[] = [
     kind: "overlay",
     src: cap,
     priceUah: null,
-    fits: { base: { x: 42, y: 1.4, scale: 53.5, rotate: 0 } },
+    fits: { base: { x: 32.7, y: 2.3, scale: 56.1, rotate: 0 } },
   },
   {
     id: "sunglasses",

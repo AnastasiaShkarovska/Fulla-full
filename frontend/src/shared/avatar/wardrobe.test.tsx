@@ -328,7 +328,7 @@ describe("fit of the overlays (fixed in the catalogue)", () => {
     ["mushroom-hat", { x: 43, y: 13, scale: 48, rotate: 14 }],
     ["wizard-hat", { x: 39, y: 4, scale: 54, rotate: 12 }],
     ["headphones", { x: 40.6, y: 12.5, scale: 47.5, rotate: 0 }],
-    ["cap", { x: 42, y: 1.4, scale: 53.5, rotate: 0 }],
+    ["cap", { x: 32.7, y: 2.3, scale: 56.1, rotate: 0 }],
     ["sunglasses", { x: 56, y: 30, scale: 36, rotate: 0 }],
   ])("%s sits on the hedgehog at its checked place", (id, fit) => {
     expect((findItem(id) as OverlayItem).fits).toEqual({ base: fit });
