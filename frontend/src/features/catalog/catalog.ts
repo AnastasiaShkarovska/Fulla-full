@@ -3,11 +3,13 @@
  * panel state.
  */
 
-import type { ProductCategory } from "../../api/types";
+import type { ProductCategory, ProductGender } from "../../api/types";
+import { inSection, sectionInUrl, type Section } from "../../shared/genders";
 import {
   BRAND_PARAM,
   CATEGORY_PARAM,
   COLLECTION_PARAM,
+  GENDER_PARAM,
   MAX_PRICE_PARAM,
   MIN_PRICE_PARAM,
   NEARBY_PARAM,
@@ -166,6 +168,7 @@ export {
   BRAND_PARAM,
   CATEGORY_PARAM,
   COLLECTION_PARAM,
+  GENDER_PARAM,
   MAX_PRICE_PARAM,
   MIN_PRICE_PARAM,
   NEARBY_PARAM,
@@ -820,6 +823,11 @@ export function withCollection(
 
 /** Every filter of the catalogue; null price sides mean no limit, no brands/sizes means all. */
 export interface CatalogFilters {
+  /**
+   * ?gender=women|men: the section «Жіноче» / «Чоловіче» (that gender and unisex). A section,
+   * not a filter: no chip, not in the badge count, kept by «Скинути все». Missing = all cards.
+   */
+  gender?: Section;
   /** Category keys, in URL order, without repeats; unknown keys are dropped (ADR-0019). */
   categories: readonly ProductCategory[];
   /**
@@ -896,7 +904,9 @@ export function parseFilters(
     brands.length === 1
       ? collectionKey(params.get(COLLECTION_PARAM) ?? "")
       : "";
+  const section = sectionInUrl(params);
   return {
+    ...(section !== null ? { gender: section } : {}),
     categories: categoriesInUrl(params),
     // Only when on, so filters without it compare equal to the older shape.
     ...(params.get(NEARBY_PARAM) === "1" ? { nearby: true } : {}),
@@ -920,6 +930,7 @@ export function filterCatalog<
     brandName: string;
     collectionName?: string;
     category?: ProductCategory;
+    gender?: ProductGender;
     sizes?: readonly { label: string; available: boolean }[];
     brandStoreCities?: readonly string[];
   },
@@ -929,6 +940,10 @@ export function filterCatalog<
   selection: CitySelection = { kind: "all" },
 ): readonly T[] {
   let result = filterByPriceRange(items, priceRangeOf(filters));
+  if (filters.gender !== undefined) {
+    const section = filters.gender;
+    result = result.filter((item) => inSection(item, section));
+  }
   // AND with the rest; without a chosen place the switch is hidden and does nothing.
   if (filters.nearby === true && selection.kind !== "all") {
     result = result.filter((item) => hasStoreIn(item, selection));
@@ -986,7 +1001,7 @@ export function countActiveFilters(filters: CatalogFilters): number {
 
 /** Changes whenever any filter does (first page again, scroll, announcement). */
 export function filtersKey(filters: CatalogFilters): string {
-  return `${filters.categories.join("|")}-${filters.nearby === true ? "n" : ""}-${filters.minPrice}-${filters.maxPrice}-${filters.brands.join("|")}-${filters.collection ?? ""}-${filters.sizes.join("|")}`;
+  return `${filters.gender ?? ""}:${filters.categories.join("|")}-${filters.nearby === true ? "n" : ""}-${filters.minPrice}-${filters.maxPrice}-${filters.brands.join("|")}-${filters.collection ?? ""}-${filters.sizes.join("|")}`;
 }
 
 /** New brands: the collection of the old brand never stays (ADR-0020). */

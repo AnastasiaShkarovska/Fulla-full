@@ -59,6 +59,6 @@ record ImportedItem(
 
     /** Who the item is for: the source's category texts, then the product URL, then the name. */
     ProductGender gender() {
-        return GenderClassifier.classify(sourceCategories, productUrl, name);
+        return GenderClassifier.classify(sourceCategories, productUrl, name, category());
     }
 }

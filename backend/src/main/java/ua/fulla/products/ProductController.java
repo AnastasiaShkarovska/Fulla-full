@@ -45,6 +45,9 @@ class ProductController {
             @Pattern(regexp = ProductCategory.KEY_REGEX,
                      message = "VALIDATION_FAILED: category must be a key of the category list")
             String category,
+            /** «Для кого»: WOMEN, MEN or UNISEX; optional (POST: guessed from the name, PUT: kept). */
+            @Pattern(regexp = "WOMEN|MEN|UNISEX", message = "VALIDATION_FAILED: gender must be WOMEN, MEN or UNISEX")
+            String gender,
             @NotNull(message = PRICE_OR_PHOTO + "priceUah is required")
             @Positive(message = PRICE_OR_PHOTO + "priceUah must be greater than 0")
             @Max(value = 1_000_000, message = PRICE_OR_PHOTO + "priceUah must be at most 1000000")
@@ -81,6 +84,7 @@ class ProductController {
             String photoUrl,
             String productUrl,
             ProductCategory category,
+            ProductGender gender,
             UUID photoImageId,
             ProductStatus status,
             Instant publishedAt,
@@ -110,6 +114,7 @@ class ProductController {
                 photoUrl,
                 card.productUrl(),
                 card.category(),
+                card.gender(),
                 card.photoImageId(),
                 card.status(),
                 card.publishedAt(),
@@ -148,7 +153,8 @@ class ProductController {
             request.photoImageId(),
             request.photoUrl(),
             request.productUrl(),
-            request.category() == null ? null : ProductCategory.fromKey(request.category()).orElseThrow());
+            request.category() == null ? null : ProductCategory.fromKey(request.category()).orElseThrow(),
+            request.gender() == null ? null : ProductGender.fromKey(request.gender()).orElseThrow());
     }
 
     /** US-26 S1: edits a Draft; 409 CARD_NOT_EDITABLE for a Published card. */

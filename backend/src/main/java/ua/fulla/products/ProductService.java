@@ -55,8 +55,12 @@ public class ProductService {
         // ADR-0019: the brand's choice, or (no category in the request) the one the name gives.
         boolean manual = draft.category() != null;
         ProductCategory category = manual ? draft.category() : CategoryClassifier.classifyName(draft.name());
+        // «Для кого»: the brand's choice, or what the name gives (a dress is women's, else unisex).
+        boolean genderManual = draft.gender() != null;
+        ProductGender gender = genderManual ? draft.gender()
+            : GenderClassifier.classify(List.of(), null, draft.name(), category);
         // T-2: the insert itself checks that the brand name is saved.
-        UUID id = repository.insertDraft(brandId, draft, category, manual)
+        UUID id = repository.insertDraft(brandId, draft, category, manual, gender, genderManual)
             .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, ErrorCode.PROFILE_INCOMPLETE,
                 "Save the brand name before creating cards"));
         return repository.findOwn(id, brandId)
@@ -177,6 +181,11 @@ public class ProductService {
      * Only rows with a {@code source_id} are touched; T-1 (consent) and T-2 (brand name) don't
      * apply to them (data-model.md §5.4). Returns the card ID.
      */
+    /** Per brand, its Published cards by gender (logged after every import). */
+    public List<GenderCount> genderCountsByBrand() {
+        return repository.genderCountsByBrand();
+    }
+
     public UUID upsertImported(ImportedCard card) {
         return repository.upsertImported(card);
     }

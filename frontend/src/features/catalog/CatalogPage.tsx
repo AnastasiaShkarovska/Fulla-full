@@ -60,6 +60,10 @@ import {
 } from "./productParam";
 import { FilterPanel } from "./FilterPanel";
 import { HeroBanner } from "./HeroBanner";
+import { SectionCategories } from "./SectionCategories";
+import { GenderTabs } from "../../shared/GenderTabs/GenderTabs";
+import { sectionCategories } from "../../shared/genders";
+import { useSection } from "../../shared/useSection";
 import { revealDelay, useReveal } from "../../shared/reveal";
 import {
   focusHeaderFilters,
@@ -189,6 +193,20 @@ export function CatalogPage() {
     // ?collection= of a collection that is not offered falls back to «Усі» once all is loaded.
     collectionItems: feed.isSuccess && !loadingMore ? allItems : null,
   });
+  // «ЖІНОЧЕ» / «ЧОЛОВІЧЕ» (?gender=): the remembered section is applied to the catalogue, not
+  // to a brand page. The categories under the tabs are the section's ones.
+  const {
+    section,
+    choice,
+    select: selectSection,
+  } = useSection({
+    applyRemembered: brandView === null,
+  });
+  const visibleCategories = useMemo(
+    () =>
+      sectionCategories(withoutBrokenPhotos(allItems, brokenPhotos), section),
+    [allItems, brokenPhotos, section],
+  );
   const items = useMemo(() => {
     // «Усі товари» and a category: the random order of this page load. «Сторінка бренду» (also
     // with a collection): the fixed server order, so its first cards are the brand's first
@@ -412,6 +430,26 @@ export function CatalogPage() {
           singleBrandView: brandView !== null,
           brandCount: options.length,
         }) && <BrandTiles options={feed.isPending ? null : options} />}
+
+        {brandView === null && (
+          <div className={styles.sections}>
+            <GenderTabs
+              section={section}
+              onSelect={(next) => {
+                selectSection(next);
+                onFiltersChange(true);
+              }}
+              offer={choice === null}
+            />
+            {feed.isSuccess && (
+              <SectionCategories
+                categories={visibleCategories}
+                selected={filters.categories}
+                onToggle={toggleCategory}
+              />
+            )}
+          </div>
+        )}
 
         <div ref={toolbarRefCallback} className={styles.toolbar}>
           {brandView === null && (

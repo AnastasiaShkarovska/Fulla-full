@@ -24,7 +24,7 @@ public final class GenderBackfill {
     public static int run(Connection connection) throws SQLException {
         int changed = 0;
         try (PreparedStatement select = connection.prepareStatement("""
-                 SELECT id, name, product_url FROM products
+                 SELECT id, name, product_url, category FROM products
                  WHERE (source_id IS NOT NULL OR import_kind IS NOT NULL) AND NOT gender_set_manually
                  """);
              PreparedStatement update = connection.prepareStatement(
@@ -32,7 +32,7 @@ public final class GenderBackfill {
              ResultSet rows = select.executeQuery()) {
             while (rows.next()) {
                 ProductGender gender = GenderClassifier.classify(null, rows.getString("product_url"),
-                    rows.getString("name"));
+                    rows.getString("name"), ProductCategory.fromKey(rows.getString("category")).orElse(null));
                 if (gender != ProductGender.UNISEX) {
                     update.setString(1, gender.key());
                     update.setObject(2, rows.getObject("id", UUID.class));

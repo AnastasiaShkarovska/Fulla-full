@@ -60,7 +60,7 @@ class DemoBrandSeeder {
             BrandImportedCard card = new BrandImportedCard(brandId, p.externalId(), demo.sourceUrl(), p.name(),
                 p.priceUah(), p.photoUrl(), p.productUrl(), orEmpty(p.sizes()), orEmpty(p.colors()),
                 p.material(), p.description(), category,
-                GenderClassifier.classify(List.of(), p.productUrl(), p.name()));
+                GenderClassifier.classify(List.of(), p.productUrl(), p.name(), category));
             if (products.storeBrandImported(card, true) != BrandImportedCard.Result.CREATED) {
                 throw new IllegalStateException("Demo card " + p.externalId() + " was not created");
             }

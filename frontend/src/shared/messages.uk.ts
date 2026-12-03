@@ -281,6 +281,34 @@ export const headerTexts = {
   compactCollapse: "Згорнути меню",
 } as const;
 
+/** «Жіноче» / «Чоловіче»: the sections of the catalogue, the header menu and the feed. */
+export const genderTexts = {
+  women: "Жіноче",
+  men: "Чоловіче",
+  all: "Все",
+  unisex: "Унісекс",
+  /** The tab list's name for screen readers. */
+  tabs: "Розділ каталогу",
+  /** Under the tabs while no section has ever been chosen. */
+  offer: "Показуємо все. Оберіть розділ, щоб бачити лише своє",
+  /** The catalogue's category pills under the tabs. */
+  categories: "Категорії розділу",
+  /** The cabinet card form. */
+  formLabel: "Для кого",
+  formHint: "Унісекс бачать і в «Жіночому», і в «Чоловічому»",
+  /** The options of «Для кого»: «Жіноче», «Чоловіче», «Унісекс». */
+  option: { WOMEN: "Жіноче", MEN: "Чоловіче", UNISEX: "Унісекс" },
+  /** The step before swiping (features/feed). */
+  stepTitle: "Що показати?",
+  stepCategoriesTitle: "Які категорії?",
+  stepCategoriesHint: "Можна кілька. Не обрали жодної — покажемо всі",
+  stepStart: "Почати свайпати",
+  stepBack: "Назад",
+  /** The feed's button that opens the step again: «Розділ: Жіноче». */
+  feedSection: (label: string) => `Розділ: ${label}`,
+  feedSectionAll: "Розділ: Все",
+} as const;
+
 /** «Категорія одягу» in the buyer header (shared/CategoryMenu): the catalogue's categories. */
 export const categoryMenuTexts = {
   /** The header button (shortened; the panel's heading keeps the full words). */

@@ -1,0 +1,67 @@
+/* «ЖІНОЧЕ» / «ЧОЛОВІЧЕ» (GenderTabs.tsx): big tabs in the wide heading font, the active one
+   underlined in --color-green (#5E7046). Only tokens. */
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--color-gray-border);
+}
+
+.tab {
+  position: relative;
+  padding: var(--space-1) 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--color-gray-text);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-heading);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--color-black);
+}
+
+.tab[aria-pressed="true"] {
+  color: var(--color-black);
+}
+
+/* The underline sits on the row's border, 3px thick. */
+.tab[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  background: var(--color-green);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.offer {
+  margin: 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+}
+
+.compact .tabs {
+  gap: var(--space-2);
+}
+
+.compact .tab {
+  font-size: var(--font-size-md);
+}

@@ -10,11 +10,12 @@ export function NewProductForm() {
     <ProductForm
       title="Новий товар"
       submitLabel="Зберегти чернетку"
-      // The category follows the name until the brand picks one (ADR-0019).
+      // The category and «Для кого» follow the name until the brand picks them (ADR-0019).
       guessCategoryFromName
       defaultValues={{
         name: "",
         category: "other",
+        gender: "UNISEX",
         priceUah: "",
         photo: { file: null, url: "" },
         productUrl: "",

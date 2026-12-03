@@ -74,6 +74,7 @@ class CatalogImportJob {
                 log.error("Import of {} failed", importer.code(), e);
             }
         }
+        sync.logGenderCounts();
     }
 
     /** The configured importers, in order (the dev commands pick theirs by code). */

@@ -282,6 +282,20 @@ export interface PublicCard {
    * `categoryOf()` (shared/categories.ts), which treats a missing key as "other".
    */
   category?: ProductCategory;
+  /**
+   * Who the card is for; a UNISEX card is in both sections («Жіноче» and «Чоловіче»). The server
+   * always sends it; optional for cards saved in localStorage before it existed (= UNISEX).
+   */
+  gender?: ProductGender;
+}
+
+/** Who a card is for (products.gender); in the URL lowercase: ?gender=women|men. */
+export type ProductGender = "WOMEN" | "MEN" | "UNISEX";
+
+/** GET /api/feed/categories: the categories with Published cards in each section. */
+export interface SectionCategories {
+  women: ProductCategory[];
+  men: ProductCategory[];
 }
 
 /** One size of a product and whether it is in stock (api.md §2.2, imported cards only). */
@@ -569,6 +583,8 @@ export interface CreateProductRequest {
   name: string;
   /** ADR-0019: optional in the contract; the cabinet form always sends it. */
   category?: ProductCategory;
+  /** «Для кого»; optional in the contract (create: guessed from the name, edit: kept). */
+  gender?: ProductGender;
   priceUah: number;
   photoImageId: string | null;
   photoUrl: string | null;

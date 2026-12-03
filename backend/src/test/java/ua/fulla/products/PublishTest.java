@@ -63,7 +63,7 @@ class PublishTest {
 
         publish(brand, id)
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(11)) // + category (ADR-0019)
+            .andExpect(jsonPath("$.length()").value(12)) // + category (ADR-0019) + gender
             .andExpect(jsonPath("$.id").value(id))
             .andExpect(jsonPath("$.name").value("Лляна сукня міді"))
             .andExpect(jsonPath("$.brandName").value("Lileya"))
@@ -165,7 +165,7 @@ class PublishTest {
 
         unpublish(brand, id)
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(11))
+            .andExpect(jsonPath("$.length()").value(12))
             .andExpect(jsonPath("$.id").value(id))
             .andExpect(jsonPath("$.status").value("DRAFT"))
             .andExpect(jsonPath("$.publishedAt").value((Object) null));

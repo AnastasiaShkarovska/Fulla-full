@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ErrorCode } from "../api/types";
 import { CATEGORY_KEYS } from "./categories";
+import { GENDER_KEYS } from "./genders";
 import { parseLoginId } from "./loginId";
 import {
   brandNameInvalidMessage,
@@ -657,6 +658,8 @@ export const cardFormSchema = z.object({
     ),
   /** ADR-0019: one key of the fixed list (backend: @Pattern on CardRequest.category). */
   category: z.enum(CATEGORY_KEYS, { message: CATEGORY_CODE }),
+  /** «Для кого» (backend: @Pattern WOMEN|MEN|UNISEX on CardRequest.gender). */
+  gender: z.enum(GENDER_KEYS, { message: CATEGORY_CODE }),
   priceUah: z.string().trim().refine(isValidPrice, { message: PRICE_OR_PHOTO }),
   photo: photoSchema,
   productUrl: z.string().trim().refine(isHttpUrl, { message: URL_CODE }),

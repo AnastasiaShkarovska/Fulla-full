@@ -7,7 +7,7 @@ import {
   useState,
   type Ref,
 } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { isFeedLoading, useFeed } from "../../shared/feedQuery";
 import { useHeaderFilters } from "../../shared/headerFilters";
 import type { FeedCard } from "../../api/types";
@@ -54,6 +54,16 @@ import { useCatalogFilters } from "../catalog/useCatalogFilters";
 import catalogStyles from "../catalog/CatalogPage.module.css";
 import { demoPictureNumber, withDemoFallback } from "./demoFeed";
 import { HintDialog } from "./HintDialog";
+import { SectionOffer, SectionStep } from "./SectionStep";
+import stepStyles from "./SectionStep.module.css";
+import { offerStepFirst, stepParams } from "./sectionChoice";
+import {
+  saveSectionChoice,
+  sectionCategories,
+  type SectionChoice,
+} from "../../shared/genders";
+import { useSection } from "../../shared/useSection";
+import { genderTexts as gt } from "../../shared/messages.uk";
 import { feedCommandForKey, openBrandSite } from "./keyboard";
 import {
   affinityKey,
@@ -184,6 +194,26 @@ export function FeedPage() {
     collectionItems:
       !feed.isPending && !isFeedLoading(feed.data) ? items : null,
   });
+  // ---- «Жіноче» / «Чоловіче» / «Все» (?gender=), then the section's categories ----
+  // The remembered section applies to /feed too; the step is offered by itself only to a
+  // buyer who has never chosen, and again from «Розділ: …» above the card.
+  const [stepSearch, setStepSearch] = useSearchParams();
+  const { section, choice: sectionChoice } = useSection({
+    applyRemembered: true,
+  });
+  // A buyer who has never chosen gets «Що показати?» above the card — the card stays there and
+  // works (BR-03: nothing in front of the feed). A choice opens the categories step.
+  const [offerOpen, setOfferOpen] = useState(() =>
+    offerStepFirst(sectionChoice, stepSearch),
+  );
+  /** The step in the card's place: false = closed, else where it starts (null = first screen). */
+  const [step, setStep] = useState<false | { startAt: SectionChoice | null }>(
+    false,
+  );
+  const stepOpen = step !== false;
+  // «ЖІНОЧЕ» etc.: the page's section, or «Все» once chosen.
+  const stepInitial = section ?? (sectionChoice === "all" ? "all" : null);
+
   // «Фільтри» is in the header (shared/headerFilters.ts) and opens this page's drawer.
   const { open: filtersOpen, close: closeFilterPanel } = useHeaderFilters(
     PANEL_ID,
@@ -378,7 +408,7 @@ export function FeedPage() {
   const undoAllowed = canUndo(undoable, {
     flying: flying !== null,
     returning: isReturning,
-    panelOpen: filtersOpen || hintOpen,
+    panelOpen: filtersOpen || hintOpen || stepOpen,
   });
 
   /**
@@ -446,7 +476,7 @@ export function FeedPage() {
       hasCard: current !== null && flying === null,
     };
   });
-  const canAct = !hintOpen && !filtersOpen;
+  const canAct = !hintOpen && !filtersOpen && !stepOpen;
   useEffect(() => {
     if (!canAct) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -668,12 +698,42 @@ export function FeedPage() {
     );
   }
 
+  // The step before swiping takes the card's place (sectionChoice.ts).
+  if (step !== false) {
+    content = (
+      <SectionStep
+        startAt={step.startAt}
+        categoriesOf={(chosen) =>
+          sectionCategories(withoutBrokenPhotos(items, brokenPhotos), chosen)
+        }
+        initialChoice={stepInitial}
+        initialCategories={filters.categories}
+        onStart={(chosen, categories) => {
+          saveSectionChoice(chosen);
+          setStepSearch((current) => stepParams(current, chosen, categories));
+          setStep(false);
+          setOfferOpen(false);
+          onFiltersChange();
+        }}
+      />
+    );
+  }
+
   return (
     <section className={styles.page} aria-labelledby="feed-title">
       <div className={styles.topBar}>
         <h1 id="feed-title" className={styles.visuallyHidden}>
           {t.title}
         </h1>
+        {!stepOpen && !offerOpen && (
+          <button
+            type="button"
+            className={stepStyles.sectionButton}
+            onClick={() => setStep({ startAt: null })}
+          >
+            {section === null ? gt.feedSectionAll : gt.feedSection(gt[section])}
+          </button>
+        )}
         <span className={styles.hintWrap}>
           <button
             type="button"
@@ -700,6 +760,15 @@ export function FeedPage() {
         onRestore={restore}
       />
       {!filtersOpen && announcement}
+
+      {offerOpen && !stepOpen && (
+        <SectionOffer
+          onChoose={(chosen) => {
+            setOfferOpen(false);
+            setStep({ startAt: chosen });
+          }}
+        />
+      )}
 
       {content}
 

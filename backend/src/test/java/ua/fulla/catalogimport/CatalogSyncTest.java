@@ -638,8 +638,9 @@ class CatalogSyncTest {
         Map<String, Object> card = feedCard(json, id);
 
         assertThat(card).containsOnlyKeys("id", "name", "brandName", "priceUah", "photoUrl", "productUrl",
-            "category", "brandStoreCities", "sizes", "colors", "material", "description", "publishedAt");
+            "category", "gender", "brandStoreCities", "sizes", "colors", "material", "description", "publishedAt");
         assertThat(card.get("category")).as("ADR-0019: «Футболка» in the name").isEqualTo("tops");
+        assertThat(card.get("gender")).as("nothing says who it is for").isEqualTo("UNISEX");
         assertThat(card.get("brandName")).isEqualTo("Barricade");
         assertThat(card.get("priceUah")).isEqualTo(750);
         assertThat(card.get("photoUrl")).isEqualTo("https://cdn.example.com/a.jpg");
@@ -682,8 +683,9 @@ class CatalogSyncTest {
             .andReturn().getResponse().getContentAsString();
 
         assertThat(feedCard(json, id)).containsOnlyKeys("id", "name", "brandName", "priceUah", "photoUrl", "productUrl",
-                "category", "brandStoreCities", "publishedAt")
-            .containsEntry("brandName", "Lileya");
+                "category", "gender", "brandStoreCities", "publishedAt")
+            .containsEntry("brandName", "Lileya")
+            .containsEntry("gender", "WOMEN");
     }
 
     @Test

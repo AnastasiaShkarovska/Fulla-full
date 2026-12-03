@@ -806,6 +806,29 @@ class ProductRepository {
         return id;
     }
 
+    /**
+     * Per brand, the Published cards by gender, brands by name. The brand is named like in the
+     * feed: the brand profile, the marketplace or the source brand.
+     */
+    List<GenderCount> genderCountsByBrand() {
+        return jdbc.sql("""
+                SELECT COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
+                       count(*) FILTER (WHERE p.gender = 'women') AS women,
+                       count(*) FILTER (WHERE p.gender = 'men') AS men,
+                       count(*) FILTER (WHERE p.gender = 'unisex') AS unisex
+                FROM products p
+                LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
+                LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
+                LEFT JOIN catalog_sources cs ON cs.id = p.source_id
+                WHERE p.status = 'published'
+                GROUP BY 1
+                ORDER BY 1
+                """)
+            .query((rs, rowNum) -> new GenderCount(rs.getString("brand_name"), rs.getInt("women"),
+                rs.getInt("men"), rs.getInt("unisex")))
+            .list();
+    }
+
     /** An empty list is stored as NULL, so the feed simply has no block for it. */
     private static String toJson(List<?> values) {
         return values == null || values.isEmpty() ? null : JSON.writeValueAsString(values);

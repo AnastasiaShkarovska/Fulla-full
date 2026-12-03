@@ -121,6 +121,7 @@ describe("toCardFormValues", () => {
       name: "Товар a",
       // no category from the server (older backend): the one the name gives
       category: "other",
+      gender: "UNISEX",
       priceUah: "1000",
       photo: { file: null, url: "https://cdn.goldi.ua/a.jpg" },
       productUrl: "https://goldi.ua/a",

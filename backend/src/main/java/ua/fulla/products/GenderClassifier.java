@@ -17,6 +17,8 @@ import java.util.regex.Pattern;
  *       UNISEX. A text that names both women and men is unisex.</li>
  *   <li>Clothes worn only by women, in any of those texts: «сукня», «спідниця», «бюстгальтер»
  *       (and their forms, «dress», «skirt», «bra») → WOMEN.</li>
+ *   <li>A card whose category is dresses or skirts (ADR-0019, also when it came from the
+ *       source's data, not the name) → WOMEN.</li>
  *   <li>Otherwise UNISEX: such a card is shown in both sections.</li>
  * </ol>
  *
@@ -56,6 +58,12 @@ public final class GenderClassifier {
      * @param name        the product name; may be null
      */
     public static ProductGender classify(List<String> sourceTexts, String productUrl, String name) {
+        return classify(sourceTexts, productUrl, name, null);
+    }
+
+    /** Like {@link #classify(List, String, String)}, with the card's category (may be null). */
+    public static ProductGender classify(List<String> sourceTexts, String productUrl, String name,
+            ProductCategory category) {
         List<String> texts = new ArrayList<>();
         if (sourceTexts != null) {
             texts.addAll(sourceTexts);
@@ -72,6 +80,9 @@ public final class GenderClassifier {
             if (text != null && WOMEN_ONLY.matcher(normalize(text)).find()) {
                 return ProductGender.WOMEN;
             }
+        }
+        if (category == ProductCategory.DRESSES || category == ProductCategory.SKIRTS) {
+            return ProductGender.WOMEN;
         }
         return ProductGender.UNISEX;
     }

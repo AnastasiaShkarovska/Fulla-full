@@ -204,6 +204,7 @@ class BrandImportService {
         boolean fromFeed = "feed".equals(batch.method()) || "yml".equals(batch.method());
         repository.saveFeedFetch(brandId, fromFeed ? batch.sourceUrl() : null, batch.validators());
         log.info("Brand import of {} done via {}: {}", brandId, batch.method(), counts);
+        products.genderCountsByBrand().forEach(count -> log.info("Gender of Published cards — {}", count));
     }
 
     /**

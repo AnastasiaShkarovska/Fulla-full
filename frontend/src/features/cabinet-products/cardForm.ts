@@ -6,6 +6,7 @@ import type { CardFormValues } from "../../shared/validation";
 export const cardFormFields = [
   "name",
   "category",
+  "gender",
   "priceUah",
   "photo",
   "productUrl",
@@ -17,6 +18,7 @@ export type CardFormField = (typeof cardFormFields)[number];
 const fieldByRequestName: Partial<Record<string, CardFormField>> = {
   name: "name",
   category: "category",
+  gender: "gender",
   priceUah: "priceUah",
   photoImageId: "photo",
   photoUrl: "photo",
@@ -45,6 +47,7 @@ export function toCreateProductRequest(
   return {
     name: values.name,
     category: values.category,
+    gender: values.gender,
     priceUah: Number(values.priceUah),
     photoImageId,
     photoUrl: photoImageId === null ? values.photo.url : null,

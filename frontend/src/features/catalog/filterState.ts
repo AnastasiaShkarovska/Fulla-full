@@ -14,6 +14,7 @@ import {
   BRAND_PARAM,
   CATEGORY_PARAM,
   COLLECTION_PARAM,
+  GENDER_PARAM,
   NEARBY_PARAM,
   SIZE_PARAM,
   countActiveFilters,
@@ -42,6 +43,7 @@ export const OFFERED_FILTERS_KEY = "fulla.filters.offered.v1";
  */
 export function filterParams(filters: CatalogFilters): URLSearchParams {
   const params = new URLSearchParams();
+  if (filters.gender !== undefined) params.set(GENDER_PARAM, filters.gender);
   for (const key of filters.categories) params.append(CATEGORY_PARAM, key);
   if (filters.nearby === true) params.set(NEARBY_PARAM, "1");
   if (filters.minPrice !== null) {
@@ -71,6 +73,7 @@ export function withFiltersApplied(
 ): URLSearchParams {
   const next = new URLSearchParams(params);
   for (const name of [
+    GENDER_PARAM,
     CATEGORY_PARAM,
     NEARBY_PARAM,
     MIN_PRICE_PARAM,

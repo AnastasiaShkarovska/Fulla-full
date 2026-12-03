@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import ua.fulla.common.CityDirectory;
+import ua.fulla.products.ProductGender;
 
 /** Public reads of {@code products}: only Published cards (INV-01). */
 @Repository
@@ -44,6 +45,14 @@ class FeedRepository {
      * are joined for the page's cards alone.
      */
     Page page(FeedCursor after, int limit) {
+        return page(after, limit, null);
+    }
+
+    /**
+     * Like {@link #page(FeedCursor, int)}, only the cards of one section: {@code gender} WOMEN or
+     * MEN gives that gender's cards and the unisex ones; null gives every card.
+     */
+    Page page(FeedCursor after, int limit, ProductGender gender) {
         List<Row> rows = jdbc.sql("""
                 WITH ordered AS (
                     SELECT p.id,
@@ -52,6 +61,7 @@ class FeedRepository {
                            md5(COALESCE(p.brand_id, p.source_brand_id)::text) AS brand_hash
                     FROM products p
                     WHERE p.status = 'published'
+                      AND (CAST(:gender AS varchar) IS NULL OR p.gender IN (CAST(:gender AS varchar), 'unisex'))
                 ), page AS (
                     SELECT * FROM ordered
                     WHERE CAST(:afterRound AS bigint) IS NULL
@@ -65,7 +75,7 @@ class FeedRepository {
                        CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
                             THEN sb.name END AS collection_name,
                        p.price_uah,
-                       p.photo_image_id, p.photo_url, p.product_url, p.category,
+                       p.photo_image_id, p.photo_url, p.product_url, p.category, p.gender,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
                        p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at
                 FROM page
@@ -75,6 +85,7 @@ class FeedRepository {
                 LEFT JOIN catalog_sources cs ON cs.id = p.source_id
                 ORDER BY page.round, page.brand_hash, page.id
                 """)
+            .param("gender", gender == null ? null : gender.key())
             .param("afterRound", after == null ? null : after.round())
             .param("afterHash", after == null ? null : after.brandHash())
             .param("afterId", after == null ? null : after.id())
@@ -104,7 +115,7 @@ class FeedRepository {
                        CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
                             THEN sb.name END AS collection_name,
                        p.price_uah,
-                       p.photo_image_id, p.photo_url, p.product_url, p.category,
+                       p.photo_image_id, p.photo_url, p.product_url, p.category, p.gender,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
                        p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at
                 FROM products p
@@ -122,7 +133,26 @@ class FeedRepository {
 
     /** All Published cards: what {@code total} of a feed page says. */
     int countPublished() {
-        return jdbc.sql("SELECT count(*) FROM products WHERE status = 'published'").query(Integer.class).single();
+        return countPublished(null);
+    }
+
+    /** The Published cards of one section (that gender and unisex); null = all of them. */
+    int countPublished(ProductGender gender) {
+        return jdbc.sql("""
+                SELECT count(*) FROM products
+                WHERE status = 'published'
+                  AND (CAST(:gender AS varchar) IS NULL OR gender IN (CAST(:gender AS varchar), 'unisex'))
+                """)
+            .param("gender", gender == null ? null : gender.key())
+            .query(Integer.class)
+            .single();
+    }
+
+    /** Every (category, gender) pair that has a Published card. */
+    List<String[]> publishedCategoryGenders() {
+        return jdbc.sql("SELECT DISTINCT category, gender FROM products WHERE status = 'published'")
+            .query((rs, rowNum) -> new String[] {rs.getString("category"), rs.getString("gender")})
+            .list();
     }
 
     /** {@code "lviv,kyiv"} → directory order; an empty text → []. */
@@ -146,6 +176,7 @@ class FeedRepository {
             photoUrl,
             rs.getString("product_url"),
             rs.getString("category"),
+            ProductGender.fromKey(rs.getString("gender")).orElse(ProductGender.UNISEX),
             storeCities(rs.getString("store_cities")),
             sizes == null ? null : JSON.readValue(sizes, SIZES),
             colors == null ? null : JSON.readValue(colors, COLORS),

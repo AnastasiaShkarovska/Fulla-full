@@ -81,7 +81,8 @@ class SearchTest {
             List<ProductSize> sizes, String color, String material, String description) {
         return products.upsertImported(new ImportedCard(source, brand, UUID.randomUUID().toString(), name, price,
             "https://cdn.example.com/" + price + ".jpg", "https://shop.example.com/" + price, available, sizes,
-            List.of(new ProductColor(color, null)), material, description, ProductCategory.fromKey(category).orElseThrow()));
+            List.of(new ProductColor(color, null)), material, description, ProductCategory.fromKey(category).orElseThrow(),
+            ua.fulla.products.ProductGender.UNISEX));
     }
 
     private List<String> ids(MockHttpServletRequestBuilder request) throws Exception {

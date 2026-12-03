@@ -398,6 +398,7 @@ describe("brandNameSchema", () => {
 const validForm: CardFormValues = {
   name: "Лляна сукня міді",
   category: "dresses",
+  gender: "WOMEN",
   priceUah: "2400",
   photo: { file: null, url: "https://cdn.brand-site.ua/dress.webp" },
   productUrl: "https://brand-site.ua/linen-dress",
@@ -606,6 +607,7 @@ describe("editCardFormSchema", () => {
   const values = {
     name: "Сукня",
     category: "dresses",
+    gender: "WOMEN",
     priceUah: "2400",
     photo: { file: null, url: "" },
     productUrl: "https://goldi.ua/a",
