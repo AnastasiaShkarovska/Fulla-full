@@ -90,8 +90,7 @@ class AvatarTest {
     @Test
     void everyNewItemGoesOnAndTheGlassesGoWithAnyHat() throws Exception {
         MockHttpSession buyer = register("g");
-        for (String id : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "sunglasses",
-                "heart-glasses", "hoodie-fulla")) {
+        for (String id : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "sunglasses")) {
             wear(buyer, List.of(id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itemIds.length()").value(1))
@@ -105,35 +104,6 @@ class AvatarTest {
         mvc.perform(get("/api/me/avatar").session(buyer))
             .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"))
             .andExpect(jsonPath("$.itemIds[1]").value("wizard-hat"));
-    }
-
-    @Test
-    void theHoodieGoesWithAnyHatAndEitherPairOfGlasses() throws Exception {
-        MockHttpSession buyer = register("h");
-        for (String hat : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat")) {
-            for (String glasses : List.of("sunglasses", "heart-glasses")) {
-                wear(buyer, List.of("hoodie-fulla", glasses, hat))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.itemIds.length()").value(3));
-            }
-        }
-        wear(buyer, List.of("hoodie-fulla", "hoodie-fulla"))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.fields.itemIds").value("VALIDATION_FAILED"));
-    }
-
-    @Test
-    void onePairOfGlassesAtATime() throws Exception {
-        MockHttpSession buyer = register("p");
-        wear(buyer, List.of("sunglasses")).andExpect(status().isOk());
-        wear(buyer, List.of("sunglasses", "heart-glasses"))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
-        // the heart glasses replace the sunglasses (the client sends the new set), and back
-        wear(buyer, List.of("heart-glasses")).andExpect(status().isOk())
-            .andExpect(jsonPath("$.itemIds[0]").value("heart-glasses"));
-        wear(buyer, List.of("sunglasses")).andExpect(status().isOk())
-            .andExpect(jsonPath("$.itemIds[0]").value("sunglasses"));
     }
 
     @Test
@@ -159,7 +129,8 @@ class AvatarTest {
         MockHttpSession buyer = register("b");
         wear(buyer, List.of("sunglasses")).andExpect(status().isOk());
 
-        for (String removed : List.of("scarf", "hoodie-bear", "hoodie-frog", "tiara")) {
+        for (String removed : List.of("scarf", "hoodie-bear", "hoodie-frog", "hoodie-fulla", "heart-glasses",
+                "tiara")) {
             wear(buyer, List.of(removed))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
@@ -191,6 +162,14 @@ class AvatarTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.itemIds.length()").value(0));
 
+        // saved before the FULLA hoodie and the heart glasses were removed (2026-12-02)
+        jdbc.sql("UPDATE buyer_accounts SET avatar_items = ARRAY['hoodie-fulla', 'heart-glasses', 'wizard-hat'] WHERE email = :email")
+            .param("email", login).update();
+        mvc.perform(get("/api/me/avatar").session(buyer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemIds.length()").value(1))
+            .andExpect(jsonPath("$.itemIds[0]").value("wizard-hat"));
+
         wear(buyer, List.of("crown")).andExpect(status().isOk());
         assertThat(jdbc.sql("SELECT avatar_items FROM buyer_accounts WHERE email = :email")
                 .param("email", login)
@@ -212,7 +191,8 @@ class AvatarTest {
     void theCatalogueMatchesTheFrontendOne() {
         Map<String, String> shared = EXAMPLES.items().stream().collect(Collectors.toMap(Item::id, Item::slot));
         assertThat(AvatarCatalog.SLOTS).isEqualTo(shared);
-        assertThat(Set.copyOf(AvatarCatalog.SLOTS.values())).containsExactlyInAnyOrder("body", "head", "eyes");
+        // nothing is worn on the body since the FULLA hoodie was removed (2026-12-02)
+        assertThat(Set.copyOf(AvatarCatalog.SLOTS.values())).containsExactlyInAnyOrder("head", "eyes");
     }
 
     @Test

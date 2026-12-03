@@ -44,6 +44,28 @@
   display: inline-flex;
 }
 
+/* The avatar itself is a link to the wardrobe: the whole circle is clickable, the layers
+   inside never catch the click. Look unchanged; a light grow on hover, a gold ring on focus. */
+.avatarLink {
+  display: inline-flex;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.avatarLink:hover {
+  transform: scale(1.03);
+}
+
+.avatarLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+.avatarLink img {
+  pointer-events: none;
+}
+
 /* «Гардероб їжачка»: a bare hanger on the avatar's top-left edge, like a badge on a profile
    photo. No circle, border or shadow: only the icon, dark, with a thin light contour around
    its lines so it reads on the beige and on the spikes. The 40×40 hit area is transparent;

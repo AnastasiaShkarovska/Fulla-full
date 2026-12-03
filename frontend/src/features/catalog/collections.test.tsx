@@ -26,6 +26,7 @@ import {
   filterChips,
   isSingleBrandView,
   MIN_COLLECTION_SIZE,
+  minCollectionSize,
   parseFilters,
   withBrandToggled,
   withCollection,
@@ -49,8 +50,12 @@ function elements(node: ReactNode): ReactElement<AnyProps>[] {
   return [node, ...elements(node.props.children)];
 }
 
-const MARKET = "Всі. Свої";
-const KEY = "всі. свої";
+/**
+ * A marketplace under the general rule of ADR-0020 (more than 20 cards). «Всі. Свої» is exempt
+ * (addendum 2026-12-03): its own tests are in «Всі. Свої: every collection with a card».
+ */
+const MARKET = "Маркет Свої";
+const KEY = "маркет свої";
 
 const card = (
   id: string,
@@ -140,6 +145,43 @@ describe("collectionOptions", () => {
   });
 });
 
+describe("«Всі. Свої»: every collection with a card (ADR-0020, addendum 2026-12-03)", () => {
+  const VSISVOI = "Всі. Свої";
+  const VSISVOI_KEY = "всі. свої";
+  /** As imported: 25 fixed collections, up to 15 cards each (one has only 1). */
+  const names = Array.from({ length: 25 }, (_, i) => `Колекція ${i + 1}`);
+  const catalogue: FeedCard[] = names.flatMap((name, i) =>
+    Array.from({ length: i === 0 ? 1 : 15 }, (_, n) =>
+      card(`c${i}-${n}`, VSISVOI, name),
+    ),
+  );
+
+  it("offers all 25 collections, a collection with 1 card too (the >20 rule does not apply)", () => {
+    const options = collectionOptions(catalogue, VSISVOI_KEY);
+    expect(options).toHaveLength(25);
+    expect(options.find((o) => o.label === "Колекція 1")?.count).toBe(1);
+    expect(options.every((o) => o.count <= 15)).toBe(true);
+  });
+
+  it("GUARD: the exemption stays for «Всі. Свої» only; others keep «more than 20»", () => {
+    expect(minCollectionSize(VSISVOI_KEY)).toBe(0);
+    expect(minCollectionSize(KEY)).toBe(MIN_COLLECTION_SIZE);
+    expect(MIN_COLLECTION_SIZE).toBe(20);
+    // The same 25 × 15 cards under another marketplace: none is offered.
+    const other = catalogue.map((c) => ({ ...c, brandName: MARKET }));
+    expect(collectionOptions(other, KEY)).toEqual([]);
+  });
+
+  it("?collection= of a 1-card collection stays (not «Усі»)", () => {
+    const filters = parseFilters(
+      params(`brand=${encodeURIComponent(VSISVOI_KEY)}&collection=колекція 1`),
+    );
+    expect(withOfferedCollection(filters, catalogue).collection).toBe(
+      "колекція 1",
+    );
+  });
+});
+
 describe("small collections stay in the catalogue", () => {
   it("their cards are under «Усі» of the brand", () => {
     const all = filterCatalog(FEED, parseFilters(params(`brand=${KEY}`)));
@@ -175,7 +217,7 @@ describe("small collections stay in the catalogue", () => {
 });
 
 describe("the «Бренд» filter: a marketplace is one entry", () => {
-  it("has «Всі. Свої» once with all its cards and no collection entries", () => {
+  it("has the marketplace once with all its cards and no collection entries", () => {
     expect(brandOptions(FEED)).toEqual([
       { key: KEY, label: MARKET, count: MARKET_TOTAL },
       { key: "gunia", label: "Gunia", count: 1 },
@@ -409,9 +451,9 @@ describe("«Колекції (N)» / «Сховати колекції»", () =>
 });
 
 describe("«Бренди» on the home page: a marketplace is one tile", () => {
-  it("«Всі. Свої» is one tile with all its cards; its collections are not tiles", () => {
+  it("a marketplace is one tile with all its cards; its collections are not tiles", () => {
     const markup = page("/");
-    expect(markup).toContain('aria-label="Бренд Всі. Свої, 66 товарів"');
+    expect(markup).toContain('aria-label="Бренд Маркет Свої, 66 товарів"');
     expect(markup).not.toContain("Бренд SIL");
     expect(markup).not.toContain("Бренд Tim Faden");
     expect(markup).not.toContain("collections-title");

@@ -13,7 +13,7 @@ export type SavedProductsAction =
   | { type: "open"; id: string }
   /** The «×» of the full card, Esc or a click on the dimmed page. */
   | { type: "close" }
-  /** The «×» on a photo. */
+  /** The pressed ♥ on a tile or on the full card (which then closes). */
   | { type: "askRemove"; id: string }
   /** «Скасувати», Esc or a click outside the question; also after «Видалити». */
   | { type: "closeQuestion" };

@@ -101,16 +101,19 @@ describe("«Гардероб їжачка»", () => {
         />
       </MemoryRouter>,
     );
-    const link = /<a[^>]*href="\/account\/hedgehog"[^>]*>/.exec(html)?.[0];
+    const link =
+      /<a(?=[^>]*href="\/account\/hedgehog")(?=[^>]*title=)[^>]*>/.exec(
+        html,
+      )?.[0];
     expect(link).toBeDefined();
     expect(link).toContain('aria-label="Гардероб їжачка"');
     expect(link).toContain('title="Гардероб їжачка"');
-    // Inside the avatar block: the avatar and the link are the only children of one box,
-    // and no other wardrobe link is left in the card's corner.
+    // Inside the avatar block: the avatar (itself a link to the wardrobe) and the hanger are
+    // the only children of one box, and no other wardrobe link is left in the card's corner.
     expect(html).toMatch(
-      /<div[^>]*><span[^>]*><img[^>]*alt="Аватар: їжачок"[^>]*\/><\/span><a[^>]*href="\/account\/hedgehog"[^>]*><svg[^>]*>.*?<\/svg><\/a><\/div>/,
+      /<div[^>]*><a[^>]*href="\/account\/hedgehog"[^>]*><span[^>]*><img[^>]*alt="Аватар: їжачок"[^>]*\/><\/span><\/a><a[^>]*href="\/account\/hedgehog"[^>]*><svg[^>]*>.*?<\/svg><\/a><\/div>/,
     );
-    expect(html.match(/href="\/account\/hedgehog"/g)).toHaveLength(1);
+    expect(html.match(/href="\/account\/hedgehog"/g)).toHaveLength(2);
     // In the hero, before the greeting.
     expect(html.indexOf("/account/hedgehog")).toBeLessThan(
       html.indexOf("Привіт, Софія!"),
@@ -132,8 +135,6 @@ describe("«Гардероб їжачка»", () => {
       ["mushroom-hat", "Шапка-грибочок", false],
       ["wizard-hat", "Шапка мага", false],
       ["sunglasses", "Окуляри", true],
-      ["heart-glasses", "Окуляри-сердечка", false],
-      ["hoodie-fulla", "Худі FULLA", false],
     ] as const;
     for (const [id, name, pressed] of cards) {
       expect(html).toMatch(
@@ -142,12 +143,14 @@ describe("«Гардероб їжачка»", () => {
         ),
       );
     }
-    // in this order, and nothing else (no scarf, no old hoodies)
+    // in this order, and nothing else (no scarf, no hoodies, no heart glasses)
     const order = [...html.matchAll(/<button[^>]*data-item="([^"]+)"/g)].map(
       (m) => m[1],
     );
     expect(order).toEqual(cards.map(([id]) => id));
-    expect(html).not.toMatch(/Шарф|hoodie-bear|hoodie-frog/);
+    expect(html).not.toMatch(
+      /Шарф|hoodie-bear|hoodie-frog|hoodie-fulla|heart-glasses|Худі|сердечка/,
+    );
     expect(html.match(/>Вдягнено</g)).toHaveLength(2);
     // no price while everything is free
     expect(html).not.toContain("грн");
@@ -159,13 +162,23 @@ describe("«Гардероб їжачка»", () => {
   it("old IDs stored on the server (scarf, hoodies) are not drawn and press no card", () => {
     const html = renderToString(
       <MemoryRouter>
-        <HedgehogWardrobeView items={["scarf", "hoodie-bear", "bow"]} />
+        <HedgehogWardrobeView
+          items={[
+            "scarf",
+            "hoodie-bear",
+            "hoodie-fulla",
+            "heart-glasses",
+            "bow",
+          ]}
+        />
       </MemoryRouter>,
     );
     expect(html).toContain('alt="Аватар: їжачок у бантику"');
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(html).not.toContain('data-item="scarf"');
     expect(html).not.toContain('data-item="hoodie-bear"');
+    expect(html).not.toContain('data-item="hoodie-fulla"');
+    expect(html).not.toContain('data-item="heart-glasses"');
   });
 
   it("«Зняти все» is off when nothing is worn and calls its action otherwise", () => {

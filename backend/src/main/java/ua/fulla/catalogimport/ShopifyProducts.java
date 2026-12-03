@@ -2,13 +2,9 @@ package ua.fulla.catalogimport;
 
 import java.net.URI;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import ua.fulla.products.ProductColor;
@@ -21,9 +17,6 @@ import ua.fulla.products.ProductSize;
  * taken as UAH (the file names no currency; Ukrainian shops sell in UAH).
  */
 final class ShopifyProducts {
-
-    private static final Pattern SIZE_OPTION = Pattern.compile("(?iu)size|розмір|размер");
-    private static final Pattern COLOR_OPTION = Pattern.compile("(?iu)colou?r|колір|цвет");
 
     /**
      * @param items   clothing products, at most {@code maxProducts}
@@ -96,17 +89,12 @@ final class ShopifyProducts {
         if (name == null || price == null || !ImportText.isHttps(photoUrl)) {
             return null;
         }
-        int sizeOption = optionPosition(product, SIZE_OPTION);
-        int colorOption = optionPosition(product, COLOR_OPTION);
-        Map<String, Boolean> sizes = new LinkedHashMap<>();
+        // The size may be any of option1…3 (Gunia: «Колір», then «Розмір»), found by its name or
+        // by size-like values; never the colour (ShopifyOptions).
+        List<ProductSize> sizeList = ShopifyOptions.sizes(product);
+        int colorOption = ShopifyOptions.colorPosition(product);
         Set<String> colorNames = new LinkedHashSet<>();
         for (JsonNode variant : variants) {
-            if (sizeOption > 0) {
-                String label = ImportText.clean(JsonLdProducts.text(variant.get("option" + sizeOption)));
-                if (label != null) {
-                    sizes.merge(label, isAvailable(variant), Boolean::logicalOr);
-                }
-            }
             if (colorOption > 0) {
                 String color = ImportText.clean(JsonLdProducts.text(variant.get("option" + colorOption)));
                 if (color != null) {
@@ -114,8 +102,6 @@ final class ShopifyProducts {
                 }
             }
         }
-        List<ProductSize> sizeList = new ArrayList<>();
-        sizes.forEach((label, available) -> sizeList.add(new ProductSize(label, available)));
         List<ProductColor> colors = ImportText.colors(String.join(", ", colorNames));
         return new ImportedItem(
             productUrl,
@@ -145,8 +131,7 @@ final class ShopifyProducts {
     }
 
     private static boolean isAvailable(JsonNode variant) {
-        JsonNode available = variant.get("available");
-        return available == null || available.isNull() || available.asBoolean();
+        return ShopifyOptions.isAvailable(variant);
     }
 
     /** {@code images[0].src}; Shopify may give {@code //cdn.shopify.com/…} without a scheme. */
@@ -158,18 +143,5 @@ final class ShopifyProducts {
             src = "https:" + src;
         }
         return src;
-    }
-
-    /** The 1-based position of the option whose name matches, or 0. */
-    private static int optionPosition(JsonNode product, Pattern name) {
-        List<JsonNode> options = JsonLdProducts.list(product.get("options"));
-        for (int i = 0; i < options.size(); i++) {
-            String optionName = ImportText.clean(JsonLdProducts.text(options.get(i).get("name")));
-            if (optionName != null && name.matcher(optionName.toLowerCase(Locale.ROOT)).find()) {
-                JsonNode position = options.get(i).get("position");
-                return position != null && position.isNumber() ? position.asInt() : i + 1;
-            }
-        }
-        return 0;
     }
 }

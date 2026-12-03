@@ -8,12 +8,7 @@ import {
 } from "react";
 import type { ProductSize } from "../../api/types";
 import { productCardTexts as t } from "../messages.uk";
-import {
-  lowStockQuantity,
-  stockHint,
-  uniqueSizes,
-  type StockHint,
-} from "../sizes";
+import { lowStockQuantity, uniqueSizes } from "../sizes";
 import styles from "./SizeRow.module.css";
 
 /**
@@ -50,7 +45,6 @@ interface SizeRowViewProps {
    * through, on the tile and on the card alike.
    */
   sizes: readonly ProductSize[];
-  hint: StockHint | null;
   /** How many circles fit in one line; the rest is behind the «+N» button. */
   visible: number;
   variant: SizeRowVariant;
@@ -68,7 +62,6 @@ const stop = (event: SyntheticEvent) => event.stopPropagation();
 /** The markup without hooks (the tests read it in node). Use SizeRow. */
 export function SizeRowView({
   sizes,
-  hint,
   visible,
   variant,
   expanded = false,
@@ -77,13 +70,6 @@ export function SizeRowView({
   measureRef,
   moreRef,
 }: SizeRowViewProps) {
-  if (hint?.kind === "none") {
-    return (
-      <p className={styles.none} data-variant={variant}>
-        {t.stockNone}
-      </p>
-    );
-  }
   const hidden = sizes.length - visible;
   const shown = expanded ? sizes : sizes.slice(0, visible);
   // The label names only the sizes in stock; a sold-out circle says so in its own label.
@@ -97,6 +83,8 @@ export function SizeRowView({
       data-variant={variant}
       data-badges={hasBadges}
       data-expanded={expanded}
+      // The sizes are the buyer's to look at and tap (hints, «+N»): never flip the card.
+      data-no-flip=""
     >
       <div className={styles.group}>
         <ul
@@ -195,7 +183,8 @@ const DRAG_START_EVENTS = ["pointerdown", "mousedown", "touchstart"] as const;
  * tile and on the card alike: sold-out ones grey and struck through, like on the brands' sites.
  * One line; what does not fit is behind the «+N» button, which shows the rest wrapping onto
  * more lines, and «−» folds them back. A size whose exact count the source states as 1–4 gets
- * its own red badge. All sold out: a small grey «Немає в наявності». Nothing for cards without
+ * its own red badge. All sold out: every circle grey and struck through (the card's
+ * AvailabilityLine says «Немає в наявності» once, under them). Nothing for cards without
  * sizes (brand-made cards). The circles are not buttons: the swipe goes through them.
  */
 export function SizeRow({
@@ -206,7 +195,6 @@ export function SizeRow({
   variant: SizeRowVariant;
 }) {
   const shown = uniqueSizes(sizes ?? []);
-  const hint = stockHint(sizes);
   const [visible, setVisible] = useState(shown.length);
   const [expanded, setExpanded] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -275,11 +263,10 @@ export function SizeRow({
     };
   }, [hasMore]);
 
-  if (hint === null && shown.length === 0) return null;
+  if (shown.length === 0) return null;
   return (
     <SizeRowView
       sizes={shown}
-      hint={hint}
       visible={Math.min(visible, shown.length)}
       variant={variant}
       expanded={expanded && hasMore}

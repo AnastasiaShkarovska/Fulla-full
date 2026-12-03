@@ -313,6 +313,7 @@ Items marked **(proposal)** or Q-xx in the architecture docs are not agreed deci
 12. **MUST NOT use `any` in `src/shared` or `src/api`**; elsewhere only with a `// TODO(types)` comment and an explicit cast (ADR-0013).
 13. **MUST NOT store anything about anonymous buyers on the server**, and nothing about registered buyers beyond the login (email or phone), name, password hash, liked product IDs, the IDs of the avatar's items and an optional date of birth (`buyer_accounts.birth_date`, never asked at registration) and the SHA-256 hashes of their password reset links (`buyer_password_reset_tokens`) (NFR-19, ADR-0016, ADR-0023, ADR-0026, ADR-0027).
 14. **MUST NOT skip, disable or weaken tests** to make CI green.
+15. **Не змінювати ліміти імпорту для vsisvoi без узгодження з тімлідом.** (The 25 fixed collections × 15 cards, no cap of 300, and «every collection with a card» on its brand page: ADR-0014 and ADR-0020, addenda 2026-12-03; guarded by `VsiSvoiCollectionsGuardTest` and `collections.test.tsx`.)
 
 ---
 

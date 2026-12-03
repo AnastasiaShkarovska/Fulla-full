@@ -30,10 +30,9 @@ fulla:
     # 0 = no cap: the whole catalogue (hours for One By One). Must be 0 or more, else the start stops.
     # Once: npm run import:full -- --fulla.import.max-products-per-source=0
     max-products-per-source: 300
-    # A source's own cap instead (code: cap; 0 = no cap). Всі. Свої needs its whole catalogue:
-    # with 300 its brand page lost most collections (ADR-0014, addendum 2026-12-02 (5)).
-    max-products-per-source-overrides:
-      vsisvoi: 0
+    # max-products-per-source-overrides (code: cap; 0 = no cap): a source's own cap instead. None
+    # now. Not for vsisvoi: it is read by its fixed collections below and takes no source cap (an
+    # override for it stops the start; ADR-0014, addendum 2026-12-03).
     initial-delay: 10s
     check-interval: 10m
     continue-interval: 10m       # while a pass goes on; never below 10 min
@@ -55,6 +54,37 @@ fulla:
         url: https://vsisvoi.ua
         type: vsisvoi-feed       # marketplace: the brand of each item comes from the feed
         logo-background: dark    # the site's logo is white
+        # ADR-0014 and ADR-0020, addenda 2026-12-03 — DO NOT CHANGE without the team lead:
+        # exactly these 25 collections (g:brand values of /facebook-feed.xml, as the brand pages of
+        # vsisvoi.ua name them), at most 15 cards each, no 300 cap. The 25 with the most clothing
+        # in the feed on 2026-12-03 (35–171 each). The brand page offers every collection with a card.
+        max-per-collection: 15
+        collections:
+          - ARjen
+          - Barricade
+          - by Volina
+          - ctrl
+          - Cultoni
+          - EMASS
+          - FROMUS
+          - IRINA TYDNYUK
+          - J. Cook
+          - Lumini reflective
+          - MAGNETIC
+          - Mint
+          - MINNIM
+          - MOTYV
+          - OCEAN
+          - PROMIN
+          - Rozmova
+          - Seventeen
+          - Synonyms
+          - Tim Faden
+          - TUR WEAR
+          - TWICE
+          - VMMA
+          - Wear me
+          - Zephyros
       - code: onebyone
         url: https://onebyone.ua
         brand-name: One By One

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { lockPageScroll } from "../modalControl";
-import { ProductCard } from "../ProductCard/ProductCard";
+import { ProductCard, type CardHeart } from "../ProductCard/ProductCard";
 import type { SavedProduct } from "../productLists";
 import { ProductModal, ProductModalView } from "./ProductModal";
 import { SavedProductsView, type FocusTarget } from "./SavedProducts";
@@ -84,7 +84,6 @@ function page(initialItems: SavedProduct[] = [dress, shirt]) {
     const all = elements(SavedProductsView(props()));
     const byLabel = (label: string) =>
       all.find((element) => element.props["aria-label"] === label);
-    const cardButton = (name: string) => byLabel(`Відкрити картку: ${name}`);
     const button = (text: string) =>
       all.find(
         (element) =>
@@ -101,10 +100,30 @@ function page(initialItems: SavedProduct[] = [dress, shirt]) {
     const question = all.find(
       (element) => element.props.role === "alertdialog",
     );
-    return { all, byLabel, cardButton, button, modal, cardOf, question };
+    /** The ♥ of a card (pressed: it asks to remove). */
+    const heartOf = (id: string) =>
+      cardOf(id)?.props.heart as CardHeart | undefined;
+    /** A click on the card (its «Відкрити картку» button); undefined while it asks. */
+    const openOf = (id: string) =>
+      cardOf(id)?.props.onOpen as (() => void) | undefined;
+    return { all, byLabel, button, modal, cardOf, question, heartOf, openOf };
   };
 
   const html = () => renderToString(SavedProductsView(props()));
+
+  /** Presses the ♥ of a card. */
+  const unlike = (id: string) => {
+    const heart = render().heartOf(id);
+    if (!heart) throw new Error("no heart");
+    heart.onToggle();
+  };
+
+  /** Clicks a card (opens the full card). */
+  const open = (id: string) => {
+    const onOpen = render().openOf(id);
+    if (!onOpen) throw new Error("the card does not open");
+    onOpen();
+  };
 
   const click = (element: ReactElement<AnyProps> | undefined) => {
     if (!element) throw new Error("nothing to click");
@@ -113,35 +132,35 @@ function page(initialItems: SavedProduct[] = [dress, shirt]) {
     return event;
   };
 
-  return { render, html, click, onRemove, requestFocus };
+  return { render, html, click, unlike, open, onRemove, requestFocus };
 }
 
-describe("«Вподобане»: the compact card", () => {
-  it("has no «Прибрати», no flip and no «Перейти на сайт бренду»", () => {
+describe("«Вподобане»: the same card as everywhere (tile layout)", () => {
+  it("has ♥ (pressed), «Перевернути», the back and «Перейти на сайт бренду»", () => {
     const { render, html } = page();
     const view = render();
-    expect(view.all.some((element) => element.type === "a")).toBe(false);
+    expect(view.cardOf("a")?.props.layout).toBe("tile");
+    expect(view.heartOf("a")).toMatchObject({
+      pressed: true,
+      label: removeLabel(dress.name),
+    });
     expect(view.button("Прибрати")).toBeUndefined();
-    expect(view.cardOf("a")?.props.flippable).toBe(false);
     const markup = html();
-    expect(markup).not.toContain(BRAND_LINK);
-    expect(markup).not.toContain("Перевернути");
+    expect(markup).toContain(BRAND_LINK);
+    expect(markup).toContain("Перевернути");
+    expect(markup).toContain("Деталі товару");
+    expect(markup).toMatch(/<button[^>]*_heart[^>]*aria-pressed="true"/);
   });
 
-  it("the whole card is one focusable button «Відкрити картку: …»", () => {
-    const card = page().render().cardButton("Сукня льняна");
-    expect(card?.props.role).toBe("button");
-    expect(card?.props.tabIndex).toBe(0);
+  it("a click on the card is its own button «Відкрити картку: …»", () => {
+    const markup = page().html();
+    expect(markup).toMatch(
+      /<button type="button"[^>]*aria-label="Відкрити картку: Сукня льняна"/,
+    );
+    expect(markup).not.toContain('role="button"');
   });
 
-  it("a compact ProductCard renders neither «Перевернути» nor the back side", () => {
-    const html = renderToString(<ProductCard card={dress} flippable={false} />);
-    expect(html).not.toContain("Перевернути");
-    expect(html).not.toContain("Деталі товару");
-    expect(html).toContain("Сукня льняна");
-  });
-
-  it("the feed card is unchanged: «Перевернути», the back side, no blur, no overlay box", () => {
+  it("the feed card: «Перевернути», the back side, no blur, no overlay box", () => {
     const html = renderToString(<ProductCard card={dress} />);
     expect(html).toContain("Перевернути");
     expect(html).toContain("Деталі товару");
@@ -150,15 +169,14 @@ describe("«Вподобане»: the compact card", () => {
   });
 });
 
-describe("«Вподобане»: removing with the «×»", () => {
-  it("the «×» shows the question on its own card and blurs only that photo", () => {
-    const { render, click } = page();
+describe("«Вподобане»: removing with the pressed ♥", () => {
+  it("the ♥ shows the question on its own card and blurs only that photo", () => {
+    const { render, unlike } = page();
     const before = render();
     expect(before.question).toBeUndefined();
     expect(before.cardOf("a")?.props.photoBlurred).toBe(false);
 
-    const cross = click(before.byLabel(removeLabel(dress.name)));
-    expect(cross.stopPropagation).toHaveBeenCalledOnce();
+    unlike("a");
 
     const after = render();
     expect(after.cardOf("a")?.props.photoBlurred).toBe(true);
@@ -176,8 +194,8 @@ describe("«Вподобане»: removing with the «×»", () => {
   });
 
   it("the question is a labelled alertdialog inside the card's <article>, not a <dialog>", () => {
-    const { render, click, html } = page();
-    click(render().byLabel(removeLabel(dress.name)));
+    const { unlike, html } = page();
+    unlike("a");
     const markup = html();
 
     const question = markup.match(
@@ -197,12 +215,11 @@ describe("«Вподобане»: removing with the «×»", () => {
     expect(markup.match(/role="alertdialog"/g)).toHaveLength(1);
   });
 
-  it("while asking, the «×» is hidden and the card does not open the full card", () => {
-    const { render, click } = page();
-    click(render().byLabel(removeLabel(dress.name)));
+  it("while asking, the card does not open the full card", () => {
+    const { render, unlike, open } = page();
+    unlike("a");
     const view = render();
-    expect(view.byLabel(removeLabel(dress.name))).toBeUndefined();
-    expect(view.cardButton("Сукня льняна")).toBeUndefined();
+    expect(view.openOf("a")).toBeUndefined();
 
     // Nothing around card «a» is a button or reacts to a click now.
     const cardA = view.cardOf("a") as ReactElement<AnyProps>;
@@ -218,15 +235,15 @@ describe("«Вподобане»: removing with the «×»", () => {
     expect(render().modal.props.product).toBeNull();
 
     // The other cards work as usual.
-    expect(view.byLabel(removeLabel(shirt.name))).toBeDefined();
-    click(view.cardButton("Сорочка"));
+    expect(view.heartOf("b")).toBeDefined();
+    open("b");
     expect(render().modal.props.product).toEqual(shirt);
   });
 
   it("only one question at a time", () => {
-    const { render, click } = page();
-    click(render().byLabel(removeLabel(dress.name)));
-    click(render().byLabel(removeLabel(shirt.name)));
+    const { render, unlike } = page();
+    unlike("a");
+    unlike("b");
     const view = render();
     expect(view.cardOf("a")?.props.photoBlurred).toBe(false);
     expect(view.cardOf("b")?.props.photoBlurred).toBe(true);
@@ -235,22 +252,22 @@ describe("«Вподобане»: removing with the «×»", () => {
     ).toHaveLength(1);
   });
 
-  it("«Скасувати» removes nothing, takes the blur off and gives the focus back to the «×»", () => {
-    const { render, click, onRemove, requestFocus } = page();
-    click(render().byLabel(removeLabel(dress.name)));
+  it("«Скасувати» removes nothing, takes the blur off and gives the focus back to the ♥", () => {
+    const { render, click, unlike, onRemove, requestFocus } = page();
+    unlike("a");
 
     click(render().button("Скасувати"));
     const after = render();
     expect(onRemove).not.toHaveBeenCalled();
     expect(after.question).toBeUndefined();
     expect(after.cardOf("a")?.props.photoBlurred).toBe(false);
-    expect(after.byLabel(removeLabel(dress.name))).toBeDefined();
+    expect(after.openOf("a")).toBeDefined();
     expect(requestFocus).toHaveBeenLastCalledWith({ kind: "remove", id: "a" });
   });
 
   it("Esc is «Скасувати»: nothing is removed", () => {
-    const { render, click, onRemove, requestFocus } = page();
-    click(render().byLabel(removeLabel(dress.name)));
+    const { render, unlike, onRemove, requestFocus } = page();
+    unlike("a");
 
     const other = {
       key: "a",
@@ -276,8 +293,8 @@ describe("«Вподобане»: removing with the «×»", () => {
   });
 
   it("«Видалити» removes the product and moves the focus to the next card", () => {
-    const { render, click, onRemove, requestFocus } = page();
-    click(render().byLabel(removeLabel(dress.name)));
+    const { render, click, unlike, onRemove, requestFocus } = page();
+    unlike("a");
 
     click(render().button("Видалити"));
     const after = render();
@@ -289,12 +306,12 @@ describe("«Вподобане»: removing with the «×»", () => {
   });
 
   it("removing the last product moves the focus to the previous card, then the title", () => {
-    const { render, click, requestFocus } = page();
-    click(render().byLabel(removeLabel(shirt.name)));
+    const { render, click, unlike, requestFocus } = page();
+    unlike("b");
     click(render().button("Видалити"));
     expect(requestFocus).toHaveBeenLastCalledWith({ kind: "card", id: "a" });
 
-    click(render().byLabel(removeLabel(dress.name)));
+    unlike("a");
     click(render().button("Видалити"));
     expect(requestFocus).toHaveBeenLastCalledWith({ kind: "title" });
   });
@@ -302,41 +319,28 @@ describe("«Вподобане»: removing with the «×»", () => {
 
 describe("«Вподобане»: the full card over the page", () => {
   it("a click on the card opens the modal with that product", () => {
-    const { render, click } = page();
+    const { render, open } = page();
     expect(render().modal.props.product).toBeNull();
-    click(render().cardButton("Сукня льняна"));
+    open("a");
     expect(render().modal.props.product).toEqual(dress);
   });
 
-  it("Enter and Space open it too; other keys do not", () => {
-    for (const key of ["Enter", " "]) {
-      const { render } = page();
-      const event = { key, preventDefault: vi.fn() };
-      const card = render().cardButton("Сорочка");
-      (card?.props.onKeyDown as (e: typeof event) => void)(event);
-      expect(event.preventDefault).toHaveBeenCalledOnce();
-      expect(render().modal.props.product).toEqual(shirt);
-    }
-    const { render } = page();
-    const card = render().cardButton("Сорочка");
-    (card?.props.onKeyDown as (e: object) => void)({
-      key: "a",
-      preventDefault: vi.fn(),
+  it("the ♥ in the full card is the tile's: it closes the card and asks on the tile", () => {
+    const { render, open } = page();
+    open("a");
+    const heart = render().modal.props.heart as CardHeart;
+    expect(heart).toMatchObject({
+      pressed: true,
+      label: removeLabel(dress.name),
     });
-    expect(render().modal.props.product).toBeNull();
-  });
-
-  it("the «×» is not inside the card button and does not open the modal", () => {
-    const { render, click } = page();
+    heart.onToggle();
     const view = render();
-    const card = view.cardButton("Сукня льняна");
-    const cross = view.byLabel(removeLabel(dress.name));
-    expect(elements(card?.props.children)).not.toContain(cross);
-    click(cross);
-    expect(render().modal.props.product).toBeNull();
+    expect(view.modal.props.product).toBeNull();
+    expect(view.cardOf("a")?.props.photoBlurred).toBe(true);
+    expect(view.question).toBeDefined();
   });
 
-  it("the modal is a labelled dialog with the flipping card and «Перейти на сайт бренду»", () => {
+  it("the modal is a labelled dialog with the flipping card and «Перейти на сайт бренду» on it", () => {
     const html = renderToString(
       <ProductModal product={dress} onClose={() => {}} />,
     );
@@ -351,7 +355,7 @@ describe("«Вподобане»: the full card over the page", () => {
     expect(html).toContain("Деталі товару");
     expect(html).toMatch(
       new RegExp(
-        `<a[^>]*href="https://brand-a.example/dress\\?utm_source=fulla"[^>]*target="_blank"[^>]*rel="noopener noreferrer"[^>]*>${BRAND_LINK}</a>`,
+        `<a[^>]*href="https://brand-a.example/dress\\?utm_source=fulla"[^>]*target="_blank"[^>]*rel="noopener noreferrer"[^>]*>${BRAND_LINK}<`,
       ),
     );
     expect(html).toContain('aria-label="Закрити картку"');
@@ -393,8 +397,8 @@ describe("«Вподобане»: the full card over the page", () => {
   });
 
   it("the list closes the modal through the reducer", () => {
-    const { render, click } = page();
-    click(render().cardButton("Сукня льняна"));
+    const { render, open } = page();
+    open("a");
     (render().modal.props.onClose as () => void)();
     expect(render().modal.props.product).toBeNull();
   });

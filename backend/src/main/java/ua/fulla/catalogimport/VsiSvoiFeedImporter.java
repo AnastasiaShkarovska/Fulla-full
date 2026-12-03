@@ -3,7 +3,9 @@ package ua.fulla.catalogimport;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -19,8 +21,12 @@ import org.jsoup.nodes.Element;
  * {@code g:brand} with the marketplace's own name as the fallback. Each {@code g:brand} value is a
  * collection of the marketplace (ADR-0020).
  *
- * <p>Whole catalogue (ADR-0014, addendum 2026-12-01): every run reads the whole feed in one
- * request — every clothing product, no cap — so every run is a complete pass. The request is
+ * <p>Every run reads the whole feed in one request, so every run is a complete pass. Without a list
+ * of collections it keeps every clothing product (ADR-0014, addendum 2026-12-01). With the fixed
+ * list of {@code fulla.import.sources[vsisvoi].collections} (addendum 2026-12-03) it keeps only the
+ * cards of those collections, at most {@code max-per-collection} of each (the first ones of the
+ * feed), and no source cap applies: the brand page always has those collections, whatever the
+ * feed starts with. Cards of other collections are hidden by the complete pass. The request is
  * conditional ({@code If-None-Match} / {@code If-Modified-Since} from the last answer): a 304
  * means nothing changed, and the run stores and hides nothing.
  */
@@ -34,6 +40,9 @@ class VsiSvoiFeedImporter implements CatalogImporter {
 
     private final String code;
     private final URI baseUrl;
+    /** The collections to import, lower case; empty = every collection. */
+    private final Set<String> collections;
+    private final int maxPerCollection;
 
     VsiSvoiFeedImporter(URI baseUrl) {
         this(CODE, baseUrl);
@@ -41,8 +50,24 @@ class VsiSvoiFeedImporter implements CatalogImporter {
 
     /** @param code {@code catalog_sources.code} from {@code fulla.import.sources} ({@code vsisvoi}) */
     VsiSvoiFeedImporter(String code, URI baseUrl) {
+        this(code, baseUrl, List.of(), null);
+    }
+
+    /**
+     * @param collections      the fixed list of collections ({@code g:brand} values) to import;
+     *                         empty = the whole catalogue
+     * @param maxPerCollection the most cards per collection (with {@code collections} only)
+     */
+    VsiSvoiFeedImporter(String code, URI baseUrl, List<String> collections, Integer maxPerCollection) {
         this.code = code;
         this.baseUrl = baseUrl;
+        Set<String> keys = new HashSet<>();
+        for (String name : collections) {
+            keys.add(collectionKey(name));
+        }
+        this.collections = Set.copyOf(keys);
+        this.maxPerCollection = this.collections.isEmpty() || maxPerCollection == null
+            ? Integer.MAX_VALUE : maxPerCollection;
     }
 
     @Override
@@ -65,7 +90,7 @@ class VsiSvoiFeedImporter implements CatalogImporter {
     public void crawl(PoliteFetcher fetcher, Crawl crawl) throws IOException {
         PoliteFetcher.Fetched<List<ImportedItem>> feed = fetcher.getConditional(
             baseUrl.resolve(FEED_PATH).toString(), FEED_MAX_BYTES, crawl.listingEtag(), crawl.listingLastModified(),
-            body -> parse(body, Integer.MAX_VALUE));
+            body -> select(parse(body, Integer.MAX_VALUE)));
         if (feed == null) {
             throw new IOException("Feed is missing or disallowed by robots.txt");
         }
@@ -78,6 +103,31 @@ class VsiSvoiFeedImporter implements CatalogImporter {
             }
         }
         crawl.completePass();
+    }
+
+    /**
+     * Only the listed collections' cards, the first {@code maxPerCollection} of each in feed order
+     * (all cards without a list). Counted here, after the parse: a product the parser drops (no
+     * price, no photo …) must not use up its collection's share, or the collection gets fewer.
+     */
+    List<ImportedItem> select(List<ImportedItem> items) {
+        if (collections.isEmpty()) {
+            return items;
+        }
+        java.util.Map<String, Integer> taken = new java.util.HashMap<>();
+        List<ImportedItem> selected = new java.util.ArrayList<>();
+        for (ImportedItem item : items) {
+            String key = collectionKey(item.brandName());
+            if (collections.contains(key) && taken.merge(key, 1, Integer::sum) <= maxPerCollection) {
+                selected.add(item);
+            }
+        }
+        return List.copyOf(selected);
+    }
+
+    private static String collectionKey(String name) {
+        String clean = ImportText.clean(name);
+        return clean == null ? "" : clean.toLowerCase(Locale.ROOT);
     }
 
     /** Every clothing product of the feed (at most {@code maxProducts}), no cap per collection. */

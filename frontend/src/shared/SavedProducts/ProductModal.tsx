@@ -1,11 +1,10 @@
 import { useEffect, useId, useRef, type Ref } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CloseIcon, HeartIcon } from "../icons";
-import { recordBrandClick } from "../brandClicks";
+import { CloseIcon } from "../icons";
 import { withUtm } from "../links";
 import { savedProductsTexts as t } from "../messages.uk";
 import { handleCancelEvent, lockPageScroll } from "../modalControl";
-import { ProductCard } from "../ProductCard/ProductCard";
+import { ProductCard, type CardHeart } from "../ProductCard/ProductCard";
 import type { DetailedProduct } from "../productLists";
 import styles from "./ProductModal.module.css";
 import { PurchaseNote } from "../PurchaseNote/PurchaseNote";
@@ -16,10 +15,10 @@ interface ProductModalProps {
   /** The «×», Esc and a click on the dimmed page. */
   onClose: () => void;
   /**
-   * The heart of the catalogue tile, next to «×» (the catalogue on /): the same state and the
-   * same action as on the tile. «Вподобане» leaves it out: its modal has only «×».
+   * ♥ on the card (both sides): the same state and the same action as on the tile it was
+   * opened from (the catalogue: like; «Вподобане»: ask to remove).
    */
-  heart?: { pressed: boolean; label: string; onToggle: () => void };
+  heart?: CardHeart;
 }
 
 type ProductModalViewProps = ProductModalProps & {
@@ -47,8 +46,7 @@ export function ProductModalView({
 }: ProductModalViewProps) {
   const href = product !== null ? withUtm(product.productUrl) : null;
   const duration = reduceMotion ? 0 : 0.22;
-  // One element, with or without the heart beside it (an element, not a component, so the
-  // tests can find it in the element tree).
+  // An element, not a component, so the tests can find it in the element tree.
   const closeButton = (
     <button
       ref={closeRef}
@@ -92,37 +90,17 @@ export function ProductModalView({
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
             transition={{ duration, ease: "easeOut" }}
           >
-            {heart === undefined ? (
-              closeButton
-            ) : (
-              <div className={styles.topBar}>
-                <button
-                  type="button"
-                  className={styles.heart}
-                  aria-label={heart.label}
-                  aria-pressed={heart.pressed}
-                  onClick={heart.onToggle}
-                >
-                  <HeartIcon fill={heart.pressed ? "currentColor" : "none"} />
-                </button>
-                {closeButton}
-              </div>
-            )}
+            {closeButton}
             <div className={styles.cardBox}>
-              <ProductCard card={product} titleId={titleId} stockNote />
+              {/* ♥ and «Перейти на сайт бренду» are on the card itself, as everywhere. */}
+              {/* A click anywhere on the card (not its buttons and links) flips it. */}
+              <ProductCard
+                card={product}
+                titleId={titleId}
+                heart={heart}
+                flipOnClick
+              />
             </div>
-            {href !== null && (
-              <a
-                className={styles.brandLink}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t.goToBrandSiteLabel(product.name)}
-                onClick={() => recordBrandClick(product.brandName)}
-              >
-                {t.goToBrandSite}
-              </a>
-            )}
             {href !== null && <PurchaseNote variant="short" tone="onDark" />}
           </motion.div>
         )}
@@ -132,8 +110,9 @@ export function ProductModalView({
 }
 
 /**
- * The full product card over «Вподобане» — the same ProductCard as in the feed, with the flip
- * and all the details — and «Перейти на сайт бренду». A native modal <dialog>: focus stays
+ * The full product card over the catalogue and «Вподобане» — the same ProductCard as in the
+ * feed, with ♥, the flip, all the details and «Перейти на сайт бренду» — and, under it, the
+ * note that FULLA does not sell. A native modal <dialog>: focus stays
  * inside and starts on «×», Esc closes it, the page behind is dimmed, blurred and does not
  * scroll. After the closing animation the focus goes back to the card that opened it.
  */

@@ -40,7 +40,8 @@ class CatalogImportConfig {
         return switch (source.type()) {
             case GENERIC -> GenericSiteImporter.demoSource(source.code(), source.uri(), source.brandName(),
                 source.sitemapPath());
-            case VSISVOI_FEED -> new VsiSvoiFeedImporter(source.code(), source.uri());
+            case VSISVOI_FEED -> new VsiSvoiFeedImporter(source.code(), source.uri(), source.collections(),
+                source.maxPerCollection());
             case ONE_BY_ONE -> new JsonLdSitemapImporter(source.code(), source.uri(), source.brandName(),
                 JsonLdSitemapImporter.Site.ONE_BY_ONE);
             case CHER17 -> new JsonLdSitemapImporter(source.code(), source.uri(), source.brandName(),

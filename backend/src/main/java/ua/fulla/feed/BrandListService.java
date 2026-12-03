@@ -94,21 +94,32 @@ class BrandListService {
     }
 
     /**
-     * The background of the shown logo: a downloaded picture's own (found from its pixels);
-     * else for a source logo URL the configured one ({@code "dark"} or {@code "#rrggbb"});
-     * {@code "light"} for registered brands' own logos and without a logo.
+     * The background of the shown logo: the one the import found for a site logo (a downloaded
+     * picture's from its pixels, an SVG's from its colours); else for a source logo URL the
+     * configured one ({@code "dark"} or {@code "#rrggbb"}); {@code "light"} for registered brands'
+     * own logos and without a logo.
      */
     String logoBackground(BrandRow logoOwner) {
         if (logoOwner == null) {
             return LIGHT;
         }
-        boolean fetchedShown = logoOwner.fetchedLogoImageId() != null
-            && fetchedLogoUrl(logoOwner).equals(logoUrl(logoOwner));
-        if (fetchedShown && logoOwner.fetchedLogoBackground() != null) {
+        if (showsSiteLogo(logoOwner) && logoOwner.fetchedLogoBackground() != null) {
             return logoOwner.fetchedLogoBackground();
         }
         return logoOwner.imported() && logoOwner.sourceLogoBackground() != null
             ? logoOwner.sourceLogoBackground() : LIGHT;
+    }
+
+    /** The shown logo is the one the import found on the site (a stored picture or an SVG URL). */
+    private boolean showsSiteLogo(BrandRow row) {
+        String shown = logoUrl(row);
+        if (shown == null) {
+            return false;
+        }
+        if (row.fetchedLogoImageId() != null) {
+            return shown.equals(fetchedLogoUrl(row));
+        }
+        return shown.equals(row.imported() ? row.sourceLogoUrl() : row.siteLogoUrl());
     }
 
     private static String fetchedLogoUrl(BrandRow row) {

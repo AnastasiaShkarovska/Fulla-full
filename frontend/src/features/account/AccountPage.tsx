@@ -108,7 +108,15 @@ export function AccountView({
           {/* The wardrobe link is a badge on the avatar's top-left edge (spikes only, the face
               looks right), so it never covers the face or reaches the title below. */}
           <div className={styles.avatarBox}>
-            <BuyerAvatar size={140} items={avatarItems} />
+            {/* The whole circle (hedgehog and every worn layer) opens the wardrobe too. A sibling
+                of the hanger, not its parent: links never nest, so one click = one navigation. */}
+            <Link
+              to="/account/hedgehog"
+              className={styles.avatarLink}
+              aria-label={t.openWardrobe}
+            >
+              <BuyerAvatar size={140} items={avatarItems} />
+            </Link>
             <Link
               to="/account/hedgehog"
               className={styles.wardrobe}

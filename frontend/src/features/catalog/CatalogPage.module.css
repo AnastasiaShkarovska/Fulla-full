@@ -1311,11 +1311,14 @@
   }
 }
 
-/* «Лише бренди з магазином у моєму місті»: a switch row over the groups (only with a city or
-   region chosen in the header). Off: grey track; on: green track, the thumb on the right. */
+/* «Лише бренди з магазином у моєму місті»: a switch row under all the groups, before
+   «Показати N товарів» (only with a city or region chosen in the header). The thin line over it
+   is the groups' divider; it lies on the last group's bottom line, so there is one line, not two.
+   Off: grey track; on: green track, the thumb on the right. */
 .nearbyRow {
+  margin-top: calc(-1 * var(--border-width));
   padding: var(--space-1) 0;
-  border-bottom: var(--border-width) solid var(--color-border);
+  border-top: var(--border-width) solid var(--color-gray-border);
 }
 
 .nearbySwitch,

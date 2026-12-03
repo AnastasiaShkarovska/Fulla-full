@@ -1,0 +1,70 @@
+{
+  "products": [
+    {
+      "id": 1,
+      "title": "Кардиган Рябчик",
+      "handle": "kardigan-ryabchik",
+      "body_html": "<p>Вільний кардиган з V-подібним вирізом.</p>",
+      "product_type": "Светри",
+      "options": [
+        { "name": "Колір", "position": 1, "values": ["Brown"] },
+        { "name": "Розмір", "position": 2, "values": ["XS", "S", "M", "L"] }
+      ],
+      "variants": [
+        { "id": 11, "title": "Brown / XS", "option1": "Brown", "option2": "XS", "option3": null, "sku": "SW-002-XS", "price": "11900.00", "available": true },
+        { "id": 12, "title": "Brown / S", "option1": "Brown", "option2": "S", "option3": null, "sku": "SW-002-S", "price": "11900.00", "available": false },
+        { "id": 13, "title": "Brown / M", "option1": "Brown", "option2": "M", "option3": null, "sku": "SW-002-M", "price": "11900.00", "available": true },
+        { "id": 14, "title": "Brown / L", "option1": "Brown", "option2": "L", "option3": null, "sku": "SW-002-L", "price": "11900.00", "available": false }
+      ],
+      "images": [{ "src": "//cdn.shopify.com/s/files/kardigan.jpg" }]
+    },
+    {
+      "id": 2,
+      "title": "Сорочка картата",
+      "handle": "sorochka-kartata",
+      "body_html": "",
+      "product_type": "Сорочки",
+      "options": [
+        { "name": "Color", "position": 1, "values": ["Light", "Dark"] },
+        { "name": "Fabric", "position": 2, "values": ["Linen"] },
+        { "name": "SIZES", "position": 3, "values": ["XS/S", "M/L"] }
+      ],
+      "variants": [
+        { "id": 21, "option1": "Light", "option2": "Linen", "option3": "XS/S", "sku": "SH-1", "price": "5200", "available": false },
+        { "id": 22, "option1": "Light", "option2": "Linen", "option3": "M/L", "sku": "SH-2", "price": "5200", "available": true },
+        { "id": 23, "option1": "Dark", "option2": "Linen", "option3": "XS/S", "sku": "SH-3", "price": "5200", "available": true }
+      ],
+      "images": [{ "src": "https://cdn.shopify.com/s/files/sorochka.jpg" }]
+    },
+    {
+      "id": 3,
+      "title": "Сукня міді",
+      "handle": "suknia-midi",
+      "body_html": "",
+      "product_type": "Сукні",
+      "options": [
+        { "name": "Колір", "position": 1, "values": ["Brown", "Black"] },
+        { "name": "Варіант", "position": 2, "values": ["42", "44", "46"] }
+      ],
+      "variants": [
+        { "id": 31, "option1": "Brown", "option2": "42", "sku": "D-1", "price": "6400", "available": true },
+        { "id": 32, "option1": "Brown", "option2": "44", "sku": "D-2", "price": "6400", "available": false },
+        { "id": 33, "option1": "Black", "option2": "46", "sku": "D-3", "price": "6400", "available": false }
+      ],
+      "images": [{ "src": "https://cdn.shopify.com/s/files/suknia.jpg" }]
+    },
+    {
+      "id": 4,
+      "title": "Шарф вовняний",
+      "handle": "sharf",
+      "body_html": "",
+      "product_type": "Шарфи",
+      "options": [{ "name": "Колір", "position": 1, "values": ["Brown", "Milk"] }],
+      "variants": [
+        { "id": 41, "option1": "Brown", "sku": "SC-1", "price": "2100", "available": true },
+        { "id": 42, "option1": "Milk", "sku": "SC-2", "price": "2100", "available": true }
+      ],
+      "images": [{ "src": "https://cdn.shopify.com/s/files/sharf.jpg" }]
+    }
+  ]
+}

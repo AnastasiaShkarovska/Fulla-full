@@ -12,8 +12,9 @@
 //   npm run import:status               a table: cards per source, last run, the pass (no requests)
 //
 // The cap: at most fulla.import.max-products-per-source (300) Published cards per source
-// (ADR-0014, addendum 2026-12-02); a source's own cap in max-products-per-source-overrides
-// (application-dev.yml: vsisvoi 0 = none, addendum (5)). Without it, the whole catalogue (hours for a big one):
+// (ADR-0014, addendum 2026-12-02); a source's own cap in max-products-per-source-overrides.
+// vsisvoi takes none: its 25 fixed collections × 15 cards (addendum 2026-12-03).
+// Without the cap, the whole catalogue (hours for a big one):
 //
 //   npm run import:full -- --fulla.import.max-products-per-source=0
 //   npm run import:full -- --fulla.import.max-products-per-source=0 gepur

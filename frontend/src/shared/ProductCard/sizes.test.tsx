@@ -185,16 +185,22 @@ describe("the front side: every size as circles, sold-out ones struck through", 
     },
   );
 
-  it("all sold out: the small grey «Немає в наявності» instead of circles", () => {
-    const html = front(card({ ...base, sizes: [size("S", false)] }));
-    expect(html).toMatch(/<p[^>]*_none[^>]*>Немає в наявності<\/p>/);
-    expect(circles(html)).toBeNull();
+  it("all sold out: the struck-through circles and one grey line «Немає в наявності» under them", () => {
+    const html = front(
+      card({ ...base, sizes: [size("S", false), size("M", false)] }),
+    );
+    expect(circles(html)?.items).toEqual(["S", "M"]);
+    expect(html).toMatch(
+      /<p[^>]*_availability[^>]*data-kind="none"[^>]*>Немає в наявності<\/p>/,
+    );
+    // Said once, under the row — never next to each circle.
+    expect(html.split("Немає в наявності<")).toHaveLength(2);
   });
 
   it("shows nothing for a card without sizes", () => {
     const html = card(base);
     expect(html).not.toContain("Доступні розміри");
-    expect(html).not.toContain("_none");
+    expect(html).not.toContain("_availability");
   });
 
   it("nothing about stock is on the photo any more", () => {
@@ -217,7 +223,7 @@ describe("the front side: every size as circles, sold-out ones struck through", 
     expect(css).not.toMatch(/\.(dot|list|row)[^{]*{[^}]*pointer-events/);
   });
 
-  it("no longer shows colours, material or description (they are on the back)", () => {
+  it("shows the colour next to the name; material and description stay on the back", () => {
     const html = front(
       card({
         ...fewCard,
@@ -226,7 +232,9 @@ describe("the front side: every size as circles, sold-out ones struck through", 
         description: "Вільний крій",
       }),
     );
-    expect(html).not.toContain("Молочний");
+    expect(html).toMatch(
+      /<h2[^>]*>Сукня льняна<\/h2><ul[^>]*_colors[^>]*aria-label="Колір"[^>]*><li[^>]*_color[^>]*><span[^>]*_colorSwatch[^>]*><\/span>Молочний<\/li>/,
+    );
     expect(html).not.toContain("100% льон");
     expect(html).not.toContain("Вільний крій");
   });
@@ -245,7 +253,7 @@ describe("«+N» when the circles do not fit in one line", () => {
       ["XL", "XS", "L", "S", "M"].map((label) => size(label)),
     );
     const html = renderToString(
-      <SizeRowView sizes={sizes} hint={null} visible={2} variant="card" />,
+      <SizeRowView sizes={sizes} visible={2} variant="card" />,
     );
     const row = circles(html);
     expect(row?.items).toEqual(["XS", "S", "+3"]);
@@ -260,7 +268,6 @@ describe("«+N» when the circles do not fit in one line", () => {
     const html = renderToString(
       <SizeRowView
         sizes={uniqueSizes(fewCard.sizes ?? [])}
-        hint={stockHint(fewCard.sizes)}
         visible={2}
         variant="card"
       />,
@@ -316,24 +323,22 @@ describe("«+N» when the circles do not fit in one line", () => {
 
   it("shows no «+N» when everything fits", () => {
     const html = renderToString(
-      <SizeRowView
-        sizes={[size("S")]}
-        hint={null}
-        visible={1}
-        variant="tile"
-      />,
+      <SizeRowView sizes={[size("S")]} visible={1} variant="tile" />,
     );
     expect(circles(html)?.items).toEqual(["S"]);
   });
 });
 
 describe("the back side", () => {
-  it("lists every size with «Немає в наявності» for sold-out ones, under a heading", () => {
+  it("lists every size in the front's style: circles, sold-out ones struck through, no text beside them", () => {
     const html = back(card(fewCard));
     expect(html).toMatch(/<h3[^>]*>Розміри<\/h3>/);
-    expect(html).toMatch(/>S<\/span><span[^>]*>Немає в наявності<\/span>/);
-    expect(html).toMatch(/>L<\/span><span[^>]*>Немає в наявності<\/span>/);
-    expect(html).toMatch(/>M<\/span><\/li>/);
+    expect(circles(html)?.items).toEqual(["S", "M", "L", "XL"]);
+    expect(html).toMatch(
+      /<li[^>]*data-available="false"[^>]*aria-label="L — немає в наявності"[^>]*>L<\/li>/,
+    );
+    expect(html).not.toContain(">Немає в наявності<");
+    expect(html).toContain("Лише 2 розміри в наявності");
   });
 
   it("shows colour, material and description only when they exist", () => {
@@ -345,15 +350,19 @@ describe("the back side", () => {
         description: "Вільний крій",
       }),
     );
-    expect(full).toMatch(/<h3[^>]*>Колір<\/h3>.*Молочний/);
+    // The colour under the name, as on the front.
+    expect(full).toMatch(
+      /<h2[^>]*>Сукня льняна<\/h2><ul[^>]*_colors[^>]*>.*Молочний/,
+    );
     expect(full).toMatch(/<h3[^>]*>Матеріал<\/h3><p[^>]*>100% льон/);
     expect(full).toMatch(/<h3[^>]*>Опис<\/h3><p[^>]*>Вільний крій/);
 
     const bare = back(card(base));
-    for (const title of ["Розміри", "Колір", "Матеріал", "Опис"]) {
+    for (const title of ["Розміри", "Матеріал", "Опис"]) {
       expect(bare).not.toContain(`>${title}</h3>`);
     }
-    expect(bare).toContain(`>${t.price}</h3>`);
+    expect(bare).not.toContain("_colors");
+    expect(bare).toContain(">2400 грн</p>");
     expect(bare).toContain(t.noDetails);
   });
 });
@@ -376,7 +385,7 @@ describe("the sizes are everywhere the product is, never with an aggregate count
     );
     expect(hasSizesWithoutCount(html)).toBe(true);
     expect(html).toMatch(
-      /_priceRow[^>]*><p[^>]*_price[^>]*>2400 грн<\/p><div[^>]*data-variant="tile"/,
+      /<p[^>]*_price[^>]*>2400 грн<\/p><div[^>]*data-variant="tile"/,
     );
     expect(html).not.toContain("Залишилось 2 розміри</");
   });
@@ -395,15 +404,14 @@ describe("the sizes are everywhere the product is, never with an aggregate count
     expect(circles(html)?.label).toBe("Доступні розміри: M, XL.");
   });
 
-  it("on the catalogue tile of a brand card: just the price", () => {
+  it("on the catalogue tile of a brand card: just the price, no sizes", () => {
     const html = renderToString(
       <MemoryRouter>
         <CatalogTile card={base} isFavorite={false} index={0} />
       </MemoryRouter>,
     );
-    expect(html).toMatch(
-      /_priceRow[^>]*><p[^>]*_price[^>]*>2400 грн<\/p><\/div>/,
-    );
+    expect(html).toContain(">2400 грн</p>");
+    expect(html).not.toContain("Доступні розміри");
   });
 
   it("on the swipe card", () => {
@@ -432,7 +440,7 @@ describe("the sizes are everywhere the product is, never with an aggregate count
     expect(hasSizesWithoutCount(html)).toBe(true);
   });
 
-  it("in the modal, with many sizes in stock, a quiet note on the back only; not with few sizes, in the feed or without sizes", () => {
+  it("with many sizes in stock, a quiet note on the back only (every page alike); not with few sizes or without sizes", () => {
     const modal = (product: FeedCard) =>
       renderToString(
         <ProductModalView
@@ -450,9 +458,10 @@ describe("the sizes are everywhere the product is, never with an aggregate count
     expect(modal(fewCard)).not.toContain(note);
     expect(modal(fewCard)).toContain("Лише 2 розміри в наявності");
     expect(modal(base)).not.toContain(note);
-    expect(renderToString(<ProductCard card={stockCard} />)).not.toContain(
-      note,
-    );
+    // The same card everywhere: the feed's card has it on its back too.
+    const feedCard = renderToString(<ProductCard card={stockCard} />);
+    expect(front(feedCard)).not.toContain(note);
+    expect(back(feedCard)).toContain(note);
   });
 
   it("on the cards of «Вподобане»", () => {
@@ -507,18 +516,16 @@ describe("the photo of the card is never cropped (US-08.1 CL, A-14)", () => {
   it("shows the whole photo, centred, on neutral bands", () => {
     expect(css).toMatch(/\.photo\s*{[^}]*object-fit: contain;/);
     expect(css).toMatch(/\.photo\s*{[^}]*object-position: center;/);
-    expect(css).not.toMatch(/object-fit: cover/);
     expect(css).toMatch(
       /\.photoBox\s*{[^}]*background-color: var\(--color-offwhite\);/,
     );
   });
 
-  it("leaves the catalogue tile's 3:4 crop as it is", () => {
-    const tile = readFileSync(
-      "src/features/catalog/CatalogTile.module.css",
-      "utf8",
+  it("only the tile layout keeps the catalogue's 3:4 crop", () => {
+    expect(css).toMatch(
+      /\.card\[data-layout="tile"\] \.photo\s*{\s*object-fit: cover;\s*}/,
     );
-    expect(tile).toMatch(/\.photo\s*{[^}]*object-fit: cover;/);
+    expect(css.match(/object-fit: cover/g)).toHaveLength(1);
   });
 });
 
@@ -744,22 +751,17 @@ describe("the front side: a badge on each size with 1–2 items left", () => {
 });
 
 describe("the back side: the same badges and «Залишилось мало: …»", () => {
-  it("badges for 1–2, «Немає в наявності» for 0, nothing for 4 or 15; one line with the low ones", () => {
+  it("the front's circles and badges for 1–2, the sold-out size struck through; one line with the low ones", () => {
     const html = back(card(stockCard));
-    expect(html).toMatch(/>XS<\/span><\/li>/);
-    expect(html).toMatch(/>S<\/span><\/li>/);
-    for (const [label, count] of [
-      ["M", 2],
-      ["L", 1],
-    ] as const) {
-      expect(html).toMatch(
-        new RegExp(
-          `>${label}<span[^>]*_backSizeBadge[^>]*aria-hidden="true"[^>]*>${count}</span></span></li>`,
-        ),
-      );
-    }
-    expect(html).toMatch(/>XL<\/span><span[^>]*>Немає в наявності<\/span>/);
-    expect(html).not.toMatch(/>XL<span[^>]*_backSizeBadge/);
+    expect(dots(html).map((dot) => [dot.label, dot.badge])).toEqual([
+      ["XS", null],
+      ["S", null],
+      ["M", "2"],
+      ["L", "1"],
+      ["XL", null],
+    ]);
+    expect(dots(html).at(-1)?.available).toBe(false);
+    expect(html).not.toContain(">Немає в наявності<");
     expect(html).toContain("Залишилось мало: L — 1 шт.; M — 2 шт.");
   });
 
@@ -790,8 +792,8 @@ describe("the back side: the same badges and «Залишилось мало: �
     const html = back(
       card({ ...base, sizes: [counted("XXL", 3), counted("2XL", 1)] }),
     );
-    expect(html.match(/_backSizePill/g)).toHaveLength(1);
-    expect(html).not.toContain("_backSizeBadge");
+    expect(circles(html)?.items).toEqual(["XXL"]);
+    expect(html).not.toContain("_badge");
     expect(html).not.toContain("Залишилось");
   });
 });
@@ -811,16 +813,14 @@ describe("badge styles", () => {
     expect(badge).toContain("background-color: var(--color-low-stock);");
     expect(badge).toContain("color: var(--color-on-low-stock);");
     expect(badge).toContain("min-width: var(--size-count-badge);");
-    expect(cardCss).toMatch(/\.backSizePill\s*{\s*position: relative;/);
+    // The back has no size pills of its own: it uses the same SizeRow.
+    expect(cardCss).not.toContain("backSize");
   });
 
   it("widens the gap past the badge's overhang, so no badge covers a neighbour", () => {
     // overhang = badge / 3 = 6px; the gap with badges is --space-1 = 8px
     expect(row).toMatch(
       /\.row\[data-badges="true"\] \.list,\s*\.row\[data-badges="true"\] \.measure\s*{\s*gap: var\(--space-1\);/,
-    );
-    expect(cardCss).toMatch(
-      /\.backSizes\[data-badges="true"\] \.backSize\s*{\s*gap: var\(--space-1\);/,
     );
     expect(row).toMatch(/top: calc\(var\(--size-count-badge\) \/ -3\);/);
   });
@@ -878,7 +878,6 @@ describe("the size order, not the source's order", () => {
           size("M", false),
           size("S", false),
         ])}
-        hint={null}
         visible={4}
         variant="card"
       />,
@@ -917,7 +916,9 @@ describe("few sizes left: which ones, from availability only (fewSizesInStock)",
     const sizes = [size("S", false), size("M"), size("L", false)];
     expect(fewSizesInStock(sizes)).toEqual({ kind: "one", label: "M" });
     const html = front(card({ ...base, sizes }));
-    expect(html).toMatch(/_fewSizes[^>]*>Залишився лише розмір M<\/p>/);
+    expect(html).toMatch(
+      /_availability[^>]*data-kind="few"[^>]*>Залишився лише розмір M<\/p>/,
+    );
     expect(html).not.toContain(t.stockMayChange);
   });
 
@@ -938,7 +939,7 @@ describe("few sizes left: which ones, from availability only (fewSizesInStock)",
     const html = front(
       card({ ...base, sizes: [size("S"), size("M"), size("L")] }),
     );
-    expect(html).not.toContain("_fewSizes");
+    expect(html).not.toContain("_availability");
   });
 
   it("a size written twice counts once; a stated 0 is not in stock", () => {
@@ -969,7 +970,7 @@ describe("few sizes left: which ones, from availability only (fewSizesInStock)",
       "src/shared/ProductCard/ProductCard.module.css",
       "utf8",
     );
-    const rule = css.match(/\.fewSizes\s*{([^}]*)}/)?.[1] ?? "";
+    const rule = css.match(/\.availability\s*{([^}]*)}/)?.[1] ?? "";
     expect(rule).toContain("color: var(--color-accent);");
     expect(rule).toContain("font-size: var(--font-size-xs);");
     expect(rule).not.toMatch(/danger|background/);

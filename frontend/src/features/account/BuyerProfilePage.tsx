@@ -1,7 +1,7 @@
-import { useState, type BaseSyntheticEvent } from "react";
+import { useEffect, useState, type BaseSyntheticEvent } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type Path, type UseFormSetError } from "react-hook-form";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import type { BuyerMe } from "../../api/types";
 import {
   FieldError,
@@ -21,17 +21,20 @@ import {
   PASSWORD_MIN,
   buyerPasswordSchema,
   buyerProfileSchema,
-  knownBirthDate,
   todayIso,
   type BuyerPasswordForm,
   type BuyerProfileForm,
 } from "../../shared/validation";
 import { forgotPasswordPath } from "../buyer-auth/loginTabs";
 import {
+  errorSummary,
+  hasProfileChanges,
+  profileFormValues,
   submitPassword,
   submitProfile,
   useChangePassword,
   useUpdateProfile,
+  whileSaving,
   type FormErrorTexts,
 } from "./profileApi";
 import auth from "../../shared/auth/AuthForm.module.css";
@@ -81,29 +84,52 @@ function showErrors<
   if (errors.form) setError("root", { message: errors.form });
 }
 
+/** The fields of «Особисті дані» in form order (the first with an error gets the focus). */
+const PROFILE_FIELDS = [
+  "name",
+  "email",
+  "phone",
+  "birthDate",
+  "currentPassword",
+] as const;
+
+/** How long «Збережено» stays before the cabinet opens with the new data. */
+const SAVED_PAUSE_MS = 1200;
+
 function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
   const update = useUpdateProfile();
+  const navigate = useNavigate();
+  // Our own flag, cleared in `finally` (whileSaving): «Зберігаємо…» never outlives the request.
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  /** The server's answer as one line over the buttons. */
+  const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     setError,
-    reset,
-    formState: { errors, isSubmitting },
+    watch,
+    formState: { errors },
   } = useForm<BuyerProfileForm>({
     resolver: zodResolver(
       buyerProfileSchema({ email: buyer.email, phone: buyer.phone }),
     ),
-    defaultValues: {
-      name: buyer.name,
-      email: buyer.email ?? "",
-      phone: buyer.phone ?? "",
-      birthDate: birthDateText(buyer.birthDate),
-      currentPassword: "",
-    },
+    defaultValues: profileFormValues(buyer),
   });
+  // Nothing changed: «Зберегти» is disabled and no request is sent.
+  const changed = hasProfileChanges(buyer, watch());
+
+  // After «Збережено»: back to the cabinet, which already shows the saved data (the cache was
+  // replaced by the answer).
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => navigate("/account"), SAVED_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [saved, navigate]);
+
   async function onSubmit(form: BuyerProfileForm, event?: BaseSyntheticEvent) {
     setSaved(false);
+    setServerError(null);
     // A date typed only in part («31.02.» or a day without the year): the browser gives the
     // field an empty value, which would silently clear the date. Say so instead.
     if (birthDateBadInput(event)) {
@@ -114,23 +140,15 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
       );
       return;
     }
-    const outcome = await submitProfile(form, update.mutateAsync);
+    if (!hasProfileChanges(buyer, form)) return;
+    const outcome = await whileSaving(setSaving, () =>
+      submitProfile(form, update.mutateAsync),
+    );
     if (!outcome.ok) {
-      showErrors(
-        outcome.errors,
-        ["name", "email", "phone", "birthDate", "currentPassword"] as const,
-        setError,
-      );
+      showErrors(outcome.errors, PROFILE_FIELDS, setError);
+      setServerError(errorSummary(outcome.errors, PROFILE_FIELDS));
       return;
     }
-    const me = outcome.value;
-    reset({
-      name: me.name,
-      email: me.email ?? "",
-      phone: me.phone ?? "",
-      birthDate: birthDateText(me.birthDate),
-      currentPassword: "",
-    });
     setSaved(true);
   }
 
@@ -148,7 +166,7 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
       <form
         className={auth.form}
         onSubmit={handleSubmit(onSubmit)}
-        onChange={() => setSaved(false)}
+        onChange={() => setServerError(null)}
         noValidate
       >
         <div className={auth.field}>
@@ -236,9 +254,14 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
           <ForgotCurrentPassword email={buyer.email} />
         </div>
         <div className={auth.actions}>
+          {/* The server's error over the buttons, never silent. */}
+          <LiveMessage role="alert" className={auth.error}>
+            {serverError ?? errors.root?.message ?? null}
+          </LiveMessage>
           <div className={styles.buttons}>
             <SubmitButton
-              busy={isSubmitting}
+              busy={saving}
+              disabled={!changed || saved}
               label={t.save}
               busyLabel={t.saving}
               tone="gold"
@@ -247,9 +270,6 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
               {t.cancel}
             </Link>
           </div>
-          <LiveMessage role="alert" className={auth.error}>
-            {errors.root?.message ?? null}
-          </LiveMessage>
           <LiveMessage role="status" className={auth.success}>
             {saved ? t.saved : null}
           </LiveMessage>
@@ -406,9 +426,4 @@ function birthDateBadInput(event?: BaseSyntheticEvent): boolean {
   if (!(form instanceof HTMLFormElement)) return false;
   const field = form.elements.namedItem("birthDate");
   return field instanceof HTMLInputElement && field.validity.badInput;
-}
-
-/** The saved date of birth in the form: "" when there is none (or the server didn't send one). */
-function birthDateText(value: unknown): string {
-  return knownBirthDate(value) ?? "";
 }

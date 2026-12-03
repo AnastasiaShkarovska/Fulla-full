@@ -48,7 +48,6 @@ import { restoreLabel, withFilters } from "../catalog/filterState";
 import { useCatalogFilters } from "../catalog/useCatalogFilters";
 import catalogStyles from "../catalog/CatalogPage.module.css";
 import { demoPictureNumber, withDemoFallback } from "./demoFeed";
-import { BrandLine } from "./BrandLine";
 import { HintDialog } from "./HintDialog";
 import { feedCommandForKey, openBrandSite } from "./keyboard";
 import {
@@ -82,12 +81,16 @@ import {
   swipeOutcome,
 } from "./queue";
 import { SwipeCard, type SwipeDirection } from "./SwipeCard";
+
 import styles from "./FeedPage.module.css";
 
 /** The feed query key; kept here for the tests and the cabinet (shared/feedQuery.ts). */
 export { feedQueryKey } from "../../shared/feedQuery";
 
 const PANEL_ID = "feed-filters";
+
+/** ♥ of the inert card under the top one: it can't be pressed. */
+const noop = () => {};
 
 /**
  * Swipe feed (US-08.1, US-08.2, US-09, US-10). Works anonymously, no forms in front (BR-03).
@@ -585,9 +588,11 @@ export function FeedPage() {
               aria-hidden="true"
               inert
             >
+              {/* The same fields as on top (♥ included); inert, so it does nothing. */}
               <ProductCard
                 card={under}
                 flipped={false}
+                heart={{ pressed: false, label: t.likeLabel, onToggle: noop }}
                 photoStub={photoStub(under)}
                 storeBadge={storeBadge(under, city)}
               />
@@ -603,6 +608,14 @@ export function FeedPage() {
             onFlippedChange={setFlipped}
             photoStub={photoStub(top)}
             storeBadge={storeBadge(top, city)}
+            // ♥ on the card = «Сподобалось» (the same page action as the swipe, BR-11).
+            heart={{
+              pressed: false,
+              label: t.likeLabel,
+              onToggle: () => {
+                if (!actionsDisabled) decide("right");
+              },
+            }}
             enterFrom={isReturning ? returning.from : null}
             onEntered={handleEntered}
           />
@@ -636,9 +649,6 @@ export function FeedPage() {
           </span>
           <span className={styles.actionText}>{t.like}</span>
         </button>
-
-        {/* Follows the card on top: after a swipe, the next card's brand. */}
-        <BrandLine card={top} />
       </div>
     );
   }

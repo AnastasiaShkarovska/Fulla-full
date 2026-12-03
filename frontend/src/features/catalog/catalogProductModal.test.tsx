@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import {
-  createMemoryRouter,
-  Link,
-  MemoryRouter,
-  RouterProvider,
-} from "react-router";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FeedCard } from "../../api/types";
+import {
+  ProductCard,
+  type CardHeart,
+} from "../../shared/ProductCard/ProductCard";
 import { ProductModalView } from "../../shared/SavedProducts/ProductModal";
 import { feedQueryKey } from "../feed/FeedPage";
 import { CatalogPage } from "./CatalogPage";
@@ -86,31 +85,48 @@ describe("a catalogue tile opens the full card", () => {
 
   it("a click on the photo (or anywhere but the heart and the brand) opens that product", () => {
     const { all, onOpen } = tile();
-    const open = all.find((element) => element.props["data-open-product"]);
-    expect(open?.type).toBe("button");
-    expect(open?.props["aria-label"]).toBe("Відкрити картку: Сукня g1");
-    (open?.props.onClick as () => void)();
+    const productCard = all.find((element) => element.type === ProductCard);
+    expect(productCard?.props.layout).toBe("tile");
+    (productCard?.props.onOpen as () => void)();
     expect(onOpen).toHaveBeenCalledWith(CATALOGUE[1]);
+    const markup = renderToString(
+      <MemoryRouter>
+        <CatalogTileView
+          card={CATALOGUE[1]!}
+          isFavorite={false}
+          onOpen={() => {}}
+          onLike={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    expect(markup).toMatch(
+      /<button[^>]*aria-label="Відкрити картку: Сукня g1"[^>]*data-open-product="g1"/,
+    );
   });
 
   it("the heart and the brand link do their own thing and never open the card", () => {
     const { all, onOpen, onLike } = tile();
-    const heart = all.find(
-      (element) =>
-        element.props["aria-label"] === "Додати у Вподобане: Сукня g1",
-    );
-    (heart?.props.onClick as () => void)();
+    const productCard = all.find((element) => element.type === ProductCard);
+    const heart = productCard?.props.heart as CardHeart;
+    expect(heart.label).toBe("Додати у Вподобане: Сукня g1");
+    heart.onToggle();
     expect(onLike).toHaveBeenCalledTimes(1);
-    const brand = all.find((element) => element.type === Link);
-    const scrollTo = vi.fn();
-    vi.stubGlobal("window", { scrollTo });
-    (brand?.props.onClick as () => void)();
-    vi.unstubAllGlobals();
     expect(onOpen).not.toHaveBeenCalled();
-    // Not nested in «Відкрити картку»: siblings, so their clicks never bubble into it, and
-    // they stay their own focusable elements.
-    const open = all.find((element) => element.props["data-open-product"]);
-    expect(open?.props.children).toBeUndefined();
+    // «Відкрити картку» is empty: the heart and the brand link are its siblings, so their
+    // clicks never bubble into it, and they stay their own focusable elements.
+    const markup = renderToString(
+      <MemoryRouter>
+        <CatalogTileView
+          card={CATALOGUE[1]!}
+          isFavorite={false}
+          onOpen={() => {}}
+          onLike={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    expect(markup).toMatch(
+      /<button[^>]*data-open-product="g1"[^>]*><\/button>/,
+    );
   });
 
   it("Enter and Space open it too: it is a real <button> reached by Tab", () => {
@@ -130,7 +146,7 @@ describe("a catalogue tile opens the full card", () => {
     expect(open).not.toContain("tabindex");
   });
 
-  it("the tile's markup is unchanged: the same elements and classes, plus the one button", () => {
+  it("«Відкрити картку» only adds its one button: the tile is the shared card", () => {
     const render = (onOpen?: (card: FeedCard) => void) =>
       renderToString(
         <MemoryRouter>
@@ -151,20 +167,21 @@ describe("a catalogue tile opens the full card", () => {
         "",
       ),
     ).toBe(without);
-    const classes = [...without.matchAll(/class="_(\w+)_/g)].map(
-      (match) => match[1],
+    // The ONE card (NFR-17) in its tile layout: the same parts as the feed's card.
+    expect(without).toMatch(
+      /^<div class="_tile_\w+"><article class="_card_\w+" data-layout="tile"/,
     );
-    expect(classes).toEqual([
-      "tile",
-      "photoBox",
-      "photo",
+    for (const part of [
       "heart",
-      "brand",
       "name",
-      "priceRow",
+      "brandLink",
       "price",
-      ...classes.slice(8),
-    ]);
+      "flipButton",
+      "brandSite",
+      "back",
+    ]) {
+      expect(without).toMatch(new RegExp(`class="[^"]*_${part}_`));
+    }
   });
 });
 
@@ -264,24 +281,28 @@ describe("?product=<id>: the full card in the address", () => {
         reduceMotion: true,
       }),
     );
-    const heart = all.find(
-      (element) =>
-        element.props["aria-label"] === "Додати у Вподобане: Сукня g1",
-    );
-    expect(heart?.props["aria-pressed"]).toBe(true);
-    (heart?.props.onClick as () => void)();
+    // ♥ is on the card itself (both sides), with the tile's state and action.
+    const productCard = all.find((element) => element.type === ProductCard);
+    const heart = productCard?.props.heart as CardHeart;
+    expect(heart.pressed).toBe(true);
+    expect(heart.label).toBe("Додати у Вподобане: Сукня g1");
+    heart.onToggle();
     expect(onToggle).toHaveBeenCalledTimes(1);
-    // «Вподобане» passes no heart: its modal keeps only «×»
-    const plain = elements(
-      ProductModalView({
-        product: CATALOGUE[1]!,
-        onClose: () => {},
-        titleId: "t",
-        reduceMotion: true,
-      }),
+    const markup = renderToString(
+      <ProductModalView
+        product={CATALOGUE[1]!}
+        onClose={() => {}}
+        heart={{
+          pressed: true,
+          label: "Додати у Вподобане: Сукня g1",
+          onToggle,
+        }}
+        titleId="t"
+        reduceMotion
+      />,
     );
-    expect(
-      plain.some((element) => element.props["aria-pressed"] !== undefined),
-    ).toBe(false);
+    expect(markup).toMatch(
+      /<button[^>]*_heart[^>]*aria-label="Додати у Вподобане: Сукня g1"[^>]*aria-pressed="true"/,
+    );
   });
 });

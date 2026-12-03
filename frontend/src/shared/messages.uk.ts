@@ -149,7 +149,7 @@ export const savedProductsTexts = {
   goToBrandSite: "Перейти на сайт бренду",
   goToBrandSiteLabel: (name: string) =>
     `Перейти на сайт бренду: ${name} (відкриється в новій вкладці)`,
-  /** The «×» on a photo asks first; «Скасувати» is confirmTexts.cancel. */
+  /** The pressed ♥ on a photo asks first; «Скасувати» is confirmTexts.cancel. */
   removeQuestion: "Впевнені, що хочете видалити товар?",
   removeConfirm: "Видалити",
   /** A compact card in the list opens the full card over the page. */
@@ -302,6 +302,9 @@ export const categoryMenuTexts = {
  * the current design uses «Сподобалось» / «Не сьогодні».
  */
 export const productCardTexts = {
+  /** The whole card is a button that flips it (a click anywhere but its controls, Enter, Space). */
+  flipCardLabel: "Перевернути картку",
+  flipCardHint: "Натисни, щоб перевернути",
   photoPlaceholder: "Фото недоступне",
   sizes: "Розміри",
   /** «+3» after the sizes that fit in one line: a button that shows the rest. */
@@ -423,10 +426,6 @@ export const feedTexts = {
   undo: "Повернути попередню",
   /** Announced (aria-live) after an undo. */
   undone: "Картку повернуто",
-  /** «На сайт бренду ↗» under the swipe card (BrandSiteButton): the product's page. */
-  toBrandSite: "На сайт бренду",
-  toBrandSiteLabel: (name: string, brand: string) =>
-    `Відкрити товар ${name} на сайті бренду ${brand} (нова вкладка)`,
   cardRegion: "Картка товару",
   demoPicture: (n: number) => `Картинка ${n}`,
 } as const;
@@ -684,7 +683,9 @@ export const buyerProfileTexts = {
   save: "Зберегти",
   saving: "Зберігаємо…",
   cancel: "Скасувати",
-  saved: "Зміни збережено",
+  saved: "Збережено",
+  /** No answer within 15 s (PROFILE_SAVE_TIMEOUT_MS), or no connection. */
+  saveFailed: "Не вдалося зберегти. Спробуйте ще раз",
   contactRequired: "Вкажіть email або номер телефону",
   emailInvalid: "Введіть email у форматі name@mail.com",
   phoneInvalid: "Введіть номер телефону у форматі +380…",
@@ -695,6 +696,8 @@ export const buyerProfileTexts = {
   wrongCurrentPassword: "Неправильний поточний пароль",
   /** The hanger badge on the /account avatar (tooltip and aria-label). */
   wardrobe: "Гардероб їжачка",
+  /** The aria-label of the avatar on /account: a click anywhere on it opens the wardrobe. */
+  openWardrobe: "Відкрити гардероб їжачка",
   /** /account/hedgehog (ADR-0023); the rest of its texts are in wardrobeTexts. */
   wardrobePageTitle: "Гардероб їжачка — FULLA",
   wardrobeTitle: "Гардероб їжачка",
@@ -718,8 +721,6 @@ export const wardrobeTexts = {
     "mushroom-hat": "Шапка-грибочок",
     "wizard-hat": "Шапка мага",
     sunglasses: "Окуляри",
-    "heart-glasses": "Окуляри-сердечка",
-    "hoodie-fulla": "Худі FULLA",
   },
   /** «у …» in the avatar's alt, by item ID. */
   itemWornIn: {
@@ -729,8 +730,6 @@ export const wardrobeTexts = {
     "mushroom-hat": "шапці-грибочку",
     "wizard-hat": "шапці мага",
     sunglasses: "окулярах",
-    "heart-glasses": "окулярах-сердечках",
-    "hoodie-fulla": "худі FULLA",
   },
   itemsTitle: "Речі",
   worn: "Вдягнено",

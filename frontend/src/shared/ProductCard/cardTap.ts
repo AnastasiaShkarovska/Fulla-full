@@ -1,6 +1,7 @@
 /**
- * A tap / click anywhere on the swipe card flips it, like «Перевернути». A tap is a short press
- * that barely moved; anything else is a drag (a swipe) or a scroll and never flips.
+ * A tap / click anywhere on the product card (the swipe feed, the full card over the catalogue
+ * and «Вподобане») flips it, like «Перевернути»: to the back and back again. A tap is a short
+ * press that barely moved; anything else is a drag (a swipe) or a scroll and never flips.
  * Kept free of React and the DOM, so the rules are tested in node.
  */
 
@@ -11,10 +12,11 @@ export const TAP_MAX_DURATION = 300;
 
 /**
  * Inside these the click belongs to the control itself: «Перевернути» flips once by its own
- * handler, links and other buttons do their job; [data-no-flip] opts anything else out.
+ * handler, ♥, «Перейти на сайт бренду» and other buttons and links do their job; a size circle
+ * with its hint is [data-no-flip]. Not [role='button']: the card itself is one (ProductCard).
  */
 export const NO_FLIP_SELECTOR =
-  "a, button, input, select, textarea, label, summary, [role='button'], [data-no-flip]";
+  "button, a, input, select, textarea, label, summary, [data-no-flip]";
 
 /** The part of a DOM event the tap logic reads. */
 export interface TapPoint {

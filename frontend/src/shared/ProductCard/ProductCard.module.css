@@ -128,32 +128,24 @@
   letter-spacing: normal;
 }
 
-/* Narrow card (phone): one column, but «Перевернути» sits right of the price, so the photo
-   keeps more of the card's height. Dense placement puts it into the price's row. */
+/* The info under the photo (beside it on a wide card): one column, the buttons last. */
 .info {
-  display: grid;
+  display: flex;
   flex: 0 0 auto;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-auto-flow: row dense;
-  align-items: center;
-  gap: var(--space-half) var(--space-1);
+  flex-direction: column;
+  gap: var(--space-half);
   padding: var(--space-2);
   min-width: 0;
 }
 
-.info > * {
-  grid-column: 1 / -1;
-}
-
-.info > .price {
-  grid-column: 1;
-}
-
-.info > .flipButton {
-  grid-column: 2;
-  margin-top: 0;
-  min-height: 40px;
-  padding: 0 var(--space-1);
+/* «Перевернути» / «Назад до фото», ♥ (back) and «Перейти на сайт бренду» in one row; they
+   wrap when the card is narrow. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
 }
 
 /* Product names are content, not section titles: body font, as written by the brand. */
@@ -210,28 +202,30 @@
   white-space: nowrap;
 }
 
+/* The product's colours, next to its name on both sides: a circle and the name of each. */
 .colors {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-half) var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* A colour on the back: the swatch and its name. */
 .color {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  font-size: var(--font-size-sm);
+  gap: var(--space-half);
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
 }
 
 .colorSwatch {
-  width: 1.25rem;
-  height: 1.25rem;
+  flex: 0 0 auto;
+  width: 0.875rem;
+  height: 0.875rem;
   border: var(--border-width) solid var(--color-black);
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
   background-color: var(--swatch, transparent);
 }
 
@@ -244,8 +238,7 @@
 }
 
 .flipButton {
-  align-self: stretch;
-  margin-top: var(--space-1);
+  flex: 0 0 auto;
   min-height: 44px;
   padding: 0 var(--space-2);
   border-color: var(--color-black);
@@ -295,10 +288,8 @@
     overflow-y: auto;
   }
 
-  .info > .flipButton {
+  .info > .actions {
     margin-top: auto;
-    min-height: 44px;
-    padding: 0 var(--space-2);
   }
 }
 
@@ -362,50 +353,10 @@
 }
 
 .backPrice {
+  margin-top: var(--space-1);
   font-family: var(--font-heading);
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
-}
-
-/* All sizes on the back: pills; a sold-out one struck through with «Немає в наявності». */
-.backSizes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.backSize {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-half);
-}
-
-.backSizePill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--size-pill-height);
-  height: var(--size-pill-height);
-  padding: 0 var(--space-1);
-  border: var(--border-width) solid var(--color-olive-dark);
-  border-radius: var(--radius-pill);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-}
-
-.backSize[data-available="false"] .backSizePill {
-  border-color: var(--color-gray-border);
-  background-color: var(--color-offwhite);
-  color: var(--color-gray-text);
-  text-decoration: line-through;
-}
-
-.backSizeNote {
-  color: var(--color-gray-text);
-  font-size: var(--font-size-xs);
 }
 
 /* The product modal's back, with many sizes in stock: «Наявність на сайті бренду може змінитися»,
@@ -419,29 +370,15 @@
   line-height: var(--line-height-tight);
 }
 
-/* «Залишився лише розмір M» / «Лише 2 розміри в наявності»: small, in the accent (olive, 6.4:1 on
-   white), never red; only the text is coloured, no fill. */
-.fewSizes {
+/* The one line under the sizes. «Залишився лише розмір M» / «Лише 2 розміри в наявності»: small,
+   in the accent (olive, 6.4:1 on white), never red; only the text is coloured, no fill.
+   «Немає в наявності» (every size sold out): the same size, grey. */
+.availability {
   margin: var(--space-half) 0 0;
   color: var(--color-accent);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
-}
-
-/* 1–4 items left in this size: the same red badge as on the front (SizeRow.module.css .badge),
-   on the top right corner of its own pill. The list gets room above for the first line, and
-   pill and note a gap wider than the badge's 6px overhang, so the badge never covers the note. */
-.backSizes[data-badges="true"] {
-  padding-top: calc(var(--size-count-badge) / 3);
-}
-
-.backSizes[data-badges="true"] .backSize {
-  gap: var(--space-1);
-}
-
-.backSizePill {
-  position: relative;
 }
 
 /* «Залишилось мало: XS, S — по 1 шт.» under the sizes on the back: dark olive (10:1 on white). */
@@ -452,28 +389,211 @@
   font-weight: var(--font-weight-medium);
 }
 
-.backSizeBadge {
-  position: absolute;
-  top: calc(var(--size-count-badge) / -3);
-  right: calc(var(--size-count-badge) / -3);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-width: var(--size-count-badge);
-  height: var(--size-count-badge);
-  padding: 0 calc(var(--size-count-badge) / 6);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-low-stock);
-  color: var(--color-on-low-stock);
-  font-size: 0.6875rem;
-  font-weight: var(--font-weight-bold);
-  line-height: 1;
+.availability[data-kind="none"] {
+  color: var(--color-gray-text);
+  font-weight: var(--font-weight-regular);
 }
 
 .noDetails {
   margin: var(--space-2) 0 0;
   color: var(--color-olive-dark);
+}
+
+/* ---------- Controls shared by both sides ---------- */
+
+/* ♥: a round see-through disc on the photo's corner (front), a plain round button in the row of
+   buttons (back). Olive outline when not liked, filled when liked. */
+.heart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--heart-button-size);
+  min-height: var(--heart-button-size);
+  height: var(--heart-button-size);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-heart-background);
+  color: var(--color-olive);
+  font-size: var(--icon-size);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.heart[data-placement="photo"] {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  z-index: 2;
+}
+
+.heart[data-placement="row"] {
+  border: var(--border-width) solid var(--color-gray-border);
+  background-color: transparent;
+}
+
+.heart:hover:not(:disabled),
+.heart[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--color-olive);
+  background-color: var(--color-heart-background-hover);
+  color: var(--color-olive);
+}
+
+.heart:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+  box-shadow: 0 0 0 calc(2 * var(--focus-ring-width)) var(--color-white);
+}
+
+/* «Перейти на сайт бренду ↗»: an outlined button, as wide as its text. */
+.brandSite,
+.brandSite:visited {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-half);
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-black);
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.brandSite:hover,
+.brandSite:focus-visible {
+  border-color: var(--color-green);
+  color: var(--color-green);
+}
+
+.brandSite:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-green);
+  outline-offset: var(--focus-ring-width);
+}
+
+.brandSiteIcon {
+  flex: 0 0 auto;
+  font-size: var(--icon-size-sm);
+}
+
+/* The brand name as a link (catalogue tiles): underlined on hover and keyboard focus. */
+.brandLink {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+.brandLink:hover,
+.brandLink:focus-visible {
+  color: var(--color-olive-dark);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+}
+
+.brandLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* A click on the card opens the full card: a transparent button over the whole front, under its
+   buttons and links (they sit above it), so it changes nothing in the look. */
+.open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.open:hover:not(:disabled) {
+  background: transparent;
+}
+
+.open:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.info :is(a, button, [tabindex]),
+.photoOverlay {
+  position: relative;
+  z-index: 2;
+}
+
+.photoOverlay {
+  position: absolute;
+  z-index: 3;
+}
+
+/* ---------- Tile layout: catalogue, brand page, search, «Вподобане» ---------- */
+/* The front sets the height (photo 3:4 + info); the back lies over it and scrolls. */
+.card[data-layout="tile"],
+.card[data-layout="tile"] .inner {
+  height: auto;
+}
+
+.card[data-layout="tile"] .front {
+  position: relative;
+  inset: auto;
+}
+
+.card[data-layout="tile"] .photoArea {
+  flex: 0 0 auto;
+}
+
+.card[data-layout="tile"] .photoBox {
+  flex: 0 0 auto;
+  aspect-ratio: 3 / 4;
+}
+
+/* The catalogue's look: the tile fills its 3:4 box (the full card never crops, A-14). */
+.card[data-layout="tile"] .photo {
+  object-fit: cover;
+}
+
+.card[data-layout="tile"] .info {
+  padding: var(--space-1) var(--space-2) var(--space-2);
+}
+
+.card[data-layout="tile"] .name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+}
+
+.card[data-layout="tile"] .price {
+  font-size: var(--font-size-md);
+}
+
+.card[data-layout="tile"] .back {
+  padding: var(--space-2);
+}
+
+.card[data-layout="tile"] .flipButton,
+.card[data-layout="tile"] .brandSite {
+  min-height: 40px;
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-xs);
+}
+
+/* flipOnClick: the whole card is a button that flips it. */
+.inner[role="button"] {
+  cursor: pointer;
+}
+
+.inner[role="button"]:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+  border-radius: var(--radius-lg);
 }
 
 @media (prefers-reduced-motion: reduce) {

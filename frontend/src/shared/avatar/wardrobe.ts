@@ -2,8 +2,6 @@ import baseHedgehog from "../../assets/avatar/hedgehog-avatar.png";
 import beanieHat from "../../assets/avatar/wardrobe/beanie-hat.png";
 import bow from "../../assets/avatar/wardrobe/bow.png";
 import crown from "../../assets/avatar/wardrobe/crown.png";
-import heartGlasses from "../../assets/avatar/wardrobe/heart-glasses.png";
-import hoodieFulla from "../../assets/avatar/wardrobe/hoodie-fulla.png";
 import mushroomHat from "../../assets/avatar/wardrobe/mushroom-hat.png";
 import sunglasses from "../../assets/avatar/wardrobe/sunglasses.png";
 import wizardHat from "../../assets/avatar/wardrobe/wizard-hat.png";
@@ -16,10 +14,9 @@ import { wardrobeTexts as t } from "../messages.uk";
  * line in AvatarCatalog.java and its names in messages.uk.ts); a new slot = an entry in SLOTS.
  *
  * Two kinds of items (README, «Гардероб їжачка»):
- * - overlay: a layer over the body (hat, glasses, hoodie). Its fit on each body (the plain hedgehog and
- *   each costume) is in `fits`. A picture drawn on the same 512×512 canvas and pose as the
- *   body needs no fitting: CANVAS_FIT (0/0/100%/0°). A picture of the item alone is moved,
- *   scaled and turned onto the body by fixed numbers written here; nothing else changes them.
+ * - overlay: a layer over the body (hat, glasses). Its fit on each body (the plain hedgehog and
+ *   each costume) is in `fits`: the picture of the item alone is moved, scaled and turned onto
+ *   the body by fixed numbers written here; nothing else changes them.
  * - costume: a whole hedgehog already dressed; it replaces the body. None in the catalogue now;
  *   the code keeps the kind so a costume can come back as one entry.
  */
@@ -28,8 +25,9 @@ import { wardrobeTexts as t } from "../messages.uk";
 export type SlotId = "body" | "head" | "eyes";
 
 /**
- * Slots in drawing order (the first is drawn lowest). The hoodie is under everything; the
- * glasses are under the hat: the brims of the beanie and the mushroom hat (and the bow) cover
+ * Slots in drawing order (the first is drawn lowest). Nothing is worn in "body" now (the FULLA
+ * hoodie was removed on 2026-12-02: it did not fit the side-view hedgehog); the slot stays for a
+ * future item. The glasses are under the hat: the brims of the beanie and the mushroom hat (and the bow) cover
  * the arm of the glasses.
  */
 export const SLOTS: readonly SlotId[] = ["body", "eyes", "head"];
@@ -49,9 +47,6 @@ export interface Fit {
   /** 0 when not set; 1 = over the other items, −1 = under them. */
   layer?: number;
 }
-
-/** The fit of a picture drawn on the body's own canvas and pose: no shift, no scaling. */
-export const CANVAS_FIT: Fit = { x: 0, y: 0, scale: 100, rotate: 0 };
 
 /** The body an overlay sits on: the plain hedgehog or a costume (its item ID). */
 export type BodyId = "base" | string;
@@ -135,24 +130,6 @@ export const WARDROBE: readonly WardrobeItem[] = [
     // Over the eye, the bridge on the muzzle; under any hat.
     fits: { base: { x: 56, y: 30, scale: 36, rotate: 0 } },
   },
-  {
-    id: "heart-glasses",
-    slot: "eyes",
-    kind: "overlay",
-    src: heartGlasses,
-    priceUah: null,
-    // The same slot as the sunglasses: one pair at a time.
-    fits: { base: { x: 55, y: 29, scale: 38, rotate: 0 } },
-  },
-  {
-    id: "hoodie-fulla",
-    slot: "body",
-    kind: "overlay",
-    src: hoodieFulla,
-    priceUah: null,
-    // Drawn on the hedgehog's own 512×512 canvas and pose (the head cut out): no fitting.
-    fits: { base: CANVAS_FIT },
-  },
 ];
 
 const BY_ID = new Map(WARDROBE.map((item) => [item.id, item]));
@@ -174,7 +151,11 @@ export function itemName(id: string): string {
   return lookup(t.itemNames, id) ?? id;
 }
 
-/** Only known IDs, one per slot, in drawing order (what is sent and drawn). */
+/**
+ * Only known IDs, one per slot, in drawing order (what is sent and drawn). IDs removed from the
+ * catalogue (scarf, hoodie-bear, hoodie-frog; hoodie-fulla and heart-glasses since 2026-12-02)
+ * may still come from localStorage or the server: they are dropped here, never drawn.
+ */
 export function normalizeItems(ids: readonly string[]): string[] {
   const bySlot = new Map<SlotId, string>();
   for (const id of ids) {

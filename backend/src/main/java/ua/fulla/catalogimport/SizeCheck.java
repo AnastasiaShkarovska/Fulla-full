@@ -67,27 +67,12 @@ final class SizeCheck {
         if (product == null || !product.isObject() || !product.path("variants").isArray()) {
             return null;
         }
-        int position = 0;
-        JsonNode options = product.path("options");
-        for (int i = 0; i < options.size(); i++) {
-            JsonNode option = options.get(i);
-            String name = option.isObject() ? JsonLdProducts.text(option.get("name")) : JsonLdProducts.text(option);
-            if (name != null && Pattern.compile("(?iu)size|розмір|размер").matcher(name).find()) {
-                JsonNode pos = option.get("position");
-                position = pos != null && pos.isNumber() ? pos.asInt() : i + 1;
-                break;
-            }
-        }
-        if (position == 0) {
+        if (ShopifyOptions.sizePosition(product) == 0) {
             return null;
         }
         Map<String, Boolean> sizes = new LinkedHashMap<>();
-        for (JsonNode variant : product.path("variants")) {
-            String label = ImportText.clean(JsonLdProducts.text(variant.get("option" + position)));
-            if (label != null) {
-                JsonNode available = variant.get("available");
-                sizes.merge(label, available == null || available.isNull() || available.asBoolean(), Boolean::logicalOr);
-            }
+        for (ProductSize size : ShopifyOptions.sizes(product)) {
+            sizes.put(size.label(), size.available());
         }
         return toSizes(sizes);
     }

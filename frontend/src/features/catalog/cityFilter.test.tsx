@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import type { CitySelection } from "../../shared/cities";
 import { filteredQueue, emptyProgress } from "../feed/queue";
@@ -180,5 +181,38 @@ describe("«Лише бренди з магазином у моєму місті
     expect(html).toMatch(/role="switch"[^>]*aria-checked="true"/);
     expect(html).toContain("Лише бренди з магазином у Львові");
     expect(panel(null)).not.toContain('role="switch"');
+  });
+
+  it("sits at the very bottom: after every group (size, price, brand, category…), before «Показати»", () => {
+    const html = panel({
+      label: "Лише бренди з магазином у Києві",
+      on: false,
+      onToggle: () => {},
+    });
+    const row = html.search(/class="[^"]*_nearbyRow_/);
+    const groups = [...html.matchAll(/class="[^"]*_group_\w+"/g)];
+    const footer = html.search(/class="[^"]*_panelFooter_/);
+    expect(groups.length).toBeGreaterThan(0);
+    expect(row).toBeGreaterThan(groups.at(-1)?.index ?? Infinity);
+    expect(row).toBeLessThan(footer);
+    // «Розмір» comes before it, not after.
+    expect(html.indexOf(">Розмір<")).toBeLessThan(row);
+  });
+
+  it("has the groups' thin line over it, laid on the last group's line (one line, not two)", () => {
+    const css = readFileSync(
+      "src/features/catalog/CatalogPage.module.css",
+      "utf8",
+    );
+    const rule = css.match(/\n\.nearbyRow\s*{([^}]*)}/)?.[1] ?? "";
+    const group = css.match(/\n\.group\s*{([^}]*)}/)?.[1] ?? "";
+    expect(group).toContain(
+      "border-bottom: var(--border-width) solid var(--color-gray-border);",
+    );
+    expect(rule).toContain(
+      "border-top: var(--border-width) solid var(--color-gray-border);",
+    );
+    expect(rule).toContain("margin-top: calc(-1 * var(--border-width));");
+    expect(rule).not.toContain("border-bottom");
   });
 });

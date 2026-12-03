@@ -1,0 +1,287 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  type SyntheticEvent,
+} from "react";
+import { motion, useReducedMotion } from "motion/react";
+import type { FeedCard, ProductColor, ProductSize } from "../../api/types";
+import { recordBrandClick } from "../brandClicks";
+import { ExternalLinkIcon, HeartIcon } from "../icons";
+import { withUtm } from "../links";
+import { productCardTexts as t, savedProductsTexts } from "../messages.uk";
+import { fewSizesInStock, stockHint } from "../sizes";
+import styles from "./ProductCard.module.css";
+
+/**
+ * The pieces both sides of the ONE product card are built from (ProductCardFront,
+ * ProductCardBack). Each shows its field only when the product has the data for it.
+ */
+
+/** Only a plain `#rrggbb` from the data becomes a swatch colour. */
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** How strongly `photoBlurred` blurs the photo. */
+const PHOTO_BLUR = "blur(10px)";
+const PHOTO_SHARP = "blur(0px)";
+
+/** ♥ on the card: the page decides what it does (like, add to «Вподобане», remove). */
+export interface CardHeart {
+  pressed: boolean;
+  label: string;
+  onToggle: () => void;
+}
+
+/** What starts a drag of the swipe card (motion listens natively on the card). */
+const DRAG_START_EVENTS = ["pointerdown", "mousedown", "touchstart"] as const;
+
+/** Keeps a click inside the card from flipping it, opening the product or starting a swipe. */
+const stop = (event: SyntheticEvent) => event.stopPropagation();
+
+/**
+ * The swipe card listens to the native pointer starts (motion's drag) before React's events:
+ * stop them at the control itself, so pressing it never starts a swipe.
+ */
+function useNoDragStart(ref: RefObject<HTMLElement | null>, key: unknown) {
+  useEffect(() => {
+    const element = ref.current;
+    if (element === null) return;
+    const stopNative = (event: Event) => event.stopPropagation();
+    for (const type of DRAG_START_EVENTS)
+      element.addEventListener(type, stopNative);
+    return () => {
+      for (const type of DRAG_START_EVENTS)
+        element.removeEventListener(type, stopNative);
+    };
+  }, [ref, key]);
+}
+
+/** Photo with a placeholder on error; the text and the buttons keep working (US-08.2 S2, NFR-10). */
+function ProductPhoto({ url, alt }: { url: string; alt: string }) {
+  const [failed, setFailed] = useState(url.trim() === "");
+  if (failed) {
+    return (
+      <div
+        className={styles.photoPlaceholder}
+        role="img"
+        aria-label={t.photoPlaceholder}
+      >
+        <span aria-hidden="true">FULLA</span>
+        <span className={styles.photoPlaceholderText}>
+          {t.photoPlaceholder}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <img
+      className={styles.photo}
+      src={url}
+      alt={alt}
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+/**
+ * The photo of the front with ♥ in its corner. `overlay` lies over its centre, outside the
+ * blur («Вподобане» asks «Видалити?» there).
+ */
+export function CardPhoto({
+  card,
+  photoStub,
+  photoBlurred,
+  overlay,
+  heart,
+}: {
+  card: FeedCard;
+  photoStub?: string;
+  photoBlurred?: boolean;
+  overlay?: ReactNode;
+  heart?: CardHeart;
+}) {
+  const reduceMotion = useReducedMotion() ?? false;
+  return (
+    <div className={styles.photoArea}>
+      <motion.div
+        className={styles.photoBox}
+        // Only a card that is asked to blur gets a filter: the others keep a plain box.
+        initial={false}
+        animate={
+          photoBlurred === undefined
+            ? undefined
+            : { filter: photoBlurred ? PHOTO_BLUR : PHOTO_SHARP }
+        }
+        transition={{ duration: reduceMotion ? 0 : 0.25, ease: "easeOut" }}
+      >
+        {photoStub !== undefined ? (
+          <div className={styles.photoStub} role="img" aria-label={photoStub}>
+            <span aria-hidden="true">{photoStub}</span>
+          </div>
+        ) : (
+          <ProductPhoto
+            key={card.photoUrl}
+            url={card.photoUrl}
+            alt={card.name}
+          />
+        )}
+      </motion.div>
+      {overlay !== undefined && (
+        <div className={styles.photoOverlay}>{overlay}</div>
+      )}
+      {heart !== undefined && <HeartButton heart={heart} />}
+    </div>
+  );
+}
+
+/** ♥: filled when pressed. Never flips the card, opens the product or starts a swipe. */
+export function HeartButton({
+  heart,
+  placement = "photo",
+}: {
+  heart: CardHeart;
+  /** On the photo's corner (front) or in the row of buttons (back). */
+  placement?: "photo" | "row";
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useNoDragStart(ref, heart.pressed);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={styles.heart}
+      data-placement={placement}
+      aria-label={heart.label}
+      aria-pressed={heart.pressed}
+      title={heart.label}
+      data-no-swipe=""
+      draggable={false}
+      onPointerDown={stop}
+      onClick={(event) => {
+        stop(event);
+        heart.onToggle();
+      }}
+    >
+      <HeartIcon fill={heart.pressed ? "currentColor" : "none"} />
+    </button>
+  );
+}
+
+/**
+ * «Перейти на сайт бренду ↗»: the product's page via withUtm, in a new tab (US-19, US-32).
+ * Never starts a swipe, never likes, never flips; counts a click on the brand. Nothing
+ * without a valid product URL.
+ */
+export function BrandSiteLink({
+  card,
+}: {
+  card: Pick<FeedCard, "name" | "brandName" | "productUrl">;
+}) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const href = withUtm(card.productUrl);
+  useNoDragStart(ref, href);
+  if (href === null) return null;
+  return (
+    <a
+      ref={ref}
+      className={styles.brandSite}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={savedProductsTexts.goToBrandSiteLabel(card.name)}
+      title={savedProductsTexts.goToBrandSiteLabel(card.name)}
+      data-no-swipe=""
+      draggable={false}
+      onPointerDown={stop}
+      onClick={(event) => {
+        stop(event);
+        recordBrandClick(card.brandName);
+      }}
+    >
+      {savedProductsTexts.goToBrandSite}
+      <ExternalLinkIcon className={styles.brandSiteIcon} aria-hidden="true" />
+    </a>
+  );
+}
+
+/**
+ * ADR-0020: under the brand of a marketplace («ВСІ. СВОЇ»), smaller, its collection
+ * («SIL'»). Nothing for every other card and for saved data without it.
+ */
+export function CollectionLine({ name }: { name: string | undefined }) {
+  if (name === undefined || name === "") return null;
+  return (
+    <p className={styles.collection} title={name}>
+      {name}
+    </p>
+  );
+}
+
+/** The product's colours: a circle of each and its name. Nothing without colours. */
+export function ColorList({
+  colors,
+}: {
+  colors: readonly ProductColor[] | undefined;
+}) {
+  if (colors === undefined || colors.length === 0) return null;
+  return (
+    <ul className={styles.colors} aria-label={t.colors}>
+      {colors.map((color) => (
+        <ColorSwatch key={color.name} color={color} />
+      ))}
+    </ul>
+  );
+}
+
+function ColorSwatch({ color }: { color: ProductColor }) {
+  // `hex` is null for a colour name the importer doesn't know (api.md §2.2).
+  const hex =
+    color.hex !== null && HEX_COLOR.test(color.hex) ? color.hex : null;
+  return (
+    <li
+      className={styles.color}
+      data-unknown={hex === null}
+      // The product's own colour comes from the data, not from the palette tokens.
+      style={hex !== null ? ({ "--swatch": hex } as CSSProperties) : undefined}
+      title={color.name}
+    >
+      <span className={styles.colorSwatch} aria-hidden="true" />
+      {color.name}
+    </li>
+  );
+}
+
+/**
+ * The one line under the sizes: «Немає в наявності» when every size is sold out, «Залишився
+ * лише розмір M» / «Лише 2 розміри в наявності» when one or two are left (fewSizesInStock),
+ * else nothing. The sold-out circles themselves carry no text.
+ */
+export function AvailabilityLine({
+  sizes,
+}: {
+  sizes: readonly ProductSize[] | undefined;
+}) {
+  if (stockHint(sizes)?.kind === "none") {
+    return (
+      <p className={styles.availability} data-kind="none">
+        {t.stockNone}
+      </p>
+    );
+  }
+  const few = fewSizesInStock(sizes);
+  if (few === null) return null;
+  return (
+    <p className={styles.availability} data-kind="few">
+      {few.kind === "one"
+        ? t.onlySizeLeft(few.label)
+        : t.fewSizesLeft(few.count)}
+    </p>
+  );
+}

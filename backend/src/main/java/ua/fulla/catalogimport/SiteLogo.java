@@ -37,10 +37,12 @@ import ua.fulla.images.ImageService;
  *   <li>{@code og:image} — only a PNG/WEBP that is square or wide (a JPEG there is a photo);</li>
  *   <li>a favicon declared smaller and {@code /favicon.ico}, if the picture is ≥ 128 px.</li>
  * </ol>
- * {@link #download} opens them in this order and keeps the first PNG/JPEG/WEBP that passes its
- * rules: its bytes are stored in {@code images} (ADR-0007) and served from {@code /api/images/…}.
- * An SVG is never stored (ADR-0007): the first one that really is an SVG is kept as a URL, as
- * before. Only absolute {@code https://} URLs are opened, through the import's polite fetcher
+ * {@link #download} opens them in this order and keeps the first one that passes its rules. A
+ * PNG/JPEG/WEBP is stored in {@code images} (ADR-0007) and served from {@code /api/images/…}. An
+ * SVG is never stored (ADR-0007): a real SVG from the header or JSON-LD is kept as a URL and ends
+ * the search, so a lower candidate (an {@code og:image} banner, a favicon) never replaces the
+ * site's own logo (vsisvoi.ua: a white {@code /images/logo.svg} in the header, a 1200×628
+ * gradient banner as og:image). Only absolute {@code https://} URLs are opened, through the import's polite fetcher
  * (robots.txt, public addresses only, ≤ 5 MB).
  */
 final class SiteLogo {
@@ -79,9 +81,9 @@ final class SiteLogo {
     record Candidate(String url, Kind kind) {}
 
     /**
-     * What the search found. {@code imageBytes} (PNG/JPEG/WEBP) with the URL it came from and the
-     * background it reads on ('light', 'dark', '#rrggbb'; null when it can't be told), and/or an
-     * SVG logo's URL ({@code svgUrl}, kept as a URL only). All null: nothing usable.
+     * What the search found: {@code imageBytes} (PNG/JPEG/WEBP) with the URL it came from, or an
+     * SVG logo's URL ({@code svgUrl}, kept as a URL only); {@code background} is what the logo
+     * reads on ('light', 'dark', '#rrggbb'; null when it can't be told). All null: nothing usable.
      */
     record Logo(String imageUrl, byte[] imageBytes, String background, String svgUrl) {
 
@@ -162,11 +164,11 @@ final class SiteLogo {
     }
 
     /**
-     * Opens the candidates in order (at most {@link #MAX_DOWNLOADS}) and returns the first
-     * picture that passes its rules; the first real SVG on the way is kept as {@code svgUrl}.
+     * Opens the candidates in order (at most {@link #MAX_DOWNLOADS}) and returns the first that
+     * passes its rules: a picture, or a real SVG from the header or JSON-LD (as {@code svgUrl}).
+     * The candidates are best first, so the first hit is the logo.
      */
     static Logo download(List<Candidate> candidates, Loader loader) {
-        String svgUrl = null;
         int downloads = 0;
         for (Candidate candidate : candidates) {
             if (downloads >= MAX_DOWNLOADS) {
@@ -185,13 +187,13 @@ final class SiteLogo {
                 continue;
             }
             if (accepts(candidate.kind(), bytes)) {
-                return new Logo(candidate.url(), bytes, background(bytes), svgUrl);
+                return new Logo(candidate.url(), bytes, background(bytes), null);
             }
-            if (svgUrl == null && canBeSvgLogo(candidate.kind()) && isSvg(bytes)) {
-                svgUrl = candidate.url();
+            if (canBeSvgLogo(candidate.kind()) && isSvg(bytes)) {
+                return new Logo(null, null, svgBackground(bytes), candidate.url());
             }
         }
-        return svgUrl == null ? Logo.NONE : new Logo(null, null, null, svgUrl);
+        return Logo.NONE;
     }
 
     /** Whether the picture may be stored as this kind's logo. */
@@ -261,6 +263,61 @@ final class SiteLogo {
             }
         }
         return count > 0 && sum / count > 0.75 ? "dark" : "light";
+    }
+
+    private static final Pattern SVG_PAINT = Pattern.compile(
+        "(?:\\b(?:fill|stroke)\\s*=\\s*[\"']|\\b(?:fill|stroke)\\s*:\\s*)([^\"';>]+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern HEX = Pattern.compile("#([0-9a-f]{3}|[0-9a-f]{6})", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RGB = Pattern.compile(
+        "rgba?\\(\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * The background an SVG logo reads on (shown on a transparent tile, ADR-0015): 'dark' when every
+     * colour it paints with ({@code fill}/{@code stroke}, attributes or styles) is light (luminance
+     * > 0.75, e.g. white), else 'light'. {@code none}, gradients and unknown names are skipped;
+     * {@code currentColor} and no colour at all are black in an {@code <img>}.
+     */
+    static String svgBackground(byte[] bytes) {
+        String svg = new String(bytes, StandardCharsets.UTF_8);
+        Matcher m = SVG_PAINT.matcher(svg);
+        boolean painted = false;
+        while (m.find()) {
+            String value = m.group(1).strip().toLowerCase(Locale.ROOT);
+            Integer rgb = colour(value);
+            if (rgb == null) {
+                continue;
+            }
+            painted = true;
+            if (luminance(rgb) <= 0.75) {
+                return "light";
+            }
+        }
+        return painted ? "dark" : "light";
+    }
+
+    /** A paint value as 0xRRGGBB; null for none, transparent, url(…) and names other than white/black. */
+    private static Integer colour(String value) {
+        if (value.equals("white")) {
+            return 0xFFFFFF;
+        }
+        if (value.equals("black") || value.equals("currentcolor")) {
+            return 0;
+        }
+        Matcher hex = HEX.matcher(value);
+        if (hex.matches()) {
+            String h = hex.group(1);
+            if (h.length() == 3) {
+                h = "" + h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+            }
+            return Integer.parseInt(h, 16);
+        }
+        Matcher rgb = RGB.matcher(value);
+        if (rgb.lookingAt()) {
+            return Math.min(255, Integer.parseInt(rgb.group(1))) << 16
+                | Math.min(255, Integer.parseInt(rgb.group(2))) << 8
+                | Math.min(255, Integer.parseInt(rgb.group(3)));
+        }
+        return null;
     }
 
     private static double luminance(int argb) {
