@@ -1,6 +1,10 @@
 # Local development and the laptop demo (profile `dev`, ADR-0010).
 
 fulla:
+  payments:
+    # Checkout (ADR-0029, off unless FULLA_CHECKOUT_ENABLED=true): the local fake payment page
+    # unless FULLA_PAYMENTS_PROVIDER=liqpay with sandbox keys in the env.
+    provider: ${FULLA_PAYMENTS_PROVIDER:fake}
   search:
     # Every browser comes through the Vite proxy as 127.0.0.1 (like auth below).
     max-requests-per-minute: 1000

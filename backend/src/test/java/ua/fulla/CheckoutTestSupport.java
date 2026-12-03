@@ -58,8 +58,9 @@ public final class CheckoutTestSupport {
     }
 
     public static Integer stock(JdbcClient jdbc, UUID variantId) {
-        return jdbc.sql("SELECT stock FROM product_variants WHERE id = :id").param("id", variantId)
-            .query((rs, n) -> (Integer) rs.getObject("stock")).single();
+        int value = jdbc.sql("SELECT COALESCE(stock, -1) FROM product_variants WHERE id = :id").param("id", variantId)
+            .query(Integer.class).single();
+        return value < 0 ? null : value;
     }
 
     public static RequestPostProcessor asBrand(UUID brandId) {

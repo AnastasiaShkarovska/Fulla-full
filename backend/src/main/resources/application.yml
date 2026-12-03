@@ -17,6 +17,29 @@ spring:
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 
 fulla:
+  checkout:
+    # Purchases on the platform (ADR-0029). OFF by default: then every checkout endpoint answers
+    # 404 and the site stays «купити на сайті бренду». Env: FULLA_CHECKOUT_ENABLED=true.
+    enabled: ${FULLA_CHECKOUT_ENABLED:false}
+    # How long a card order waits for its payment before its stock is released.
+    reservation-ttl: 15m
+    # POST /api/checkout/orders per IP address and minute; above it -> 429.
+    max-orders-per-minute: 5
+    # The address buyers open: the payment provider sends them back to <it>/checkout/return.
+    public-base-url: ${FULLA_PUBLIC_BASE_URL:http://localhost:5173}
+  payments:
+    # liqpay (sandbox until there is a contract) or fake (dev and tests only; refused in prod).
+    provider: ${FULLA_PAYMENTS_PROVIDER:liqpay}
+    # The public address LiqPay calls back (/api/payments/liqpay/callback): a tunnel locally.
+    callback-base-url: ${FULLA_PAYMENTS_CALLBACK_BASE_URL:http://localhost:8080}
+    liqpay:
+      # Keys ONLY from the environment; never commit them.
+      public-key: ${LIQPAY_PUBLIC_KEY:}
+      private-key: ${LIQPAY_PRIVATE_KEY:}
+      sandbox: ${LIQPAY_SANDBOX:true}
+  nova-poshta:
+    # Without a key the city/branch search uses a small built-in list (development).
+    api-key: ${NOVA_POSHTA_API_KEY:}
   search:
     # GET /api/search and /api/search/suggest per IP address and minute (ADR-0025); above it -> 429.
     max-requests-per-minute: 120

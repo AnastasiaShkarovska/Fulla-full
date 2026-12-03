@@ -1,0 +1,147 @@
+package ua.fulla.orders;
+
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import ua.fulla.common.ApiException;
+import ua.fulla.common.ErrorCode;
+import ua.fulla.orders.OrderValues.DeliveryMethod;
+import ua.fulla.orders.OrderValues.PaymentMethod;
+
+/**
+ * The /checkout form (ADR-0029), fields in form order: Контакти → Доставка → Оплата →
+ * Підтвердження. {@link #validate} normalizes it (the phone to +380XXXXXXXXX) and answers 400
+ * with every failing field and the first one as the code, like Bean Validation does.
+ * The same rules are in frontend/src/features/checkout/checkoutForm.ts.
+ */
+record CheckoutForm(
+        String firstName,
+        String lastName,
+        String phone,
+        String email,
+        String deliveryMethod,
+        String cityRef,
+        String cityName,
+        String warehouseRef,
+        String warehouseName,
+        String address,
+        String paymentMethod,
+        Integer expectedTotalUah,
+        Boolean acceptTerms) {
+
+    private static final String NAME = "^[\\p{L}][\\p{L}'’ -]{0,49}$";
+    private static final String EMAIL = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$";
+    private static final String REF = "^[A-Za-z0-9-]{1,64}$";
+
+    /** A valid, normalized form. */
+    record Valid(String firstName, String lastName, String phone, String email, DeliveryMethod deliveryMethod,
+            String cityRef, String cityName, String warehouseRef, String warehouseName, String address,
+            PaymentMethod paymentMethod, int expectedTotalUah) {}
+
+    /**
+     * «+380 67 123 45 67», «067-123-45-67», «380671234567», «671234567» → +380671234567;
+     * anything else → null.
+     */
+    static String normalizePhone(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String digits = raw.replaceAll("[\\s()\\-]", "");
+        if (digits.startsWith("+")) {
+            digits = digits.substring(1);
+        }
+        if (!digits.matches("\\d+")) {
+            return null;
+        }
+        if (digits.length() == 12 && digits.startsWith("380")) {
+            return "+" + digits;
+        }
+        if (digits.length() == 10 && digits.startsWith("0")) {
+            return "+38" + digits;
+        }
+        if (digits.length() == 9 && !digits.startsWith("0")) {
+            return "+380" + digits;
+        }
+        return null;
+    }
+
+    Valid validate() {
+        Map<String, ErrorCode> fields = new LinkedHashMap<>();
+        String first = trim(firstName);
+        String last = trim(lastName);
+        if (first == null || !first.matches(NAME)) {
+            fields.put("firstName", ErrorCode.CHECKOUT_NAME_INVALID);
+        }
+        if (last == null || !last.matches(NAME)) {
+            fields.put("lastName", ErrorCode.CHECKOUT_NAME_INVALID);
+        }
+        String normalizedPhone = normalizePhone(phone);
+        if (normalizedPhone == null) {
+            fields.put("phone", ErrorCode.CHECKOUT_PHONE_INVALID);
+        }
+        String mail = trim(email) == null ? null : trim(email).toLowerCase(Locale.ROOT);
+        if (mail == null || mail.length() > 254 || !mail.matches(EMAIL)) {
+            fields.put("email", ErrorCode.CHECKOUT_EMAIL_INVALID);
+        }
+        DeliveryMethod method = parse(DeliveryMethod.class, deliveryMethod);
+        if (method == null) {
+            fields.put("deliveryMethod", ErrorCode.DELIVERY_INVALID);
+        }
+        String city = trim(cityName);
+        if (trim(cityRef) == null || !trim(cityRef).matches(REF) || city == null || city.length() > 200) {
+            fields.put("cityRef", ErrorCode.DELIVERY_INVALID);
+        }
+        String wRef = trim(warehouseRef);
+        String wName = trim(warehouseName);
+        String addr = trim(address);
+        if (method == DeliveryMethod.NP_COURIER) {
+            if (addr == null || addr.length() < 5 || addr.length() > 300) {
+                fields.put("address", ErrorCode.DELIVERY_INVALID);
+            }
+            wRef = null;
+            wName = null;
+        } else if (method != null) {
+            if (wRef == null || !wRef.matches(REF) || wName == null || wName.length() > 300) {
+                fields.put("warehouseRef", ErrorCode.DELIVERY_INVALID);
+            }
+            addr = null;
+        }
+        PaymentMethod payment = parse(PaymentMethod.class, paymentMethod);
+        if (payment == null) {
+            fields.put("paymentMethod", ErrorCode.VALIDATION_FAILED);
+        }
+        if (expectedTotalUah == null || expectedTotalUah <= 0) {
+            fields.put("expectedTotalUah", ErrorCode.VALIDATION_FAILED);
+        }
+        if (!Boolean.TRUE.equals(acceptTerms)) {
+            fields.put("acceptTerms", ErrorCode.TERMS_NOT_ACCEPTED);
+        }
+        if (!fields.isEmpty()) {
+            Map.Entry<String, ErrorCode> firstError = fields.entrySet().iterator().next();
+            throw new ApiException(HttpStatus.BAD_REQUEST, firstError.getValue(),
+                firstError.getKey() + " is invalid", fields);
+        }
+        return new Valid(first, last, normalizedPhone, mail, method, trim(cityRef), city, wRef, wName, addr,
+            payment, expectedTotalUah);
+    }
+
+    private static String trim(String value) {
+        if (value == null) {
+            return null;
+        }
+        String stripped = value.strip();
+        return stripped.isEmpty() ? null : stripped;
+    }
+
+    private static <E extends Enum<E>> E parse(Class<E> type, String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Enum.valueOf(type, value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+}
