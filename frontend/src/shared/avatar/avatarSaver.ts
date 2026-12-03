@@ -58,11 +58,23 @@ export function createAvatarSaver({
  * the console says what to do; the buyer sees the usual «Не вдалося зберегти вбрання».
  */
 export function staleBackendHint(error: unknown): string | null {
-  return error instanceof ApiError &&
-    error.status === 404 &&
-    error.code === "NOT_FOUND"
-    ? "PUT /api/me/avatar → 404 NOT_FOUND: the running backend is older than this page " +
-        "(no wardrobe endpoint, ADR-0023). Stop `npm run dev` with Ctrl+C and start it again, " +
-        "so the new code and the migration V20261208_1200 are loaded."
-    : null;
+  if (!(error instanceof ApiError)) return null;
+  if (error.status === 404 && error.code === "NOT_FOUND") {
+    return (
+      "PUT /api/me/avatar → 404 NOT_FOUND: the running backend is older than this page " +
+      "(no wardrobe endpoint, ADR-0023). Stop `npm run dev` with Ctrl+C and start it again, " +
+      "so the new code and the migration V20261208_1200 are loaded."
+    );
+  }
+  // The page only ever sends sets that wardrobe.ts accepts, so a 400 on itemIds means the
+  // backend's AvatarCatalog lacks an item the page has (2026-12-03: the magic wand, a backend
+  // started before the item was added).
+  if (error.status === 400 && error.fields.itemIds === "VALIDATION_FAILED") {
+    return (
+      "PUT /api/me/avatar → 400 on itemIds: the running backend does not know an item of this " +
+      "page (AvatarCatalog.java is older than wardrobe.ts). Stop `npm run dev` with Ctrl+C and " +
+      "start it again."
+    );
+  }
+  return null;
 }

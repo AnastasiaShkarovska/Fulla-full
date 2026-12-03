@@ -704,7 +704,6 @@ export const buyerProfileTexts = {
   openWardrobe: "Відкрити гардероб їжачка",
   /** /account/hedgehog (ADR-0023); the rest of its texts are in wardrobeTexts. */
   wardrobePageTitle: "Гардероб їжачка — FULLA",
-  wardrobeTitle: "Гардероб їжачка",
   backToAccount: "Назад до кабінету",
   /** After the merge of the guest «Вподобане» (POST /api/me/favorites) some did not fit. */
   favoritesSkipped: (count: number, limit: number) =>
@@ -727,11 +726,14 @@ export const wardrobeTexts = {
     headphones: "Навушники",
     cap: "Кепка",
     sunglasses: "Окуляри",
-    "hoodie-fulla": "Худі FULLA",
+    "fulla-hedgehog-hoodie": "Худі FULLA",
     "heart-glasses": "Окуляри-сердечка",
     scarf: "Шарф",
     coffee: "Кава",
     "magic-wand": "Чарівна паличка",
+    "fulla-hedgehog-dino": "Динозаврик",
+    "fulla-hedgehog-bear-hoodie": "Худі Ведмедик",
+    "fulla-hedgehog-sneakers": "Кросівочки",
   },
   /** «у …» in the avatar's alt, by item ID. */
   itemWornIn: {
@@ -743,9 +745,12 @@ export const wardrobeTexts = {
     headphones: "навушниках",
     cap: "кепці",
     sunglasses: "окулярах",
-    "hoodie-fulla": "худі FULLA",
+    "fulla-hedgehog-hoodie": "худі FULLA",
     "heart-glasses": "окулярах-сердечках",
     scarf: "шарфі",
+    "fulla-hedgehog-dino": "костюмі динозаврика",
+    "fulla-hedgehog-bear-hoodie": "худі-ведмедику",
+    "fulla-hedgehog-sneakers": "кросівочках",
   },
   itemsTitle: "Речі",
   worn: "Вдягнено",
@@ -754,11 +759,15 @@ export const wardrobeTexts = {
   namePlaceholder: "Придумай ім'я своєму їжачку",
   nameLabel: "Ім'я їжачка",
   nameSave: "Зберегти",
-  nameEdit: (name: string) => `Змінити ім'я їжачка: ${name}`,
+  /** The pencil button next to the name: its aria-label and its tooltip. */
+  nameEditLabel: "Змінити ім'я їжачка",
+  nameEditHint: "Змінити ім'я",
+  /** The small link under the name; it opens the field too. */
+  nameEditLink: "Змінити ім'я",
+  nameCancel: "Скасувати",
   nameInvalid: "Від 1 до 20 символів: літери, цифри, пробіл, дефіс",
   nameSaveFailed: "Не вдалося зберегти ім'я. Спробуйте ще раз.",
-  /** Under «Гардероб» in the title when the hedgehog has a name. */
-  titleOf: (name: string) => `їжачка ${name}`,
+  /** The wardrobe's title; with a name, the name in the genitive goes under it (toGenitiveUk). */
   titleWord: "Гардероб",
   /** Over «Зняти все» (hover, keyboard focus) or under it on a phone, while nothing is worn. */
   takeOffAllNothingWorn: "Їжачок поки без обновок, знімати нічого 🦔",

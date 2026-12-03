@@ -11,6 +11,7 @@ import {
   findItem,
   fitOf,
   isValidSet,
+  itemName,
   normalizeItems,
   SLOTS,
   toggle,
@@ -28,7 +29,7 @@ describe("the catalogue", () => {
     );
   });
 
-  it("thirteen items in the order of the cards; drawn hoodie, scarf, coffee, glasses, hat", () => {
+  it("sixteen items in the order of the cards; drawn look, scarf, coffee, glasses, hat", () => {
     expect(WARDROBE.map((item) => item.id)).toEqual([
       "beanie-hat",
       "bow",
@@ -38,13 +39,16 @@ describe("the catalogue", () => {
       "headphones",
       "cap",
       "sunglasses",
-      "hoodie-fulla",
+      "fulla-hedgehog-hoodie",
       "heart-glasses",
       "scarf",
       "coffee",
       "magic-wand",
+      "fulla-hedgehog-dino",
+      "fulla-hedgehog-bear-hoodie",
+      "fulla-hedgehog-sneakers",
     ]);
-    expect(SLOTS).toEqual(["body", "neck", "hand", "eyes", "head"]);
+    expect(SLOTS).toEqual(["look", "neck", "hand", "eyes", "head"]);
   });
 
   it("judges every shared set like AvatarCatalog.java", () => {
@@ -64,8 +68,52 @@ describe("wearing and taking off", () => {
     (id) => {
       const on = toggle([], id);
       expect(on).toEqual([id]);
-      expect(avatarLayers(on).overlays.map((o) => o.item.id)).toEqual([id]);
+      const layers = avatarLayers(on);
+      if (findItem(id)?.kind === "costume") {
+        // a ready-made look is the whole picture: no overlay
+        expect(layers.body).toBe(findItem(id)?.src);
+        expect(layers.overlays).toEqual([]);
+      } else {
+        expect(layers.body).toBe(BASE_HEDGEHOG);
+        expect(layers.overlays.map((o) => o.item.id)).toEqual([id]);
+      }
       expect(toggle(on, id)).toEqual([]);
+    },
+  );
+
+  it("the dino look is worn alone: it takes everything off, anything else takes it off", () => {
+    const dino = "fulla-hedgehog-dino";
+    expect(findItem(dino)?.kind).toBe("costume");
+    expect(findItem(dino)?.slot).toBe("look");
+    const outfit = ["scarf", "magic-wand", "sunglasses", "crown"];
+    expect(wear(outfit, dino)).toEqual([dino]);
+    expect(toggle(outfit, dino)).toEqual([dino]);
+    for (const id of [
+      "magic-wand",
+      "coffee",
+      "crown",
+      "fulla-hedgehog-hoodie",
+      "fulla-hedgehog-bear-hoodie",
+    ]) {
+      expect(toggle([dino], id)).toEqual([id]);
+    }
+    expect(isValidSet([dino])).toBe(true);
+    expect(isValidSet([dino, "magic-wand"])).toBe(false);
+    expect(isValidSet(["crown", dino])).toBe(false);
+    // a stored set that mixes them (never saved by the page) shows the look alone
+    expect(normalizeItems(["crown", dino, "coffee"])).toEqual([dino]);
+    const layers = avatarLayers([dino, "magic-wand"]);
+    expect(layers.bodyId).toBe(dino);
+    expect(layers.overlays).toEqual([]);
+    expect(avatarAlt([dino])).toBe("Аватар: їжачок у костюмі динозаврика");
+  });
+
+  it.each(WARDROBE.filter((item) => item.kind === "overlay").map((i) => i.id))(
+    "%s is never drawn over the dino look (no fit on it)",
+    (id) => {
+      expect(
+        fitOf(findItem(id) as OverlayItem, "fulla-hedgehog-dino"),
+      ).toBeUndefined();
     },
   );
 
@@ -138,24 +186,12 @@ describe("wearing and taking off", () => {
     ).toEqual(["scarf", "magic-wand", "sunglasses", "crown"]);
   });
 
-  it("one item in every slot: drawn hoodie, scarf, coffee, glasses, hat", () => {
+  it("one item in every overlay slot: drawn scarf, coffee, glasses, hat", () => {
     let outfit: string[] = [];
-    for (const id of [
-      "crown",
-      "sunglasses",
-      "coffee",
-      "scarf",
-      "hoodie-fulla",
-    ]) {
+    for (const id of ["crown", "sunglasses", "coffee", "scarf"]) {
       outfit = toggle(outfit, id);
     }
-    expect(outfit).toEqual([
-      "hoodie-fulla",
-      "scarf",
-      "coffee",
-      "sunglasses",
-      "crown",
-    ]);
+    expect(outfit).toEqual(["scarf", "coffee", "sunglasses", "crown"]);
     expect(isValidSet(outfit)).toBe(true);
     expect(avatarLayers(outfit).overlays.map((o) => o.item.id)).toEqual(outfit);
   });
@@ -172,14 +208,42 @@ describe("wearing and taking off", () => {
     expect(avatarAlt(["hoodie-frog"])).toBe("Аватар: їжачок");
   });
 
-  it("saved before 2026-12-02 with the FULLA hoodie, the heart glasses or the scarf: worn again", () => {
+  it("saved with the old FULLA hoodie layer (hoodie-fulla, now a look): the layer is dropped, the rest stays", () => {
     const stored = ["hoodie-fulla", "heart-glasses", "scarf", "crown"];
-    expect(normalizeItems(stored)).toEqual([
-      "hoodie-fulla",
-      "scarf",
-      "heart-glasses",
-      "crown",
+    expect(normalizeItems(stored)).toEqual(["scarf", "heart-glasses", "crown"]);
+    expect(isValidSet(["hoodie-fulla"])).toBe(false);
+    expect(avatarLayers(["hoodie-fulla"]).body).toBe(BASE_HEDGEHOG);
+    expect(avatarAlt(["hoodie-fulla"])).toBe("Аватар: їжачок");
+  });
+
+  it.each([
+    ["fulla-hedgehog-hoodie", "Худі FULLA", "Аватар: їжачок у худі FULLA"],
+    [
+      "fulla-hedgehog-bear-hoodie",
+      "Худі Ведмедик",
+      "Аватар: їжачок у худі-ведмедику",
+    ],
+    ["fulla-hedgehog-sneakers", "Кросівочки", "Аватар: їжачок у кросівочках"],
+  ])("the %s look («%s») is the whole avatar, worn alone", (id, name, alt) => {
+    const item = findItem(id);
+    expect(item?.kind).toBe("costume");
+    expect(item?.slot).toBe("look");
+    expect(itemName(id)).toBe(name);
+    expect(item?.src).toMatch(new RegExp(`/${id}\\.png$`));
+    // it takes everything off, and anything else takes it off
+    expect(wear(["scarf", "magic-wand", "heart-glasses", "crown"], id)).toEqual(
+      [id],
+    );
+    expect(toggle([id], "magic-wand")).toEqual(["magic-wand"]);
+    expect(toggle([id], "fulla-hedgehog-dino")).toEqual([
+      "fulla-hedgehog-dino",
     ]);
+    expect(isValidSet([id])).toBe(true);
+    expect(isValidSet([id, "crown"])).toBe(false);
+    const layers = avatarLayers([id]);
+    expect(layers.body).toBe(item?.src);
+    expect(layers.overlays).toEqual([]);
+    expect(avatarAlt([id])).toBe(alt);
   });
 });
 
@@ -201,7 +265,7 @@ describe("BuyerAvatar", () => {
       /<img[^>]*alt=""[^>]*data-item="sunglasses"[^>]*style="left:56%;top:30%;width:36%"/,
     );
     expect(html).toMatch(
-      /data-item="wizard-hat"[^>]*style="left:30%;top:10%;width:56%"/,
+      /data-item="wizard-hat"[^>]*style="left:44%;top:13.5%;width:47.6%;transform:rotate\(12deg\)"/,
     );
     // the glasses are drawn first (under the hat)
     expect(html.indexOf('data-item="sunglasses"')).toBeLessThan(
@@ -218,9 +282,12 @@ describe("BuyerAvatar", () => {
     ["headphones", "Аватар: їжачок у навушниках"],
     ["cap", "Аватар: їжачок у кепці"],
     ["sunglasses", "Аватар: їжачок у окулярах"],
-    ["hoodie-fulla", "Аватар: їжачок у худі FULLA"],
+    ["fulla-hedgehog-hoodie", "Аватар: їжачок у худі FULLA"],
+    ["fulla-hedgehog-bear-hoodie", "Аватар: їжачок у худі-ведмедику"],
     ["heart-glasses", "Аватар: їжачок у окулярах-сердечках"],
     ["scarf", "Аватар: їжачок у шарфі"],
+    ["fulla-hedgehog-dino", "Аватар: їжачок у костюмі динозаврика"],
+    ["fulla-hedgehog-sneakers", "Аватар: їжачок у кросівочках"],
   ])("the alt with %s: «%s»", (id, alt) => {
     expect(avatarAlt([id])).toBe(alt);
   });
@@ -240,14 +307,11 @@ describe("BuyerAvatar", () => {
     expect(html).toContain('data-item="sunglasses"');
   });
 
-  it("the four in-place pictures cover the whole canvas, drawn from src (not the thumb)", () => {
+  it("the three in-place pictures cover the whole canvas, drawn from src (not the thumb)", () => {
     const html = renderToString(
-      <BuyerAvatar
-        size={140}
-        items={["hoodie-fulla", "scarf", "coffee", "heart-glasses"]}
-      />,
+      <BuyerAvatar size={140} items={["scarf", "coffee", "heart-glasses"]} />,
     );
-    for (const id of ["hoodie-fulla", "scarf", "coffee", "heart-glasses"]) {
+    for (const id of ["scarf", "coffee", "heart-glasses"]) {
       expect(html).toMatch(
         new RegExp(
           `<img[^>]*src="[^"]*/${id}\\.png"[^>]*data-item="${id}"[^>]*style="left:0%;top:0%;width:100%"`,
@@ -255,6 +319,15 @@ describe("BuyerAvatar", () => {
       );
     }
     expect(html).not.toContain("-thumb.png");
+  });
+
+  it("the dino look replaces the hedgehog's picture: one image, no overlays", () => {
+    const html = renderToString(
+      <BuyerAvatar size={140} items={["fulla-hedgehog-dino"]} />,
+    );
+    expect(html).toMatch(/<img[^>]*src="[^"]*\/fulla-hedgehog-dino\.png"/);
+    expect(html).not.toContain(`src="${BASE_HEDGEHOG}"`);
+    expect(html.match(/<img/g)).toHaveLength(1);
   });
 
   it("a decorative avatar has an empty alt", () => {
@@ -375,7 +448,7 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
     await expect(page.saved()).resolves.toEqual([]);
   });
 
-  it.each(["hoodie-fulla", "heart-glasses", "scarf", "coffee", "magic-wand"])(
+  it.each(["heart-glasses", "scarf", "coffee", "magic-wand"])(
     "%s: a click puts it on, it is saved and drawn on the avatar after a reload",
     async (id) => {
       const page = wardrobe();
@@ -388,6 +461,39 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
       expect(html).toMatch(
         new RegExp(`<img[^>]*src="[^"]*/${id}\\.png"[^>]*data-item="${id}"`),
       );
+    },
+  );
+
+  it("the dino look after a crown and the wand: saved alone; the wand then replaces it", async () => {
+    const page = wardrobe();
+    page.click("crown");
+    page.click("magic-wand");
+    page.click("fulla-hedgehog-dino");
+    expect(page.shown()).toEqual(["fulla-hedgehog-dino"]);
+    await expect(page.saved()).resolves.toEqual(["fulla-hedgehog-dino"]);
+    page.click("magic-wand");
+    await expect(page.saved()).resolves.toEqual(["magic-wand"]);
+  });
+
+  it.each([
+    "fulla-hedgehog-hoodie",
+    "fulla-hedgehog-dino",
+    "fulla-hedgehog-bear-hoodie",
+    "fulla-hedgehog-sneakers",
+  ])(
+    "the %s look: a click puts it on, it is saved and is the whole avatar after a reload",
+    async (id) => {
+      const page = wardrobe();
+      page.click("scarf");
+      page.click("crown");
+      page.click(id);
+      expect(page.shown()).toEqual([id]);
+      const saved = await page.saved();
+      expect(saved).toEqual([id]);
+      const html = renderToString(<BuyerAvatar size={140} items={saved} />);
+      expect(html).toMatch(new RegExp(`<img[^>]*src="[^"]*/${id}\\.png"`));
+      expect(html).not.toContain(`src="${BASE_HEDGEHOG}"`);
+      expect(html.match(/<img/g)).toHaveLength(1);
     },
   );
 
@@ -407,11 +513,10 @@ describe("fit of the overlays (fixed in the catalogue)", () => {
     ["bow", { x: 38, y: 14, scale: 30, rotate: -14 }],
     ["crown", { x: 48, y: 14, scale: 30, rotate: 4 }],
     ["mushroom-hat", { x: 34, y: 10, scale: 54, rotate: -10 }],
-    ["wizard-hat", { x: 30, y: 10, scale: 56, rotate: 0 }],
+    ["wizard-hat", { x: 44, y: 13.5, scale: 47.6, rotate: 12 }],
     ["headphones", { x: 40.6, y: 12.5, scale: 47.5, rotate: 0 }],
     ["cap", { x: 32.7, y: 2.3, scale: 56.1, rotate: 0 }],
     ["sunglasses", { x: 56, y: 30, scale: 36, rotate: 0 }],
-    ["hoodie-fulla", { x: 0, y: 0, scale: 100, rotate: 0 }],
     ["heart-glasses", { x: 0, y: 0, scale: 100, rotate: 0 }],
     ["scarf", { x: 0, y: 0, scale: 100, rotate: 0 }],
     ["coffee", { x: 0, y: 0, scale: 100, rotate: 0 }],

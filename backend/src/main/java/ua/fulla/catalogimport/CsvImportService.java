@@ -29,6 +29,7 @@ import ua.fulla.common.ApiException;
 import ua.fulla.common.ErrorCode;
 import ua.fulla.products.BrandImportedCard;
 import ua.fulla.products.CsvImportedCard;
+import ua.fulla.products.GenderClassifier;
 import ua.fulla.products.ProductService;
 
 /**
@@ -170,7 +171,7 @@ class CsvImportService {
         List<String> urls = row.photos().stream().map(Photo::url).toList();
         return new CsvImportedCard(brandId, row.sku(), row.name(), row.priceUah(), row.oldPriceUah(), urls.get(0),
             urls.subList(1, urls.size()), row.productUrl(), row.sizes(), row.colors(), row.description(),
-            row.category());
+            row.category(), GenderClassifier.classify(List.of(), row.productUrl(), row.name()));
     }
 
     /**

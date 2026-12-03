@@ -4,8 +4,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import ua.fulla.products.CategoryClassifier;
+import ua.fulla.products.GenderClassifier;
 import ua.fulla.products.ProductCategory;
 import ua.fulla.products.ProductColor;
+import ua.fulla.products.ProductGender;
 import ua.fulla.products.ProductSize;
 
 /**
@@ -53,5 +55,10 @@ record ImportedItem(
     /** ADR-0019: the category of the item, from the source's data first, then the name. */
     ProductCategory category() {
         return CategoryClassifier.classify(sourceCategories, name);
+    }
+
+    /** Who the item is for: the source's category texts, then the product URL, then the name. */
+    ProductGender gender() {
+        return GenderClassifier.classify(sourceCategories, productUrl, name);
     }
 }

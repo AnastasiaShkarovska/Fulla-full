@@ -32,6 +32,8 @@ record ProductCard(
         Instant missingSince,
         /** ADR-0019: the clothing category (a key of the fixed list). */
         ProductCategory category,
+        /** Who the card is for: WOMEN, MEN or UNISEX. */
+        ProductGender gender,
         /**
          * {@code products.import_kind}: {@code site} (ADR-0017), {@code csv} (a file of the brand,
          * addendum (3)) or null for a hand-made card. For a {@code csv} card {@code missingSince}

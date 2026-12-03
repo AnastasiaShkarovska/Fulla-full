@@ -24,7 +24,7 @@ class ProductRepository {
         SELECT p.id, p.brand_id, p.name, bp.name AS brand_name, p.price_uah, p.photo_image_id, p.photo_url,
                p.product_url, p.status, p.published_at, p.created_at, p.updated_at, p.source_url,
                array_to_string(p.edited_fields, ',') AS edited_fields, p.missing_since, p.category,
-               p.import_kind
+               p.gender, p.import_kind
         FROM products p
         JOIN brand_profiles bp ON bp.brand_id = p.brand_id
         """;
@@ -46,13 +46,14 @@ class ProductRepository {
      * T-2: inserts a draft only if the brand name is saved, in the same statement.
      * Empty when the profile has no name (state Incomplete).
      */
-    Optional<UUID> insertDraft(UUID brandId, ProductDraft draft, ProductCategory category, boolean manual) {
+    Optional<UUID> insertDraft(UUID brandId, ProductDraft draft, ProductCategory category, boolean manual,
+            ProductGender gender, boolean genderManual) {
         // The casts give the nullable parameters a type when they are NULL.
         return jdbc.sql("""
                 INSERT INTO products (brand_id, name, price_uah, photo_image_id, photo_url, product_url, status,
-                                      category, category_set_manually)
+                                      category, category_set_manually, gender, gender_set_manually)
                 SELECT brand_id, :name, :priceUah, CAST(:photoImageId AS uuid), CAST(:photoUrl AS varchar),
-                       :productUrl, 'draft', :category, :manual
+                       :productUrl, 'draft', :category, :manual, :gender, :genderManual
                 FROM brand_profiles
                 WHERE brand_id = :brandId AND name IS NOT NULL
                 RETURNING id
@@ -65,6 +66,8 @@ class ProductRepository {
             .param("productUrl", draft.productUrl())
             .param("category", category.key())
             .param("manual", manual)
+            .param("gender", gender.key())
+            .param("genderManual", genderManual)
             .query(UUID.class)
             .optional()
             .map(this::indexed);
@@ -126,6 +129,9 @@ class ProductRepository {
                     category = COALESCE(CAST(:category AS varchar), old.category),
                     category_set_manually = old.category_set_manually
                         OR COALESCE(CAST(:category AS varchar) <> old.category, false),
+                    gender = COALESCE(CAST(:gender AS varchar), old.gender),
+                    gender_set_manually = old.gender_set_manually
+                        OR COALESCE(CAST(:gender AS varchar) <> old.gender, false),
                     updated_at = now(),
                     edited_fields = CASE WHEN old.import_kind IS DISTINCT FROM 'site' THEN old.edited_fields ELSE ARRAY(
                         SELECT DISTINCT f FROM unnest(old.edited_fields || array_remove(ARRAY[
@@ -147,6 +153,7 @@ class ProductRepository {
             .param("photoUrl", draft.photoUrl())
             .param("productUrl", draft.productUrl())
             .param("category", draft.category() == null ? null : draft.category().key())
+            .param("gender", draft.gender() == null ? null : draft.gender().key())
             .update();
         if (updated == 1) {
             indexed(id);
@@ -213,6 +220,7 @@ class ProductRepository {
                     material = CAST(:material AS varchar),
                     description = CAST(:description AS text),
                     category = CASE WHEN old.category_set_manually THEN old.category ELSE :category END,
+                    gender = CASE WHEN old.gender_set_manually THEN old.gender ELSE :gender END,
                     source_url = :sourceUrl,
                     last_synced_at = now(),
                     -- listed again: an ordinary Draft (never published automatically), back in the list
@@ -223,10 +231,10 @@ class ProductRepository {
                 WHERE p.id = old.id AND p.brand_id = :brandId AND p.import_kind = 'site'
                   AND p.external_id = :externalId
                 RETURNING (p.name, p.price_uah, p.photo_url, p.product_url, p.sizes, p.colors, p.material,
-                           p.description, p.category)
+                           p.description, p.category, p.gender)
                           IS DISTINCT FROM
                           (old.name, old.price_uah, old.photo_url, old.product_url, old.sizes, old.colors,
-                           old.material, old.description, old.category)
+                           old.material, old.description, old.category, old.gender)
                           OR old.missing_since IS NOT NULL AS changed
                 """)
             .param("brandId", card.brandId())
@@ -241,6 +249,7 @@ class ProductRepository {
             .param("description", card.description())
             .param("sourceUrl", card.sourceUrl())
             .param("category", card.category().key())
+            .param("gender", card.gender().key())
             .query(Boolean.class)
             .optional();
         if (changed.isPresent()) {
@@ -256,10 +265,11 @@ class ProductRepository {
     Optional<UUID> insertBrandImported(BrandImportedCard card) {
         return jdbc.sql("""
                 INSERT INTO products (brand_id, import_kind, external_id, source_url, last_synced_at, name, price_uah,
-                                      photo_url, product_url, sizes, colors, material, description, status, category)
+                                      photo_url, product_url, sizes, colors, material, description, status, category,
+                                      gender)
                 SELECT brand_id, 'site', :externalId, :sourceUrl, now(), :name, :priceUah, :photoUrl,
                        :productUrl, CAST(:sizes AS jsonb), CAST(:colors AS jsonb), CAST(:material AS varchar),
-                       CAST(:description AS text), 'draft', :category
+                       CAST(:description AS text), 'draft', :category, :gender
                 FROM brand_profiles
                 WHERE brand_id = :brandId AND name IS NOT NULL
                 ON CONFLICT (brand_id, import_kind, external_id) DO NOTHING
@@ -277,6 +287,7 @@ class ProductRepository {
             .param("material", card.material())
             .param("description", card.description())
             .param("category", card.category().key())
+            .param("gender", card.gender().key())
             .query(UUID.class)
             .optional()
             .map(this::indexed);
@@ -365,6 +376,7 @@ class ProductRepository {
                     description = CAST(:description AS text),
                     category = :category,
                     category_set_manually = true,
+                    gender = CASE WHEN old.gender_set_manually THEN old.gender ELSE :gender END,
                     last_synced_at = now(),
                     missing_since = NULL,
                     removed_from_list_at = NULL,
@@ -372,10 +384,10 @@ class ProductRepository {
                 FROM products old
                 WHERE p.id = old.id AND p.brand_id = :brandId AND p.import_kind = 'csv' AND p.external_id = :sku
                 RETURNING (p.name, p.price_uah, p.old_price_uah, p.photo_url, p.extra_photo_urls, p.product_url,
-                           p.sizes, p.colors, p.description, p.category)
+                           p.sizes, p.colors, p.description, p.category, p.gender)
                           IS DISTINCT FROM
                           (old.name, old.price_uah, old.old_price_uah, old.photo_url, old.extra_photo_urls,
-                           old.product_url, old.sizes, old.colors, old.description, old.category)
+                           old.product_url, old.sizes, old.colors, old.description, old.category, old.gender)
                           OR old.missing_since IS NOT NULL OR old.photo_image_id IS NOT NULL AS changed
                 """)
             .param("brandId", card.brandId())
@@ -390,6 +402,7 @@ class ProductRepository {
             .param("colors", toJson(card.colors()))
             .param("description", card.description())
             .param("category", card.category().key())
+            .param("gender", card.gender().key())
             .query(Boolean.class)
             .optional();
         if (changed.isPresent()) {
@@ -406,11 +419,11 @@ class ProductRepository {
         return jdbc.sql("""
                 INSERT INTO products (brand_id, import_kind, external_id, last_synced_at, name, price_uah,
                                       old_price_uah, photo_url, extra_photo_urls, product_url, sizes, colors,
-                                      description, status, category, category_set_manually)
+                                      description, status, category, category_set_manually, gender)
                 SELECT brand_id, 'csv', :sku, now(), :name, :priceUah, CAST(:oldPriceUah AS integer), :photoUrl,
                        ARRAY(SELECT jsonb_array_elements_text(CAST(:extraPhotos AS jsonb))), :productUrl,
                        CAST(:sizes AS jsonb), CAST(:colors AS jsonb), CAST(:description AS text), 'draft',
-                       :category, true
+                       :category, true, :gender
                 FROM brand_profiles
                 WHERE brand_id = :brandId AND name IS NOT NULL
                 ON CONFLICT (brand_id, import_kind, external_id) DO NOTHING
@@ -428,6 +441,7 @@ class ProductRepository {
             .param("colors", toJson(card.colors()))
             .param("description", card.description())
             .param("category", card.category().key())
+            .param("gender", card.gender().key())
             .query(UUID.class)
             .optional()
             .map(this::indexed);
@@ -514,10 +528,10 @@ class ProductRepository {
         UUID id = jdbc.sql("""
                 INSERT INTO products (source_id, source_brand_id, external_id, last_synced_at, name, price_uah,
                                       photo_url, product_url, sizes, colors, material, description, category,
-                                      status, published_at, source_page_url, source_lastmod)
+                                      gender, status, published_at, source_page_url, source_lastmod)
                 VALUES (:sourceId, :sourceBrandId, :externalId, now(), :name, :priceUah,
                         :photoUrl, :productUrl, CAST(:sizes AS jsonb), CAST(:colors AS jsonb),
-                        CAST(:material AS varchar), CAST(:description AS text), :category,
+                        CAST(:material AS varchar), CAST(:description AS text), :category, :gender,
                         CAST(:status AS varchar), CASE WHEN CAST(:status AS varchar) = 'published' THEN now() END,
                         CAST(:pageUrl AS text), CAST(:lastmod AS varchar))
                 ON CONFLICT (source_id, external_id) DO UPDATE SET
@@ -546,6 +560,7 @@ class ProductRepository {
                     material = EXCLUDED.material,
                     description = EXCLUDED.description,
                     category = EXCLUDED.category,
+                    gender = EXCLUDED.gender,
                     source_page_url = COALESCE(EXCLUDED.source_page_url, products.source_page_url),
                     source_lastmod = EXCLUDED.source_lastmod,
                     last_synced_at = now(),
@@ -567,6 +582,7 @@ class ProductRepository {
             .param("material", card.material())
             .param("description", card.description())
             .param("category", card.category().key())
+            .param("gender", card.gender().key())
             .param("status", card.available() ? "published" : "draft")
             .param("pageUrl", card.pageUrl())
             .param("lastmod", card.lastmod())
@@ -813,6 +829,7 @@ class ProductRepository {
             editedFields(rs.getString("edited_fields")),
             Timestamps.instant(rs, "missing_since"),
             ProductCategory.fromColumn(rs.getString("category")),
+            ProductGender.fromColumn(rs.getString("gender")),
             rs.getString("import_kind"));
     }
 

@@ -228,7 +228,7 @@ class BrandImportService {
             String sourceUrl = batch.sourceUrl() != null ? batch.sourceUrl() : item.productUrl();
             var card = new BrandImportedCard(brandId, item.externalId(), sourceUrl, item.name(), item.priceUah(),
                 item.photoUrl(), item.productUrl(), item.sizes(), item.colors(), item.material(), item.description(),
-                item.category());
+                item.category(), item.gender());
             switch (products.storeBrandImported(card, item.available())) {
                 case CREATED -> created++;
                 case UPDATED -> updated++;

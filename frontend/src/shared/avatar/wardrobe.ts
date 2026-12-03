@@ -12,9 +12,12 @@ import headphones from "../../assets/avatar/wardrobe/headphones.png";
 import headphonesThumb from "../../assets/avatar/wardrobe/headphones-thumb.png";
 import heartGlasses from "../../assets/avatar/wardrobe/heart-glasses.png";
 import heartGlassesThumb from "../../assets/avatar/wardrobe/heart-glasses-thumb.png";
+import fullaHedgehogBearHoodie from "../../assets/avatar/wardrobe/fulla-hedgehog-bear-hoodie.png";
+import fullaHedgehogDino from "../../assets/avatar/wardrobe/fulla-hedgehog-dino.png";
+import fullaHedgehogHoodie from "../../assets/avatar/wardrobe/fulla-hedgehog-hoodie.png";
+import fullaHedgehogSneakers from "../../assets/avatar/wardrobe/fulla-hedgehog-sneakers.png";
 import magicWand from "../../assets/avatar/wardrobe/magic-wand.png";
-import hoodieFulla from "../../assets/avatar/wardrobe/hoodie-fulla.png";
-import hoodieFullaThumb from "../../assets/avatar/wardrobe/hoodie-fulla-thumb.png";
+import magicWandThumb from "../../assets/avatar/wardrobe/magic-wand-thumb.png";
 import mushroomHat from "../../assets/avatar/wardrobe/mushroom-hat.png";
 import mushroomHatThumb from "../../assets/avatar/wardrobe/mushroom-hat-thumb.png";
 import scarf from "../../assets/avatar/wardrobe/scarf.png";
@@ -30,23 +33,26 @@ import { wardrobeTexts as t } from "../messages.uk";
  * line in AvatarCatalog.java and its names in messages.uk.ts); a new slot = an entry in SLOTS.
  *
  * Two kinds of items (README, «Гардероб їжачка»):
- * - overlay: a layer over the body (hat, glasses, hoodie, scarf, coffee, magic wand). Its fit on each body (the plain hedgehog and
+ * - overlay: a layer over the body (hat, glasses, scarf, coffee, magic wand). Its fit on each body (the plain hedgehog and
  *   each costume) is in `fits`: the picture of the item alone is moved, scaled and turned onto
  *   the body by fixed numbers written here; nothing else changes them.
- * - costume: a whole hedgehog already dressed; it replaces the body. None in the catalogue now;
- *   the code keeps the kind so a costume can come back as one entry.
+ * - costume («готовий образ»): a whole hedgehog already dressed, one static picture; it replaces
+ *   the body and nothing is drawn over it. Costumes are in the slot "look" and a look is always
+ *   worn alone: putting it on takes everything else off, putting anything else on takes the look
+ *   off (AvatarCatalog.problem: a look in a set of more than one item → 400).
  */
 
 /** Where an item is worn. One item per slot; different slots always combine. */
-export type SlotId = "body" | "neck" | "hand" | "eyes" | "head";
+export type SlotId = "look" | "neck" | "hand" | "eyes" | "head";
 
 /**
- * Slots in drawing order (the first is drawn lowest): the hoodie, the scarf over it, the coffee
- * in the hand, then the glasses and the hat. The glasses are under the hat: the brims of the
+ * Slots in drawing order (the first is drawn lowest): the ready-made look (it is the body, never
+ * an overlay, and is worn alone; the hoodies are looks since 2026-12-03, so there is no "body"
+ * slot any more), the scarf, the coffee in the hand, then the glasses and the hat. The glasses are under the hat: the brims of the
  * beanie and the mushroom hat (and the bow) cover the arm of the glasses.
  */
 export const SLOTS: readonly SlotId[] = [
-  "body",
+  "look",
   "neck",
   "hand",
   "eyes",
@@ -146,7 +152,12 @@ export const WARDROBE: readonly WardrobeItem[] = [
     kind: "overlay",
     src: wizardHat,
     priceUah: null,
-    fits: { base: { x: 30, y: 10, scale: 56, rotate: 0 } },
+    // On the crown of the head (checked on a render, 2026-12-03): the brim's centre (≈ the
+    // picture's centre, so the rotation turns around it) about over the eye, its lower edge ≈ 7%
+    // above the eye's centre, the eye open, no gap over the head; tilted 12° towards the nose,
+    // 0.85 of the earlier width (56). The back of the brim lies on the spines inside the
+    // silhouette, so no mask: a mask-image that hid it also cut the left of the crown.
+    fits: { base: { x: 44, y: 13.5, scale: 47.6, rotate: 12 } },
   },
   {
     id: "headphones",
@@ -174,16 +185,16 @@ export const WARDROBE: readonly WardrobeItem[] = [
     // Over the eye, the bridge on the muzzle; under any hat.
     fits: { base: { x: 56, y: 30, scale: 36, rotate: 0 } },
   },
-  // The next four pictures are drawn in place on the whole canvas: no shift, no scale.
+  // «Худі FULLA» is a ready-made look (2026-12-03), on the card where the old hoodie layer
+  // (hoodie-fulla, removed) was.
   {
-    id: "hoodie-fulla",
-    slot: "body",
-    kind: "overlay",
-    src: hoodieFulla,
-    thumb: hoodieFullaThumb,
+    id: "fulla-hedgehog-hoodie",
+    slot: "look",
+    kind: "costume",
+    src: fullaHedgehogHoodie,
     priceUah: null,
-    fits: { base: { x: 0, y: 0, scale: 100, rotate: 0 } },
   },
+  // The next three pictures are drawn in place on the whole canvas: no shift, no scale.
   {
     id: "heart-glasses",
     slot: "eyes",
@@ -213,14 +224,39 @@ export const WARDROBE: readonly WardrobeItem[] = [
   },
   {
     // In the paw like the coffee (the same slot: one takes the other off), the star up and
-    // outwards, tilted as in the picture; about 1.3× the coffee's height. The picture is the
-    // wand alone on its square, so it is also the card's thumbnail.
+    // outwards, tilted as in the picture; about 1.3× the coffee's height. Not drawn on a
+    // ready-made look (its only fit is on the plain hedgehog).
     id: "magic-wand",
     slot: "hand",
     kind: "overlay",
     src: magicWand,
+    thumb: magicWandThumb,
     priceUah: null,
     fits: { base: { x: 48.5, y: 50.5, scale: 35.5, rotate: 0 } },
+  },
+  // Ready-made looks: one static picture each (512×512, transparent), worn alone; the card's
+  // thumbnail is the same picture.
+  {
+    id: "fulla-hedgehog-dino",
+    slot: "look",
+    kind: "costume",
+    src: fullaHedgehogDino,
+    priceUah: null,
+  },
+  {
+    id: "fulla-hedgehog-bear-hoodie",
+    slot: "look",
+    kind: "costume",
+    src: fullaHedgehogBearHoodie,
+    priceUah: null,
+  },
+  {
+    // The plain hedgehog with the sneakers (sneakers.png) drawn on it, as one picture.
+    id: "fulla-hedgehog-sneakers",
+    slot: "look",
+    kind: "costume",
+    src: fullaHedgehogSneakers,
+    priceUah: null,
   },
 ];
 
@@ -244,8 +280,9 @@ export function itemName(id: string): string {
 }
 
 /**
- * Only known IDs, one per slot, in drawing order (what is sent and drawn). IDs removed from the
- * catalogue (hoodie-bear, hoodie-frog) may still come from localStorage or the server: they are
+ * Only known IDs, one per slot, in drawing order (what is sent and drawn); a ready-made look
+ * alone. IDs removed from the
+ * catalogue (hoodie-bear, hoodie-frog, hoodie-fulla) may still come from localStorage or the server: they are
  * dropped here, never drawn.
  */
 export function normalizeItems(ids: readonly string[]): string[] {
@@ -254,30 +291,42 @@ export function normalizeItems(ids: readonly string[]): string[] {
     const item = findItem(id);
     if (item) bySlot.set(item.slot, id);
   }
+  // A ready-made look is worn alone (a stored set never mixes it with other items).
+  const look = bySlot.get("look");
+  if (look !== undefined) return [look];
   return SLOTS.flatMap((slot) => {
     const id = bySlot.get(slot);
     return id === undefined ? [] : [id];
   });
 }
 
-/** The same rule as AvatarCatalog.problem on the backend: known IDs, one per slot. */
+/**
+ * The same rule as AvatarCatalog.problem on the backend: known IDs, one per slot, a ready-made
+ * look only alone.
+ */
 export function isValidSet(ids: readonly string[]): boolean {
   const slots = new Set<SlotId>();
   for (const id of ids) {
     const item = findItem(id);
     if (!item || slots.has(item.slot)) return false;
+    if (item.slot === "look" && ids.length > 1) return false;
     slots.add(item.slot);
   }
   return true;
 }
 
-/** Puts the item on: it replaces the item of its slot (a crown takes the bow off). */
+/**
+ * Puts the item on: it replaces the item of its slot (a crown takes the bow off). A ready-made
+ * look takes everything off; any other item takes the look off.
+ */
 export function wear(current: readonly string[], id: string): string[] {
   const item = findItem(id);
   if (!item) return normalizeItems(current);
-  const kept = normalizeItems(current).filter(
-    (worn) => findItem(worn)?.slot !== item.slot,
-  );
+  if (item.slot === "look") return [id];
+  const kept = normalizeItems(current).filter((worn) => {
+    const slot = findItem(worn)?.slot;
+    return slot !== item.slot && slot !== "look";
+  });
   return normalizeItems([...kept, id]);
 }
 

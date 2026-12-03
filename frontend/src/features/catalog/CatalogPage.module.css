@@ -131,19 +131,22 @@
   user-select: none;
 }
 
-/* ---------- Text over the photo: centred both ways, above the veil ---------- */
+/* ---------- Text over the photo: on the left, centred vertically, above the veil ----------
+   Heading and button start from one left edge, --banner-inset from the banner's side (16px on
+   a phone); on the right the usual --space-2 keeps them off the edge. */
 .bannerContent {
+  --banner-inset: clamp(24px, 6vw, 96px);
   position: absolute;
   top: 50%;
-  left: 50%;
+  left: 0;
   z-index: 3;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: clamp(var(--space-2), 2.5vw, var(--space-4));
-  width: calc(100% - 2 * var(--space-2));
-  text-align: center;
-  transform: translate(-50%, -50%);
+  align-items: flex-start;
+  width: 100%;
+  padding-inline: var(--banner-inset) var(--space-2);
+  text-align: left;
+  transform: translateY(-50%);
   pointer-events: none;
 }
 
@@ -156,7 +159,7 @@
   font-family: var(--font-heading);
   font-size: min(
     clamp(calc(2.5rem - 13px), calc(7vw - 13px), calc(6.5rem - 13px)),
-    calc((100cqi - 2 * var(--space-2)) / 10.8 - 13px)
+    calc((100cqi - var(--banner-inset) - var(--space-2)) / 10.8 - 13px)
   );
   font-weight: var(--font-weight-heading);
   line-height: 0.95;
@@ -175,13 +178,14 @@
   align-items: center;
   justify-content: center;
   min-height: var(--control-height);
-  margin-top: clamp(var(--space-half), 1.5vw, var(--space-1));
-  padding: 22px 56px;
+  /* Under the heading, on its left edge. */
+  margin-top: clamp(24px, 3vw, 40px);
+  padding: 28px 72px;
   border-radius: 0;
   background-color: var(--color-hero-button);
   color: var(--color-white);
   font-family: var(--font-body);
-  font-size: 1.15rem;
+  font-size: clamp(1.1rem, 1.6vw, 1.4rem);
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -191,9 +195,15 @@
   pointer-events: auto;
 }
 
+/* A phone: 16px from the left (and the right), the button as wide as the block. */
 @media (max-width: 600px) {
+  .bannerContent {
+    --banner-inset: 16px;
+  }
+
   .bannerButton {
-    padding: 16px 36px;
+    width: 100%;
+    padding: 20px 24px;
     font-size: 1rem;
   }
 }
