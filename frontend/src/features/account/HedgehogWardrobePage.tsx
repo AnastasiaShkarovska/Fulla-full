@@ -85,7 +85,7 @@ export function HedgehogWardrobeView({
                     >
                       <span className={styles.thumb}>
                         <img
-                          src={item.src}
+                          src={item.thumb ?? item.src}
                           alt=""
                           width={96}
                           height={96}

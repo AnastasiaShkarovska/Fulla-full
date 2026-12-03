@@ -161,6 +161,26 @@ describe("«Гардероб їжачка»", () => {
     expect(html).toMatch(/<a[^>]*href="\/account"[^>]*>Назад до кабінету<\/a>/);
   });
 
+  it("the headphones card shows its own thumbnail, the layer on the hedgehog keeps headphones.png", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <HedgehogWardrobeView items={["headphones"]} />
+      </MemoryRouter>,
+    );
+    const card = /<button[^>]*data-item="headphones"[^>]*>.*?<\/button>/.exec(
+      html,
+    )?.[0];
+    expect(card).toMatch(/<img[^>]*src="[^"]*\/headphones-thumb\.png"/);
+    expect(html).toMatch(
+      /<img[^>]*src="[^"]*\/headphones\.png"[^>]*data-item="headphones"/,
+    );
+    // Items without a thumb keep their picture on the card.
+    const cap = /<button[^>]*data-item="cap"[^>]*>.*?<\/button>/.exec(
+      html,
+    )?.[0];
+    expect(cap).toMatch(/<img[^>]*src="[^"]*\/cap\.png"/);
+  });
+
   it("old IDs stored on the server (scarf, hoodies) are not drawn and press no card", () => {
     const html = renderToString(
       <MemoryRouter>

@@ -4,6 +4,7 @@ import bow from "../../assets/avatar/wardrobe/bow.png";
 import cap from "../../assets/avatar/wardrobe/cap.png";
 import crown from "../../assets/avatar/wardrobe/crown.png";
 import headphones from "../../assets/avatar/wardrobe/headphones.png";
+import headphonesThumb from "../../assets/avatar/wardrobe/headphones-thumb.png";
 import mushroomHat from "../../assets/avatar/wardrobe/mushroom-hat.png";
 import sunglasses from "../../assets/avatar/wardrobe/sunglasses.png";
 import wizardHat from "../../assets/avatar/wardrobe/wizard-hat.png";
@@ -56,8 +57,10 @@ export type BodyId = "base" | string;
 interface ItemBase {
   id: string;
   slot: SlotId;
-  /** The picture (also the thumbnail of the item's card). */
+  /** The picture (also the thumbnail of the item's card when there is no `thumb`). */
   src: string;
+  /** The thumbnail of the item's card in the wardrobe, when `src` does not suit it. */
+  thumb?: string;
   /** Free for now (null, not shown); the model keeps room for a price in UAH. */
   priceUah: number | null;
 }
@@ -128,6 +131,7 @@ export const WARDROBE: readonly WardrobeItem[] = [
     slot: "head",
     kind: "overlay",
     src: headphones,
+    thumb: headphonesThumb,
     priceUah: null,
     fits: { base: { x: 40.6, y: 12.5, scale: 47.5, rotate: 0 } },
   },
