@@ -2,19 +2,21 @@ import {
   useEffect,
   useReducer,
   useRef,
+  useState,
   type Dispatch,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router";
+import { CloseIcon } from "../icons";
 import { isNearLimit } from "../favoritesLimit";
 import {
-  confirmTexts,
   favoritesLimitTexts as limitTexts,
+  productCardTexts,
   savedProductsTexts as t,
 } from "../messages.uk";
-import { ProductCard } from "../ProductCard/ProductCard";
+import { formatPrice } from "../price";
 import type { DetailedProduct } from "../productLists";
 import { ProductModal } from "./ProductModal";
 import {
@@ -34,9 +36,9 @@ interface SavedProductsProps {
   emptyLinks: readonly { to: string; text: string }[];
   /** Accessible name of the list. */
   listLabel: string;
-  /** aria-label of the pressed ♥ on the photo of one product (it asks to remove). */
-  removeLabel: (name: string) => string;
-  /** Called after «Видалити» in the question on the card. */
+  /** aria-label of the round «✕» in the top right corner of each card. */
+  removeLabel: string;
+  /** Called by the «✕» of a card: the product leaves the list at once. */
   onRemove: (id: string) => void;
   /** «Вподобане»: the limit, shown as «18 з 25» instead of the product count. */
   limit?: number;
@@ -45,10 +47,7 @@ interface SavedProductsProps {
 }
 
 /** Where the focus goes after the next render. */
-export type FocusTarget =
-  | { kind: "card"; id: string }
-  | { kind: "remove"; id: string } // the ♥ of that card
-  | { kind: "title" };
+export type FocusTarget = { kind: "card"; id: string } | { kind: "title" };
 
 type SavedProductsViewProps = SavedProductsProps & {
   state: SavedProductsState;
@@ -58,19 +57,37 @@ type SavedProductsViewProps = SavedProductsProps & {
   requestFocus: (target: FocusTarget) => void;
 };
 
-/**
- * How the focus finds a card's «Відкрити картку» or its ♥ after a render: inside the list item
- * of that product (`data-focus-item`).
- */
-export const focusSelector = (kind: "card" | "remove", id: string) =>
-  `[data-focus-item="${CSS.escape(id)}"] ${
-    kind === "card" ? "[data-open-product]" : 'button[data-placement="photo"]'
-  }`;
+/** `data-focus-key` of a card: how the focus finds it after a render. */
+export const focusKey = (id: string) => `card:${id}`;
 
-/** A stable ref callback: «Скасувати» gets the focus once, when the question appears. */
-const focusOnMount = (element: HTMLButtonElement | null) => {
-  element?.focus();
-};
+/** Photo with a placeholder on error; the card and its «✕» keep working (NFR-10). */
+function SavedPhoto({ url, alt }: { url: string; alt: string }) {
+  const [failed, setFailed] = useState(url.trim() === "");
+  if (failed) {
+    return (
+      <div
+        className={styles.photoPlaceholder}
+        role="img"
+        aria-label={productCardTexts.photoPlaceholder}
+      >
+        <span aria-hidden="true">FULLA</span>
+        <span>{productCardTexts.photoPlaceholder}</span>
+      </div>
+    );
+  }
+  return (
+    <img
+      className={styles.photo}
+      src={url}
+      alt={alt}
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
+}
 
 /**
  * The markup of the page, without hooks. Exported for the tests, which read its element
@@ -93,19 +110,13 @@ export function SavedProductsView({
   requestFocus,
 }: SavedProductsViewProps) {
   const openItem = items.find((item) => item.id === state.openId) ?? null;
-  const duration = reduceMotion ? 0 : 0.2;
 
-  const cancelRemove = (id: string) => {
-    dispatch({ type: "closeQuestion" });
-    requestFocus({ kind: "remove", id });
-  };
-
-  const confirmRemove = (id: string) => {
+  const remove = (id: string) => {
     // The focus goes to the next card (or the previous one for the last; the title if none).
     const index = items.findIndex((item) => item.id === id);
     const neighbour = items[index + 1] ?? items[index - 1];
     onRemove(id);
-    dispatch({ type: "closeQuestion" });
+    if (state.openId === id) dispatch({ type: "close" });
     requestFocus(
       neighbour !== undefined
         ? { kind: "card", id: neighbour.id }
@@ -154,15 +165,11 @@ export function SavedProductsView({
         <ul className={styles.grid} aria-label={listLabel}>
           <AnimatePresence initial={false}>
             {items.map((item) => {
-              const asking = state.confirmId === item.id;
-              const questionId = `${titleId}-remove-${item.id}`;
               const open = () => dispatch({ type: "open", id: item.id });
-
               return (
                 <motion.li
                   key={item.id}
                   className={styles.item}
-                  data-focus-item={item.id}
                   layout={!reduceMotion}
                   exit={
                     reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }
@@ -170,73 +177,53 @@ export function SavedProductsView({
                   transition={{ duration: reduceMotion ? 0 : 0.25 }}
                 >
                   <div className={styles.cardBox}>
-                    <div className={styles.cardButton}>
-                      <ProductCard
-                        card={item}
-                        layout="tile"
-                        // ♥ is pressed: every product here is liked. Pressing it asks
-                        // «Впевнені, що хочете видалити товар?» on the photo.
-                        heart={{
-                          pressed: true,
-                          label: removeLabel(item.name),
-                          onToggle: () =>
-                            dispatch({ type: "askRemove", id: item.id }),
-                        }}
-                        // While the question is shown a click on the card does nothing.
-                        onOpen={asking ? undefined : open}
-                        photoBlurred={asking}
-                        photoOverlay={
-                          <AnimatePresence>
-                            {asking && (
-                              <motion.div
-                                key="question"
-                                className={styles.question}
-                                role="alertdialog"
-                                aria-labelledby={questionId}
-                                initial={
-                                  reduceMotion
-                                    ? false
-                                    : { opacity: 0, scale: 0.94 }
-                                }
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0 }}
-                                transition={{ duration }}
-                                onKeyDown={(event: KeyboardEvent) => {
-                                  if (event.key !== "Escape") return;
-                                  event.preventDefault();
-                                  event.stopPropagation();
-                                  cancelRemove(item.id);
-                                }}
-                              >
-                                <p
-                                  id={questionId}
-                                  className={styles.questionText}
-                                >
-                                  {t.removeQuestion}
-                                </p>
-                                <div className={styles.questionActions}>
-                                  <button
-                                    type="button"
-                                    className={styles.questionConfirm}
-                                    onClick={() => confirmRemove(item.id)}
-                                  >
-                                    {t.removeConfirm}
-                                  </button>
-                                  <button
-                                    ref={focusOnMount}
-                                    type="button"
-                                    className={styles.questionCancel}
-                                    onClick={() => cancelRemove(item.id)}
-                                  >
-                                    {confirmTexts.cancel}
-                                  </button>
-                                </div>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                        }
-                      />
+                    {/* The whole card opens the full card over the page. */}
+                    <div
+                      className={styles.cardButton}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={t.openCardLabel(item.name)}
+                      data-focus-key={focusKey(item.id)}
+                      onClick={open}
+                      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+                        if (event.key !== "Enter" && event.key !== " ") return;
+                        event.preventDefault(); // Space must not scroll the page.
+                        open();
+                      }}
+                    >
+                      <article className={styles.card}>
+                        <div className={styles.photoBox}>
+                          <SavedPhoto
+                            key={item.photoUrl}
+                            url={item.photoUrl}
+                            alt={item.name}
+                          />
+                        </div>
+                        <div className={styles.info}>
+                          <h2 className={styles.name} title={item.name}>
+                            {item.name}
+                          </h2>
+                          <p className={styles.brand} title={item.brandName}>
+                            {item.brandName}
+                          </p>
+                          <p className={styles.price}>
+                            {formatPrice(item.priceUah)}
+                          </p>
+                        </div>
+                      </article>
                     </div>
+                    <button
+                      type="button"
+                      className={styles.removeButton}
+                      aria-label={removeLabel}
+                      title={removeLabel}
+                      onClick={(event) => {
+                        event.stopPropagation(); // never opens the card
+                        remove(item.id);
+                      }}
+                    >
+                      <CloseIcon />
+                    </button>
                   </div>
                 </motion.li>
               );
@@ -248,27 +235,16 @@ export function SavedProductsView({
       <ProductModal
         product={openItem}
         onClose={() => dispatch({ type: "close" })}
-        // The same ♥ as on the tile: closes the full card and asks on the tile.
-        heart={
-          openItem === null
-            ? undefined
-            : {
-                pressed: true,
-                label: removeLabel(openItem.name),
-                onToggle: () =>
-                  dispatch({ type: "askRemove", id: openItem.id }),
-              }
-        }
       />
     </section>
   );
 }
 
 /**
- * A page with a grid of saved products, each drawn by the one ProductCard (NFR-17) in its
- * tile layout — the same fields as everywhere: colours, sizes, the back with the description,
- * «Перейти на сайт бренду». A click on the card opens the full card over the page. The pressed
- * ♥ on the photo blurs it and asks «Впевнені, що хочете видалити товар?» right on the card. Phone: one column; tablet: 3 in a row; laptop: 4.
+ * A page with a grid of saved products: compact cards with the photo, name, brand and price.
+ * A click on the card opens the full card (with «Перейти на сайт бренду») over the page; the
+ * round «✕» in the top right corner removes the product. Phone: one column; tablet: 3 in a
+ * row; laptop: 4.
  */
 export function SavedProducts(props: SavedProductsProps) {
   const [state, dispatch] = useReducer(
@@ -288,7 +264,7 @@ export function SavedProducts(props: SavedProductsProps) {
       target.kind === "title"
         ? document.getElementById(titleId)
         : document.querySelector<HTMLElement>(
-            focusSelector(target.kind, target.id),
+            `[data-focus-key="${CSS.escape(focusKey(target.id))}"]`,
           );
     element?.focus();
   });
