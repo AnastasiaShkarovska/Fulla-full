@@ -109,6 +109,52 @@ class CatalogSyncTest {
         assertThat(sourceRows.crawlState(code).orElseThrow().passCompletedAt()).isNotNull();
     }
 
+    // ---------- cards without a photo are never shown ----------
+
+    @Test
+    void anItemWhosePhotoDoesNotOpenIsSkippedAndItsCardHidden() throws Exception {
+        run(crawl -> {
+            for (String id : List.of("A", "B")) {
+                crawl.store(item(id, 1000, true), pageOf(id), "2026-11-01");
+            }
+        });
+        assertThat(card("B").get("status")).isEqualTo("published");
+        String b = card("B").get("id").toString();
+
+        // The next run: B's photo is a 404 now (the import job's photo check says no).
+        Crawl crawl = sync.beginCrawl(code, sourceRows.crawlState(code).orElseThrow());
+        crawl.store(item("A", 1100, true), pageOf("A"), "2026-11-02");
+        crawl.store(item("B", 1100, true), pageOf("B"), "2026-11-02");
+        crawl.store(item("C", 900, true), pageOf("C"), "2026-11-02");
+        sync.applyCrawl(code, crawl, item -> !item.externalId().equals("B") && !item.externalId().equals("C"));
+
+        assertThat(card("A").get("price_uah")).isEqualTo(1100);
+        assertThat(card("B").get("status")).as("hidden, not deleted").isEqualTo("draft");
+        assertThat(card("B").get("price_uah")).as("not stored").isEqualTo(1000);
+        assertThat(rows()).as("C never stored").noneMatch(row -> "C".equals(row.get("external_id")));
+        String json = mvc.perform(get("/api/feed?limit=1000")).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(json, "$.items[?(@.id=='" + b + "')]")).isEmpty();
+    }
+
+    @Test
+    void aCardWithoutAPhotoCannotExistSoTheCatalogueNeverReturnsOne() throws Exception {
+        run(crawl -> crawl.store(item("P", 1000, true), pageOf("P"), "2026-11-01"));
+        String id = card("P").get("id").toString();
+        // products_one_photo_source / products_import_photo_url: no photo is refused by the database.
+        assertThatThrownBy(() -> jdbc.sql("UPDATE products SET photo_url = NULL WHERE id = :id")
+                .param("id", UUID.fromString(id)).update())
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.sql("UPDATE products SET photo_url = '' WHERE id = :id")
+                .param("id", UUID.fromString(id)).update())
+            .isInstanceOf(DataIntegrityViolationException.class);
+        String json = mvc.perform(get("/api/feed?limit=1000")).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        List<String> photos = JsonPath.read(json, "$.items[*].photoUrl");
+        assertThat(photos).allMatch(url -> url != null && url.startsWith("https://"));
+        assertThat(feedCard(json, id).get("photoUrl")).isEqualTo("https://cdn.example.com/P.jpg");
+    }
+
     // ---------- the cap per source (ADR-0014, addendum 2026-12-02) ----------
 
     /** One run with the cap. */

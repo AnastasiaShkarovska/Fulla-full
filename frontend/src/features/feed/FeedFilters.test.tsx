@@ -8,7 +8,20 @@ import { BuyerHeaderView } from "../../shared/BuyerHeader";
 import { memoryStorage } from "../../shared/testStorage";
 import { CatalogPage } from "../catalog/CatalogPage";
 import { FilterPanel } from "../catalog/FilterPanel";
-import { SAVED_FILTERS_KEY } from "../catalog/filterState";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { parseFilters } from "../catalog/catalog";
+import {
+  markOffered,
+  OFFERED_FILTERS_KEY,
+  SAVED_FILTERS_KEY,
+  saveFilters,
+} from "../catalog/filterState";
+import { createCountdown } from "../catalog/countdown";
+import {
+  RestoreFiltersToastView,
+  TOAST_FADE_MS,
+  TOAST_MS,
+} from "../catalog/RestoreFiltersToast";
 import { FeedPage, feedQueryKey } from "./FeedPage";
 
 vi.mock("../../shared/reveal", async (importOriginal) => ({
@@ -121,7 +134,132 @@ describe("«Повернути фільтри»", () => {
     vi.stubGlobal("localStorage", memoryStorage());
     expect(render("/feed")).not.toContain("Повернути фільтри");
   });
+
+  it("is a toast, not a link: role=status, the text, a gold «Повернути» and ✕, both labelled", () => {
+    withSaved("maxPrice=2500&brand=mint");
+    for (const [url, page] of [
+      ["/feed", "feed"],
+      ["/", "catalog"],
+    ] as const) {
+      const html = render(url, page);
+      const toast = /<div[^>]*role="status"[^>]*>.*?<\/div>/.exec(
+        html.slice(html.indexOf("_toast") - 20),
+      )?.[0];
+      expect(toast).toContain("Повернути фільтри: MINT, Ціна: до 2500 грн");
+      expect(toast).toMatch(
+        /<button[^>]*aria-label="Повернути фільтри: MINT, Ціна: до 2500 грн"[^>]*>Повернути<\/button>/,
+      );
+      expect(toast).toMatch(/<button[^>]*aria-label="Закрити підказку"[^>]*>/);
+    }
+  });
+
+  it("after it was shown once it does not come back (reload, «Назад»), until filters are applied and dropped anew", () => {
+    withSaved("maxPrice=2500&brand=mint");
+    const storage = localStorage;
+    // The toast marks the filters it offered when it shows (an effect in the browser).
+    markOffered(
+      storage,
+      parseFilters(new URLSearchParams("maxPrice=2500&brand=mint")),
+    );
+    expect(render("/feed")).not.toContain("Повернути фільтри");
+    expect(render("/", "catalog")).not.toContain("Повернути фільтри");
+    // Filters applied again (the page saves them) and then dropped: offered once more.
+    saveFilters(storage, parseFilters(new URLSearchParams("brand=mint")));
+    expect(storage.getItem(OFFERED_FILTERS_KEY)).toBeNull();
+    expect(render("/feed")).toContain("Повернути фільтри: MINT");
+  });
+
+  it("«Повернути» brings the filters back and closes; ✕ and Escape close; hover and focus pause", () => {
+    const calls: string[] = [];
+    const view: ReactElement<AnyProps> = RestoreFiltersToastView({
+      label: "Повернути фільтри: Gepur, Розмір S",
+      onRestore: () => calls.push("restore"),
+      onClose: () => calls.push("close"),
+      onPause: () => calls.push("pause"),
+      onResume: () => calls.push("resume"),
+    });
+    const buttons = findAll(view, "button");
+    buttons[0]?.props.onClick?.();
+    buttons[1]?.props.onClick?.();
+    view.props.onKeyDown?.({ key: "Escape" });
+    view.props.onMouseEnter?.();
+    view.props.onMouseLeave?.();
+    view.props.onFocus?.();
+    view.props.onBlur?.();
+    expect(calls).toEqual([
+      "restore",
+      "close",
+      "close",
+      "pause",
+      "resume",
+      "pause",
+      "resume",
+    ]);
+    // native <button>s: Enter and Space work from the keyboard
+    expect(buttons.map((b) => b.props.type)).toEqual(["button", "button"]);
+  });
+
+  it("goes by itself after 6 s; the pointer over it pauses the time left; 200 ms fade", () => {
+    vi.useFakeTimers();
+    try {
+      expect(TOAST_MS).toBe(6000);
+      expect(TOAST_FADE_MS).toBe(200);
+      const done = vi.fn();
+      const timer = createCountdown(TOAST_MS, done);
+      vi.advanceTimersByTime(5999);
+      expect(done).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(done).toHaveBeenCalledOnce();
+
+      const paused = vi.fn();
+      const hover = createCountdown(TOAST_MS, paused);
+      vi.advanceTimersByTime(2000);
+      hover.pause();
+      vi.advanceTimersByTime(60_000);
+      expect(paused).not.toHaveBeenCalled();
+      hover.resume();
+      vi.advanceTimersByTime(3999);
+      expect(paused).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(paused).toHaveBeenCalledOnce();
+
+      const closed = vi.fn();
+      createCountdown(TOAST_MS, closed).cancel();
+      vi.advanceTimersByTime(10_000);
+      expect(closed).not.toHaveBeenCalled();
+      timer.cancel();
+    } finally {
+      vi.useRealTimers();
+    }
+    const css = readFileSync(
+      new URL("../catalog/RestoreFiltersToast.module.css", import.meta.url),
+      "utf8",
+    );
+    expect(css).toMatch(/position: fixed;/);
+    expect(css).toMatch(/animation: toast-in 200ms/);
+    expect(css).toMatch(/transition: opacity 200ms/);
+  });
 });
+
+type AnyProps = Record<string, unknown> & {
+  children?: ReactNode;
+  type?: string;
+  onClick?: () => void;
+  onKeyDown?: (event: { key: string }) => void;
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+};
+
+/** Elements of `type` in a rendered element tree (no DOM). */
+function findAll(node: ReactNode, type: string): ReactElement<AnyProps>[] {
+  if (Array.isArray(node))
+    return node.flatMap((n) => findAll(n as ReactNode, type));
+  if (!isValidElement<AnyProps>(node)) return [];
+  const own = node.type === type ? [node] : [];
+  return [...own, ...findAll(node.props.children, type)];
+}
 
 describe("links between / and /feed carry the filters", () => {
   it("the banner on / opens /feed with the same filters", () => {

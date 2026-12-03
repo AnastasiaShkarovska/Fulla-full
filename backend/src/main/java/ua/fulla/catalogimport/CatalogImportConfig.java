@@ -22,13 +22,13 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 class CatalogImportConfig {
 
     @Bean
-    CatalogImportJob catalogImportJob(ImportProperties properties, CatalogSyncService sync) {
+    CatalogImportJob catalogImportJob(ImportProperties properties, CatalogSyncService sync, PhotoCheck photoCheck) {
         List<CatalogImporter> importers = importers(properties);
         HttpClient client = HttpClient.newBuilder()
             .connectTimeout(PoliteFetcher.TIMEOUT)
             .followRedirects(HttpClient.Redirect.NEVER) // redirects are checked by PoliteFetcher
             .build();
-        return new CatalogImportJob(importers, sync, properties, client);
+        return new CatalogImportJob(importers, sync, properties, client, photoCheck::isImage);
     }
 
     /** One importer per entry of {@code fulla.import.sources}, in the configured order. */

@@ -5,6 +5,7 @@ import { formatPrice } from "../price";
 import { fewSizesInStock, lowStockGroups, stockHint } from "../sizes";
 import {
   AvailabilityLine,
+  BrandName,
   BrandSiteLink,
   CollectionLine,
   ColorList,
@@ -55,7 +56,7 @@ export function ProductCardBack({
         <p className={styles.backKicker}>{t.detailsTitle}</p>
         <h2 className={styles.backName}>{card.name}</h2>
         <ColorList colors={card.colors} />
-        <p className={styles.brand}>{card.brandName}</p>
+        <BrandName card={card} />
         <CollectionLine name={card.collectionName} />
         <p className={`${styles.price} ${styles.backPrice}`}>
           {formatPrice(card.priceUah)}

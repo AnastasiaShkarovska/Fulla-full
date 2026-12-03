@@ -5,8 +5,11 @@ import { SORTS, type ProductSort } from "../productSort";
 import styles from "./SortSelect.module.css";
 
 interface SortSelectProps {
-  value: ProductSort;
-  onChange: (sort: ProductSort) => void;
+  /** null = no order chosen (only with `noneLabel`). */
+  value: ProductSort | null;
+  onChange: (sort: ProductSort | null) => void;
+  /** The first choice «no order» (the catalogue's random order); absent in the search. */
+  noneLabel?: string;
   /**
    * "stacked": «Сортування» above a field as wide as its column (the filter panel);
    * "inline": the label left of the field (the search's toolbar over the grid).
@@ -22,6 +25,7 @@ interface SortSelectProps {
 export function SortSelect({
   value,
   onChange,
+  noneLabel,
   layout = "stacked",
 }: SortSelectProps) {
   const id = useId();
@@ -34,9 +38,16 @@ export function SortSelect({
         <select
           id={id}
           className={styles.select}
-          value={value}
-          onChange={(event) => onChange(event.target.value as ProductSort)}
+          value={value ?? ""}
+          onChange={(event) =>
+            onChange(
+              event.target.value === ""
+                ? null
+                : (event.target.value as ProductSort),
+            )
+          }
         >
+          {noneLabel !== undefined && <option value="">{noneLabel}</option>}
           {SORTS.map((sort) => (
             <option key={sort} value={sort}>
               {t.options[sort]}

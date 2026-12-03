@@ -8,7 +8,7 @@ import {
 import { toggleFavorite } from "../../shared/productLists";
 import { cardRevealDelay, useReveal } from "../../shared/reveal";
 import { ProductCard } from "../../shared/ProductCard/ProductCard";
-import { brandHref, brandSpelling } from "./catalog";
+import { reportBrokenPhoto } from "../../shared/brokenPhotos";
 import styles from "./CatalogTile.module.css";
 
 interface CatalogTileProps {
@@ -61,6 +61,8 @@ export function CatalogTile({
       onLike={() => likeFromCatalog(card, favoritesLimit)}
       revealRef={revealRef}
       storeBadge={storeBadge}
+      // A photo that does not load: the catalogue leaves the tile out (no «Фото недоступне»).
+      onPhotoError={() => reportBrokenPhoto(card.id)}
     />
   );
 }
@@ -73,6 +75,7 @@ export function CatalogTileView({
   onLike,
   revealRef,
   storeBadge,
+  onPhotoError,
 }: {
   card: FeedCard;
   isFavorite: boolean;
@@ -80,6 +83,7 @@ export function CatalogTileView({
   onLike: () => void;
   revealRef?: Ref<HTMLDivElement>;
   storeBadge?: string | null;
+  onPhotoError?: () => void;
 }) {
   return (
     <div ref={revealRef} className={styles.tile}>
@@ -92,11 +96,8 @@ export function CatalogTileView({
           onToggle: onLike,
         }}
         onOpen={onOpen === undefined ? undefined : () => onOpen(card)}
-        brandLink={{
-          href: brandHref(card.brandName),
-          label: t.brandLinkLabel(brandSpelling(card.brandName)),
-        }}
         storeBadge={storeBadge}
+        onPhotoError={onPhotoError}
       />
     </div>
   );

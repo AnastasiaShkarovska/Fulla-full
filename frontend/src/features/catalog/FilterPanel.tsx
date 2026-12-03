@@ -59,9 +59,14 @@ interface FilterPanelProps {
   extraGroups?: ReactNode;
   /**
    * «Сортування» under the price slider (the catalogue and the search; not the swipe feed,
-   * whose order is the deck's). The value is ?sort=, shared with the search's list.
+   * whose order is the deck's). The value is ?sort=, shared with the search's list; null and
+   * `noneLabel` only in the catalogue (no order chosen: its random order).
    */
-  sort?: { value: ProductSort; onChange: (sort: ProductSort) => void } | null;
+  sort?: {
+    value: ProductSort | null;
+    onChange: (sort: ProductSort | null) => void;
+    noneLabel?: string;
+  } | null;
   /**
    * «Застосовані фільтри» at the top of the panel, on every page with filters (the catalogue,
    * a brand or category page, the search, the swipe feed — none shows chips on the screen): the
@@ -188,7 +193,9 @@ export function FilterPanel({
               summary={formatPriceRange(appliedPrice)}
               initialOpen={
                 hasPriceRange(appliedPrice) ||
-                (sort !== null && sort.value !== DEFAULT_SORT)
+                (sort !== null &&
+                  sort.value !== null &&
+                  (sort.noneLabel !== undefined || sort.value !== DEFAULT_SORT))
               }
             >
               <PriceFilter
@@ -199,7 +206,11 @@ export function FilterPanel({
                 onReset={onResetPrice}
               />
               {sort !== null && (
-                <SortSelect value={sort.value} onChange={sort.onChange} />
+                <SortSelect
+                  value={sort.value}
+                  onChange={sort.onChange}
+                  noneLabel={sort.noneLabel}
+                />
               )}
             </FilterGroup>
           ) : group === t.brandGroup ? (

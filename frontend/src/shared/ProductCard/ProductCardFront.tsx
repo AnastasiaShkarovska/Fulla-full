@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
 import type { FeedCard } from "../../api/types";
 import { savedProductsTexts } from "../messages.uk";
 import { formatPrice } from "../price";
 import { StoreBadge } from "../StoreBadge";
 import {
   AvailabilityLine,
+  BrandName,
   CardPhoto,
   CollectionLine,
   ColorList,
@@ -33,8 +33,6 @@ export interface ProductCardFrontProps {
    * should happen (the modal itself, «Вподобане» while it asks to remove).
    */
   onOpen?: () => void;
-  /** The brand name links to the brand's clothes (/?brand=<key>) where the page gives one. */
-  brandLink?: { href: string; label: string };
   /** Text of a plain grey stub shown instead of the photo (demo data only). */
   photoStub?: string;
   /** Blurs the photo smoothly («Вподобане» while it asks to remove). */
@@ -45,6 +43,8 @@ export interface ProductCardFrontProps {
   titleId?: string;
   /** «Магазин у Львові» under the brand (catalog.ts storeBadge); null = none. */
   storeBadge?: string | null;
+  /** The photo did not load: the catalogue and the swipe feed hide the card. */
+  onPhotoError?: () => void;
 }
 
 /**
@@ -59,12 +59,12 @@ export function ProductCardFront({
   layout,
   heart,
   onOpen,
-  brandLink,
   photoStub,
   photoBlurred,
   photoOverlay,
   titleId,
   storeBadge,
+  onPhotoError,
 }: ProductCardFrontProps) {
   return (
     <>
@@ -83,6 +83,7 @@ export function ProductCardFront({
         photoBlurred={photoBlurred}
         overlay={photoOverlay}
         heart={heart}
+        onPhotoError={onPhotoError}
       />
 
       <div className={styles.info}>
@@ -94,25 +95,8 @@ export function ProductCardFront({
         {layout === "tile" && (card.colors ?? []).length === 0 && (
           <div className={styles.reserveColorRow} aria-hidden="true" />
         )}
-        {brandLink === undefined ? (
-          <p className={styles.brand} title={card.brandName}>
-            {card.brandName}
-          </p>
-        ) : (
-          <Link
-            to={brandLink.href}
-            className={`${styles.brand} ${styles.brandLink}`}
-            aria-label={brandLink.label}
-            title={card.brandName}
-            // Same route (/), so the browser would keep the scroll: start at the top.
-            onClick={(event) => {
-              event.stopPropagation();
-              window.scrollTo({ top: 0 });
-            }}
-          >
-            {card.brandName}
-          </Link>
-        )}
+        {/* A link to the brand's site in a new tab (plain text without a product URL). */}
+        <BrandName card={card} />
         <CollectionLine name={card.collectionName} />
         {layout === "tile" && (card.collectionName ?? "") === "" && (
           <div className={styles.reserveCollectionRow} aria-hidden="true" />

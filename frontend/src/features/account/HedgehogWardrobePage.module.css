@@ -15,6 +15,99 @@
   text-align: center;
 }
 
+/* «Гардероб» over «їжачка <Ім'я>» (a smaller line) when the hedgehog has a name. */
+.titleWord,
+.titleOf {
+  display: block;
+}
+
+.titleOf {
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+}
+
+/* The hedgehog's name under the avatar: the heading font, smaller (~24px), with ✎ beside it;
+   a click on either edits it. */
+.nameShow,
+.nameShow:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--color-black);
+  cursor: pointer;
+}
+
+.nameText {
+  overflow-wrap: anywhere;
+  font-family: var(--font-heading);
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.namePencil {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.nameShow:hover .namePencil,
+.nameShow:focus-visible .namePencil {
+  color: var(--color-black);
+}
+
+.nameShow:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
+  outline-offset: var(--focus-ring-width);
+}
+
+.nameForm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 320px;
+}
+
+.nameRow {
+  display: flex;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.nameInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+/* «Зберегти»: the cabinet's main button; grey while the name breaks the rule. */
+.nameSave {
+  composes: primary from "./AccountPage.module.css";
+  flex: 0 0 auto;
+}
+
+.nameSave:disabled,
+.nameSave:disabled:hover {
+  border-color: var(--color-border);
+  background-color: var(--color-border);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.nameError {
+  margin: 0;
+  color: var(--color-error);
+  font-size: 12px;
+  text-align: center;
+}
+
 .layout {
   display: flex;
   flex-direction: column;
@@ -129,6 +222,96 @@
 
 .takeOffAll {
   composes: secondary from "./AccountPage.module.css";
+}
+
+/* «Зняти все» with nothing worn: aria-disabled (still focusable, so its hint can show), looks
+   like a disabled button; the wrapper outranks the hover of .secondary and of the global button.
+   The hint shares the button's grid cell and is lifted over it by a transform, so it never
+   moves the card. */
+.takeOffAllWrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.takeOffAllWrap > * {
+  grid-area: 1 / 1;
+}
+
+.takeOffAllWrap .takeOffAll[aria-disabled="true"],
+.takeOffAllWrap .takeOffAll[aria-disabled="true"]:hover,
+.takeOffAllWrap .takeOffAll[aria-disabled="true"]:focus-visible {
+  border-color: var(--color-border);
+  background-color: var(--color-border);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+/* The hint: a small dark plate over the button's centre with a tail down to it. It appears
+   after 150 ms (no flicker on a passing pointer) and goes at once. */
+.takeOffAllHint {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: start;
+  justify-self: center;
+  opacity: 0;
+  transform: translateY(calc(-100% - 3px + 4px));
+  pointer-events: none;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.takeOffAllHintText {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #2e2e2b;
+  color: #ffffff;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* The tail, under the plate, pointing down to the button. */
+.takeOffAllHint::after {
+  content: "";
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+  border-bottom: 0;
+  border-top-color: #2e2e2b;
+}
+
+.takeOffAllWrap:hover .takeOffAllHint,
+.takeOffAllWrap:has(.takeOffAll:focus-visible) .takeOffAllHint {
+  opacity: 1;
+  transform: translateY(calc(-100% - 3px));
+  transition-delay: 150ms;
+}
+
+/* A phone (no hover): the same text as a small grey line right under the button. */
+@media (hover: none) {
+  .takeOffAllHint,
+  .takeOffAllWrap:hover .takeOffAllHint,
+  .takeOffAllWrap:has(.takeOffAll:focus-visible) .takeOffAllHint {
+    grid-area: 2 / 1;
+    margin-top: 6px;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .takeOffAllHintText {
+    padding: 0;
+    background: none;
+    color: #8a8a85;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .takeOffAllHint::after {
+    content: none;
+  }
 }
 
 .message {

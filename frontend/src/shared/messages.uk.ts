@@ -175,6 +175,8 @@ export const sortTexts = {
     price_desc: "Спочатку дорожчі",
     newest: "Спочатку нові",
   },
+  /** The catalogue (/) without a chosen order: a new random order on every page load. */
+  none: "Без сортування",
 } as const;
 
 /** «Вподобане» (/favorites): likes from the swipe feed and hearts from the catalogue. */
@@ -303,6 +305,9 @@ export const productCardTexts = {
   /** The whole card is a button that flips it (a click anywhere but its controls, Enter, Space). */
   flipCardLabel: "Перевернути картку",
   flipCardHint: "Натисни, щоб перевернути",
+  /** The brand name on the card: a link to the brand's site (its home page). */
+  brandSiteLabel: (brand: string) =>
+    `Відкрити сайт бренду ${brand} у новій вкладці`,
   photoPlaceholder: "Фото недоступне",
   sizes: "Розміри",
   /** «+3» after the sizes that fit in one line: a button that shows the rest. */
@@ -498,8 +503,6 @@ export const catalogTexts = {
   /** Announced (aria-live) while searching brands. */
   brandsFound: (count: number) => `Знайдено брендів: ${count}`,
   brandChipLabel: (name: string) => `Скинути фільтр: бренд ${name}`,
-  /** Brand name on a catalogue tile: a link to /?brand=<key>. */
-  brandLinkLabel: (name: string) => `Увесь одяг бренду ${name}`,
   /** «Бренди» block between the banner and «Усі товари» (catalog/BrandTiles). */
   brandsTitle: "Бренди",
   brandsCount: (count: number) => brandsCount(count),
@@ -554,6 +557,9 @@ export const catalogTexts = {
   emptyFiltered: "Немає одягу за цими фільтрами",
   /** Offered on / and /feed opened without filters while some are remembered. */
   restoreFilters: (labels: string) => `Повернути фільтри: ${labels}`,
+  /** The toast with «Повернути фільтри: …»: its gold button and its ✕. */
+  restoreFiltersAction: "Повернути",
+  restoreFiltersClose: "Закрити підказку",
   loading: "Завантажуємо товари…",
   empty: "Товарів поки немає",
   error: "Не вдалося завантажити товари",
@@ -718,7 +724,14 @@ export const wardrobeTexts = {
     crown: "Корона",
     "mushroom-hat": "Шапка-грибочок",
     "wizard-hat": "Шапка мага",
+    headphones: "Навушники",
+    cap: "Кепка",
     sunglasses: "Окуляри",
+    "hoodie-fulla": "Худі FULLA",
+    "heart-glasses": "Окуляри-сердечка",
+    scarf: "Шарф",
+    coffee: "Кава",
+    "magic-wand": "Чарівна паличка",
   },
   /** «у …» in the avatar's alt, by item ID. */
   itemWornIn: {
@@ -727,11 +740,28 @@ export const wardrobeTexts = {
     crown: "короні",
     "mushroom-hat": "шапці-грибочку",
     "wizard-hat": "шапці мага",
+    headphones: "навушниках",
+    cap: "кепці",
     sunglasses: "окулярах",
+    "hoodie-fulla": "худі FULLA",
+    "heart-glasses": "окулярах-сердечках",
+    scarf: "шарфі",
   },
   itemsTitle: "Речі",
   worn: "Вдягнено",
   takeOffAll: "Зняти все",
+  /** The hedgehog's name under the big avatar. */
+  namePlaceholder: "Придумай ім'я своєму їжачку",
+  nameLabel: "Ім'я їжачка",
+  nameSave: "Зберегти",
+  nameEdit: (name: string) => `Змінити ім'я їжачка: ${name}`,
+  nameInvalid: "Від 1 до 20 символів: літери, цифри, пробіл, дефіс",
+  nameSaveFailed: "Не вдалося зберегти ім'я. Спробуйте ще раз.",
+  /** Under «Гардероб» in the title when the hedgehog has a name. */
+  titleOf: (name: string) => `їжачка ${name}`,
+  titleWord: "Гардероб",
+  /** Over «Зняти все» (hover, keyboard focus) or under it on a phone, while nothing is worn. */
+  takeOffAllNothingWorn: "Їжачок поки без обновок, знімати нічого 🦔",
   allTakenOff: "Усе знято",
   saveFailed: "Не вдалося зберегти вбрання. Спробуйте ще раз.",
 } as const;

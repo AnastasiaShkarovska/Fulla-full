@@ -6,7 +6,11 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { FeedCard, ProductCategory } from "../../api/types";
-import { catalogTexts as t, categoryLabels } from "../../shared/messages.uk";
+import {
+  catalogTexts as t,
+  categoryLabels,
+  sortTexts,
+} from "../../shared/messages.uk";
 import { CloseIcon } from "../../shared/icons";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { favoriteList, useProductList } from "../../shared/productLists";
@@ -33,7 +37,11 @@ import {
   type FilterChip,
   type PriceRange,
 } from "./catalog";
-import { RestoreFiltersButton } from "./FilterChips";
+import { RestoreFiltersToast } from "./RestoreFiltersToast";
+import {
+  useBrokenPhotoIds,
+  withoutBrokenPhotos,
+} from "../../shared/brokenPhotos";
 import { restoreLabel } from "./filterState";
 import { useCatalogFilters } from "./useCatalogFilters";
 import { BrandTiles } from "./BrandTiles";
@@ -66,9 +74,9 @@ import {
 } from "../../shared/resultsScroll";
 import styles from "./CatalogPage.module.css";
 import {
-  sortOf,
+  chosenSortOf,
   sortProducts,
-  withSort,
+  withChosenSort,
   type ProductSort,
 } from "../../shared/productSort";
 
@@ -90,10 +98,11 @@ export function CatalogPage() {
   const allItems = feed.data?.items ?? NO_ITEMS;
   // More pages on their way: «N товарів» says the server's total, a line says how far it is.
   const loadingMore = isFeedLoading(feed.data);
-  // A new order on every visit (reload, coming back to /); fixed while the buyer is here.
-  // Cards of a later page go after the ones already arranged, so the tiles on screen never
-  // move while the rest of the catalogue arrives (state adjusted during render).
-  // The brand page keeps the server order (see `items` below).
+  // A new random order on every page load (F5, coming back to /): the seed lives only in this
+  // page's state, never in storage. Fixed while the buyer is here: cards of a later page go
+  // after the ones already arranged, with the same seed, so the tiles on screen never move and
+  // none is shown twice (state adjusted during render). One brand's cards take turns with the
+  // others (appendBySeed → spreadBrands). Used while no order is chosen in «Сортування».
   const [shuffleSeed] = useState(newShuffleSeed);
   const [arranged, setArranged] = useState<{
     source: readonly FeedCard[];
@@ -113,7 +122,13 @@ export function CatalogPage() {
   // The buyer's place (header): shops nearby first, the badge, the «Лише бренди…» switch.
   const city = useCitySelection();
   const cityKey = selectionToString(city);
-  const options = useMemo(() => brandOptions(allItems), [allItems]);
+  // Cards whose photo did not load are left out everywhere here: the grid (never «Фото
+  // недоступне»), the brand tiles' and the brand page's counts.
+  const brokenPhotos = useBrokenPhotoIds();
+  const options = useMemo(
+    () => brandOptions(withoutBrokenPhotos(allItems, brokenPhotos)),
+    [allItems, brokenPhotos],
+  );
   const sizes = useMemo(() => sizeOptions(allItems), [allItems]);
   // Unknown brands in the URL are ignored once the catalogue is known.
   const knownBrands = useMemo(
@@ -135,19 +150,18 @@ export function CatalogPage() {
   }, []);
   // The filters of / and /feed: the same hook, the same URL parameters (useCatalogFilters).
   const [searchParamsForView, setSearchParamsForSort] = useSearchParams();
-  // «Сортування» (?sort=, the same values as the search): «Вибір FULLA» keeps the order above.
-  const sort = sortOf(searchParamsForView);
+  // «Сортування» (?sort=, the same values as the search); none chosen = the random order above.
+  const sort = chosenSortOf(searchParamsForView);
   const changeSort = useCallback(
-    (next: ProductSort) => {
-      setSearchParamsForSort((current) => withSort(current, next));
+    (next: ProductSort | null) => {
+      setSearchParamsForSort((current) => withChosenSort(current, next));
       onFiltersChange(false);
     },
     [setSearchParamsForSort, onFiltersChange],
   );
-  // The order (always one now: «Спочатку дешевші» by default) is over the whole catalogue:
-  // until every page is in, the grid waits (the cheapest of the first 120 cards are not the
-  // cheapest of all).
-  const sortWaits = loadingMore;
+  // A chosen order is over the whole catalogue: until every page is in, the grid waits (the
+  // cheapest of the first 120 cards are not the cheapest of all). The random order does not.
+  const sortWaits = sort !== null && loadingMore;
   // «Сторінка бренду»: exactly one brand, no other filter. It is decided before unknown
   // brands are dropped, so a brand that has no products shows its own empty page.
   const brandView = brandViewKey(searchParamsForView);
@@ -175,24 +189,25 @@ export function CatalogPage() {
     // ?collection= of a collection that is not offered falls back to «Усі» once all is loaded.
     collectionItems: feed.isSuccess && !loadingMore ? allItems : null,
   });
-  const items = useMemo(
-    () =>
-      sortProducts(
-        sortByStoreIn(
-          // «Сторінка бренду» (also with a collection): the fixed server order, no shuffle.
-          filterCatalog(
-            brandView === null ? shuffled : allItems,
-            filters,
-            city,
-          ),
-          city,
+  const items = useMemo(() => {
+    // «Усі товари» and a category: the random order of this page load. «Сторінка бренду» (also
+    // with a collection): the fixed server order, so its first cards are the brand's first
+    // (collections.test.tsx). A chosen order wins over both.
+    const nearbyFirst = sortByStoreIn(
+      filterCatalog(
+        withoutBrokenPhotos(
+          brandView === null ? shuffled : allItems,
+          brokenPhotos,
         ),
-        sort,
+        filters,
+        city,
       ),
+      city,
+    );
+    return sort === null ? nearbyFirst : sortProducts(nearbyFirst, sort);
     // filterKey / cityKey stand for objects that are new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shuffled, allItems, brandView, filterKey, cityKey, sort],
-  );
+  }, [shuffled, allItems, brandView, filterKey, cityKey, sort, brokenPhotos]);
   const place = selectionIn(city);
   const chosenCategory =
     brandView === null && filters.categories.length === 1
@@ -211,9 +226,10 @@ export function CatalogPage() {
     () =>
       brandView === null
         ? 0
-        : allItems.filter((item) => brandKey(item.brandName) === brandView)
-            .length,
-    [allItems, brandView],
+        : withoutBrokenPhotos(allItems, brokenPhotos).filter(
+            (item) => brandKey(item.brandName) === brandView,
+          ).length,
+    [allItems, brandView, brokenPhotos],
   );
   const brandLabel =
     brandView === null
@@ -222,7 +238,7 @@ export function CatalogPage() {
 
   // «Показати ще» counts within the filtered list; a filter change starts on the first page.
   // A new sort starts on the first page too.
-  const pagingKey = `${filterKey}|${sort}`;
+  const pagingKey = `${filterKey}|${sort ?? "random"}`;
   const [paging, setPaging] = useState({
     filterKey: pagingKey,
     visible: CATALOG_PAGE_SIZE,
@@ -437,12 +453,12 @@ export function CatalogPage() {
           </p>
         )}
         {!announceInPanel && announcement}
-        {toRestore !== null && feed.isSuccess && (
-          <RestoreFiltersButton
-            label={restoreLabel(toRestore, options)}
-            onRestore={restore}
-          />
-        )}
+        <RestoreFiltersToast
+          filters={toRestore}
+          label={toRestore === null ? "" : restoreLabel(toRestore, options)}
+          ready={feed.isSuccess}
+          onRestore={restore}
+        />
 
         <div
           ref={catalogRef}
@@ -478,7 +494,11 @@ export function CatalogPage() {
               resultCount={items.length}
               applied={{ chips, onRemove: removeChip }}
               announcement={announceInPanel ? announcement : null}
-              sort={{ value: sort, onChange: changeSort }}
+              sort={{
+                value: sort,
+                onChange: changeSort,
+                noneLabel: sortTexts.none,
+              }}
             />
           )}
 
@@ -522,7 +542,7 @@ export function CatalogPage() {
 /** The heading over the grid: the one chosen category, «Новинки» or «Усі товари». */
 export function catalogTitle(
   category: ProductCategory | null,
-  sort: ProductSort,
+  sort: ProductSort | null,
 ): string {
   if (category !== null) return categoryLabels[category];
   return sort === "newest" ? t.newest : t.title;

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { Link, MemoryRouter } from "react-router";
+import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FeedCard } from "../../api/types";
 import { toggleFavorite } from "../../shared/productLists";
@@ -14,6 +14,7 @@ import {
   ProductCardFront,
   type ProductCardFrontProps,
 } from "../../shared/ProductCard/ProductCardFront";
+import { BrandName } from "../../shared/ProductCard/parts";
 import { CatalogTile, CatalogTileView } from "./CatalogTile";
 
 // The heart's action is spied on: a click on the brand name must never reach it.
@@ -69,7 +70,7 @@ const productNames = (markup: string) =>
   [...markup.matchAll(/title="(Товар \w+)"/g)].map((match) => match[1]);
 
 describe("brand name on a catalogue tile", () => {
-  it("is a link to /?brand=<key> with «Увесь одяг бренду …»", () => {
+  it("is a link to the brand's site in a new tab, not to /?brand=<key>", () => {
     const markup = renderToString(
       <MemoryRouter>
         <CatalogTile
@@ -79,14 +80,18 @@ describe("brand name on a catalogue tile", () => {
         />
       </MemoryRouter>,
     );
-    const link = markup.match(/<a [^>]*>/)?.[0] ?? "";
-    expect(link).toContain('href="/?brand=cher%2717"');
-    expect(link).toContain('aria-label="Увесь одяг бренду Cher&#x27;17"');
+    const link =
+      markup.match(/<a [^>]*aria-label="Відкрити сайт бренду[^>]*>/)?.[0] ?? "";
+    expect(link).toContain('href="https://brand.example/?utm_source=fulla"');
+    expect(link).toContain('target="_blank"');
+    expect(link).toContain('rel="noopener noreferrer"');
+    expect(link).toContain(
+      'aria-label="Відкрити сайт бренду Cher&#x27;17 у новій вкладці"',
+    );
+    expect(markup).not.toContain('href="/?brand=');
   });
 
-  it("a click on it scrolls to the top and does not like the product", () => {
-    const scrollTo = vi.fn();
-    vi.stubGlobal("window", { scrollTo });
+  it("a click on it does not like the product and does not open the full card", () => {
     const onLike = vi.fn();
     const onOpen = vi.fn();
     const tree = CatalogTileView({
@@ -95,31 +100,20 @@ describe("brand name on a catalogue tile", () => {
       onLike,
       onOpen,
     });
-    // The tile is the shared ProductCard: its front (hook-free) holds the brand link.
+    // The tile is the shared ProductCard: its front holds the brand name.
     const productCard = elements(tree).find(
       (element) => element.type === ProductCard,
     );
-    const link = elements(
+    const brandName = elements(
       ProductCardFront(productCard?.props as unknown as ProductCardFrontProps),
-    ).find((element) => element.type === Link);
-    try {
-      expect(link?.props.to).toBe("/?brand=mint");
-      const event = { stopPropagation: vi.fn() };
-      (link?.props.onClick as (e: typeof event) => void)(event);
-      // …and never reaches the card's «Відкрити картку» under it.
-      expect(event.stopPropagation).toHaveBeenCalledOnce();
-      expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
-      // neither a like nor the full card (the link is not inside «Відкрити картку»)
-      expect(productCard?.props.brandLink).toEqual({
-        href: "/?brand=mint",
-        label: "Увесь одяг бренду MINT",
-      });
-      expect(onLike).not.toHaveBeenCalled();
-      expect(onOpen).not.toHaveBeenCalled();
-      expect(toggleFavorite).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    ).find((element) => element.type === BrandName);
+    expect(brandName?.props.card).toMatchObject({
+      brandName: "MINT",
+      productUrl: "https://brand.example/x",
+    });
+    expect(onLike).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(toggleFavorite).not.toHaveBeenCalled();
   });
 });
 

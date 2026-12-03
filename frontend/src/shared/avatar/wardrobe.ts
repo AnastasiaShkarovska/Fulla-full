@@ -1,8 +1,24 @@
 import baseHedgehog from "../../assets/avatar/hedgehog-avatar.png";
 import beanieHat from "../../assets/avatar/wardrobe/beanie-hat.png";
+import beanieHatThumb from "../../assets/avatar/wardrobe/beanie-hat-thumb.png";
 import bow from "../../assets/avatar/wardrobe/bow.png";
+import bowThumb from "../../assets/avatar/wardrobe/bow-thumb.png";
+import cap from "../../assets/avatar/wardrobe/cap.png";
+import coffee from "../../assets/avatar/wardrobe/coffee.png";
+import coffeeThumb from "../../assets/avatar/wardrobe/coffee-thumb.png";
 import crown from "../../assets/avatar/wardrobe/crown.png";
+import crownThumb from "../../assets/avatar/wardrobe/crown-thumb.png";
+import headphones from "../../assets/avatar/wardrobe/headphones.png";
+import headphonesThumb from "../../assets/avatar/wardrobe/headphones-thumb.png";
+import heartGlasses from "../../assets/avatar/wardrobe/heart-glasses.png";
+import heartGlassesThumb from "../../assets/avatar/wardrobe/heart-glasses-thumb.png";
+import magicWand from "../../assets/avatar/wardrobe/magic-wand.png";
+import hoodieFulla from "../../assets/avatar/wardrobe/hoodie-fulla.png";
+import hoodieFullaThumb from "../../assets/avatar/wardrobe/hoodie-fulla-thumb.png";
 import mushroomHat from "../../assets/avatar/wardrobe/mushroom-hat.png";
+import mushroomHatThumb from "../../assets/avatar/wardrobe/mushroom-hat-thumb.png";
+import scarf from "../../assets/avatar/wardrobe/scarf.png";
+import scarfThumb from "../../assets/avatar/wardrobe/scarf-thumb.png";
 import sunglasses from "../../assets/avatar/wardrobe/sunglasses.png";
 import wizardHat from "../../assets/avatar/wardrobe/wizard-hat.png";
 import { wardrobeTexts as t } from "../messages.uk";
@@ -14,7 +30,7 @@ import { wardrobeTexts as t } from "../messages.uk";
  * line in AvatarCatalog.java and its names in messages.uk.ts); a new slot = an entry in SLOTS.
  *
  * Two kinds of items (README, «Гардероб їжачка»):
- * - overlay: a layer over the body (hat, glasses). Its fit on each body (the plain hedgehog and
+ * - overlay: a layer over the body (hat, glasses, hoodie, scarf, coffee, magic wand). Its fit on each body (the plain hedgehog and
  *   each costume) is in `fits`: the picture of the item alone is moved, scaled and turned onto
  *   the body by fixed numbers written here; nothing else changes them.
  * - costume: a whole hedgehog already dressed; it replaces the body. None in the catalogue now;
@@ -22,15 +38,20 @@ import { wardrobeTexts as t } from "../messages.uk";
  */
 
 /** Where an item is worn. One item per slot; different slots always combine. */
-export type SlotId = "body" | "head" | "eyes";
+export type SlotId = "body" | "neck" | "hand" | "eyes" | "head";
 
 /**
- * Slots in drawing order (the first is drawn lowest). Nothing is worn in "body" now (the FULLA
- * hoodie was removed on 2026-12-02: it did not fit the side-view hedgehog); the slot stays for a
- * future item. The glasses are under the hat: the brims of the beanie and the mushroom hat (and the bow) cover
- * the arm of the glasses.
+ * Slots in drawing order (the first is drawn lowest): the hoodie, the scarf over it, the coffee
+ * in the hand, then the glasses and the hat. The glasses are under the hat: the brims of the
+ * beanie and the mushroom hat (and the bow) cover the arm of the glasses.
  */
-export const SLOTS: readonly SlotId[] = ["body", "eyes", "head"];
+export const SLOTS: readonly SlotId[] = [
+  "body",
+  "neck",
+  "hand",
+  "eyes",
+  "head",
+];
 
 /**
  * The fit of an overlay on one body, in % of the square canvas (512×512 pictures), so it works
@@ -54,8 +75,10 @@ export type BodyId = "base" | string;
 interface ItemBase {
   id: string;
   slot: SlotId;
-  /** The picture (also the thumbnail of the item's card). */
+  /** The picture: the layer on the avatar (and the card's thumbnail when there is no `thumb`). */
   src: string;
+  /** The thumbnail of the item's card in the wardrobe, when `src` does not suit it. */
+  thumb?: string;
   /** Free for now (null, not shown); the model keeps room for a price in UAH. */
   priceUah: number | null;
 }
@@ -85,33 +108,37 @@ export const WARDROBE: readonly WardrobeItem[] = [
     slot: "head",
     kind: "overlay",
     src: beanieHat,
+    thumb: beanieHatThumb,
     priceUah: null,
     // On the head, over the ear, above the eye; tilted with the head.
-    fits: { base: { x: 43, y: 8, scale: 47, rotate: 14 } },
+    fits: { base: { x: 36, y: 6, scale: 50, rotate: -4 } },
   },
   {
     id: "bow",
     slot: "head",
     kind: "overlay",
     src: bow,
+    thumb: bowThumb,
     priceUah: null,
-    fits: { base: { x: 42, y: 22, scale: 30, rotate: -8 } },
+    fits: { base: { x: 38, y: 14, scale: 30, rotate: -14 } },
   },
   {
     id: "crown",
     slot: "head",
     kind: "overlay",
     src: crown,
+    thumb: crownThumb,
     priceUah: null,
-    fits: { base: { x: 51, y: 17, scale: 30, rotate: 14 } },
+    fits: { base: { x: 48, y: 14, scale: 30, rotate: 4 } },
   },
   {
     id: "mushroom-hat",
     slot: "head",
     kind: "overlay",
     src: mushroomHat,
+    thumb: mushroomHatThumb,
     priceUah: null,
-    fits: { base: { x: 43, y: 13, scale: 48, rotate: 14 } },
+    fits: { base: { x: 34, y: 10, scale: 54, rotate: -10 } },
   },
   {
     id: "wizard-hat",
@@ -119,7 +146,24 @@ export const WARDROBE: readonly WardrobeItem[] = [
     kind: "overlay",
     src: wizardHat,
     priceUah: null,
-    fits: { base: { x: 39, y: 4, scale: 54, rotate: 12 } },
+    fits: { base: { x: 30, y: 10, scale: 56, rotate: 0 } },
+  },
+  {
+    id: "headphones",
+    slot: "head",
+    kind: "overlay",
+    src: headphones,
+    thumb: headphonesThumb,
+    priceUah: null,
+    fits: { base: { x: 40.6, y: 12.5, scale: 47.5, rotate: 0 } },
+  },
+  {
+    id: "cap",
+    slot: "head",
+    kind: "overlay",
+    src: cap,
+    priceUah: null,
+    fits: { base: { x: 32.7, y: 2.3, scale: 56.1, rotate: 0 } },
   },
   {
     id: "sunglasses",
@@ -129,6 +173,54 @@ export const WARDROBE: readonly WardrobeItem[] = [
     priceUah: null,
     // Over the eye, the bridge on the muzzle; under any hat.
     fits: { base: { x: 56, y: 30, scale: 36, rotate: 0 } },
+  },
+  // The next four pictures are drawn in place on the whole canvas: no shift, no scale.
+  {
+    id: "hoodie-fulla",
+    slot: "body",
+    kind: "overlay",
+    src: hoodieFulla,
+    thumb: hoodieFullaThumb,
+    priceUah: null,
+    fits: { base: { x: 0, y: 0, scale: 100, rotate: 0 } },
+  },
+  {
+    id: "heart-glasses",
+    slot: "eyes",
+    kind: "overlay",
+    src: heartGlasses,
+    thumb: heartGlassesThumb,
+    priceUah: null,
+    fits: { base: { x: 0, y: 0, scale: 100, rotate: 0 } },
+  },
+  {
+    id: "scarf",
+    slot: "neck",
+    kind: "overlay",
+    src: scarf,
+    thumb: scarfThumb,
+    priceUah: null,
+    fits: { base: { x: 0, y: 0, scale: 100, rotate: 0 } },
+  },
+  {
+    id: "coffee",
+    slot: "hand",
+    kind: "overlay",
+    src: coffee,
+    thumb: coffeeThumb,
+    priceUah: null,
+    fits: { base: { x: 0, y: 0, scale: 100, rotate: 0 } },
+  },
+  {
+    // In the paw like the coffee (the same slot: one takes the other off), the star up and
+    // outwards, tilted as in the picture; about 1.3× the coffee's height. The picture is the
+    // wand alone on its square, so it is also the card's thumbnail.
+    id: "magic-wand",
+    slot: "hand",
+    kind: "overlay",
+    src: magicWand,
+    priceUah: null,
+    fits: { base: { x: 48.5, y: 50.5, scale: 35.5, rotate: 0 } },
   },
 ];
 
@@ -153,8 +245,8 @@ export function itemName(id: string): string {
 
 /**
  * Only known IDs, one per slot, in drawing order (what is sent and drawn). IDs removed from the
- * catalogue (scarf, hoodie-bear, hoodie-frog; hoodie-fulla and heart-glasses since 2026-12-02)
- * may still come from localStorage or the server: they are dropped here, never drawn.
+ * catalogue (hoodie-bear, hoodie-frog) may still come from localStorage or the server: they are
+ * dropped here, never drawn.
  */
 export function normalizeItems(ids: readonly string[]): string[] {
   const bySlot = new Map<SlotId, string>();

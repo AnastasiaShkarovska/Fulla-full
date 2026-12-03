@@ -34,6 +34,8 @@ interface SwipeCardProps {
   photoStub?: string;
   /** «Магазин у Львові» on the front (ProductCard). */
   storeBadge?: string | null;
+  /** The photo did not load: the page drops the card and shows the next one. */
+  onPhotoError?: () => void;
   /** ♥ on the card: likes it, like «Сподобалось». */
   heart?: CardHeart;
   /**
@@ -57,6 +59,7 @@ export function SwipeCard({
   onFlippedChange,
   photoStub,
   storeBadge,
+  onPhotoError,
   heart,
   enterFrom = null,
   onEntered,
@@ -156,6 +159,7 @@ export function SwipeCard({
         onFlippedChange={onFlippedChange}
         photoStub={photoStub}
         storeBadge={storeBadge}
+        onPhotoError={onPhotoError}
         heart={heart}
         // A tap anywhere flips it (ProductCard + cardTap); a swipe moves further than a tap
         // and never flips. Not while it flies off.

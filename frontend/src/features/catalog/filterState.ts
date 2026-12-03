@@ -31,6 +31,12 @@ import {
 export const SAVED_FILTERS_KEY = "fulla.filters.v1";
 
 /**
+ * The saved filters already offered once by the «Повернути фільтри» toast (the same query
+ * string): not offered again — after a reload or «Назад» too — until filters are applied anew.
+ */
+export const OFFERED_FILTERS_KEY = "fulla.filters.offered.v1";
+
+/**
  * The query string of the filters, in a fixed order: categories, prices, brands, the brand's
  * collection (ADR-0020), sizes.
  */
@@ -89,6 +95,26 @@ export function saveFilters(
     return;
   }
   safeSet(storage, SAVED_FILTERS_KEY, filterParams(filters).toString());
+  // Filters on again: the next time they are dropped, the toast offers them once more.
+  safeRemove(storage, OFFERED_FILTERS_KEY);
+}
+
+/** The toast offered these saved filters (it was shown): never again for the same ones. */
+export function markOffered(
+  storage: KeyValueStorage | undefined,
+  filters: CatalogFilters,
+): void {
+  safeSet(storage, OFFERED_FILTERS_KEY, filterParams(filters).toString());
+}
+
+/** These saved filters were already offered once by the toast. */
+export function wasOffered(
+  storage: KeyValueStorage | undefined,
+  filters: CatalogFilters,
+): boolean {
+  return (
+    safeGet(storage, OFFERED_FILTERS_KEY) === filterParams(filters).toString()
+  );
 }
 
 /** The remembered filters, checked like URL ones; null when none (or nothing valid) is stored. */

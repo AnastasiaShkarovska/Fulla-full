@@ -96,6 +96,8 @@ type IconLinkProps = {
   /** Small counter of new items on the icon; hidden at 0. */
   count?: number;
   linkRef?: Ref<HTMLAnchorElement>;
+  /** The tooltip, when it is not the label (the hedgehog's name on the avatar). */
+  title?: string;
   children: ReactNode;
 };
 
@@ -105,6 +107,7 @@ function IconLink({
   active,
   count,
   linkRef,
+  title,
   children,
 }: IconLinkProps) {
   const fullLabel = count === undefined ? label : t.withCount(label, count);
@@ -115,7 +118,7 @@ function IconLink({
         to={to}
         className={styles.iconLink}
         aria-label={fullLabel}
-        title={fullLabel}
+        title={title ?? fullLabel}
         aria-current={
           active === "section" ? "true" : active ? "page" : undefined
         }
@@ -148,6 +151,8 @@ type HeaderContentProps = {
   buyerName?: string | null;
   /** What the logged-in buyer's hedgehog wears (ADR-0023): the header avatar shows it too. */
   avatarItems?: readonly string[];
+  /** The hedgehog's name: the tooltip of the header avatar; null = «Мій кабінет». */
+  hedgehogName?: string | null;
   /** The first icon, focused when the header opens from the thin bar. */
   firstLinkRef?: Ref<HTMLAnchorElement>;
 };
@@ -164,6 +169,7 @@ function HeaderContent({
   newFavorites,
   buyerName = null,
   avatarItems = [],
+  hedgehogName = null,
   firstLinkRef,
 }: HeaderContentProps) {
   // The menu is open only on the page where it was opened, so navigating closes it.
@@ -338,6 +344,7 @@ function HeaderContent({
               to="/account"
               label={buyerProfileTexts.myAccount}
               active={inAccount ? "section" : isProfile}
+              title={hedgehogName ?? undefined}
             >
               <BuyerAvatar size={32} decorative items={avatarItems} />
             </IconLink>
@@ -769,7 +776,7 @@ export function BuyerHeader() {
   }, [animating]);
   // Items added since /favorites was last opened; opening the page resets it.
   const { buyer } = useBuyerSession();
-  const { items: avatarItems } = useAvatarItems();
+  const { items: avatarItems, hedgehogName } = useAvatarItems();
   const newFavorites = useNewItemsCount(
     favoriteList,
     favoritesSeen,
@@ -869,6 +876,7 @@ export function BuyerHeader() {
         newFavorites,
         buyerName: buyer?.name ?? null,
         avatarItems,
+        hedgehogName,
       }}
       reveal={!revealed}
       panelId={panelId}

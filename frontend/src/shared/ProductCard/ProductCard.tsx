@@ -23,8 +23,6 @@ interface ProductCardProps {
   heart?: CardHeart;
   /** A click on the front (not on its controls) opens the full card. */
   onOpen?: () => void;
-  /** The brand name as a link to the brand's clothes. */
-  brandLink?: { href: string; label: string };
   /** Text of a plain grey stub shown instead of the photo (demo data only). */
   photoStub?: string;
   /** Blurs the photo smoothly («Вподобане» while it asks to remove). */
@@ -41,6 +39,12 @@ interface ProductCardProps {
    * tiles, where a click opens the full card instead.
    */
   flipOnClick?: boolean;
+  /**
+   * The photo did not load: the catalogue and the swipe feed leave the card out
+   * (shared/brokenPhotos.ts). Without it the placeholder «Фото недоступне» stays (the cabinet,
+   * the preview, «Вподобане»).
+   */
+  onPhotoError?: () => void;
 }
 
 /** The parts of a pointer / mouse event the tap reads (a React event fits). */
@@ -119,8 +123,8 @@ export function ProductCard({
   onFlippedChange,
   heart,
   onOpen,
-  brandLink,
   photoStub,
+  onPhotoError,
   photoBlurred,
   titleId,
   photoOverlay,
@@ -164,12 +168,12 @@ export function ProductCard({
             layout={layout}
             heart={heart}
             onOpen={onOpen}
-            brandLink={brandLink}
             photoStub={photoStub}
             photoBlurred={photoBlurred}
             photoOverlay={photoOverlay}
             titleId={titleId}
             storeBadge={storeBadge}
+            onPhotoError={onPhotoError}
           />
         </div>
         <div

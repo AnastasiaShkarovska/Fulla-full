@@ -21,6 +21,11 @@ import {
 import { catalogTexts as ct, feedTexts as t } from "../../shared/messages.uk";
 import { ProductCard } from "../../shared/ProductCard/ProductCard";
 import {
+  reportBrokenPhoto,
+  useBrokenPhotoIds,
+  withoutBrokenPhotos,
+} from "../../shared/brokenPhotos";
+import {
   showFavoritesLimit,
   useFavoritesLimit,
 } from "../../shared/favoritesLimit";
@@ -42,7 +47,7 @@ import {
   selectionToString,
   useCitySelection,
 } from "../../shared/cities";
-import { RestoreFiltersButton } from "../catalog/FilterChips";
+import { RestoreFiltersToast } from "../catalog/RestoreFiltersToast";
 import { FilterPanel } from "../catalog/FilterPanel";
 import { restoreLabel, withFilters } from "../catalog/filterState";
 import { useCatalogFilters } from "../catalog/useCatalogFilters";
@@ -212,11 +217,18 @@ export function FeedPage() {
   /** Counts undos: a new <p> in the live region each time («Картку повернуто»). */
   const [undoCount, setUndoCount] = useState(0);
   const pendingAll = pendingCards(items, progress);
+  // A card whose photo did not load leaves the queue: the next one is shown at once.
+  const brokenPhotos = useBrokenPhotoIds();
   const queueItems = useMemo(
-    () => filterCatalog(items, queueFilters, city),
+    () =>
+      filterCatalog(
+        withoutBrokenPhotos(items, brokenPhotos),
+        queueFilters,
+        city,
+      ),
     // cityKey stands for the selection object, which is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, queueFilters, cityKey],
+    [items, queueFilters, cityKey, brokenPhotos],
   );
   const itemsById = useMemo(
     () => new Map(items.map((card) => [card.id, card])),
@@ -595,6 +607,8 @@ export function FeedPage() {
                 heart={{ pressed: false, label: t.likeLabel, onToggle: noop }}
                 photoStub={photoStub(under)}
                 storeBadge={storeBadge(under, city)}
+                // Its photo loads before it comes on top: a broken one never gets there.
+                onPhotoError={() => reportBrokenPhoto(under.id)}
               />
             </div>
           )}
@@ -608,6 +622,7 @@ export function FeedPage() {
             onFlippedChange={setFlipped}
             photoStub={photoStub(top)}
             storeBadge={storeBadge(top, city)}
+            onPhotoError={() => reportBrokenPhoto(top.id)}
             // ♥ on the card = «Сподобалось» (the same page action as the swipe, BR-11).
             heart={{
               pressed: false,
@@ -654,12 +669,7 @@ export function FeedPage() {
   }
 
   return (
-    <section
-      className={styles.page}
-      aria-labelledby="feed-title"
-      // Only «Повернути фільтри» takes a row above the card; the chips are in the panel.
-      data-has-filter-row={toRestore !== null && loaded}
-    >
+    <section className={styles.page} aria-labelledby="feed-title">
       <div className={styles.topBar}>
         <h1 id="feed-title" className={styles.visuallyHidden}>
           {t.title}
@@ -682,15 +692,13 @@ export function FeedPage() {
       </div>
 
       {/* The active filters live in the panel («Застосовані фільтри»); the green count on
-          «Фільтри» says they are on. Only the offer to bring remembered ones back stays here. */}
-      {toRestore !== null && loaded && (
-        <div className={styles.filterRow}>
-          <RestoreFiltersButton
-            label={restoreLabel(toRestore, allOptions)}
-            onRestore={restore}
-          />
-        </div>
-      )}
+          «Фільтри» says they are on. Remembered ones are offered back by a short toast. */}
+      <RestoreFiltersToast
+        filters={toRestore}
+        label={toRestore === null ? "" : restoreLabel(toRestore, allOptions)}
+        ready={loaded}
+        onRestore={restore}
+      />
       {!filtersOpen && announcement}
 
       {content}

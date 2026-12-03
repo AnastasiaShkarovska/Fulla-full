@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ua.fulla.common.SessionAccount;
 
 /**
- * {@code /api/me/avatar} (api.md §2.3, ADR-0023): ROLE_BUYER only (SecurityConfig), CSRF on the
+ * {@code /api/me/avatar} and {@code /api/me/avatar/name} (api.md §2.3, ADR-0023): ROLE_BUYER only (SecurityConfig), CSRF on the
  * PUT. The buyer always comes from the session, never from the request.
  */
 @RestController
@@ -23,7 +23,11 @@ class AvatarController {
             @Size(max = AvatarCatalog.MAX_ITEMS, message = "VALIDATION_FAILED: too many itemIds")
             List<@NotNull(message = "VALIDATION_FAILED: itemIds must be strings") String> itemIds) {}
 
-    record AvatarResponse(List<String> itemIds) {}
+    /** {@code hedgehogName}: null or blank removes the name. */
+    record HedgehogNameRequest(String hedgehogName) {}
+
+    /** The worn items and the hedgehog's name (null = none). */
+    record AvatarResponse(List<String> itemIds, String hedgehogName) {}
 
     private final AvatarService service;
 
@@ -33,11 +37,22 @@ class AvatarController {
 
     @GetMapping("/api/me/avatar")
     AvatarResponse get(@AuthenticationPrincipal SessionAccount buyer) {
-        return new AvatarResponse(service.items(buyer.accountId()));
+        return response(buyer);
     }
 
     @PutMapping("/api/me/avatar")
     AvatarResponse put(@AuthenticationPrincipal SessionAccount buyer, @Valid @RequestBody AvatarRequest body) {
-        return new AvatarResponse(service.wear(buyer.accountId(), body.itemIds()));
+        service.wear(buyer.accountId(), body.itemIds());
+        return response(buyer);
+    }
+
+    @PutMapping("/api/me/avatar/name")
+    AvatarResponse rename(@AuthenticationPrincipal SessionAccount buyer, @RequestBody HedgehogNameRequest body) {
+        service.rename(buyer.accountId(), body.hedgehogName());
+        return response(buyer);
+    }
+
+    private AvatarResponse response(SessionAccount buyer) {
+        return new AvatarResponse(service.items(buyer.accountId()), service.name(buyer.accountId()));
     }
 }

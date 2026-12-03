@@ -120,7 +120,7 @@ describe("«Гардероб їжачка»", () => {
     );
   });
 
-  it("the page: title, the big hedgehog, eight item cards (aria-pressed), «Зняти все» and the way back", () => {
+  it("the page: title, the big hedgehog, twelve item cards (aria-pressed), «Зняти все» and the way back", () => {
     const html = renderToString(
       <MemoryRouter>
         <HedgehogWardrobeView items={["sunglasses", "crown"]} />
@@ -134,7 +134,14 @@ describe("«Гардероб їжачка»", () => {
       ["crown", "Корона", true],
       ["mushroom-hat", "Шапка-грибочок", false],
       ["wizard-hat", "Шапка мага", false],
+      ["headphones", "Навушники", false],
+      ["cap", "Кепка", false],
       ["sunglasses", "Окуляри", true],
+      ["hoodie-fulla", "Худі FULLA", false],
+      ["heart-glasses", "Окуляри-сердечка", false],
+      ["scarf", "Шарф", false],
+      ["coffee", "Кава", false],
+      ["magic-wand", "Чарівна паличка", false],
     ] as const;
     for (const [id, name, pressed] of cards) {
       expect(html).toMatch(
@@ -143,14 +150,12 @@ describe("«Гардероб їжачка»", () => {
         ),
       );
     }
-    // in this order, and nothing else (no scarf, no hoodies, no heart glasses)
+    // in this order, and nothing else (no bear or frog hoodies)
     const order = [...html.matchAll(/<button[^>]*data-item="([^"]+)"/g)].map(
       (m) => m[1],
     );
     expect(order).toEqual(cards.map(([id]) => id));
-    expect(html).not.toMatch(
-      /Шарф|hoodie-bear|hoodie-frog|hoodie-fulla|heart-glasses|Худі|сердечка/,
-    );
+    expect(html).not.toMatch(/hoodie-bear|hoodie-frog/);
     expect(html.match(/>Вдягнено</g)).toHaveLength(2);
     // no price while everything is free
     expect(html).not.toContain("грн");
@@ -159,26 +164,58 @@ describe("«Гардероб їжачка»", () => {
     expect(html).toMatch(/<a[^>]*href="\/account"[^>]*>Назад до кабінету<\/a>/);
   });
 
-  it("old IDs stored on the server (scarf, hoodies) are not drawn and press no card", () => {
+  it.each([
+    ["headphones", "headphones-thumb.png", "headphones.png"],
+    ["beanie-hat", "beanie-hat-thumb.png", "beanie-hat.png"],
+    ["crown", "crown-thumb.png", "crown.png"],
+    ["mushroom-hat", "mushroom-hat-thumb.png", "mushroom-hat.png"],
+    ["bow", "bow-thumb.png", "bow.png"],
+    ["hoodie-fulla", "hoodie-fulla-thumb.png", "hoodie-fulla.png"],
+    ["heart-glasses", "heart-glasses-thumb.png", "heart-glasses.png"],
+    ["scarf", "scarf-thumb.png", "scarf.png"],
+    ["coffee", "coffee-thumb.png", "coffee.png"],
+    // The wand's picture is the wand alone on its square: card and layer share it.
+    ["magic-wand", "magic-wand.png", "magic-wand.png"],
+  ])(
+    "the %s card shows its own thumbnail, the layer on the hedgehog keeps its picture",
+    (id, thumb, src) => {
+      const html = renderToString(
+        <MemoryRouter>
+          <HedgehogWardrobeView items={[id]} />
+        </MemoryRouter>,
+      );
+      const card = new RegExp(
+        `<button[^>]*data-item="${id}"[^>]*>.*?</button>`,
+      ).exec(html)?.[0];
+      expect(card).toContain(`/${thumb}"`);
+      expect(html).toMatch(
+        new RegExp(`<img[^>]*src="[^"]*/${src}"[^>]*data-item="${id}"`),
+      );
+    },
+  );
+
+  it("items without a thumb keep their picture on the card", () => {
     const html = renderToString(
       <MemoryRouter>
-        <HedgehogWardrobeView
-          items={[
-            "scarf",
-            "hoodie-bear",
-            "hoodie-fulla",
-            "heart-glasses",
-            "bow",
-          ]}
-        />
+        <HedgehogWardrobeView items={[]} />
+      </MemoryRouter>,
+    );
+    const cap = /<button[^>]*data-item="cap"[^>]*>.*?<\/button>/.exec(
+      html,
+    )?.[0];
+    expect(cap).toMatch(/<img[^>]*src="[^"]*\/cap\.png"/);
+  });
+
+  it("old IDs stored on the server (bear and frog hoodies) are not drawn and press no card", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <HedgehogWardrobeView items={["hoodie-bear", "hoodie-frog", "bow"]} />
       </MemoryRouter>,
     );
     expect(html).toContain('alt="Аватар: їжачок у бантику"');
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
-    expect(html).not.toContain('data-item="scarf"');
     expect(html).not.toContain('data-item="hoodie-bear"');
-    expect(html).not.toContain('data-item="hoodie-fulla"');
-    expect(html).not.toContain('data-item="heart-glasses"');
+    expect(html).not.toContain('data-item="hoodie-frog"');
   });
 
   it("«Зняти все» is off when nothing is worn and calls its action otherwise", () => {
@@ -187,7 +224,11 @@ describe("«Гардероб їжачка»", () => {
         <HedgehogWardrobeView items={[]} />
       </MemoryRouter>,
     );
-    expect(empty).toMatch(/<button[^>]*disabled=""[^>]*>Зняти все<\/button>/);
+    // Off, but still focusable for the keyboard: aria-disabled, not disabled.
+    expect(empty).toMatch(
+      /<button[^>]*aria-disabled="true"[^>]*>Зняти все<\/button>/,
+    );
+    expect(empty).not.toMatch(/<button[^>]*disabled=""[^>]*>Зняти все/);
 
     const onTakeOffAll = vi.fn();
     const onToggle = vi.fn();
@@ -200,6 +241,74 @@ describe("«Гардероб їжачка»", () => {
     expect(onTakeOffAll).toHaveBeenCalledOnce();
     findButton(tree, "Шапка мага")?.props.onClick?.();
     expect(onToggle).toHaveBeenCalledWith("wizard-hat");
+  });
+
+  it("nothing worn: «Зняти все» has the hint (hover, keyboard focus), read by a screen reader", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <HedgehogWardrobeView items={[]} />
+      </MemoryRouter>,
+    );
+    expect(html).toMatch(
+      /<button[^>]*aria-describedby="take-off-all-hint"[^>]*>Зняти все<\/button><span id="take-off-all-hint"[^>]*><span[^>]*>Їжачок поки без обновок, знімати нічого 🦔<\/span><\/span>/,
+    );
+    // A click does nothing.
+    const onTakeOffAll = vi.fn();
+    const off = findButton(
+      HedgehogWardrobeView({ items: [], onTakeOffAll }),
+      "Зняти все",
+    );
+    off?.props.onClick?.();
+    expect(onTakeOffAll).not.toHaveBeenCalled();
+
+    // Shown on hover and keyboard focus of the wrapper, after 150 ms; a plate with a tail;
+    // on a phone (no hover) a small grey line under the button.
+    const css = readFileSync(
+      new URL("./HedgehogWardrobePage.module.css", import.meta.url),
+      "utf8",
+    );
+    const rule = (selector: string) =>
+      css.match(new RegExp(`${selector} \\{[^}]*\\}`))?.[0] ?? "";
+    expect(rule("\\.takeOffAllHint")).toMatch(/opacity: 0;/);
+    expect(rule("\\.takeOffAllHint")).toMatch(
+      /translateY\(calc\(-100% - 3px \+ 4px\)\)/,
+    );
+    const plate = rule("\\.takeOffAllHintText");
+    expect(plate).toMatch(/background: #2e2e2b;/);
+    expect(plate).toMatch(/color: #ffffff;/);
+    expect(plate).toMatch(/font-size: 12px;/);
+    expect(plate).toMatch(/padding: 6px 10px;/);
+    expect(plate).toMatch(/border-radius: 6px;/);
+    expect(plate).toMatch(/white-space: nowrap;/);
+    expect(css).toMatch(
+      /\.takeOffAllWrap:hover \.takeOffAllHint,\s*\.takeOffAllWrap:has\(\.takeOffAll:focus-visible\) \.takeOffAllHint \{[^}]*opacity: 1;[^}]*transition-delay: 150ms;/,
+    );
+    expect(css).toMatch(
+      /\.takeOffAllHint::after \{[^}]*border-top-color: #2e2e2b;/,
+    );
+    expect(css).toMatch(/cursor: not-allowed;/);
+    const phone = css.slice(css.indexOf("@media (hover: none)"));
+    expect(phone).toMatch(/grid-area: 2 \/ 1;/);
+    expect(phone).toMatch(/opacity: 1;/);
+    expect(phone).toMatch(/color: #8a8a85;/);
+    expect(phone).toMatch(/content: none;/);
+  });
+
+  it("something worn: no hint, «Зняти все» works", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <HedgehogWardrobeView items={["crown"]} />
+      </MemoryRouter>,
+    );
+    expect(html).not.toContain("Їжачок поки без обновок");
+    expect(html).not.toContain("aria-describedby");
+    expect(html).not.toContain("aria-disabled");
+    const onTakeOffAll = vi.fn();
+    findButton(
+      HedgehogWardrobeView({ items: ["crown"], onTakeOffAll }),
+      "Зняти все",
+    )?.props.onClick?.();
+    expect(onTakeOffAll).toHaveBeenCalledOnce();
   });
 
   it("the aria-live line and a failed save are shown", () => {
@@ -246,7 +355,7 @@ describe("/account/hedgehog without the fit editor, with a gold way back", () =>
     expect(html).not.toContain("fit-editor");
     expect(existsSync(new URL("./FitEditor.tsx", import.meta.url))).toBe(false);
     expect(html).toMatch(
-      /data-item="crown"[^>]*style="left:51%;top:17%;width:30%;transform:rotate\(14deg\)"/,
+      /data-item="crown"[^>]*style="left:48%;top:14%;width:30%;transform:rotate\(4deg\)"/,
     );
   });
 

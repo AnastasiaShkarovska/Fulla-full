@@ -36,4 +36,24 @@ class AvatarService {
         repository.updateAvatarItems(buyerId, itemIds);
         return items(buyerId);
     }
+
+    /** The hedgehog's name; null = none. */
+    String name(UUID buyerId) {
+        return repository.hedgehogName(buyerId);
+    }
+
+    /**
+     * Saves the hedgehog's name, trimmed; null or blank removes it. Not the rule of HedgehogName
+     * → 400 and nothing changes.
+     */
+    String rename(UUID buyerId, String rawName) {
+        String name = HedgehogName.normalize(rawName);
+        if (!HedgehogName.isValid(name)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED,
+                "hedgehogName: 1-20 letters, digits, space, hyphen or apostrophe",
+                Map.of("hedgehogName", ErrorCode.VALIDATION_FAILED));
+        }
+        repository.updateHedgehogName(buyerId, name);
+        return name(buyerId);
+    }
 }

@@ -26,13 +26,42 @@ class CatalogImportJob {
     private final CatalogSyncService sync;
     private final ImportProperties properties;
     private final HttpClient httpClient;
+    /** Whether a photo URL opens as an image ({@link PhotoCheck#isImage}); tests pass their own. */
+    private final java.util.function.Predicate<String> photoOpens;
 
     CatalogImportJob(List<CatalogImporter> importers, CatalogSyncService sync, ImportProperties properties,
             HttpClient httpClient) {
+        this(importers, sync, properties, httpClient, url -> true);
+    }
+
+    CatalogImportJob(List<CatalogImporter> importers, CatalogSyncService sync, ImportProperties properties,
+            HttpClient httpClient, java.util.function.Predicate<String> photoOpens) {
         this.importers = List.copyOf(importers);
         this.sync = sync;
         this.properties = properties;
         this.httpClient = httpClient;
+        this.photoOpens = photoOpens;
+    }
+
+    /**
+     * The photo check of a run: a photo is opened only when the card is new or its photo URL
+     * changed (a Published card's stored photo was checked before), at most 64 bytes
+     * ({@link PhotoCheck}), with the source's pause before each check.
+     */
+    private java.util.function.Predicate<ImportedItem> photoCheck(UUID sourceId) {
+        java.util.Map<String, String> shown = sync.publishedPhotos(sourceId);
+        return item -> {
+            if (item.photoUrl() != null && item.photoUrl().equals(shown.get(item.externalId()))) {
+                return true;
+            }
+            try {
+                Thread.sleep(properties.delay().toMillis());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return true; // stopping: store as before rather than hide by mistake
+            }
+            return item.photoUrl() != null && photoOpens.test(item.photoUrl());
+        };
     }
 
     @Scheduled(initialDelayString = "${fulla.import.initial-delay:PT10S}",
@@ -90,7 +119,7 @@ class CatalogImportJob {
             } finally {
                 fetcher.stopWhen(null); // the stock check below only reads the source's own cards
             }
-            status = sync.applyCrawl(code, crawl);
+            status = sync.applyCrawl(code, crawl, photoCheck(sourceId));
         } catch (Exception e) {
             log.warn("Import of {} failed: {}", code, e.getMessage());
             status = RunStatus.FAILED;

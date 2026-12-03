@@ -49,6 +49,7 @@ export function AccountPage() {
         error={logout.isError ? errorMessage(logout.error) : null}
         onLogout={() => setConfirming(true)}
         avatarItems={avatar.items}
+        hedgehogName={avatar.hedgehogName}
       />
       <ConfirmDialog
         open={confirming}
@@ -80,6 +81,8 @@ interface AccountViewProps {
   onLogout: () => void;
   /** What the hedgehog wears (ADR-0023); none = the plain hedgehog. */
   avatarItems?: readonly string[];
+  /** The hedgehog's name, under the avatar; null = none. */
+  hedgehogName?: string | null;
 }
 
 /** Hook-free markup of /account (rendered by the tests without a DOM). */
@@ -92,6 +95,7 @@ export function AccountView({
   error,
   onLogout,
   avatarItems = [],
+  hedgehogName = null,
 }: AccountViewProps) {
   return (
     <section
@@ -126,6 +130,9 @@ export function AccountView({
               <HangerIcon className={styles.wardrobeIcon} />
             </Link>
           </div>
+          {hedgehogName !== null && (
+            <p className={styles.hedgehogName}>{hedgehogName}</p>
+          )}
           <h2 className={styles.title}>{t.hello(greetingName)}</h2>
           <p className={styles.login}>{buyer.email ?? buyer.phone}</p>
         </div>
