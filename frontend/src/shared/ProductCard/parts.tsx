@@ -11,7 +11,7 @@ import { motion, useReducedMotion } from "motion/react";
 import type { FeedCard, ProductColor, ProductSize } from "../../api/types";
 import { recordBrandClick } from "../brandClicks";
 import { ExternalLinkIcon, HeartIcon } from "../icons";
-import { withUtm } from "../links";
+import { brandSiteHref, withUtm } from "../links";
 import { productCardTexts as t, savedProductsTexts } from "../messages.uk";
 import { fewSizesInStock, stockHint } from "../sizes";
 import styles from "./ProductCard.module.css";
@@ -59,9 +59,23 @@ function useNoDragStart(ref: RefObject<HTMLElement | null>, key: unknown) {
   }, [ref, key]);
 }
 
-/** Photo with a placeholder on error; the text and the buttons keep working (US-08.2 S2, NFR-10). */
-function ProductPhoto({ url, alt }: { url: string; alt: string }) {
+/**
+ * Photo with a placeholder on error; the text and the buttons keep working (US-08.2 S2, NFR-10).
+ * With `onError` (the catalogue and the swipe feed) the page is told, and it hides the card.
+ */
+function ProductPhoto({
+  url,
+  alt,
+  onError,
+}: {
+  url: string;
+  alt: string;
+  onError?: () => void;
+}) {
   const [failed, setFailed] = useState(url.trim() === "");
+  useEffect(() => {
+    if (failed) onError?.();
+  }, [failed, onError]);
   if (failed) {
     return (
       <div
@@ -100,12 +114,15 @@ export function CardPhoto({
   photoBlurred,
   overlay,
   heart,
+  onPhotoError,
 }: {
   card: FeedCard;
   photoStub?: string;
   photoBlurred?: boolean;
   overlay?: ReactNode;
   heart?: CardHeart;
+  /** The photo did not load (the catalogue and the swipe feed then hide the card). */
+  onPhotoError?: () => void;
 }) {
   const reduceMotion = useReducedMotion() ?? false;
   return (
@@ -130,6 +147,7 @@ export function CardPhoto({
             key={card.photoUrl}
             url={card.photoUrl}
             alt={card.name}
+            onError={onPhotoError}
           />
         )}
       </motion.div>
@@ -207,6 +225,48 @@ export function BrandSiteLink({
     >
       {savedProductsTexts.goToBrandSite}
       <ExternalLinkIcon className={styles.brandSiteIcon} aria-hidden="true" />
+    </a>
+  );
+}
+
+/**
+ * The brand name on both sides of the card: a link to the brand's site (the home page from
+ * the product URL, brandSiteHref) in a new tab. Never starts a swipe, never flips, never opens
+ * the full card; counts a click on the brand. Plain text without a valid product URL.
+ */
+export function BrandName({
+  card,
+}: {
+  card: Pick<FeedCard, "brandName" | "productUrl">;
+}) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const href = brandSiteHref(card.productUrl);
+  useNoDragStart(ref, href);
+  if (href === null) {
+    return (
+      <p className={styles.brand} title={card.brandName}>
+        {card.brandName}
+      </p>
+    );
+  }
+  return (
+    <a
+      ref={ref}
+      className={`${styles.brand} ${styles.brandLink}`}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={t.brandSiteLabel(card.brandName.replace(/\s+/gu, " ").trim())}
+      title={card.brandName}
+      data-no-swipe=""
+      draggable={false}
+      onPointerDown={stop}
+      onClick={(event) => {
+        stop(event);
+        recordBrandClick(card.brandName);
+      }}
+    >
+      {card.brandName}
     </a>
   );
 }

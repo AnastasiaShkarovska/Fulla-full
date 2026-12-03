@@ -8,6 +8,7 @@ import {
   buyerProfileTexts as t,
   wardrobeTexts as w,
 } from "../../shared/messages.uk";
+import { HedgehogNameField } from "./HedgehogNameField";
 import styles from "./HedgehogWardrobePage.module.css";
 
 /**
@@ -19,7 +20,7 @@ import styles from "./HedgehogWardrobePage.module.css";
  */
 export function HedgehogWardrobePage() {
   useDocumentTitle(t.wardrobePageTitle);
-  const { items, update, saveFailed } = useAvatarItems();
+  const { items, update, saveFailed, hedgehogName, rename } = useAvatarItems();
   const [message, setMessage] = useState("");
 
   return (
@@ -27,6 +28,8 @@ export function HedgehogWardrobePage() {
       items={items}
       message={message}
       saveFailed={saveFailed}
+      hedgehogName={hedgehogName}
+      onRename={rename}
       onToggle={(id) => {
         // From the newest set, so a second fast click builds on the first one.
         update((current) => toggle(current, id));
@@ -47,7 +50,13 @@ interface HedgehogWardrobeViewProps {
   saveFailed?: boolean;
   onToggle?: (id: string) => void;
   onTakeOffAll?: () => void;
+  /** The hedgehog's name; null = none. */
+  hedgehogName?: string | null;
+  onRename?: (name: string | null) => Promise<void>;
 }
+
+/** The id of the «Зняти все» hint (aria-describedby). */
+const TAKE_OFF_ALL_HINT = "take-off-all-hint";
 
 /** Hook-free markup (rendered by the tests without a DOM). */
 export function HedgehogWardrobeView({
@@ -56,16 +65,29 @@ export function HedgehogWardrobeView({
   saveFailed = false,
   onToggle = () => undefined,
   onTakeOffAll = () => undefined,
+  hedgehogName = null,
+  onRename = () => Promise.resolve(),
 }: HedgehogWardrobeViewProps) {
+  const nothingWorn = items.length === 0;
   return (
     <section className={styles.page} aria-labelledby="wardrobe-title">
       <div className={styles.card}>
+        {/* With a name: «Гардероб» and under it a small line «їжачка Фунтик» (no cases to
+            decline); without one, as before. */}
         <h1 id="wardrobe-title" className={styles.title}>
-          {t.wardrobeTitle}
+          {hedgehogName === null ? (
+            t.wardrobeTitle
+          ) : (
+            <>
+              <span className={styles.titleWord}>{w.titleWord}</span>{" "}
+              <span className={styles.titleOf}>{w.titleOf(hedgehogName)}</span>
+            </>
+          )}
         </h1>
         <div className={styles.layout}>
           <div className={styles.stage}>
             <BuyerAvatar size={220} items={items} />
+            <HedgehogNameField name={hedgehogName} onSave={onRename} />
           </div>
           <section className={styles.wardrobe} aria-labelledby="wardrobe-items">
             <h2 id="wardrobe-items" className={styles.itemsTitle}>
@@ -100,14 +122,26 @@ export function HedgehogWardrobeView({
                 );
               })}
             </ul>
-            <button
-              type="button"
-              className={styles.takeOffAll}
-              onClick={onTakeOffAll}
-              disabled={items.length === 0}
-            >
-              {w.takeOffAll}
-            </button>
+            {/* Nothing worn: the button is off but stays focusable (aria-disabled, not disabled),
+                so its hint shows on hover and keyboard focus; on a phone it is a line under it. */}
+            <div className={styles.takeOffAllWrap}>
+              <button
+                type="button"
+                className={styles.takeOffAll}
+                aria-disabled={nothingWorn ? true : undefined}
+                aria-describedby={nothingWorn ? TAKE_OFF_ALL_HINT : undefined}
+                onClick={nothingWorn ? undefined : onTakeOffAll}
+              >
+                {w.takeOffAll}
+              </button>
+              {nothingWorn && (
+                <span id={TAKE_OFF_ALL_HINT} className={styles.takeOffAllHint}>
+                  <span className={styles.takeOffAllHintText}>
+                    {w.takeOffAllNothingWorn}
+                  </span>
+                </span>
+              )}
+            </div>
           </section>
         </div>
         {/* Always in the page, so a new line is announced. */}

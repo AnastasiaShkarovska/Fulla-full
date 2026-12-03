@@ -133,10 +133,13 @@ export interface FavoritesMergeResponse {
 
 /**
  * GET and PUT /api/me/avatar (api.md §2.3, ADR-0023): the IDs of the items the registered
- * buyer's hedgehog wears. PUT replaces the whole set and answers with it.
+ * buyer's hedgehog wears and its name. PUT replaces the whole set and answers with it;
+ * PUT /api/me/avatar/name { hedgehogName } names the hedgehog (null or blank removes the name).
  */
 export interface AvatarItems {
   itemIds: string[];
+  /** null = no name. Missing in answers of an older backend. */
+  hedgehogName?: string | null;
 }
 
 /** Answer of buyer register (201) and login (200). */

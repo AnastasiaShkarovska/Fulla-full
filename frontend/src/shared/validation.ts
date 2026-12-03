@@ -676,3 +676,22 @@ export function editCardFormSchema(keepsUploadedPhoto: boolean) {
     ),
   });
 }
+
+/* ---------- The hedgehog's name («Гардероб їжачка»; HedgehogName.java) ---------- */
+
+export const HEDGEHOG_NAME_MAX = 20;
+
+/** Ukrainian and Latin letters, digits, space, hyphen and the apostrophes ', ’, ʼ; no emoji. */
+const HEDGEHOG_NAME = /^[A-Za-z0-9А-ЩЬЮЯа-щьюяҐґЄєІіЇї '’ʼ-]{1,20}$/;
+
+/** The name to save: trimmed; null for a blank field (the name is removed). */
+export function hedgehogNameValue(raw: string): string | null {
+  const trimmed = raw.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+/** Whether the field may be saved: blank (removes the name) or 1–20 allowed characters. */
+export function isValidHedgehogName(raw: string): boolean {
+  const value = hedgehogNameValue(raw);
+  return value === null || HEDGEHOG_NAME.test(value);
+}

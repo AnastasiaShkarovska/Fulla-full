@@ -21,6 +21,11 @@ import {
 import { catalogTexts as ct, feedTexts as t } from "../../shared/messages.uk";
 import { ProductCard } from "../../shared/ProductCard/ProductCard";
 import {
+  reportBrokenPhoto,
+  useBrokenPhotoIds,
+  withoutBrokenPhotos,
+} from "../../shared/brokenPhotos";
+import {
   showFavoritesLimit,
   useFavoritesLimit,
 } from "../../shared/favoritesLimit";
@@ -212,11 +217,18 @@ export function FeedPage() {
   /** Counts undos: a new <p> in the live region each time («Картку повернуто»). */
   const [undoCount, setUndoCount] = useState(0);
   const pendingAll = pendingCards(items, progress);
+  // A card whose photo did not load leaves the queue: the next one is shown at once.
+  const brokenPhotos = useBrokenPhotoIds();
   const queueItems = useMemo(
-    () => filterCatalog(items, queueFilters, city),
+    () =>
+      filterCatalog(
+        withoutBrokenPhotos(items, brokenPhotos),
+        queueFilters,
+        city,
+      ),
     // cityKey stands for the selection object, which is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, queueFilters, cityKey],
+    [items, queueFilters, cityKey, brokenPhotos],
   );
   const itemsById = useMemo(
     () => new Map(items.map((card) => [card.id, card])),
@@ -595,6 +607,8 @@ export function FeedPage() {
                 heart={{ pressed: false, label: t.likeLabel, onToggle: noop }}
                 photoStub={photoStub(under)}
                 storeBadge={storeBadge(under, city)}
+                // Its photo loads before it comes on top: a broken one never gets there.
+                onPhotoError={() => reportBrokenPhoto(under.id)}
               />
             </div>
           )}
@@ -608,6 +622,7 @@ export function FeedPage() {
             onFlippedChange={setFlipped}
             photoStub={photoStub(top)}
             storeBadge={storeBadge(top, city)}
+            onPhotoError={() => reportBrokenPhoto(top.id)}
             // ♥ on the card = «Сподобалось» (the same page action as the swipe, BR-11).
             heart={{
               pressed: false,

@@ -11,7 +11,8 @@
     { "id": "hoodie-fulla", "slot": "body" },
     { "id": "heart-glasses", "slot": "eyes" },
     { "id": "scarf", "slot": "neck" },
-    { "id": "coffee", "slot": "hand" }
+    { "id": "coffee", "slot": "hand" },
+    { "id": "magic-wand", "slot": "hand" }
   ],
   "sets": [
     { "itemIds": [], "valid": true },
@@ -34,6 +35,8 @@
     { "itemIds": ["heart-glasses"], "valid": true },
     { "itemIds": ["scarf"], "valid": true },
     { "itemIds": ["coffee"], "valid": true },
+    { "itemIds": ["magic-wand"], "valid": true },
+    { "itemIds": ["hoodie-fulla", "magic-wand", "crown"], "valid": true },
     { "itemIds": ["crown", "heart-glasses"], "valid": true },
     {
       "itemIds": [
@@ -51,6 +54,7 @@
     { "itemIds": [""], "valid": false },
     { "itemIds": ["crown", "bow"], "valid": false },
     { "itemIds": ["cap", "headphones"], "valid": false },
+    { "itemIds": ["coffee", "magic-wand"], "valid": false },
     { "itemIds": ["sunglasses", "sunglasses"], "valid": false },
     { "itemIds": ["wizard-hat", "sunglasses", "mushroom-hat"], "valid": false }
   ]

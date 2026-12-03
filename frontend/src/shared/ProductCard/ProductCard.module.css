@@ -483,10 +483,17 @@
   font-size: var(--icon-size-sm);
 }
 
-/* The brand name as a link (catalogue tiles): underlined on hover and keyboard focus. */
+/* The brand name as a link to the brand's site (both sides of every card): looks like the plain
+   name; underlined on hover and keyboard focus; the focus ring only for the keyboard. */
 .brandLink {
   align-self: flex-start;
+  color: var(--color-olive-dark);
   text-decoration: none;
+  cursor: pointer;
+}
+
+.brandLink:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .brandLink:hover,

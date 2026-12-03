@@ -91,7 +91,7 @@ class AvatarTest {
     void everyNewItemGoesOnAndTheGlassesGoWithAnyHat() throws Exception {
         MockHttpSession buyer = register("g");
         for (String id : List.of("beanie-hat", "bow", "crown", "mushroom-hat", "wizard-hat", "headphones", "cap", "sunglasses",
-                "hoodie-fulla", "heart-glasses", "scarf", "coffee")) {
+                "hoodie-fulla", "heart-glasses", "scarf", "coffee", "magic-wand")) {
             wear(buyer, List.of(id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itemIds.length()").value(1))
@@ -109,6 +109,10 @@ class AvatarTest {
         wear(buyer, List.of("hoodie-fulla", "scarf", "coffee", "heart-glasses", "crown"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.itemIds.length()").value(5));
+        // the coffee and the magic wand are both in the paw: 400
+        wear(buyer, List.of("coffee", "magic-wand"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
         // two things for the eyes: 400
         wear(buyer, List.of("sunglasses", "heart-glasses"))
             .andExpect(status().isBadRequest())
@@ -201,7 +205,7 @@ class AvatarTest {
     @Test
     void theNewItemsAreSavedAndReadBack() throws Exception {
         MockHttpSession buyer = register("n");
-        for (String id : List.of("hoodie-fulla", "heart-glasses", "scarf", "coffee")) {
+        for (String id : List.of("hoodie-fulla", "heart-glasses", "scarf", "coffee", "magic-wand")) {
             wear(buyer, List.of(id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itemIds[0]").value(id));
@@ -250,7 +254,93 @@ class AvatarTest {
             .andExpect(status().isForbidden());
     }
 
+    // ---------- the hedgehog's name ----------
+
+    record NameExample(String input, String saved) {}
+
+    record NameExamples(List<NameExample> valid, List<String> invalid) {}
+
+    static final NameExamples NAMES = readJson("hedgehogName.examples.json", NameExamples.class);
+
+    @Test
+    void aNewBuyersHedgehogHasNoName() throws Exception {
+        mvc.perform(get("/api/me/avatar").session(register("h1")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.hedgehogName").isEmpty());
+    }
+
+    @Test
+    void theNameIsSavedTrimmedAndComesBackAfterANewLogin() throws Exception {
+        String login = "buyer-" + UUID.randomUUID() + "@example.com";
+        MockHttpSession first = register(login);
+        wear(first, List.of("crown")).andExpect(status().isOk());
+        rename(first, "\"  Фунтик  \"")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.hedgehogName").value("Фунтик"))
+            .andExpect(jsonPath("$.itemIds[0]").value("crown"));
+        // A new outfit keeps the name.
+        wear(first, List.of("bow"))
+            .andExpect(jsonPath("$.hedgehogName").value("Фунтик"));
+
+        MockHttpSession second = (MockHttpSession) mvc.perform(post("/api/buyer/login").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Софія\",\"login\":\"" + login + "\",\"password\":\"secret-123\"}"))
+            .andExpect(status().isOk())
+            .andReturn().getRequest().getSession(false);
+        mvc.perform(get("/api/me/avatar").session(second))
+            .andExpect(jsonPath("$.hedgehogName").value("Фунтик"))
+            .andExpect(jsonPath("$.itemIds[0]").value("bow"));
+    }
+
+    @Test
+    void anEmptyNameRemovesIt() throws Exception {
+        MockHttpSession buyer = register("h2");
+        rename(buyer, "\"Колючка\"").andExpect(jsonPath("$.hedgehogName").value("Колючка"));
+        rename(buyer, "\"   \"").andExpect(status().isOk()).andExpect(jsonPath("$.hedgehogName").isEmpty());
+        rename(buyer, "\"Колючка\"");
+        rename(buyer, "null").andExpect(status().isOk()).andExpect(jsonPath("$.hedgehogName").isEmpty());
+    }
+
+    @Test
+    void everySharedNameExampleIsJudgedLikeOnTheFrontend() throws Exception {
+        MockHttpSession buyer = register("h3");
+        JsonMapper json = JsonMapper.builder().build();
+        for (NameExample example : NAMES.valid()) {
+            assertThat(HedgehogName.normalize(example.input())).as(example.input()).isEqualTo(example.saved());
+            rename(buyer, json.writeValueAsString(example.input()))
+                .andExpect(status().isOk())
+                .andExpect(example.saved() == null
+                    ? jsonPath("$.hedgehogName").isEmpty()
+                    : jsonPath("$.hedgehogName").value(example.saved()));
+        }
+        rename(buyer, "\"Фунтик\"");
+        for (String invalid : NAMES.invalid()) {
+            assertThat(HedgehogName.isValid(HedgehogName.normalize(invalid))).as(invalid).isFalse();
+            rename(buyer, json.writeValueAsString(invalid))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.hedgehogName").value("VALIDATION_FAILED"));
+        }
+        // nothing invalid was saved
+        mvc.perform(get("/api/me/avatar").session(buyer)).andExpect(jsonPath("$.hedgehogName").value("Фунтик"));
+    }
+
+    @Test
+    void onlyABuyerSessionWithCsrfMayNameTheHedgehog() throws Exception {
+        mvc.perform(put("/api/me/avatar/name").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"hedgehogName\":\"Фунтик\"}"))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/me/avatar/name").session(register("h4")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"hedgehogName\":\"Фунтик\"}"))
+            .andExpect(status().isForbidden());
+    }
+
     // ---------- helpers ----------
+
+    private ResultActions rename(MockHttpSession buyer, String jsonValue) throws Exception {
+        return mvc.perform(put("/api/me/avatar/name").with(csrf()).session(buyer)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"hedgehogName\":" + jsonValue + "}"));
+    }
 
     private ResultActions wear(MockHttpSession buyer, List<String> ids) throws Exception {
         String json = ids.stream().map(id -> "\"" + id + "\"").collect(Collectors.joining(","));
@@ -268,10 +358,13 @@ class AvatarTest {
     }
 
     private static Examples read() {
+        return readJson("avatarItems.examples.json", Examples.class);
+    }
+
+    private static <T> T readJson(String file, Class<T> type) {
         try {
-            String json = Files.readString(
-                Path.of("..", "frontend", "src", "shared", "avatar", "avatarItems.examples.json"));
-            return JsonMapper.builder().build().readValue(json, Examples.class);
+            String json = Files.readString(Path.of("..", "frontend", "src", "shared", "avatar", file));
+            return JsonMapper.builder().build().readValue(json, type);
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }

@@ -201,6 +201,16 @@ public class ProductService {
         return repository.unpublishImportedNotSyncedSince(sourceId, passStartedAt);
     }
 
+    /** Demo import: the photo URL of each of the source's Published cards, by {@code external_id}. */
+    public java.util.Map<String, String> publishedImportedPhotos(UUID sourceId) {
+        return repository.publishedImportedPhotos(sourceId);
+    }
+
+    /** Demo import: these cards of the source go to Draft (a photo that no longer opens); never deleted. */
+    public int hideImported(UUID sourceId, Collection<String> externalIds) {
+        return repository.hideImported(sourceId, externalIds);
+    }
+
     /** Demo import cap (ADR-0014, addendum 2026-12-02): the source's Published cards. */
     public List<PublishedImport> publishedImported(UUID sourceId) {
         return repository.publishedImported(sourceId);

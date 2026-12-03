@@ -148,6 +148,14 @@
   font-size: var(--font-size-h1);
 }
 
+/* The hedgehog's name under the avatar: the heading font, smaller than the greeting. */
+.hedgehogName {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-md);
+}
+
 /* The email or phone: small and muted. */
 .login {
   margin: 0;

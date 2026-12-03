@@ -12,6 +12,7 @@ import headphones from "../../assets/avatar/wardrobe/headphones.png";
 import headphonesThumb from "../../assets/avatar/wardrobe/headphones-thumb.png";
 import heartGlasses from "../../assets/avatar/wardrobe/heart-glasses.png";
 import heartGlassesThumb from "../../assets/avatar/wardrobe/heart-glasses-thumb.png";
+import magicWand from "../../assets/avatar/wardrobe/magic-wand.png";
 import hoodieFulla from "../../assets/avatar/wardrobe/hoodie-fulla.png";
 import hoodieFullaThumb from "../../assets/avatar/wardrobe/hoodie-fulla-thumb.png";
 import mushroomHat from "../../assets/avatar/wardrobe/mushroom-hat.png";
@@ -29,7 +30,7 @@ import { wardrobeTexts as t } from "../messages.uk";
  * line in AvatarCatalog.java and its names in messages.uk.ts); a new slot = an entry in SLOTS.
  *
  * Two kinds of items (README, «Гардероб їжачка»):
- * - overlay: a layer over the body (hat, glasses, hoodie, scarf, coffee). Its fit on each body (the plain hedgehog and
+ * - overlay: a layer over the body (hat, glasses, hoodie, scarf, coffee, magic wand). Its fit on each body (the plain hedgehog and
  *   each costume) is in `fits`: the picture of the item alone is moved, scaled and turned onto
  *   the body by fixed numbers written here; nothing else changes them.
  * - costume: a whole hedgehog already dressed; it replaces the body. None in the catalogue now;
@@ -209,6 +210,17 @@ export const WARDROBE: readonly WardrobeItem[] = [
     thumb: coffeeThumb,
     priceUah: null,
     fits: { base: { x: 0, y: 0, scale: 100, rotate: 0 } },
+  },
+  {
+    // In the paw like the coffee (the same slot: one takes the other off), the star up and
+    // outwards, tilted as in the picture; about 1.3× the coffee's height. The picture is the
+    // wand alone on its square, so it is also the card's thumbnail.
+    id: "magic-wand",
+    slot: "hand",
+    kind: "overlay",
+    src: magicWand,
+    priceUah: null,
+    fits: { base: { x: 48.5, y: 50.5, scale: 35.5, rotate: 0 } },
   },
 ];
 

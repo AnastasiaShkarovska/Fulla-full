@@ -23,6 +23,13 @@ export function putAvatarItems(itemIds: string[]): Promise<AvatarItems> {
   return apiPut<AvatarItems>("/api/me/avatar", { itemIds });
 }
 
+/** PUT /api/me/avatar/name: null removes the name; answers with the items and the name. */
+export function putHedgehogName(
+  hedgehogName: string | null,
+): Promise<AvatarItems> {
+  return apiPut<AvatarItems>("/api/me/avatar/name", { hedgehogName });
+}
+
 export interface AvatarItemsState {
   /** What the hedgehog wears now (normalized; empty for a guest and while loading). */
   items: string[];
@@ -33,6 +40,10 @@ export interface AvatarItemsState {
   update: (change: (current: string[]) => string[]) => void;
   /** The last save failed: the page says so; the set shown is re-read from the server. */
   saveFailed: boolean;
+  /** The hedgehog's name; null = none (and for a guest). */
+  hedgehogName: string | null;
+  /** Saves the name (null removes it); rejects when the server refuses or cannot be reached. */
+  rename: (hedgehogName: string | null) => Promise<void>;
 }
 
 /**
@@ -60,8 +71,14 @@ export function useAvatarItems(): AvatarItemsState {
   saver.current ??= createAvatarSaver({
     put: putAvatarItems,
     onSaved: (itemIds) => {
-      queryClient.setQueryData<AvatarItems>(confirmedQueryKey, { itemIds });
-      queryClient.setQueryData<AvatarItems>(avatarItemsQueryKey, { itemIds });
+      queryClient.setQueryData<AvatarItems>(confirmedQueryKey, (old) => ({
+        ...old,
+        itemIds,
+      }));
+      queryClient.setQueryData<AvatarItems>(avatarItemsQueryKey, (old) => ({
+        ...old,
+        itemIds,
+      }));
     },
     onFailed: (error) => {
       if (import.meta.env.DEV) {
@@ -71,11 +88,12 @@ export function useAvatarItems(): AvatarItemsState {
       // Not a silent step back: the page says the save failed, shows the last set the server
       // confirmed and asks the server again.
       setSaveFailed(true);
-      queryClient.setQueryData<AvatarItems>(avatarItemsQueryKey, {
+      queryClient.setQueryData<AvatarItems>(avatarItemsQueryKey, (old) => ({
+        ...old,
         itemIds:
           queryClient.getQueryData<AvatarItems>(confirmedQueryKey)?.itemIds ??
           [],
-      });
+      }));
       void queryClient.invalidateQueries({
         queryKey: avatarItemsQueryKey,
         exact: true,
@@ -94,11 +112,23 @@ export function useAvatarItems(): AvatarItemsState {
       setSaveFailed(false);
       // A GET still on its way must not land over the new set.
       void queryClient.cancelQueries({ queryKey: avatarItemsQueryKey });
-      queryClient.setQueryData<AvatarItems>(avatarItemsQueryKey, {
+      queryClient.setQueryData<AvatarItems>(avatarItemsQueryKey, (old) => ({
+        ...old,
         itemIds: next,
-      });
+      }));
       saver.current?.save(next);
     },
     saveFailed,
+    hedgehogName: isLoggedIn ? (query.data?.hedgehogName ?? null) : null,
+    rename: async (hedgehogName) => {
+      const saved = await putHedgehogName(hedgehogName);
+      // Only the name: the items keep what this page shows (a save of them may be on its way).
+      for (const key of [avatarItemsQueryKey, confirmedQueryKey]) {
+        queryClient.setQueryData<AvatarItems>(key, (old) => ({
+          itemIds: old?.itemIds ?? saved.itemIds,
+          hedgehogName: saved.hedgehogName ?? null,
+        }));
+      }
+    },
   };
 }

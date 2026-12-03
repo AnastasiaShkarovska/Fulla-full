@@ -86,11 +86,13 @@ class BuyerRegisterTest {
 
         var row = jdbc.sql("SELECT * FROM buyer_accounts WHERE email = :email")
             .param("email", email).query().singleRow();
-        // NFR-19 as amended by ADR-0023 (the avatar's item IDs) and ADR-0027 (the optional date of
-        // birth, never asked at registration)
+        // NFR-19 as amended by ADR-0023 (the avatar's item IDs), ADR-0027 (the optional date of
+        // birth, never asked at registration) and the team's decision of 03.12.2026 (the optional
+        // name of the hedgehog in «Гардероб їжачка»; its ADR is still to be written)
         assertThat(row).containsOnlyKeys("id", "email", "phone", "display_name", "password_hash", "created_at",
-            "avatar_items", "birth_date");
+            "avatar_items", "birth_date", "hedgehog_name");
         assertThat(row.get("birth_date")).isNull();
+        assertThat(row.get("hedgehog_name")).isNull();
         assertThat(jdbc.sql("SELECT cardinality(avatar_items) FROM buyer_accounts WHERE email = :email")
             .param("email", email).query(Integer.class).single()).isZero();
         assertThat(row.get("phone")).isNull();

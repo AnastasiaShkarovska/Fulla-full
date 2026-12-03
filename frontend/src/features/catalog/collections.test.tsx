@@ -465,7 +465,8 @@ describe("the collection under the brand on the cards", () => {
     const markup = renderToString(
       <ProductCard card={card("s1", MARKET, "SIL'")} />,
     );
-    const brand = markup.indexOf(`>${MARKET}</p>`);
+    // The brand name is a link to the brand's site.
+    const brand = markup.indexOf(`>${MARKET}</a>`);
     const collection = markup.search(
       /_collection[^"]*" title="SIL&#x27;">SIL&#x27;<\/p>/,
     );

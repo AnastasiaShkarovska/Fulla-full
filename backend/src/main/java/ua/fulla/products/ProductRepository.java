@@ -703,6 +703,33 @@ class ProductRepository {
     }
 
     /** The source's Published cards (ADR-0014, addendum 2026-12-02: the cap per source). Read-only. */
+    /** Demo import: the photo URL of each of the source's Published cards, by {@code external_id}. */
+    java.util.Map<String, String> publishedImportedPhotos(UUID sourceId) {
+        java.util.Map<String, String> photos = new java.util.HashMap<>();
+        jdbc.sql("""
+                SELECT external_id, photo_url FROM products
+                WHERE source_id = :sourceId AND status = 'published' AND photo_url IS NOT NULL
+                """)
+            .param("sourceId", sourceId)
+            .query((rs, rowNum) -> photos.put(rs.getString("external_id"), rs.getString("photo_url")))
+            .list();
+        return photos;
+    }
+
+    /** Demo import: the source's Published cards with these {@code external_id}s go to Draft. */
+    int hideImported(UUID sourceId, Collection<String> externalIds) {
+        if (externalIds.isEmpty()) {
+            return 0;
+        }
+        return jdbc.sql("""
+                UPDATE products SET status = 'draft', published_at = NULL, updated_at = now()
+                WHERE source_id = :sourceId AND status = 'published' AND external_id IN (:ids)
+                """)
+            .param("sourceId", sourceId)
+            .param("ids", List.copyOf(externalIds))
+            .update();
+    }
+
     List<PublishedImport> publishedImported(UUID sourceId) {
         return jdbc.sql("""
                 SELECT external_id, source_page_url, last_synced_at FROM products

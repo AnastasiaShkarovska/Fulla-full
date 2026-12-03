@@ -141,6 +141,7 @@ describe("«Гардероб їжачка»", () => {
       ["heart-glasses", "Окуляри-сердечка", false],
       ["scarf", "Шарф", false],
       ["coffee", "Кава", false],
+      ["magic-wand", "Чарівна паличка", false],
     ] as const;
     for (const [id, name, pressed] of cards) {
       expect(html).toMatch(
@@ -173,6 +174,8 @@ describe("«Гардероб їжачка»", () => {
     ["heart-glasses", "heart-glasses-thumb.png", "heart-glasses.png"],
     ["scarf", "scarf-thumb.png", "scarf.png"],
     ["coffee", "coffee-thumb.png", "coffee.png"],
+    // The wand's picture is the wand alone on its square: card and layer share it.
+    ["magic-wand", "magic-wand.png", "magic-wand.png"],
   ])(
     "the %s card shows its own thumbnail, the layer on the hedgehog keeps its picture",
     (id, thumb, src) => {
@@ -221,7 +224,11 @@ describe("«Гардероб їжачка»", () => {
         <HedgehogWardrobeView items={[]} />
       </MemoryRouter>,
     );
-    expect(empty).toMatch(/<button[^>]*disabled=""[^>]*>Зняти все<\/button>/);
+    // Off, but still focusable for the keyboard: aria-disabled, not disabled.
+    expect(empty).toMatch(
+      /<button[^>]*aria-disabled="true"[^>]*>Зняти все<\/button>/,
+    );
+    expect(empty).not.toMatch(/<button[^>]*disabled=""[^>]*>Зняти все/);
 
     const onTakeOffAll = vi.fn();
     const onToggle = vi.fn();
@@ -234,6 +241,74 @@ describe("«Гардероб їжачка»", () => {
     expect(onTakeOffAll).toHaveBeenCalledOnce();
     findButton(tree, "Шапка мага")?.props.onClick?.();
     expect(onToggle).toHaveBeenCalledWith("wizard-hat");
+  });
+
+  it("nothing worn: «Зняти все» has the hint (hover, keyboard focus), read by a screen reader", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <HedgehogWardrobeView items={[]} />
+      </MemoryRouter>,
+    );
+    expect(html).toMatch(
+      /<button[^>]*aria-describedby="take-off-all-hint"[^>]*>Зняти все<\/button><span id="take-off-all-hint"[^>]*><span[^>]*>Їжачок поки без обновок, знімати нічого 🦔<\/span><\/span>/,
+    );
+    // A click does nothing.
+    const onTakeOffAll = vi.fn();
+    const off = findButton(
+      HedgehogWardrobeView({ items: [], onTakeOffAll }),
+      "Зняти все",
+    );
+    off?.props.onClick?.();
+    expect(onTakeOffAll).not.toHaveBeenCalled();
+
+    // Shown on hover and keyboard focus of the wrapper, after 150 ms; a plate with a tail;
+    // on a phone (no hover) a small grey line under the button.
+    const css = readFileSync(
+      new URL("./HedgehogWardrobePage.module.css", import.meta.url),
+      "utf8",
+    );
+    const rule = (selector: string) =>
+      css.match(new RegExp(`${selector} \\{[^}]*\\}`))?.[0] ?? "";
+    expect(rule("\\.takeOffAllHint")).toMatch(/opacity: 0;/);
+    expect(rule("\\.takeOffAllHint")).toMatch(
+      /translateY\(calc\(-100% - 3px \+ 4px\)\)/,
+    );
+    const plate = rule("\\.takeOffAllHintText");
+    expect(plate).toMatch(/background: #2e2e2b;/);
+    expect(plate).toMatch(/color: #ffffff;/);
+    expect(plate).toMatch(/font-size: 12px;/);
+    expect(plate).toMatch(/padding: 6px 10px;/);
+    expect(plate).toMatch(/border-radius: 6px;/);
+    expect(plate).toMatch(/white-space: nowrap;/);
+    expect(css).toMatch(
+      /\.takeOffAllWrap:hover \.takeOffAllHint,\s*\.takeOffAllWrap:has\(\.takeOffAll:focus-visible\) \.takeOffAllHint \{[^}]*opacity: 1;[^}]*transition-delay: 150ms;/,
+    );
+    expect(css).toMatch(
+      /\.takeOffAllHint::after \{[^}]*border-top-color: #2e2e2b;/,
+    );
+    expect(css).toMatch(/cursor: not-allowed;/);
+    const phone = css.slice(css.indexOf("@media (hover: none)"));
+    expect(phone).toMatch(/grid-area: 2 \/ 1;/);
+    expect(phone).toMatch(/opacity: 1;/);
+    expect(phone).toMatch(/color: #8a8a85;/);
+    expect(phone).toMatch(/content: none;/);
+  });
+
+  it("something worn: no hint, «Зняти все» works", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <HedgehogWardrobeView items={["crown"]} />
+      </MemoryRouter>,
+    );
+    expect(html).not.toContain("Їжачок поки без обновок");
+    expect(html).not.toContain("aria-describedby");
+    expect(html).not.toContain("aria-disabled");
+    const onTakeOffAll = vi.fn();
+    findButton(
+      HedgehogWardrobeView({ items: ["crown"], onTakeOffAll }),
+      "Зняти все",
+    )?.props.onClick?.();
+    expect(onTakeOffAll).toHaveBeenCalledOnce();
   });
 
   it("the aria-live line and a failed save are shown", () => {

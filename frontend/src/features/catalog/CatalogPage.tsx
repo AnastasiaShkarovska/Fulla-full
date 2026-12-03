@@ -38,6 +38,10 @@ import {
   type PriceRange,
 } from "./catalog";
 import { RestoreFiltersToast } from "./RestoreFiltersToast";
+import {
+  useBrokenPhotoIds,
+  withoutBrokenPhotos,
+} from "../../shared/brokenPhotos";
 import { restoreLabel } from "./filterState";
 import { useCatalogFilters } from "./useCatalogFilters";
 import { BrandTiles } from "./BrandTiles";
@@ -118,7 +122,13 @@ export function CatalogPage() {
   // The buyer's place (header): shops nearby first, the badge, the «Лише бренди…» switch.
   const city = useCitySelection();
   const cityKey = selectionToString(city);
-  const options = useMemo(() => brandOptions(allItems), [allItems]);
+  // Cards whose photo did not load are left out everywhere here: the grid (never «Фото
+  // недоступне»), the brand tiles' and the brand page's counts.
+  const brokenPhotos = useBrokenPhotoIds();
+  const options = useMemo(
+    () => brandOptions(withoutBrokenPhotos(allItems, brokenPhotos)),
+    [allItems, brokenPhotos],
+  );
   const sizes = useMemo(() => sizeOptions(allItems), [allItems]);
   // Unknown brands in the URL are ignored once the catalogue is known.
   const knownBrands = useMemo(
@@ -184,13 +194,20 @@ export function CatalogPage() {
     // with a collection): the fixed server order, so its first cards are the brand's first
     // (collections.test.tsx). A chosen order wins over both.
     const nearbyFirst = sortByStoreIn(
-      filterCatalog(brandView === null ? shuffled : allItems, filters, city),
+      filterCatalog(
+        withoutBrokenPhotos(
+          brandView === null ? shuffled : allItems,
+          brokenPhotos,
+        ),
+        filters,
+        city,
+      ),
       city,
     );
     return sort === null ? nearbyFirst : sortProducts(nearbyFirst, sort);
     // filterKey / cityKey stand for objects that are new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shuffled, allItems, brandView, filterKey, cityKey, sort]);
+  }, [shuffled, allItems, brandView, filterKey, cityKey, sort, brokenPhotos]);
   const place = selectionIn(city);
   const chosenCategory =
     brandView === null && filters.categories.length === 1
@@ -209,9 +226,10 @@ export function CatalogPage() {
     () =>
       brandView === null
         ? 0
-        : allItems.filter((item) => brandKey(item.brandName) === brandView)
-            .length,
-    [allItems, brandView],
+        : withoutBrokenPhotos(allItems, brokenPhotos).filter(
+            (item) => brandKey(item.brandName) === brandView,
+          ).length,
+    [allItems, brandView, brokenPhotos],
   );
   const brandLabel =
     brandView === null

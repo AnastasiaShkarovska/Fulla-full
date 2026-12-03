@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -33,6 +34,11 @@ class CatalogSyncService {
         this.sources = sources;
         this.products = products;
         this.images = images;
+    }
+
+    /** Demo import: the photo URL of each of the source's Published cards (already shown, so checked). */
+    Map<String, String> publishedPhotos(UUID sourceId) {
+        return products.publishedImportedPhotos(sourceId);
     }
 
     /** A source whose brands are brands of their own (not a marketplace). */
@@ -150,13 +156,30 @@ class CatalogSyncService {
      * cards not synced since the pass began are no longer on the site and go to Draft.
      */
     RunStatus applyCrawl(String code, Crawl crawl) {
+        return applyCrawl(code, crawl, item -> true);
+    }
+
+    /**
+     * Like {@link #applyCrawl(String, Crawl)}, but an item whose photo does not open as an image
+     * ({@code photoOk} false) is not stored: it is logged, and its card, if Published, goes to
+     * Draft — a card without a photo is never shown to buyers. {@code photoOk} may use the network
+     * (the import job's photo check); this class itself never does.
+     */
+    RunStatus applyCrawl(String code, Crawl crawl, Predicate<ImportedItem> photoOk) {
         UUID sourceId = sources.findId(code).orElseThrow();
         Map<String, UUID> brandIds = new HashMap<>();
         Set<String> seen = new LinkedHashSet<>();
+        Set<String> noPhoto = new LinkedHashSet<>();
         int stored = 0;
         for (Crawl.Read read : crawl.read()) {
             ImportedItem item = read.item();
             if (!seen.add(item.externalId())) {
+                continue;
+            }
+            if (!photoOk.test(item)) {
+                log.info("Source {}: item {} skipped, its photo does not open as an image: {} ({})", code,
+                    item.externalId(), item.photoUrl(), item.productUrl());
+                noPhoto.add(item.externalId());
                 continue;
             }
             try {
@@ -169,6 +192,11 @@ class CatalogSyncService {
                 log.warn("Imported item {} rejected by the database: {}", item.externalId(), e.getMostSpecificCause().getMessage());
                 crawl.markIncomplete();
             }
+        }
+        int withoutPhoto = products.hideImported(sourceId, noPhoto);
+        if (!noPhoto.isEmpty()) {
+            log.info("Source {}: {} items without a photo skipped, {} of their cards hidden", code, noPhoto.size(),
+                withoutPhoto);
         }
         int unchanged = products.touchImported(sourceId, crawl.unchangedPages());
         if (crawl.newListingEtag() != null || crawl.newListingLastModified() != null) {

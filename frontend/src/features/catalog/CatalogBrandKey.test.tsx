@@ -92,15 +92,15 @@ describe.each([
     expect([...productIds(markup)].sort()).toEqual([...ids].sort());
   });
 
-  it("the brand link on each of its product tiles leads to the same page", () => {
+  it("the brand name on each of its product tiles leads to the brand's site", () => {
     const home = page("/");
     for (const id of ids) {
       const tile = home
         .split("<li")
         .find((part) => part.includes(`title="Товар ${id}"`));
       if (!tile) throw new Error(`no tile ${id}`);
-      const brandLink = tile.match(/href="(\/\?brand=[^"]+)"/)?.[1];
-      expect(brandLink).toBe(`/?${new URLSearchParams({ brand: option.key })}`);
+      expect(tile).toContain('href="https://brand.example/?utm_source=fulla"');
+      expect(tile).not.toMatch(/href="\/\?brand=/);
     }
   });
 });

@@ -71,6 +71,21 @@ class BuyerAccountRepository {
             .optional().orElse(List.of());
     }
 
+    /** The name of the buyer's hedgehog; null when it has none or the ID is unknown. */
+    String hedgehogName(UUID buyerId) {
+        return jdbc.sql("SELECT hedgehog_name FROM buyer_accounts WHERE id = :id").param("id", buyerId)
+            .query((rs, rowNum) -> rs.getString("hedgehog_name"))
+            .optional().orElse(null);
+    }
+
+    /** Stores the hedgehog's name (already trimmed and checked by HedgehogName); null removes it. */
+    void updateHedgehogName(UUID buyerId, String name) {
+        jdbc.sql("UPDATE buyer_accounts SET hedgehog_name = :name WHERE id = :id")
+            .param("name", name)
+            .param("id", buyerId)
+            .update();
+    }
+
     /**
      * Replaces the whole set; the IDs are already checked against AvatarCatalog (no commas). Sent
      * as one comma-joined string: a Java array parameter would be expanded into a list of «?».

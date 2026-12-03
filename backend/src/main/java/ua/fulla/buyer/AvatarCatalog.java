@@ -36,6 +36,7 @@ final class AvatarCatalog {
         slots.put("heart-glasses", "eyes");
         slots.put("scarf", "neck");
         slots.put("coffee", "hand");
+        slots.put("magic-wand", "hand");
         return Map.copyOf(slots);
     }
 

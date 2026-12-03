@@ -9,6 +9,7 @@ import {
   avatarLayers,
   BASE_HEDGEHOG,
   findItem,
+  fitOf,
   isValidSet,
   normalizeItems,
   SLOTS,
@@ -27,7 +28,7 @@ describe("the catalogue", () => {
     );
   });
 
-  it("twelve items in the order of the cards; drawn hoodie, scarf, coffee, glasses, hat", () => {
+  it("thirteen items in the order of the cards; drawn hoodie, scarf, coffee, glasses, hat", () => {
     expect(WARDROBE.map((item) => item.id)).toEqual([
       "beanie-hat",
       "bow",
@@ -41,6 +42,7 @@ describe("the catalogue", () => {
       "heart-glasses",
       "scarf",
       "coffee",
+      "magic-wand",
     ]);
     expect(SLOTS).toEqual(["body", "neck", "hand", "eyes", "head"]);
   });
@@ -117,6 +119,23 @@ describe("wearing and taking off", () => {
       "crown",
     ]);
     expect(isValidSet(["sunglasses", "heart-glasses"])).toBe(false);
+  });
+
+  it("the magic wand and the coffee share the paw: one takes the other off", () => {
+    expect(findItem("magic-wand")?.slot).toBe(findItem("coffee")?.slot);
+    expect(wear(["scarf", "coffee", "crown"], "magic-wand")).toEqual([
+      "scarf",
+      "magic-wand",
+      "crown",
+    ]);
+    expect(toggle(["magic-wand"], "coffee")).toEqual(["coffee"]);
+    expect(isValidSet(["coffee", "magic-wand"])).toBe(false);
+    // Drawn where the coffee is drawn: over the scarf, under the glasses and the hat.
+    expect(
+      avatarLayers(["crown", "sunglasses", "magic-wand", "scarf"]).overlays.map(
+        (o) => o.item.id,
+      ),
+    ).toEqual(["scarf", "magic-wand", "sunglasses", "crown"]);
   });
 
   it("one item in every slot: drawn hoodie, scarf, coffee, glasses, hat", () => {
@@ -356,7 +375,7 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
     await expect(page.saved()).resolves.toEqual([]);
   });
 
-  it.each(["hoodie-fulla", "heart-glasses", "scarf", "coffee"])(
+  it.each(["hoodie-fulla", "heart-glasses", "scarf", "coffee", "magic-wand"])(
     "%s: a click puts it on, it is saved and drawn on the avatar after a reload",
     async (id) => {
       const page = wardrobe();
@@ -396,9 +415,19 @@ describe("fit of the overlays (fixed in the catalogue)", () => {
     ["heart-glasses", { x: 0, y: 0, scale: 100, rotate: 0 }],
     ["scarf", { x: 0, y: 0, scale: 100, rotate: 0 }],
     ["coffee", { x: 0, y: 0, scale: 100, rotate: 0 }],
+    ["magic-wand", { x: 48.5, y: 50.5, scale: 35.5, rotate: 0 }],
   ])("%s sits on the hedgehog at its checked place", (id, fit) => {
     expect((findItem(id) as OverlayItem).fits).toEqual({ base: fit });
   });
+
+  it.each(["coffee", "magic-wand"])(
+    "%s is never drawn over a ready-made costume (it has a fit only on the plain hedgehog)",
+    (id) => {
+      const item = findItem(id) as OverlayItem;
+      expect(fitOf(item, "base")).toBeDefined();
+      expect(fitOf(item, "some-costume")).toBeUndefined();
+    },
+  );
 
   it("the catalogue's fit is applied to the layer: shift, scale, rotation in % of the canvas", () => {
     const html = renderToString(<BuyerAvatar size={220} items={["bow"]} />);

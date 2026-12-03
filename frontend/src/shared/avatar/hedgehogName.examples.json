@@ -1,0 +1,29 @@
+{
+  "valid": [
+    { "input": "Фунтик", "saved": "Фунтик" },
+    { "input": "  Фунтик  ", "saved": "Фунтик" },
+    { "input": "Sonic", "saved": "Sonic" },
+    { "input": "Їжак-Ґудзик", "saved": "Їжак-Ґудзик" },
+    { "input": "Мар'янка", "saved": "Мар'янка" },
+    { "input": "Мар’янка", "saved": "Мар’янка" },
+    { "input": "Марʼянка", "saved": "Марʼянка" },
+    { "input": "Колючка 2", "saved": "Колючка 2" },
+    { "input": "Є", "saved": "Є" },
+    { "input": "абвгґдеєжзиіїйклмно", "saved": "абвгґдеєжзиіїйклмно" },
+    { "input": "Abcdefghijklmnopqrst", "saved": "Abcdefghijklmnopqrst" },
+    { "input": "", "saved": null },
+    { "input": "   ", "saved": null }
+  ],
+  "invalid": [
+    "Abcdefghijklmnopqrstu",
+    "Фунтик🦔",
+    "🦔",
+    "Фунтик!",
+    "Ёжик",
+    "Ыы",
+    "Funtik_1",
+    "Фунтик.",
+    "a\tb",
+    "<script>"
+  ]
+}

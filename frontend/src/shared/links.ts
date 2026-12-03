@@ -25,3 +25,20 @@ export function withUtm(productUrl: string | null | undefined): string | null {
   if (queryIndex !== -1) separator = query === "" ? "" : "&";
   return `${base}${separator}utm_source=fulla${fragment}`;
 }
+
+/**
+ * The brand's site (its home page) for the brand name on the product card: the origin of the
+ * product URL («https://cher17.com/»), with `utm_source=fulla` like every outbound link. The
+ * card has no separate brand website field, so the product URL is the only source. Null without
+ * a valid http(s) product URL: the brand name stays plain text.
+ */
+export function brandSiteHref(
+  productUrl: string | null | undefined,
+): string | null {
+  if (withUtm(productUrl) === null) return null;
+  try {
+    return withUtm(`${new URL((productUrl as string).trim()).origin}/`);
+  } catch {
+    return null;
+  }
+}
