@@ -199,6 +199,25 @@ class AvatarTest {
     }
 
     @Test
+    void theNewItemsAreSavedAndReadBack() throws Exception {
+        MockHttpSession buyer = register("n");
+        for (String id : List.of("hoodie-fulla", "heart-glasses", "scarf", "coffee")) {
+            wear(buyer, List.of(id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemIds[0]").value(id));
+            mvc.perform(get("/api/me/avatar").session(buyer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemIds.length()").value(1))
+                .andExpect(jsonPath("$.itemIds[0]").value(id));
+        }
+        // all four together with a hat: one per slot, all kept
+        wear(buyer, List.of("hoodie-fulla", "scarf", "coffee", "heart-glasses", "cap")).andExpect(status().isOk());
+        mvc.perform(get("/api/me/avatar").session(buyer))
+            .andExpect(jsonPath("$.itemIds.length()").value(5))
+            .andExpect(jsonPath("$.itemIds[3]").value("heart-glasses"));
+    }
+
+    @Test
     void theCatalogueMatchesTheFrontendOne() {
         Map<String, String> shared = EXAMPLES.items().stream().collect(Collectors.toMap(Item::id, Item::slot));
         assertThat(AvatarCatalog.SLOTS).isEqualTo(shared);

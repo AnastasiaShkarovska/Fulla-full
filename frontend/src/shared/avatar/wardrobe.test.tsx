@@ -356,6 +356,22 @@ describe("a sequence of clicks on the cards, saved like on the page", () => {
     await expect(page.saved()).resolves.toEqual([]);
   });
 
+  it.each(["hoodie-fulla", "heart-glasses", "scarf", "coffee"])(
+    "%s: a click puts it on, it is saved and drawn on the avatar after a reload",
+    async (id) => {
+      const page = wardrobe();
+      page.click(id);
+      expect(page.shown()).toEqual([id]);
+      const saved = await page.saved();
+      expect(saved).toEqual([id]);
+      expect(avatarLayers(saved).overlays.map((o) => o.item.id)).toEqual([id]);
+      const html = renderToString(<BuyerAvatar size={140} items={saved} />);
+      expect(html).toMatch(
+        new RegExp(`<img[^>]*src="[^"]*/${id}\\.png"[^>]*data-item="${id}"`),
+      );
+    },
+  );
+
   it("several items are there after a reload", async () => {
     const page = wardrobe();
     page.click("sunglasses");
