@@ -161,20 +161,33 @@ describe("«Гардероб їжачка»", () => {
     expect(html).toMatch(/<a[^>]*href="\/account"[^>]*>Назад до кабінету<\/a>/);
   });
 
-  it("the headphones card shows its own thumbnail, the layer on the hedgehog keeps headphones.png", () => {
+  it.each([
+    ["headphones", "headphones-thumb.png", "headphones.png"],
+    ["beanie-hat", "beanie-hat-thumb.png", "beanie-hat.png"],
+  ])(
+    "the %s card shows its own thumbnail, the layer on the hedgehog keeps its picture",
+    (id, thumb, src) => {
+      const html = renderToString(
+        <MemoryRouter>
+          <HedgehogWardrobeView items={[id]} />
+        </MemoryRouter>,
+      );
+      const card = new RegExp(
+        `<button[^>]*data-item="${id}"[^>]*>.*?</button>`,
+      ).exec(html)?.[0];
+      expect(card).toContain(`/${thumb}"`);
+      expect(html).toMatch(
+        new RegExp(`<img[^>]*src="[^"]*/${src}"[^>]*data-item="${id}"`),
+      );
+    },
+  );
+
+  it("items without a thumb keep their picture on the card", () => {
     const html = renderToString(
       <MemoryRouter>
-        <HedgehogWardrobeView items={["headphones"]} />
+        <HedgehogWardrobeView items={[]} />
       </MemoryRouter>,
     );
-    const card = /<button[^>]*data-item="headphones"[^>]*>.*?<\/button>/.exec(
-      html,
-    )?.[0];
-    expect(card).toMatch(/<img[^>]*src="[^"]*\/headphones-thumb\.png"/);
-    expect(html).toMatch(
-      /<img[^>]*src="[^"]*\/headphones\.png"[^>]*data-item="headphones"/,
-    );
-    // Items without a thumb keep their picture on the card.
     const cap = /<button[^>]*data-item="cap"[^>]*>.*?<\/button>/.exec(
       html,
     )?.[0];
