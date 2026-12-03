@@ -167,6 +167,8 @@ Shapes:
 
 **Limits (2026-11-26, ADR-0012):** a registered buyer keeps at most **100** products, a guest at most **25** in the browser (the client checks it; nothing is stored on the server for guests). The server adds the IDs that are new (known products not saved yet) **in request order** until the buyer has 100; the new IDs that did not fit come back in `skippedIds` (unknown or already saved IDs are not "skipped", they are ignored). If there were new IDs but none fitted → `409 FAVORITES_LIMIT_REACHED` and nothing changes. Already saved IDs never hit the limit (a retry at 100 is `200`). The buyer's account row is locked for the write (`SELECT … FOR UPDATE`), so parallel writes cannot pass 100 together (ADR-0009).
 
+**Checkout on the platform (2026-12-04, ADR-0029, Proposed, behind the flag `fulla.checkout.enabled`, off by default):** `GET /api/config` → `{ "checkoutEnabled": boolean }` is always on. The cart, variants, delivery, checkout, payment, buyer-order and brand-order endpoints are listed in [ADR-0029 «API»](../adr/0029-platform-checkout.md#api-all-404-while-the-flag-is-off); while the flag is off each of them answers `404 NOT_FOUND` before the body is read. Their error codes are in the ADR and in `ErrorCode.java` / `frontend/src/api/types.ts`.
+
 ---
 
 ## 3. Errors
