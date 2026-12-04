@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.fulla.common.ApiException;
+import ua.fulla.common.CheckoutProperties;
 import ua.fulla.common.ErrorCode;
 
 /**
@@ -30,9 +31,12 @@ public class VariantService {
     public record VariantInput(String size, String color, String sku, Integer stock) {}
 
     private final VariantRepository repository;
+    /** {@code fulla.checkout.demo-import-purchasable}: dev demo only, false elsewhere. */
+    private final boolean demoImport;
 
-    VariantService(VariantRepository repository) {
+    VariantService(VariantRepository repository, CheckoutProperties checkout) {
         this.repository = repository;
+        this.demoImport = checkout.demoImportPurchasable();
     }
 
     /** The active sizes of a Published card for buyers, and whether it can be bought on FULLA. */
@@ -41,7 +45,9 @@ public class VariantService {
         if (!repository.isPublished(productId)) {
             throw new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "Unknown or unpublished product");
         }
-        boolean purchasable = repository.isPurchasableProduct(productId);
+        // An imported card of the dev demo gets its variants from its sizes (managed_by 'sizes',
+        // stock unknown), like a brand's imported card.
+        boolean purchasable = repository.isPurchasableProduct(productId, demoImport);
         if (purchasable) {
             syncFromSizes(productId);
         }
@@ -100,7 +106,7 @@ public class VariantService {
     /** Fresh data of the given variants (price, stock, can it be bought); unknown IDs are left out. */
     public Map<UUID, VariantOffer> offers(Collection<UUID> variantIds) {
         Map<UUID, VariantOffer> result = new LinkedHashMap<>();
-        for (VariantOffer offer : repository.offers(variantIds)) {
+        for (VariantOffer offer : repository.offers(variantIds, demoImport)) {
             result.put(offer.variantId(), offer);
         }
         return result;

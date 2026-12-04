@@ -72,6 +72,24 @@ public class BrandAuthService {
         return Optional.of(register(rawEmail, password, contactName, name, websiteUrl).brandId());
     }
 
+    /** The account that owns the orders of the dev demo's imported cards (no brand account of their own). */
+    static final String DEMO_IMPORT_ORDERS_EMAIL = "demo-import-orders@fulla.example";
+    static final String DEMO_IMPORT_ORDERS_NAME = "FULLA демо-імпорт";
+
+    /**
+     * Dev demo only ({@code fulla.checkout.demo-import-purchasable}): the brand account the orders
+     * of the demo import's cards belong to (brand_orders.brand_id is required). Created once, in
+     * the caller's transaction, with a random password nobody knows: it can't log in, and it has
+     * no cards, so buyers never see it in the brand lists.
+     */
+    @Transactional
+    public UUID demoImportOrdersAccount() {
+        return repository.findByEmail(DEMO_IMPORT_ORDERS_EMAIL)
+            .map(BrandAccount::id)
+            .orElseGet(() -> register(DEMO_IMPORT_ORDERS_EMAIL, UUID.randomUUID().toString(), "FULLA",
+                DEMO_IMPORT_ORDERS_NAME, null).brandId());
+    }
+
     /**
      * Login with the brand name, email and password (US-21.1, ADR-0018). The checks run in this
      * order and the first that fails answers {@code 401} with its own code and field:

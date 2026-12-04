@@ -27,6 +27,9 @@ fulla:
     max-orders-per-minute: 5
     # The address buyers open: the payment provider sends them back to <it>/checkout/return.
     public-base-url: ${FULLA_PUBLIC_BASE_URL:http://localhost:5173}
+    # Cards of the dev demo import (ADR-0014, no brand account) may go to the cart. Only
+    # application-dev.yml turns it on; prod keeps false.
+    demo-import-purchasable: false
   payments:
     # liqpay (sandbox until there is a contract) or fake (dev and tests only; refused in prod).
     provider: ${FULLA_PAYMENTS_PROVIDER:liqpay}

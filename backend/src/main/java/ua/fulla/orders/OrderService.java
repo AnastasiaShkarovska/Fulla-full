@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import ua.fulla.brandauth.BrandAuthService;
 import ua.fulla.cart.CartService;
 import ua.fulla.common.ApiException;
 import ua.fulla.common.CheckoutProperties;
@@ -64,9 +65,10 @@ public class OrderService {
     private final OrderMailer mailer;
     private final GuestToken guestToken;
     private final CheckoutProperties checkout;
+    private final BrandAuthService brandAccounts;
 
     OrderService(OrderRepository repository, CartService carts, VariantService variants, PaymentService payments,
-            OrderMailer mailer, GuestToken guestToken, CheckoutProperties checkout) {
+            OrderMailer mailer, GuestToken guestToken, CheckoutProperties checkout, BrandAuthService brandAccounts) {
         this.repository = repository;
         this.carts = carts;
         this.variants = variants;
@@ -74,6 +76,7 @@ public class OrderService {
         this.mailer = mailer;
         this.guestToken = guestToken;
         this.checkout = checkout;
+        this.brandAccounts = brandAccounts;
     }
 
     /** {@code FUL-2026-000123}: the year of the order (Kyiv) and the sequence number. */
@@ -128,9 +131,19 @@ public class OrderService {
         UUID orderId = repository.insertOrder(number, buyerId, guest, valid, status, total, reservedUntil);
 
         Map<UUID, List<VariantOffer>> byBrand = new LinkedHashMap<>();
+        UUID demoOwner = null;
         for (UUID variantId : cart.quantities().keySet()) {
             VariantOffer offer = offers.get(variantId);
-            byBrand.computeIfAbsent(offer.brandId(), k -> new ArrayList<>()).add(offer);
+            UUID brandId = offer.brandId();
+            if (brandId == null) {
+                // Only a dev demo import card is purchasable without a brand (CheckoutProperties
+                // .demoImportPurchasable): its brand order goes to the demo account.
+                if (demoOwner == null) {
+                    demoOwner = brandAccounts.demoImportOrdersAccount();
+                }
+                brandId = demoOwner;
+            }
+            byBrand.computeIfAbsent(brandId, k -> new ArrayList<>()).add(offer);
         }
         for (Map.Entry<UUID, List<VariantOffer>> brand : byBrand.entrySet()) {
             int subtotal = brand.getValue().stream()

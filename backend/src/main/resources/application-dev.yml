@@ -1,6 +1,11 @@
 # Local development and the laptop demo (profile `dev`, ADR-0010).
 
 fulla:
+  checkout:
+    # Demo: «Додати в кошик» on every card, also the demo import's (brandId = null) with a size in
+    # stock: variants from its sizes (stock unknown), orders on the demo account «FULLA демо-імпорт»
+    # and the fake payment. Checkout itself still needs FULLA_CHECKOUT_ENABLED=true.
+    demo-import-purchasable: true
   payments:
     # Checkout (ADR-0029, off unless FULLA_CHECKOUT_ENABLED=true): the local fake payment page
     # unless FULLA_PAYMENTS_PROVIDER=liqpay with sandbox keys in the env.
