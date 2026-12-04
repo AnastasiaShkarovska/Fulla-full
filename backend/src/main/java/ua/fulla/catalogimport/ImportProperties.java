@@ -141,10 +141,14 @@ record ImportProperties(
      *                    gender — every card of the source gets it, whatever its texts say
      *                    (GenderClassifier decides only without it). Never a card the brand set
      *                    by hand. Not for a marketplace (its brands differ).
+     * @param logoUrl     optional: the brand's logo as an absolute {@code https://} URL, for a site
+     *                    whose logo the automatic search can't open (e.g. Gepur: on the image host
+     *                    {@code img.gepur.com}, which the import never requests). Stored as a URL
+     *                    on every start (never downloaded) and the run's own logo search is skipped
      */
     record Source(String code, String url, String brandName, SourceType type, String sitemapPath,
             String logoBackground, List<String> collections, Integer maxPerCollection,
-            ProductGender defaultGender) {
+            ProductGender defaultGender, String logoUrl) {
 
         static final int DEFAULT_PER_COLLECTION = 15;
         static final int MAX_PER_COLLECTION = 100;
@@ -189,6 +193,11 @@ record ImportProperties(
                 throw new IllegalArgumentException("fulla.import.sources: sitemap-path of '" + code
                     + "' must be a path such as /xml/sitemap_uk.xml, got '" + sitemapPath + "'");
             }
+            logoUrl = logoUrl == null || logoUrl.isBlank() ? null : logoUrl.strip();
+            if (logoUrl != null && !isLogoUrl(logoUrl)) {
+                throw new IllegalArgumentException("fulla.import.sources: logo-url of '" + code
+                    + "' must be an absolute https:// URL, got '" + logoUrl + "'");
+            }
             collections = collections(code, type, collections);
             if (collections.isEmpty()) {
                 if (maxPerCollection != null) {
@@ -201,6 +210,20 @@ record ImportProperties(
                     throw new IllegalArgumentException("fulla.import.sources: max-per-collection of '" + code
                         + "' must be 1 … " + MAX_PER_COLLECTION + ", got " + maxPerCollection);
                 }
+            }
+        }
+
+        /** An absolute {@code https://} URL with a host, no user info, at most 2048 characters. */
+        private static boolean isLogoUrl(String value) {
+            if (value.length() > 2048) {
+                return false;
+            }
+            try {
+                URI uri = new URI(value);
+                return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
+                    && uri.getRawUserInfo() == null;
+            } catch (URISyntaxException e) {
+                return false;
             }
         }
 

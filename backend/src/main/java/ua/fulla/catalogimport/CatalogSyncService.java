@@ -100,6 +100,16 @@ class CatalogSyncService {
     }
 
     /**
+     * A logo set in the config ({@code logo-url}): kept as a URL only (never downloaded), and an
+     * earlier downloaded picture is dropped so the URL is the one shown; the tile background is
+     * then the config's {@code logo-background}.
+     */
+    void saveConfiguredLogo(String code, String logoUrl) {
+        sources.saveLogoImage(code, null, null);
+        sources.saveLogo(code, logoUrl);
+    }
+
+    /**
      * The tile background the source's logo needs, from {@code logo-background} of its config:
      * {@code light}, {@code dark} or {@code #rrggbb} (checked by {@link ImportProperties.Source}).
      */
