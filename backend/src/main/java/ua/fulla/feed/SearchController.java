@@ -32,6 +32,7 @@ class SearchController {
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer pageSize,
             @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String seed,
             @RequestParam(required = false) List<String> category,
             @RequestParam(required = false) List<String> brand,
             @RequestParam(required = false) List<String> size,
@@ -41,7 +42,7 @@ class SearchController {
         limiter.check(request);
         SearchService.Filters filters = new SearchService.Filters(SearchService.set(category), SearchService.set(brand),
             SearchService.set(size), SearchService.colors(color), minPrice, maxPrice);
-        return service.search(q, filters, sort, page, pageSize);
+        return service.search(q, filters, sort, seed, page, pageSize);
     }
 
     /** {@code { brands: [≤ 3], categories: [≤ 3], products: [≤ 5] }} while the buyer types. */

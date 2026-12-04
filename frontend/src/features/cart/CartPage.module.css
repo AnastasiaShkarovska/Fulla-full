@@ -174,22 +174,28 @@
   border: none;
   border-radius: 0;
   background-color: var(--color-surface);
-  color: var(--color-text);
+  color: var(--color-primary);
   font-family: inherit;
   font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-semibold);
   line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
   letter-spacing: normal;
   text-transform: none;
 }
 
+/* Active: a black sign; hover fills it black with a white sign, so it reads as a button. */
 .page .step:hover:not(:disabled) {
   border: none;
-  background-color: var(--color-offwhite);
-  color: var(--color-text);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
-/* Only «−» at 1 (or while a change is saved): gray sign, the same white field. */
+/* Disabled («+» at the known stock, or while a change is saved): a light gray sign on the same
+   white field, and the not-allowed cursor. */
 .page .step:disabled {
   border: none;
   background-color: var(--color-surface);
@@ -200,6 +206,21 @@
 .page .step:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-accent);
   outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+/* The quantity and, under it, the stock note. */
+.quantity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-half);
+}
+
+.limit {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
 }
 
 .count {

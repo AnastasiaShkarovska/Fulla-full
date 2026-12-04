@@ -218,21 +218,26 @@ describe("the back of the open card: «Додати в кошик»", () => {
     ["the swipe feed", swipe],
     ["the modal", modal],
   ] as const) {
-    it(`${where}: «Додати в кошик» in the centre, no «Перейти на сайт бренду»`, () => {
+    it(`${where}: «Додати в кошик» wide on the left, no «Перейти на сайт бренду»`, () => {
       const back = backOf(inApp(page(), true));
       expect(back).not.toContain("Перейти на сайт бренду");
       expect(back).not.toMatch(/_brandSite_/);
-      // In the centre slot of the bottom row, right after «НАЗАД».
+      // First in the bottom row, «НАЗАД» right of it; the price just above the row.
       expect(back).toMatch(
-        /_backBar_[^"]*"><button[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/button><div class="[^"]*_backMain_[^"]*"><button[^>]*_cardAdd_[^>]*>Додати в кошик<\/button><\/div>/,
+        /_backPrice_[^"]*">[^<]*<\/p><div class="[^"]*_backBar_[^"]*"><div class="[^"]*_backMain_[^"]*"><button[^>]*_cardAdd_[^>]*>Додати в кошик<\/button><\/div><button[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/button><\/div>/,
       );
-      // The size chips sit in «РОЗМІРИ»; a sold-out size can't be chosen.
+      // The size buttons sit in «ОБЕРІТЬ РОЗМІР», only the size, no circles over them; a
+      // sold-out size can't be chosen; no «під замовлення» anywhere.
       const sizes = back.slice(
-        back.indexOf("Розміри"),
+        back.indexOf("Оберіть розмір"),
         back.indexOf("_backBar_"),
       );
       expect(sizes).toMatch(/role="group" aria-label="Розмір"/);
-      expect(sizes).toMatch(/<button[^>]*disabled=""[^>]*><span>L<\/span>/);
+      expect(sizes).toMatch(
+        /<button[^>]*disabled=""[^>]*><span>L<\/span><\/button>/,
+      );
+      expect(sizes).not.toMatch(/_dot_/);
+      expect(back).not.toMatch(/під замовлення/i);
       // Nothing under the modal's card: the card is the only place of the button.
       expect(
         inApp(page(), true).match(/Додати в кошик|>В кошик</g),
@@ -285,7 +290,7 @@ describe("the back of the open card: «Додати в кошик»", () => {
     expect(onFlip).not.toHaveBeenCalled();
   });
 
-  it("the look: black, white capitals with letter spacing, about half the card wide", () => {
+  it("the look: black, white capitals with letter spacing, as wide as the row allows", () => {
     const cart = readFileSync("src/shared/cart/AddToCart.module.css", "utf8");
     const rule = /\.cardAdd \{([^}]*)\}/.exec(cart)?.[1] ?? "";
     for (const part of [
@@ -300,8 +305,49 @@ describe("the back of the open card: «Додати в кошик»", () => {
       "src/shared/ProductCard/ProductCard.module.css",
       "utf8",
     );
+    expect(css).toMatch(/\.backMain \{[^}]*flex: 1 1 auto;/);
+    expect(css).not.toMatch(/\.backBar \{[^}]*border-top/);
+  });
+
+  it("the back's layout: two columns past a thin line on a wide card, one under the other on a phone", () => {
+    const css = readFileSync(
+      "src/shared/ProductCard/ProductCard.module.css",
+      "utf8",
+    );
+    const wide = css.slice(
+      css.indexOf("@container (min-width: 520px) {\n  .backColumns"),
+    );
+    // Phone first: one column, the buttons one under the other.
     expect(css).toMatch(
-      /\.backMain \{[^}]*justify-content: center;[^}]*min-width: 50%;/,
+      /\.backColumns \{[^}]*grid-template-columns: minmax\(0, 1fr\);/,
+    );
+    expect(css).toMatch(
+      /\.card\[data-layout="full"\] \.backBar \{[^}]*flex-direction: column;/,
+    );
+    expect(wide).toMatch(
+      /\.backColumns \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);[^}]*gap: var\(--space-4\);/,
+    );
+    expect(wide).toMatch(
+      /\.back \.backRight \{[^}]*padding-top: 22px;[^}]*padding-left: var\(--space-4\);[^}]*border-left: var\(--border-width\) solid/,
+    );
+    expect(wide).toMatch(
+      /\.card\[data-layout="full"\] \.backBar \{[^}]*flex-direction: row;/,
+    );
+    // The price: large and heavy, at the bottom.
+    expect(css).toMatch(
+      /\.back \.backPrice \{[^}]*font-size: 38px;[^}]*font-weight: 900;/,
+    );
+    // The size buttons: compact squares, only the size; the chosen one black.
+    const cart = readFileSync("src/shared/cart/AddToCart.module.css", "utf8");
+    expect(cart).toMatch(
+      /\.chip\.compactChip \{[^}]*min-width: 52px;[^}]*height: 40px;[^}]*font-size: 14px;/,
+    );
+    expect(cart).toMatch(
+      /\.chip\.compactChip\.chipSelected \{[^}]*background-color: var\(--color-black\);[^}]*color: var\(--color-white\);/,
+    );
+    // The confirmation under the buttons is dark text on the white card.
+    expect(cart).not.toMatch(
+      /(^|\n)\.message \{[^}]*color: var\(--color-on-primary\)/,
     );
   });
 });

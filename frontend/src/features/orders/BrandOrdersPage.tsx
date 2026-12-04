@@ -12,6 +12,7 @@ import { useAppConfig, useCheckoutEnabled } from "../../shared/appConfig";
 import { formatOrderDate } from "../../shared/cart/OrderDetailsView";
 import { sizeName } from "../../shared/cart/cartView";
 import styles from "../../shared/cart/shop.module.css";
+import css from "./BrandOrdersPage.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import {
   brandOrdersTexts as t,
@@ -90,7 +91,27 @@ export function BrandOrdersPage() {
       </h1>
       {orders.isPending && <p role="status">{t.loading}</p>}
       {orders.data?.orders.length === 0 && (
-        <p className={styles.empty}>{t.empty}</p>
+        <div className={css.emptyCard}>
+          <span className={css.emptyIcon} aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="28"
+              height="28"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M6 7h12l-1 13H7L6 7Z" />
+              <path d="M9 7a3 3 0 0 1 6 0" />
+            </svg>
+          </span>
+          <div className={css.emptyBody}>
+            <p className={css.emptyTitle}>{t.emptyTitle}</p>
+            <p className={styles.muted}>{t.emptyText}</p>
+          </div>
+        </div>
       )}
       <ul className={styles.list}>
         {orders.data?.orders.map((o) => (
@@ -339,7 +360,7 @@ function SalesReportPanel() {
       </h2>
       <p className={styles.muted}>{t.reportNote}</p>
       <form
-        className={styles.actions}
+        className={css.reportForm}
         onSubmit={(e) => {
           e.preventDefault();
           setAsked({ from, to });
@@ -365,19 +386,32 @@ function SalesReportPanel() {
             onChange={(e) => setTo(e.target.value)}
           />
         </label>
-        <button type="submit" className={styles.secondary}>
+        <button
+          type="submit"
+          className={`${styles.secondary} ${css.reportButton}`}
+        >
           {t.showReport}
         </button>
       </form>
       {report.data !== undefined && (
-        <p>
-          {t.reportLine(
-            report.data.ordersCount,
-            report.data.itemsCount,
-            formatPrice(report.data.salesUah),
-            formatPrice(report.data.deliveredUah),
-          )}
-        </p>
+        <dl className={css.stats}>
+          <div className={css.stat}>
+            <dt>{t.statOrders}</dt>
+            <dd>{report.data.ordersCount}</dd>
+          </div>
+          <div className={css.stat}>
+            <dt>{t.statItems}</dt>
+            <dd>{report.data.itemsCount}</dd>
+          </div>
+          <div className={css.stat}>
+            <dt>{t.statSales}</dt>
+            <dd>{formatPrice(report.data.salesUah)}</dd>
+          </div>
+          <div className={css.stat}>
+            <dt>{t.statDelivered}</dt>
+            <dd>{formatPrice(report.data.deliveredUah)}</dd>
+          </div>
+        </dl>
       )}
       {report.error instanceof ApiError && (
         <p className={styles.problem} role="alert">

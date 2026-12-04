@@ -12,12 +12,7 @@ import {
   uploadErrorText,
   useCsvUpload,
 } from "./csvImport";
-import {
-  categoryNames,
-  downloadText,
-  instructionText,
-  templateCsv,
-} from "./csvTemplate";
+import { categoryNames, downloadText, templateCsv } from "./csvTemplate";
 import styles from "./CsvImportCard.module.css";
 
 /**
@@ -42,13 +37,6 @@ export function CsvImportCard({ onProductsPage }: { onProductsPage: boolean }) {
           "text/csv;charset=utf-8",
         )
       }
-      onInstruction={() =>
-        downloadText(
-          t.instructionFileName,
-          instructionText(),
-          "text/plain;charset=utf-8",
-        )
-      }
     />
   );
 }
@@ -60,7 +48,6 @@ export interface CsvImportViewProps {
   errorCode: ErrorCode | null;
   onFile: (file: File) => void;
   onTemplate: () => void;
-  onInstruction: () => void;
 }
 
 export function CsvImportView({
@@ -70,11 +57,18 @@ export function CsvImportView({
   errorCode,
   onFile,
   onTemplate,
-  onInstruction,
 }: CsvImportViewProps) {
   const titleId = useId();
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
+  // «Інструкція» opens the rules right here on the page (nothing is downloaded).
+  const howTo = useRef<HTMLDetailsElement>(null);
+  const openHowTo = () => {
+    const details = howTo.current;
+    if (details === null) return;
+    details.open = true;
+    details.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
 
   return (
     <section className={styles.card} aria-labelledby={titleId}>
@@ -111,16 +105,12 @@ export function CsvImportView({
         <button type="button" className={styles.secondary} onClick={onTemplate}>
           {t.downloadTemplate}
         </button>
-        <button
-          type="button"
-          className={styles.linkButton}
-          onClick={onInstruction}
-        >
+        <button type="button" className={styles.linkButton} onClick={openHowTo}>
           {t.downloadInstruction}
         </button>
       </div>
 
-      <details className={styles.howTo}>
+      <details ref={howTo} className={styles.howTo}>
         <summary>{t.howTo}</summary>
         <ul className={styles.rules}>
           {csvInstructionTexts.rules.map((rule) => (

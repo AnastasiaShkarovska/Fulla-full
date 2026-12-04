@@ -308,12 +308,15 @@ export const searchTexts = {
   sortLabel: sortTexts.label,
   sorts: sortTexts.options,
   emptyTitle: (query: string) => `Нічого не знайдено за запитом «${query}»`,
-  emptyHints: [
-    "Перевірте написання",
-    "Спробуйте ширший запит або інше слово",
-    "Приберіть частину фільтрів",
-  ],
+  /** The page heading with 0 results: «ПОШУК: «запит»», «Нічого не знайдено» under it. */
+  emptyHeadingLabel: "Пошук:",
+  emptyHeadingQuery: (query: string) => `«${query}»`,
+  emptyHeadingNote: "Нічого не знайдено",
+  emptyCardTitle: "Їжачок нічого не знайшов",
+  emptyCardText: (query: string) => `За запитом «${query}» нічого не знайдено`,
   popularBrands: "Популярні бренди",
+  allBrands: "Усі бренди →",
+  allBrandsLabel: "Усі бренди на головній",
   popularCategories: "Популярні категорії",
   noQuery: "Введіть запит у поле пошуку вгорі",
   error: "Не вдалося виконати пошук. Спробуйте ще раз.",
@@ -444,11 +447,8 @@ export const productCardTexts = {
   noDetails: "Бренд ще не додав деталей до цього товару.",
   /** The small grey text instead of the circles when every size is sold out. */
   stockNone: "Немає в наявності",
-  /**
-   * On the back of the full card (product modal), only when many sizes are in stock: the stock
-   * is a copy from the last import. With few sizes the card says which ones instead.
-   */
-  stockMayChange: "Наявність на сайті бренду може змінитися",
+  /** The back's heading over the size buttons of «Додати в кошик» (shown in capitals). */
+  chooseSize: "Оберіть розмір",
   /** One size left in stock (shared/sizes.ts fewSizesInStock): «Залишився лише розмір M». */
   onlySizeLeft: (label: string) => `Залишився лише розмір ${label}`,
   /** Two sizes left in stock: «Лише 2 розміри в наявності». */
@@ -558,8 +558,6 @@ export const catalogTexts = {
   heroPrevious: "Попередній слайд",
   heroNext: "Наступний слайд",
   heroDot: (index: number) => `Показати слайд ${index}`,
-  heroBrandSubtitle: "Свайпай колекцію бренду",
-  heroBrandCta: (brand: string) => `Свайпати ${brand}`,
   title: "Усі товари",
   /** The heading over the grid for ?sort=newest («Новинки» of the header menu). */
   newest: "Новинки",
@@ -646,6 +644,12 @@ export const catalogTexts = {
   brandLogoAlt: (name: string) => `Логотип ${name}`,
   brandTileLabel: (name: string, count: number) =>
     `Бренд ${name}, ${productsCount(count)}`,
+  /** A brand's slide of the hero carousel (catalog/BrandBannerSlide). */
+  brandBannerCta: "Переглянути бренд",
+  brandBannerCtaLabel: (name: string, count: number) =>
+    `Переглянути бренд ${name}, ${productsCount(count)}`,
+  brandBannerCollection: "Колекція:",
+  brandCampaignAlt: (name: string) => `Кампанія ${name}`,
   backToAll: "Увесь каталог",
   brandPageEmpty: "Товарів цього бренду поки немає",
   brandPageTitle: (name: string) => `${name} — FULLA`,
@@ -1250,7 +1254,7 @@ export const csvImportTexts = {
   intro:
     "Немає інтернет-магазину? Заповніть таблицю: один рядок — один товар. Нові товари з'являться чернетками, а повторне завантаження оновить їх за артикулом.",
   downloadTemplate: "Завантажити шаблон",
-  downloadInstruction: "Інструкція (.txt)",
+  downloadInstruction: "Інструкція",
   uploadFile: "Завантажити файл",
   uploading: "Завантажуємо й перевіряємо…",
   /** The download names. */
@@ -1350,6 +1354,11 @@ export const cartTexts = {
   increase: "Більше",
   remove: "Видалити",
   removeLabel: (name: string) => `Видалити з кошика: ${name}`,
+  /** «−» at quantity 1: it removes the line. */
+  removeFromCart: "Видалити з кошика",
+  /** Under the quantity when the known stock is reached. */
+  noMoreInStock: "Більше немає в наявності",
+  leftPieces: (count: number) => `Залишилось ${count} шт.`,
   fixProblems:
     "Приберіть товари, яких немає в наявності, щоб оформити замовлення",
   itemsCount: (count: number) =>
@@ -1479,6 +1488,8 @@ export const brandOrdersTexts = {
     count > 0 ? `Замовлення (${count} нових)` : "Замовлення",
   empty:
     "Замовлень ще немає. Вони зʼявляться тут, щойно покупець оформить замовлення.",
+  emptyTitle: "Замовлень ще немає",
+  emptyText: "Вони зʼявляться тут, щойно покупець оформить замовлення.",
   newCount: (count: number) =>
     `${count} ${pluralUk(count, ["нове", "нові", "нових"])}`,
   order: (number: string) => `Замовлення ${number}`,
@@ -1508,6 +1519,10 @@ export const brandOrdersTexts = {
     delivered: string,
   ) =>
     `Замовлень: ${orders}, товарів: ${items}. Продажі: ${sales}, з них доставлено: ${delivered}.`,
+  statOrders: "Замовлень",
+  statItems: "Товарів",
+  statSales: "Продажі",
+  statDelivered: "Доставлено",
   loading: "Завантаження…",
 } as const;
 

@@ -40,7 +40,7 @@ class SearchRepository {
 
     /** One matching card, light: what ranking, filters, facets and sorting need. */
     record Hit(UUID id, double score, int priceUah, Instant publishedAt, String category, String brandName,
-            String collectionName, List<ProductSize> sizes, List<ProductColor> colors) {}
+            String collectionName, List<ProductSize> sizes, List<ProductColor> colors, String name) {}
 
     /** The text side of a query; empty strings mean «none». */
     record TextQuery(String tsqAll, String tsqRest, String text, String rest) {}
@@ -83,7 +83,7 @@ class SearchRepository {
         jdbc.sql("SELECT set_config('pg_trgm.word_similarity_threshold', '" + WORD_SIMILARITY + "', true)")
             .query().singleRow();
         return jdbc.sql("""
-                SELECT p.id, p.price_uah, p.published_at, p.category, p.sizes::text AS sizes, p.colors::text AS colors,
+                SELECT p.id, p.name, p.price_uah, p.published_at, p.category, p.sizes::text AS sizes, p.colors::text AS colors,
                        COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
                        CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
                             THEN sb.name END AS collection_name,
@@ -123,7 +123,7 @@ class SearchRepository {
                     Timestamps.instant(rs, "published_at"), rs.getString("category"), rs.getString("brand_name"),
                     rs.getString("collection_name"),
                     sizes == null ? List.of() : JSON.readValue(sizes, SIZES),
-                    colors == null ? List.of() : JSON.readValue(colors, COLORS));
+                    colors == null ? List.of() : JSON.readValue(colors, COLORS), rs.getString("name"));
             })
             .list();
     }

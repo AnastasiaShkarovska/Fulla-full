@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import { getBrands } from "../../api/client";
 import type { LogoBackground } from "../../api/types";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { catalogTexts as t } from "../../shared/messages.uk";
 import { useContentHeight } from "../../shared/useContentHeight";
 import { useMediaQuery } from "../../shared/useMediaQuery";
@@ -32,6 +32,8 @@ import { recordBrandClick } from "../../shared/brandClicks";
 import styles from "./BrandTiles.module.css";
 
 const TITLE_ID = "brand-tiles-title";
+/** The block's anchor: «Усі бренди →» of the search page links to /#brands. */
+export const BRANDS_ANCHOR = "brands";
 const LIST_ID = "brand-tiles-list";
 const NO_LOGOS: ReadonlyMap<string, string> = new Map();
 const NO_LOGO_BACKGROUNDS: ReadonlyMap<string, LogoBackground> = new Map();
@@ -79,6 +81,14 @@ export function BrandTiles({
         : options,
     [options, brands.data, seed, now],
   );
+
+  // /#brands («Усі бренди →» on /search): once the tiles are in, the block goes to the top.
+  const { hash } = useLocation();
+  const sectionLoaded = ordered !== null;
+  useEffect(() => {
+    if (hash !== `#${BRANDS_ANCHOR}` || !sectionLoaded) return;
+    document.getElementById(BRANDS_ANCHOR)?.scrollIntoView({ block: "start" });
+  }, [hash, sectionLoaded]);
 
   return (
     <BrandTilesView
@@ -130,6 +140,7 @@ export function BrandTilesView({
 
   return (
     <section
+      id={BRANDS_ANCHOR}
       className={styles.section}
       aria-labelledby={TITLE_ID}
       aria-busy={loading || undefined}

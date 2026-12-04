@@ -96,17 +96,63 @@ describe("/cart: responsive layout", () => {
     );
   });
 
-  it("«−» is disabled only at 1; the controls are one row under the text", () => {
+  it("«−» at 1 is not disabled and removes the line; at 2 it lowers the quantity", () => {
     const html = render(cart);
     const minus = [
-      ...html.matchAll(
-        new RegExp(`<button[^>]*aria-label="${t.decrease}"[^>]*>`, "g"),
-      ),
+      ...html.matchAll(/<button[^>]*_step_[^>]*>−<\/button>/g),
     ].map((m) => m[0]);
     expect(minus).toHaveLength(2);
-    expect(minus[0]).toContain("disabled");
-    expect(minus[1]).not.toContain("disabled");
+    expect(minus[0]).toContain(`aria-label="${t.removeFromCart}"`);
+    expect(t.removeFromCart).toBe("Видалити з кошика");
+    expect(minus[1]).toContain(`aria-label="${t.decrease}"`);
+    for (const button of minus) expect(button).not.toContain("disabled");
     expect(html.match(/_controls_/g)).toHaveLength(2);
+  });
+
+  it("«+» is disabled only at the known stock, with the note under the quantity", () => {
+    const limited: Cart = {
+      ...cart,
+      groups: [
+        {
+          brandName: "CHER'17",
+          items: [
+            { ...line("v1", 2), stock: 2 },
+            { ...line("v2", 7), stock: 7 },
+            { ...line("v3", 3), stock: 9 },
+            line("v4", 1),
+          ],
+          subtotalUah: 0,
+        },
+      ],
+    };
+    const html = render(limited);
+    const plus = [
+      ...html.matchAll(
+        new RegExp(`<button[^>]*aria-label="${t.increase}"[^>]*>`, "g"),
+      ),
+    ].map((m) => m[0]);
+    expect(plus.map((b) => b.includes("disabled"))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(html).toContain("Залишилось 2 шт.");
+    expect(html).toContain("Більше немає в наявності");
+    expect(html.match(/_limit_/g)).toHaveLength(2);
+    // The note goes in the quantity block, under the pill.
+    expect(html).toMatch(/_stepper_[\s\S]*?<\/div><p class="[^"]*_limit_/);
+  });
+
+  it("active buttons are black with a black hover; disabled ones light gray, not-allowed", () => {
+    expect(rule(".page .step")).toMatch(/color: var\(--color-primary\);/);
+    expect(rule(".page .step")).toMatch(/cursor: pointer;/);
+    expect(rule(".page .step:hover:not(:disabled)")).toMatch(
+      /background-color: var\(--color-primary\);\s*color: var\(--color-on-primary\);/,
+    );
+    expect(rule(".page .step:disabled")).toMatch(
+      /color: var\(--color-gray-border\);\s*cursor: not-allowed;/,
+    );
   });
 
   it("«Оформити замовлення» fills the summary column on one line; the delivery note is a paragraph", () => {

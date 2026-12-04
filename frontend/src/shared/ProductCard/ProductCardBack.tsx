@@ -1,7 +1,7 @@
 import type { FeedCard } from "../../api/types";
 import { productCardTexts as t } from "../messages.uk";
 import { formatPrice } from "../price";
-import { fewSizesInStock, lowStockGroups, stockHint } from "../sizes";
+import { lowStockGroups } from "../sizes";
 import {
   AvailabilityLine,
   BrandName,
@@ -34,13 +34,15 @@ export interface ProductCardBackProps {
 }
 
 /**
- * The back of the ONE product card (NFR-17), the same on every page: the name with its colours,
- * brand (and collection), price, the sizes in the same style as the front (sold-out ones grey
- * and struck through, one availability line under them), material, description. At the bottom
- * one row: «НАЗАД» (open card) or ♥ (tiles), and in the centre «Додати в кошик» (ADR-0029) with
- * the size chosen in «РОЗМІРИ»; while checkout is off, or for a card that can't be bought on
- * FULLA, «Перейти на сайт бренду» in its place. A field without data is left out. Hook-free: the
- * cart's state lives in CartChoiceProvider.
+ * The back of the ONE product card (NFR-17), the same on every page. «ДЕТАЛІ ТОВАРУ», then two
+ * columns (one under the other on a narrow card): on the left the name with the brand (and
+ * collection) under its end, the colours and «ОБЕРІТЬ РОЗМІР» with square size buttons (the
+ * chosen one black; sold-out ones grey and struck through); on the right «МАТЕРІАЛ» and «ОПИС».
+ * At the bottom the price, and one row: «Додати в кошик» (ADR-0029) with the chosen size, and
+ * «НАЗАД» (open card) or ♥ (tiles). While checkout is off, or for a card that can't be bought on
+ * FULLA, «Перейти на сайт бренду» takes the cart button's place and the sizes are shown as
+ * plain squares. A field without data is left out. Hook-free: the cart's state lives in
+ * CartChoiceProvider.
  */
 export function ProductCardBack({
   card,
@@ -50,89 +52,86 @@ export function ProductCardBack({
 }: ProductCardBackProps) {
   const lowStock = lowStockGroups(card.sizes ?? []);
   const hasSizes = (card.sizes ?? []).length > 0;
-  // The stock is a copy from the last import: said once, when many sizes are in stock (with
-  // one or two, or none, the availability line says which).
-  const showStockNote =
-    hasSizes &&
-    stockHint(card.sizes) === null &&
-    fewSizesInStock(card.sizes) === null;
-  const hasDetails =
-    Boolean(card.material) ||
-    Boolean(card.description) ||
-    hasSizes ||
-    (card.colors ?? []).length > 0;
+  const hasText = Boolean(card.material) || Boolean(card.description);
+  const hasDetails = hasText || hasSizes || (card.colors ?? []).length > 0;
+  // Without the cart's size buttons the sizes are only to look at: «РОЗМІРИ», not «ОБЕРІТЬ».
+  const plainSizes = hasSizes ? (
+    <section className={styles.sizesChoice}>
+      <h3 className={styles.sectionTitle}>{t.sizes}</h3>
+      <SizeRow sizes={card.sizes} variant="back" />
+      <AvailabilityLine sizes={card.sizes} />
+    </section>
+  ) : null;
 
   return (
     <CartChoiceProvider productId={card.id}>
       <div className={styles.backScroll}>
         <p className={styles.backKicker}>{t.detailsTitle}</p>
-        <h2 className={styles.backName}>{card.name}</h2>
-        <ColorList colors={card.colors} />
-        <BrandName card={card} />
-        <CollectionLine name={card.collectionName} />
-        <p className={`${styles.price} ${styles.backPrice}`}>
-          {formatPrice(card.priceUah)}
-        </p>
-
-        {hasSizes && (
-          <section className={styles.section}>
-            <h3 className={styles.sectionTitle}>{t.sizes}</h3>
-            <SizeRow
-              sizes={card.sizes}
-              variant={layout === "tile" ? "tile" : "card"}
+        <div className={styles.backColumns} data-layout={layout}>
+          <div className={styles.backLeft}>
+            {/* The brand line sits under the end of the name. */}
+            <div className={styles.backTitle}>
+              <h2 className={styles.backName}>{card.name}</h2>
+              <div className={styles.backBrand}>
+                <BrandName card={card} />
+                <CollectionLine name={card.collectionName} />
+              </div>
+            </div>
+            <div className={styles.backColors}>
+              <ColorList colors={card.colors} />
+            </div>
+            {/* ADR-0029: the size «Додати в кошик» adds (checkout on, card buyable). */}
+            <CartSizeChoice
+              wrap={(chips) => (
+                <section className={styles.sizesChoice}>
+                  <h3 className={styles.sectionTitle}>{t.chooseSize}</h3>
+                  {chips}
+                  <AvailabilityLine sizes={card.sizes} />
+                </section>
+              )}
+              fallback={plainSizes}
             />
-            <AvailabilityLine sizes={card.sizes} />
             {/* «Залишилось мало: XS, S — по 1 шт.» (lowStockGroups). */}
             {lowStock.length > 0 && (
               <p className={styles.lowStock}>{t.lowStockSummary(lowStock)}</p>
             )}
-            {showStockNote && (
-              <p className={styles.stockNote}>{t.stockMayChange}</p>
-            )}
-            {/* ADR-0029: the size «Додати в кошик» adds (checkout on, card buyable). */}
-            <CartSizeChoice
-              wrap={(chips) => <div className={styles.cartSizes}>{chips}</div>}
-            />
-          </section>
-        )}
-        {!hasSizes && (
-          <CartSizeChoice
-            wrap={(chips) => (
-              <section className={styles.section}>
-                <h3 className={styles.sectionTitle}>{t.sizes}</h3>
-                {chips}
-              </section>
-            )}
-          />
-        )}
-        {card.material && (
-          <section className={styles.section}>
-            <h3 className={styles.sectionTitle}>{t.material}</h3>
-            <p className={styles.sectionText}>{card.material}</p>
-          </section>
-        )}
-        {card.description && (
-          <section className={styles.section}>
-            <h3 className={styles.sectionTitle}>{t.description}</h3>
-            <p className={`${styles.sectionText} ${styles.description}`}>
-              {card.description}
-            </p>
-          </section>
-        )}
+          </div>
+          {hasText && (
+            <div className={styles.backRight}>
+              {card.material && (
+                <section className={styles.section}>
+                  <h3 className={styles.sectionTitle}>{t.material}</h3>
+                  <p className={styles.sectionText}>{card.material}</p>
+                </section>
+              )}
+              {card.description && (
+                <section className={styles.section}>
+                  <h3 className={styles.sectionTitle}>{t.description}</h3>
+                  <p className={`${styles.sectionText} ${styles.description}`}>
+                    {card.description}
+                  </p>
+                </section>
+              )}
+            </div>
+          )}
+        </div>
         {!hasDetails && <p className={styles.noDetails}>{t.noDetails}</p>}
       </div>
 
-      {/* «НАЗАД» (or ♥) and, in the centre, «Додати в кошик» / «Перейти на сайт бренду». */}
+      <p className={`${styles.price} ${styles.backPrice}`}>
+        {formatPrice(card.priceUah)}
+      </p>
+      {/* «Додати в кошик» / «Перейти на сайт бренду» (wide), then «НАЗАД» (or ♥). */}
       <div className={styles.backBar}>
+        <div className={styles.backMain}>
+          <CartAddButton fallback={<BrandSiteLink card={card} />} />
+        </div>
         {onFlipBack !== undefined && (
           <FlipButton side="back" onFlip={onFlipBack} />
         )}
         {heart !== undefined && <HeartButton heart={heart} placement="row" />}
-        <div className={styles.backMain}>
-          <CartAddButton fallback={<BrandSiteLink card={card} />} />
-        </div>
-        <CartStatus className={styles.backStatus} />
       </div>
+      <CartStatus className={styles.backStatus} />
     </CartChoiceProvider>
   );
 }

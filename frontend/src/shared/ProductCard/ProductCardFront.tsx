@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { FeedCard } from "../../api/types";
-import { savedProductsTexts } from "../messages.uk";
+import { productCardTexts as t, savedProductsTexts } from "../messages.uk";
 import { formatPrice } from "../price";
 import { StoreBadge } from "../StoreBadge";
 import { FlipButton } from "./FlipButton";
@@ -93,31 +93,88 @@ export function ProductCardFront({
         onPhotoError={onPhotoError}
       />
 
-      <div className={styles.info}>
+      {/* Plain calls, not components: the front's whole tree stays one element tree. */}
+      {layout === "full"
+        ? openCardInfo({ card, titleId, storeBadge, onFlip })
+        : tileInfo({ card, titleId, storeBadge })}
+    </>
+  );
+}
+
+type InfoProps = Pick<
+  ProductCardFrontProps,
+  "card" | "titleId" | "storeBadge" | "onFlip"
+>;
+
+/**
+ * The white info panel of the open card (layout `full`): the name with the brand (and its
+ * collection, store badge) right of it, a little higher; the colours; a thin line; «РОЗМІРИ»
+ * with the size circles and the availability line; the price pressed down above «ПЕРЕВЕРНУТИ».
+ */
+function openCardInfo({ card, titleId, storeBadge, onFlip }: InfoProps) {
+  const hasSizes = (card.sizes ?? []).length > 0;
+  return (
+    <div className={styles.info}>
+      <div className={styles.headRow}>
         <h2 id={titleId} className={styles.name} title={card.name}>
           {card.name}
         </h2>
-        <ColorList colors={card.colors} />
-        {/* Tiles in a grid: the colour row keeps its place without colours, so tiles match. */}
-        {layout === "tile" && (card.colors ?? []).length === 0 && (
-          <div className={styles.reserveColorRow} aria-hidden="true" />
-        )}
+        <div className={styles.brandBlock}>
+          {/* A link to the brand's site in a new tab (plain text without a product URL). */}
+          <BrandName card={card} />
+          <CollectionLine name={card.collectionName} />
+          <StoreBadge label={storeBadge} />
+        </div>
+      </div>
+      <ColorList colors={card.colors} />
+      <div className={styles.divider} aria-hidden="true" />
+      {hasSizes && (
+        <div className={styles.sizesBlock}>
+          <p className={styles.sizesLabel} aria-hidden="true">
+            {t.sizes}
+          </p>
+          <SizeRow sizes={card.sizes} variant="card" />
+          <AvailabilityLine sizes={card.sizes} />
+        </div>
+      )}
+      <p className={styles.price}>{formatPrice(card.priceUah)}</p>
+      {onFlip !== undefined && <FlipButton side="front" onFlip={onFlip} />}
+    </div>
+  );
+}
+
+/**
+ * A tile's info, one column: the name centred; the colour on the left; the brand (and
+ * collection, store badge); the sizes on the right with the availability line; then, pressed
+ * to the bottom so every tile of a row lines up, a thin line and the price. The colour and
+ * collection rows keep their place when empty.
+ */
+function tileInfo({ card, titleId, storeBadge }: InfoProps) {
+  return (
+    <div className={styles.info}>
+      <h2 id={titleId} className={styles.name} title={card.name}>
+        {card.name}
+      </h2>
+      <ColorList colors={card.colors} />
+      {/* Tiles in a grid: the colour row keeps its place without colours, so tiles match. */}
+      {(card.colors ?? []).length === 0 && (
+        <div className={styles.reserveColorRow} aria-hidden="true" />
+      )}
+      <div className={styles.tileBrand}>
         {/* A link to the brand's site in a new tab (plain text without a product URL). */}
         <BrandName card={card} />
         <CollectionLine name={card.collectionName} />
-        {layout === "tile" && (card.collectionName ?? "") === "" && (
+        {(card.collectionName ?? "") === "" && (
           <div className={styles.reserveCollectionRow} aria-hidden="true" />
         )}
         <StoreBadge label={storeBadge} />
-        <p className={styles.price}>{formatPrice(card.priceUah)}</p>
-        {/* In a tile the sizes are pressed to the bottom (CSS), so the bottom edges line up. */}
-        <SizeRow
-          sizes={card.sizes}
-          variant={layout === "tile" ? "tile" : "card"}
-        />
-        <AvailabilityLine sizes={card.sizes} />
-        {onFlip !== undefined && <FlipButton side="front" onFlip={onFlip} />}
       </div>
-    </>
+      <SizeRow sizes={card.sizes} variant="tile" />
+      <AvailabilityLine sizes={card.sizes} />
+      {/* The line and the price at the bottom: on one level across the row. */}
+      <div className={styles.tileFoot}>
+        <p className={styles.price}>{formatPrice(card.priceUah)}</p>
+      </div>
+    </div>
   );
 }

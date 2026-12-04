@@ -7,7 +7,11 @@ import {
   useRemoveCartItem,
   useSetCartQuantity,
 } from "../../shared/cart/cartApi";
-import { maxQuantity, sizeName } from "../../shared/cart/cartView";
+import {
+  maxQuantity,
+  sizeName,
+  stockLimitNote,
+} from "../../shared/cart/cartView";
 import styles from "../../shared/cart/shop.module.css";
 import css from "./CartPage.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
@@ -130,6 +134,9 @@ function CartLineView({ line }: { line: CartLine }) {
   const error = setQuantity.error ?? remove.error;
   const change = (quantity: number) =>
     setQuantity.mutate({ variantId: line.variantId, quantity });
+  // «−» at 1 removes the line, like «Видалити»; it is never disabled for the quantity.
+  const removesLine = line.quantity <= 1;
+  const limitNote = stockLimitNote(line);
 
   return (
     <li className={css.line}>
@@ -161,28 +168,41 @@ function CartLineView({ line }: { line: CartLine }) {
         )}
       </div>
       <div className={css.controls}>
-        <div className={css.stepper} role="group" aria-label={t.quantity}>
-          <button
-            type="button"
-            className={css.step}
-            aria-label={t.decrease}
-            disabled={busy || line.quantity <= 1}
-            onClick={() => change(line.quantity - 1)}
-          >
-            −
-          </button>
-          <output className={css.count} aria-live="polite">
-            {line.quantity}
-          </output>
-          <button
-            type="button"
-            className={css.step}
-            aria-label={t.increase}
-            disabled={busy || line.quantity >= max}
-            onClick={() => change(line.quantity + 1)}
-          >
-            +
-          </button>
+        <div className={css.quantity}>
+          <div className={css.stepper} role="group" aria-label={t.quantity}>
+            <button
+              type="button"
+              className={css.step}
+              aria-label={removesLine ? t.removeFromCart : t.decrease}
+              title={removesLine ? t.removeFromCart : t.decrease}
+              disabled={busy}
+              onClick={() =>
+                removesLine
+                  ? remove.mutate(line.variantId)
+                  : change(line.quantity - 1)
+              }
+            >
+              −
+            </button>
+            <output className={css.count} aria-live="polite">
+              {line.quantity}
+            </output>
+            <button
+              type="button"
+              className={css.step}
+              aria-label={t.increase}
+              title={t.increase}
+              disabled={busy || line.quantity >= max}
+              onClick={() => change(line.quantity + 1)}
+            >
+              +
+            </button>
+          </div>
+          {limitNote !== null && (
+            <p className={css.limit} role="status">
+              {limitNote}
+            </p>
+          )}
         </div>
         <span className={css.lineTotal}>{formatPrice(line.lineTotalUah)}</span>
         <button

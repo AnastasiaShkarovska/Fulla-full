@@ -231,6 +231,70 @@ class SearchTest {
             .containsSubsequence(s(hoodie), s(dress));
     }
 
+    /**
+     * sort=random (the default of /search): one seed gives one order, so walking the pages one
+     * card at a time finds every match exactly once; the same seed repeats the order.
+     */
+    @Test
+    void randomOrderIsStableForOneSeedAcrossPages() throws Exception {
+        List<String> all = ids(get("/api/search").param("q", "gepur").param("sort", "price_asc"));
+        List<String> paged = new java.util.ArrayList<>();
+        for (int page = 1; page <= all.size(); page++) {
+            String json = mvc.perform(get("/api/search").param("q", "gepur").param("sort", "random")
+                    .param("seed", "4294967295").param("pageSize", "1").param("page", String.valueOf(page)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(all.size()))
+                .andReturn().getResponse().getContentAsString();
+            paged.addAll(JsonPath.read(json, "$.items[*].id"));
+        }
+        assertThat(paged).doesNotHaveDuplicates().containsExactlyInAnyOrderElementsOf(all);
+        assertThat(ids(get("/api/search").param("q", "gepur").param("sort", "random").param("seed", "4294967295")))
+            .isEqualTo(paged);
+    }
+
+    @Test
+    void randomNeedsAValidSeedOtherOrdersIgnoreIt() throws Exception {
+        for (String seed : List.of("", "abc", "-1", "1.5", "4294967296", "99999999999", "1e3")) {
+            mvc.perform(get("/api/search").param("q", "gepur").param("sort", "random").param("seed", seed))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.seed").value("VALIDATION_FAILED"));
+        }
+        mvc.perform(get("/api/search").param("q", "gepur").param("sort", "random"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.fields.seed").value("VALIDATION_FAILED"));
+        mvc.perform(get("/api/search").param("q", "gepur").param("sort", "random").param("seed", "0"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/search").param("q", "gepur").param("sort", "price_asc").param("seed", "abc"))
+            .andExpect(status().isOk());
+    }
+
+    /**
+     * The exact request /search sends without a chosen order (searchParams.ts apiQuery): sort=random
+     * with a seed from the whole range of newShuffleSeed (0…2^32 − 1), page, pageSize = 36 and a
+     * colour filter. A backend that does not know «random» answers 400, and the page shows «Не
+     * вдалося завантажити товари» for every query.
+     */
+    @Test
+    void theDefaultRequestOfTheSearchPageIsAccepted() throws Exception {
+        for (String seed : List.of("0", "7", "4294967295")) {
+            mvc.perform(get("/api/search").param("q", "штани").param("sort", "random").param("seed", seed)
+                    .param("page", "1").param("pageSize", "36"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.pageSize").value(36))
+                .andExpect(jsonPath("$.items").isArray());
+        }
+        mvc.perform(get("/api/search").param("q", "gepur").param("color", "black").param("sort", "random")
+                .param("seed", "123456789").param("page", "1").param("pageSize", "36"))
+            .andExpect(status().isOk());
+        // A chosen order: what the sort menu sends.
+        for (String sort : List.of("price_asc", "price_desc", "newest")) {
+            mvc.perform(get("/api/search").param("q", "штани").param("sort", sort)
+                    .param("page", "1").param("pageSize", "36"))
+                .andExpect(status().isOk());
+        }
+    }
+
     @Test
     void numberedPagesCountTheItemsAndThePages() throws Exception {
         String first = mvc.perform(get("/api/search").param("q", "gepur").param("pageSize", "1"))

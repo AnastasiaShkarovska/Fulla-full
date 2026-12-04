@@ -8,7 +8,10 @@ interface SortSelectProps {
   /** null = no order chosen (only with `noneLabel`). */
   value: ProductSort | null;
   onChange: (sort: ProductSort | null) => void;
-  /** The first choice «no order» (the catalogue's random order); absent in the search. */
+  /**
+   * The first choice «no order» (a random order): «Без сортування» in the catalogue, «Сортування»
+   * in the search (a placeholder: the visible label then hides, see below).
+   */
   noneLabel?: string;
   /**
    * "stacked": «Сортування» above a field as wide as its column (the filter panel);
@@ -29,9 +32,15 @@ export function SortSelect({
   layout = "stacked",
 }: SortSelectProps) {
   const id = useId();
+  // The empty choice may itself read «Сортування» (the search): then the field already says it,
+  // and the label beside or above it stays for screen readers only, so it isn't said twice.
+  const labelRepeated = value === null && noneLabel === t.label;
   return (
     <div className={styles[layout]}>
-      <label htmlFor={id} className={styles.label}>
+      <label
+        htmlFor={id}
+        className={labelRepeated ? styles.visuallyHidden : styles.label}
+      >
         {t.label}
       </label>
       <div className={styles.box}>

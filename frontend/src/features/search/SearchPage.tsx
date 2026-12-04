@@ -1,12 +1,26 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getBrands, getSearchPage } from "../../api/client";
-import type { FeedCard, SearchFacets } from "../../api/types";
+import type {
+  BrandSummary,
+  FeedCard,
+  LogoBackground,
+  SearchFacets,
+} from "../../api/types";
+import hedgehogAvatar from "../../assets/avatar/hedgehog-avatar.png";
 import {
   categoryLabels,
   colorLabels,
   searchTexts as t,
+  sortTexts,
 } from "../../shared/messages.uk";
 import { isColorKey } from "../../shared/colors";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
@@ -18,7 +32,15 @@ import { useMediaQuery } from "../../shared/useMediaQuery";
 import { compareSizes } from "../../shared/sizes";
 import { CATEGORY_KEYS } from "../../shared/categories";
 import {
+  isLogoColor,
+  logoBackgroundsByKey,
+  logosByKey,
+} from "../catalog/brandGrid";
+import { BRANDS_ANCHOR } from "../catalog/BrandTiles";
+import {
+  brandKey,
   filterChips,
+  newShuffleSeed,
   priceRangeOf,
   withCategoryToggled,
   type BrandOption,
@@ -38,7 +60,12 @@ import {
 import { useCatalogFilters } from "../catalog/useCatalogFilters";
 import catalogStyles from "../catalog/CatalogPage.module.css";
 import { addRecent } from "./recentSearches";
-import { apiQuery, isSearchable, sortOf, withSort } from "./searchParams";
+import {
+  apiQuery,
+  chosenSortOf,
+  isSearchable,
+  withChosenSort,
+} from "./searchParams";
 import styles from "./SearchPage.module.css";
 import {
   clampPage,
@@ -84,7 +111,15 @@ export function SearchPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const searchable = isSearchable(q);
-  const sort = sortOf(params);
+  // No ?sort= chosen: a random order, like the catalogue — a new seed on every page load and for
+  // every new query (never in the URL); ?page=, filters and the card keep it.
+  const sort = chosenSortOf(params);
+  const [shuffle, setShuffle] = useState(() => ({
+    q,
+    seed: newShuffleSeed(),
+  }));
+  if (shuffle.q !== q) setShuffle({ q, seed: newShuffleSeed() });
+  const seed = shuffle.q === q ? shuffle.seed : null;
 
   // ?page= of the URL; the server's totalPages decides the last one.
   const page = pageInUrl(params);
@@ -92,16 +127,23 @@ export function SearchPage() {
   const apiKey = useMemo(() => {
     const withoutProduct = new URLSearchParams(params);
     withoutProduct.delete("product");
-    return apiQuery(withoutProduct, page, PAGE_SIZE).toString();
-  }, [params, page]);
+    return apiQuery(withoutProduct, page, PAGE_SIZE, seed ?? 0).toString();
+  }, [params, page, seed]);
 
   const results = useQuery({
     queryKey: ["search", apiKey],
     queryFn: () => getSearchPage(new URLSearchParams(apiKey)),
-    enabled: searchable,
+    // Not with a seed of the previous query (the render that replaces it).
+    enabled: searchable && seed !== null,
     staleTime: 60_000,
-    // The grid keeps the old page until the next one is in (no jump to the skeleton).
-    placeholderData: keepPreviousData,
+    // The grid keeps the old page until the next one is in (no jump to the skeleton) — only for
+    // another page, filter or sort of the SAME query: a new query never shows the old results
+    // (or the old «нічого не знайдено») under its own heading.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery !== undefined &&
+      sameSearchText(previousQuery.queryKey[1], apiKey)
+        ? keepPreviousData(previous)
+        : undefined,
   });
   const data = results.data;
   const items = data?.items ?? NO_CARDS;
@@ -218,28 +260,57 @@ export function SearchPage() {
     // The catalogue's own container, heading, toolbar and grid (CatalogPage.module.css): the
     // results line up with «Усі товари» at every width.
     <div className={catalogStyles.page}>
-      <h1
-        ref={headingRef}
-        tabIndex={-1}
-        className={`${catalogStyles.title} ${styles.heading}`}
-      >
-        {t.resultsFor(q)}
-        {status === "success" && (
-          <span className={catalogStyles.count} role="status">
-            {t.found(total)}
+      {status === "pending" ? (
+        // Loading: no heading text yet (it depends on the result), only its height, so the
+        // heading appears once — «Результати за запитом…» or «Пошук: «…»» — and never switches.
+        <div
+          className={`${catalogStyles.title} ${styles.heading} ${styles.headingPending}`}
+          aria-hidden="true"
+        >
+          {"\u00a0"}
+        </div>
+      ) : empty ? (
+        // Nothing found: «ПОШУК: «запит»» and «Нічого не знайдено» under it; no sort.
+        <div className={styles.emptyHeader}>
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className={`${catalogStyles.title} ${styles.heading} ${styles.emptyHeading}`}
+          >
+            <span>{t.emptyHeadingLabel}</span>{" "}
+            <span className={styles.emptyQuery}>{t.emptyHeadingQuery(q)}</span>
+          </h1>
+          <span className={styles.emptyNote} role="status">
+            {t.emptyHeadingNote}
           </span>
-        )}
-      </h1>
+        </div>
+      ) : (
+        <>
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className={`${catalogStyles.title} ${styles.heading}`}
+          >
+            {t.resultsFor(q)}
+            {status === "success" && (
+              <span className={catalogStyles.count} role="status">
+                {t.found(total)}
+              </span>
+            )}
+          </h1>
 
-      <div className={catalogStyles.toolbar}>
-        <SortSelect
-          layout="inline"
-          value={sort}
-          onChange={(next) => {
-            if (next !== null) setParams(withoutPage(withSort(params, next)));
-          }}
-        />
-      </div>
+          <div className={catalogStyles.toolbar}>
+            <SortSelect
+              layout="inline"
+              value={sort}
+              noneLabel={sortTexts.label}
+              onChange={(next) =>
+                setParams(withoutPage(withChosenSort(params, next)))
+              }
+            />
+          </div>
+        </>
+      )}
 
       <div className={catalogStyles.catalog} data-filters-open={filtersOpen}>
         {filtersOpen && (
@@ -268,10 +339,9 @@ export function SearchPage() {
             // The same ?sort= as the «Сортування» list above: one choice, shown in both.
             sort={{
               value: sort,
-              onChange: (next) => {
-                if (next !== null)
-                  setParams(withoutPage(withSort(params, next)));
-              },
+              onChange: (next) =>
+                setParams(withoutPage(withChosenSort(params, next))),
+              noneLabel: sortTexts.label,
             }}
             announcement={
               <div className={catalogStyles.visuallyHidden} aria-live="polite">
@@ -314,18 +384,43 @@ export function SearchPage() {
   );
 }
 
-/** «Нічого не знайдено за запитом "…"», what to try, and popular brands and categories. */
+/** Whether two API queries of the page (the query keys) search for the same text `q`. */
+export function sameSearchText(previousKey: unknown, apiKey: string): boolean {
+  if (typeof previousKey !== "string") return false;
+  return (
+    new URLSearchParams(previousKey).get("q") ===
+    new URLSearchParams(apiKey).get("q")
+  );
+}
+
+/**
+ * Nothing found: a white card with the hedgehog, «Їжачок нічого не знайшов», the query and three
+ * numbered hints; then the popular brands (logo tiles) and categories (text links).
+ */
 export function EmptyResults({ query }: { query: string }) {
   return (
     <section className={styles.empty} aria-labelledby="search-empty-title">
-      <h2 id="search-empty-title" className={styles.emptyTitle}>
-        {t.emptyTitle(query)}
-      </h2>
-      <ul className={styles.hints}>
-        {t.emptyHints.map((hint) => (
-          <li key={hint}>{hint}</li>
-        ))}
-      </ul>
+      <div className={styles.emptyCard}>
+        <span className={styles.hedgehog} aria-hidden="true">
+          <img
+            className={styles.hedgehogImage}
+            src={hedgehogAvatar}
+            alt=""
+            draggable={false}
+          />
+        </span>
+        <div className={styles.emptyBody}>
+          <h2 className={styles.emptyCardTitle}>{t.emptyCardTitle}</h2>
+          {/* Always one line: a long query ends in «…»; the full text on hover. */}
+          <p
+            id="search-empty-title"
+            className={styles.emptyTitle}
+            title={t.emptyCardText(query)}
+          >
+            {t.emptyCardText(query)}
+          </p>
+        </div>
+      </div>
       <PopularLinks />
     </section>
   );
@@ -341,39 +436,97 @@ function PopularLinks() {
   const popular = [...(brands.data ?? [])]
     .sort((a, b) => b.productCount - a.productCount)
     .slice(0, 6);
+  const logos = logosByKey(brands.data);
+  const backgrounds = logoBackgroundsByKey(brands.data);
   const categories = CATEGORY_KEYS.filter((key) => key !== "other").slice(0, 6);
   return (
     <div className={styles.popular}>
       {popular.length > 0 && (
-        <>
-          <h3 className={styles.popularTitle}>{t.popularBrands}</h3>
-          <ul className={styles.links}>
-            {popular.map((brand) => (
-              <li key={brand.key}>
-                <Link
-                  className={styles.link}
-                  to={`/?brand=${encodeURIComponent(brand.key)}`}
-                >
-                  {brand.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <h3 className={styles.popularTitle}>{t.popularCategories}</h3>
-      <ul className={styles.links}>
-        {categories.map((key) => (
-          <li key={key}>
+        <div className={styles.popularBlock}>
+          <div className={styles.popularHead}>
+            <h3 className={styles.popularTitle}>{t.popularBrands}</h3>
             <Link
-              className={styles.link}
-              to={`/?${withCategoryToggled(new URLSearchParams(), key).toString()}`}
+              className={styles.allBrands}
+              to={`/#${BRANDS_ANCHOR}`}
+              aria-label={t.allBrandsLabel}
             >
-              {categoryLabels[key]}
+              {t.allBrands}
             </Link>
-          </li>
-        ))}
-      </ul>
+          </div>
+          <ul className={styles.brandTiles}>
+            {popular.map((brand) => {
+              const key = brandKey(brand.key || brand.name);
+              return (
+                <li key={brand.key}>
+                  <PopularBrandTile
+                    brand={brand}
+                    logoUrl={logos.get(key) ?? null}
+                    background={backgrounds.get(key) ?? "light"}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      <div className={styles.popularBlock}>
+        <h3 className={styles.popularTitle}>{t.popularCategories}</h3>
+        <ul className={styles.categoryLinks}>
+          {categories.map((key) => (
+            <li key={key}>
+              <Link
+                className={styles.categoryLink}
+                to={`/?${withCategoryToggled(new URLSearchParams(), key).toString()}`}
+              >
+                {categoryLabels[key]}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
+  );
+}
+
+/**
+ * A small brand tile: the brand's logo on the same background as its tile on the home page
+ * (white, dark, or its own colour); the name when it has no logo or the logo fails to load.
+ */
+function PopularBrandTile({
+  brand,
+  logoUrl,
+  background,
+}: {
+  brand: BrandSummary;
+  logoUrl: string | null;
+  background: LogoBackground;
+}) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showLogo = logoUrl !== null && logoUrl !== failedUrl;
+  const colored = showLogo && isLogoColor(background);
+  return (
+    <Link
+      className={styles.brandTile}
+      data-background={showLogo ? (colored ? "color" : background) : undefined}
+      style={
+        colored ? ({ "--logo-box-bg": background } as CSSProperties) : undefined
+      }
+      to={`/?brand=${encodeURIComponent(brand.key)}`}
+      aria-label={brand.name}
+    >
+      {showLogo ? (
+        <img
+          className={styles.brandLogo}
+          src={logoUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailedUrl(logoUrl)}
+        />
+      ) : (
+        <span className={styles.brandName}>{brand.name}</span>
+      )}
+    </Link>
   );
 }

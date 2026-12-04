@@ -49,7 +49,7 @@
 }
 
 /* «НАЗАД» on the back: the same pill, in the bottom row of the back (ProductCard.module.css,
-   .backBar): as wide as the row over «Додати в кошик» on a narrow card, as wide as its text left
+   .backBar): the whole width under «Додати в кошик» on a narrow card, as wide as its text right
    of it on a wide one. */
 .flip[data-side="back"] {
   justify-self: stretch;
@@ -57,7 +57,7 @@
   margin: 0;
 }
 
-@container (min-width: 600px) {
+@container (min-width: 520px) {
   .flip[data-side="back"] {
     width: auto;
     padding: 0 var(--space-3);

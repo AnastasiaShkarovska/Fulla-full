@@ -36,8 +36,11 @@ export function fitSizes(
   return count;
 }
 
-/** Tile: small circles, right of the price. Card: a bit larger, under the price. */
-export type SizeRowVariant = "tile" | "card";
+/**
+ * Tile: small circles, right of the price. Card: a bit larger, under the price. Back: the card's
+ * back, square buttons-like boxes with only the size, wrapping onto more lines (no «+N»).
+ */
+export type SizeRowVariant = "tile" | "card" | "back";
 
 interface SizeRowViewProps {
   /**
@@ -211,6 +214,8 @@ export function SizeRow({
     const row = rowRef.current;
     const measure = measureRef.current;
     if (row === null || measure === null) return;
+    // The back wraps its squares onto more lines: every size is always shown.
+    if (variant === "back") return;
     const update = () => {
       // Expanded, the row wraps and its width says nothing about one line: keep the count of
       // the folded row, so «−» gives back exactly the same «+N».
@@ -246,7 +251,7 @@ export function SizeRow({
       active = false;
       observer.disconnect();
     };
-  }, [key, expanded]);
+  }, [key, expanded, variant]);
 
   // The swipe card listens to the native pointer starts (motion's drag), before React's own
   // events: stop them at the button itself, so pressing «+N» never starts a swipe.

@@ -130,16 +130,20 @@ function CartChoiceProviderInner({
 
 /**
  * The size chips of a card with more than one size: the chosen one is what «Додати в кошик»
- * adds; sold-out sizes are disabled. Nothing while the card can't be bought on FULLA.
+ * adds; sold-out sizes are disabled (grey, struck through). Only the size, no note under it.
+ * `fallback` (or nothing) while the card can't be bought on FULLA.
  */
 export function CartSizeChoice({
   wrap = (chips) => chips,
+  fallback = null,
 }: {
   /** Puts the chips into their place (e.g. a «РОЗМІРИ» section of their own). */
   wrap?: (chips: ReactNode) => ReactNode;
+  /** Shown instead while there are no chips (e.g. the sizes only to look at). */
+  fallback?: ReactNode;
 }) {
   const choice = useContext(CartChoiceContext);
-  if (choice === null || choice.variants.length < 2) return null;
+  if (choice === null || choice.variants.length < 2) return <>{fallback}</>;
   return wrap(<SizeChips choice={choice} />);
 }
 
@@ -152,7 +156,7 @@ function SizeChips({ choice }: { choice: CartChoice }) {
       ref={ref}
       role="group"
       aria-label={t.size}
-      className={styles.sizes}
+      className={`${styles.sizes} ${styles.compactSizes}`}
       data-no-flip=""
       data-no-swipe=""
       onClick={(event) => event.stopPropagation()}
@@ -164,6 +168,7 @@ function SizeChips({ choice }: { choice: CartChoice }) {
           variant={variant}
           selected={variant.id === choice.selected?.id}
           onChoose={() => choice.choose(variant.id)}
+          compact
         />
       ))}
     </div>
@@ -304,23 +309,31 @@ function AddToCartInner({ productId, tone = "light" }: AddToCartProps) {
   );
 }
 
+/**
+ * One size button. `compact` (the card's back): a small square with only the size; otherwise
+ * the note under it («залишилось 2»…).
+ */
 function SizeChip({
   variant,
   selected,
   onChoose,
+  compact = false,
 }: {
   variant: ProductVariant;
   selected: boolean;
   onChoose: () => void;
+  compact?: boolean;
 }) {
-  const note = stockNote(variant);
+  const note = compact ? null : stockNote(variant);
   return (
     <button
       type="button"
-      className={`${styles.chip} ${selected ? styles.chipSelected : ""}`}
+      className={`${styles.chip} ${compact ? styles.compactChip : ""} ${selected ? styles.chipSelected : ""}`}
       aria-pressed={selected}
       disabled={!variant.available}
-      title={variant.stock === undefined ? t.onOrderHint : undefined}
+      title={
+        !compact && variant.stock === undefined ? t.onOrderHint : undefined
+      }
       onClick={(event) => {
         event.stopPropagation();
         onChoose();

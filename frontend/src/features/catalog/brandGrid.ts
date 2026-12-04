@@ -136,7 +136,7 @@ export function logosByKey(
   const logos = new Map<string, string>();
   for (const brand of brands ?? []) {
     const url = brand.logoUrl;
-    if (url === null || !isSafeLogoUrl(url)) continue;
+    if (url === null || !isSafeImageUrl(url)) continue;
     const key = brandKey(brand.key || brand.name);
     if (!logos.has(key)) logos.set(key, url);
   }
@@ -167,6 +167,7 @@ export function logoBackgroundsByKey(
   return backgrounds;
 }
 
-function isSafeLogoUrl(url: string): boolean {
+/** Logo and campaign photo URLs: only https:// and same-origin /api/images/. */
+export function isSafeImageUrl(url: string): boolean {
   return url.startsWith("https://") || url.startsWith("/api/images/");
 }

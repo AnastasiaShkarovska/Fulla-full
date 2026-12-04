@@ -1,10 +1,14 @@
 package ua.fulla.feed;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,7 +48,10 @@ class SearchService {
     /** A brand word run this similar to a brand name (Latin skeletons) is that brand. */
     static final double BRAND_SIMILARITY = 0.5;
 
-    enum Sort { RELEVANCE, PRICE_ASC, PRICE_DESC, NEWEST }
+    enum Sort { RELEVANCE, PRICE_ASC, PRICE_DESC, NEWEST, RANDOM }
+
+    /** {@code seed} of {@code sort=random}: an unsigned 32-bit integer (the client's random number). */
+    static final long MAX_SEED = 0xFFFF_FFFFL;
 
     /**
      * The filters of the catalogue (same keys as its URL); {@code colors} are keys of
@@ -96,8 +103,14 @@ class SearchService {
         this.cards = cards;
     }
 
+    /**
+     * {@code sort=random} (the default view of /search, like the catalogue): a random order fixed
+     * by {@code seed} — the same seed always gives the same order, so ?page= neither repeats nor
+     * skips a card; a new seed (a new page load) gives a new order. The seed is required with
+     * {@code random} and ignored with the other orders.
+     */
     @Transactional(readOnly = true)
-    SearchPage search(String q, Filters filters, String sort, Integer page, Integer pageSize) {
+    SearchPage search(String q, Filters filters, String sort, String seed, Integer page, Integer pageSize) {
         int size = pageSize == null ? DEFAULT_PAGE_SIZE : pageSize;
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw invalid("pageSize", "pageSize must be 1…" + MAX_PAGE_SIZE);
@@ -107,11 +120,16 @@ class SearchService {
             throw invalid("page", "page must be 1…" + MAX_PAGE);
         }
         Sort order = parseSort(sort);
+        long shuffleSeed = order == Sort.RANDOM ? parseSeed(seed) : 0;
         long offset = (long) (number - 1) * size;
         Matches matches = match(q);
         List<Hit> passing = matches.hits().stream().filter(passes(filters)).toList();
         List<Hit> sorted = new ArrayList<>(passing);
-        sorted.sort(comparator(order));
+        Comparator<Hit> within = order == Sort.RANDOM ? randomOrder(shuffleSeed) : comparator(order);
+        // A colour in the query: the cards of that main colour first, the uncertain ones after,
+        // each group in the chosen order (or shuffled).
+        sorted.sort(Comparator.<Hit, Boolean>comparing(hit -> matches.uncertain().contains(hit.id()))
+            .thenComparing(within));
         List<UUID> pageIds = sorted.stream().skip(offset).limit(size).map(Hit::id).toList();
         int totalPages = (sorted.size() + size - 1) / size;
         return new SearchPage(cards.publishedByIds(pageIds), number, size, sorted.size(), totalPages,
@@ -139,7 +157,11 @@ class SearchService {
 
     private record ScoredBrand(BrandRow row, double score) {}
 
-    private record Matches(List<Hit> hits, List<ScoredBrand> brands) {}
+    /**
+     * {@code hits}: best first, and when the query names a colour, the cards where it is the main
+     * colour first, then {@code uncertain} (the main colour can't be told); the rest dropped.
+     */
+    private record Matches(List<Hit> hits, List<ScoredBrand> brands, Set<UUID> uncertain) {}
 
     private Matches match(String raw) {
         if (raw == null || raw.isBlank()) {
@@ -193,7 +215,65 @@ class SearchService {
             String.join(" ", words), String.join(" ", rest));
         List<Hit> hits = repository.match(text, ids(brands, BrandRow.Kind.ACCOUNT), ids(brands, BrandRow.Kind.SOURCE),
             ids(brands, BrandRow.Kind.MARKETPLACE));
-        return new Matches(hits, brands);
+        return byMainColor(hits, brands, ColorFamily.named(raw));
+    }
+
+    /** How a card stands to the colour of the query. */
+    enum ColorMatch { MAIN, UNCERTAIN, NONE }
+
+    /**
+     * A query that names a colour («синій», «сині джинси», «темно-синій») finds the cards where
+     * that colour is the MAIN one, not a card that only also comes in it («Футболка рожева» with a
+     * blue variant is not «синій»). MAIN first, UNCERTAIN after, NONE left out; the order inside
+     * each group is the sort's. A base colour includes its shades (синій finds темно-синій), a
+     * shade only itself.
+     */
+    private static Matches byMainColor(List<Hit> hits, List<ScoredBrand> brands, List<String> queryColors) {
+        if (queryColors.isEmpty()) {
+            return new Matches(hits, brands, Set.of());
+        }
+        Set<String> wanted = ColorFamily.expand(new LinkedHashSet<>(queryColors));
+        List<Hit> main = new ArrayList<>();
+        List<Hit> uncertain = new ArrayList<>();
+        for (Hit hit : hits) {
+            switch (colorMatch(hit, wanted)) {
+                case MAIN -> main.add(hit);
+                case UNCERTAIN -> uncertain.add(hit);
+                case NONE -> { }
+            }
+        }
+        List<Hit> ordered = new ArrayList<>(main);
+        ordered.addAll(uncertain);
+        return new Matches(ordered, brands,
+            uncertain.stream().map(Hit::id).collect(java.util.stream.Collectors.toUnmodifiableSet()));
+    }
+
+    /**
+     * The main colour of a card: the colour its name says («Футболка рожева»); without one, the
+     * first colour of the card (the one of its first photo). MAIN when the main colour is one of
+     * {@code wanted}. A name with another colour is NONE. Without a colour in the name, a card
+     * whose first colour is another but that also comes in a wanted one, or a card without known
+     * colours, is UNCERTAIN; a card that does not come in a wanted colour at all is NONE.
+     */
+    static ColorMatch colorMatch(Hit hit, Set<String> wanted) {
+        List<String> inName = ColorFamily.named(hit.name());
+        if (!inName.isEmpty()) {
+            return inName.stream().anyMatch(wanted::contains) ? ColorMatch.MAIN : ColorMatch.NONE;
+        }
+        List<String> own = hit.colors().stream().map(c -> ColorFamily.of(c.name())).toList();
+        if (own.stream().allMatch(java.util.Objects::isNull)) {
+            return ColorMatch.UNCERTAIN;
+        }
+        String first = own.get(0);
+        if (first != null && wanted.contains(first)) {
+            return ColorMatch.MAIN;
+        }
+        // Another first colour, but the card also comes in a wanted one; or the first colour is
+        // a name the dictionary doesn't know: can't tell.
+        if (own.stream().anyMatch(wanted::contains) || first == null) {
+            return ColorMatch.UNCERTAIN;
+        }
+        return ColorMatch.NONE;
     }
 
     /**
@@ -359,7 +439,40 @@ class SearchService {
             case PRICE_DESC -> Comparator.comparingInt(Hit::priceUah).reversed().thenComparing(byId);
             case NEWEST -> Comparator.comparing(Hit::publishedAt, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(byId);
+            case RANDOM -> throw new IllegalArgumentException("random needs a seed: randomOrder(seed)");
         };
+    }
+
+    /**
+     * The random order of one seed: by md5(seed + ":" + id) — what {@code ORDER BY md5(seed || id)}
+     * would give in SQL — then by ID. Stable for one seed, unrelated between seeds.
+     */
+    static Comparator<Hit> randomOrder(long seed) {
+        Map<UUID, String> keys = new HashMap<>();
+        return Comparator.<Hit, String>comparing(hit -> keys.computeIfAbsent(hit.id(), id -> md5(seed + ":" + id)))
+            .thenComparing(Hit::id);
+    }
+
+    private static String md5(String text) {
+        try {
+            return HexFormat.of().formatHex(
+                MessageDigest.getInstance("MD5").digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("MD5 is part of every JDK", e);
+        }
+    }
+
+    /** {@code seed}: required with {@code sort=random}, a whole number 0…4294967295. */
+    private static long parseSeed(String seed) {
+        String message = "seed must be a whole number 0…" + MAX_SEED + " with sort=random";
+        if (seed == null || !seed.matches("\\d{1,10}")) {
+            throw invalid("seed", message);
+        }
+        long value = Long.parseLong(seed);
+        if (value > MAX_SEED) {
+            throw invalid("seed", message);
+        }
+        return value;
     }
 
     private static Sort parseSort(String sort) {
@@ -371,7 +484,8 @@ class SearchService {
             case "price_asc" -> Sort.PRICE_ASC;
             case "price_desc" -> Sort.PRICE_DESC;
             case "newest" -> Sort.NEWEST;
-            default -> throw invalid("sort", "sort must be relevance, price_asc, price_desc or newest");
+            case "random" -> Sort.RANDOM;
+            default -> throw invalid("sort", "sort must be relevance, price_asc, price_desc, newest or random");
         };
     }
 
