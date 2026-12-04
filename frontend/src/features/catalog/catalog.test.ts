@@ -20,14 +20,11 @@ import {
   withBrandToggled,
   withoutFilter,
   withoutFilters,
-  CATALOG_PAGE_SIZE,
   committedRange,
   filterByPriceRange,
   formatPriceRange,
-  hasMore,
   initialPriceDraft,
   nearestThumb,
-  nextVisibleCount,
   NO_PRICE_RANGE,
   parsePriceRange,
   PRICE_MAX,
@@ -49,31 +46,6 @@ import {
   type SavedProduct,
 } from "../../shared/productLists";
 import { memoryStorage } from "../../shared/testStorage";
-
-describe("«Показати ще»", () => {
-  it("shows 24 first, then 24 more, then the rest, then nothing more", () => {
-    const total = 60;
-    let visible = Math.min(CATALOG_PAGE_SIZE, total);
-    expect(visible).toBe(24);
-    expect(hasMore(visible, total)).toBe(true);
-
-    visible = nextVisibleCount(visible, total);
-    expect(visible).toBe(48);
-    expect(hasMore(visible, total)).toBe(true);
-
-    visible = nextVisibleCount(visible, total);
-    expect(visible).toBe(60);
-    expect(hasMore(visible, total)).toBe(false);
-
-    expect(nextVisibleCount(visible, total)).toBe(60);
-  });
-
-  it("has nothing more when the catalogue fits on the first page", () => {
-    expect(hasMore(10, 10)).toBe(false);
-    expect(hasMore(24, 24)).toBe(false);
-    expect(hasMore(0, 0)).toBe(false);
-  });
-});
 
 describe("heart on a tile", () => {
   const product: SavedProduct = {

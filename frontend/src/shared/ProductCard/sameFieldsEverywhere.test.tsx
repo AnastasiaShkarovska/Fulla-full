@@ -80,7 +80,7 @@ function fieldsOf(side: string) {
     onlySizeLeft: side.includes("Залишився лише розмір L"),
     description: side.includes("Вільний крій, довжина міді"),
     heart: /<button[^>]*_heart[^>]*aria-pressed/.test(side),
-    flip: /_flipButton/.test(side),
+    flip: /<button[^>]*data-flip-button/.test(side),
     brandSite:
       /<a[^>]*_brandSite[^>]*href="https:\/\/lileya\.example\/dress\?utm_source=fulla"[^>]*target="_blank"/.test(
         side,
@@ -103,22 +103,29 @@ const FRONT = {
   onlySizeLeft: true,
   description: false, // on the back
   heart: true,
-  flip: false, // only on the back
+  flip: false, // «ПЕРЕВЕРНУТИ» is only on the open card (feed, modal), never on a tile
   brandSite: false, // only on the back
 };
 
 const BACK = {
   ...FRONT,
   description: true,
-  flip: true, // «Перевернути» back to the front
   brandSite: true,
 };
+
+/**
+ * The open card (the swipe feed, the product modal): no ♥, «ПЕРЕВЕРНУТИ» at the
+ * bottom of the info and «НАЗАД» in the same place on the back.
+ */
+const FEED_FRONT = { ...FRONT, heart: false, flip: true };
+const FEED_BACK = { ...BACK, heart: false, flip: true };
 
 describe("the same product shows the same fields on every page", () => {
   it.each(Object.keys(pages))("%s: front and back", (name) => {
     const { front, back } = sides(cardOf(pages[name]!()));
-    expect(fieldsOf(front)).toEqual(FRONT);
-    expect(fieldsOf(back)).toEqual(BACK);
+    const feed = name === "swipe feed";
+    expect(fieldsOf(front)).toEqual(feed ? FEED_FRONT : FRONT);
+    expect(fieldsOf(back)).toEqual(feed ? FEED_BACK : BACK);
     // One style of sizes: no «Немає в наявності» next to a size, anywhere.
     expect(front + back).not.toContain(">Немає в наявності<");
   });
@@ -146,5 +153,37 @@ describe("the same product shows the same fields on every page", () => {
     expect(html).not.toContain("_availability");
     expect(html).not.toContain(">Опис</h3>");
     expect(html).toContain(">2400 грн</p>");
+  });
+});
+
+describe("♥ «В обране»: never on the swipe feed's cards", () => {
+  it("neither the top card (both sides) nor the one under it; «Сподобалось» and «Не сьогодні» stay", () => {
+    const client = new QueryClient();
+    client.setQueryData(feedQueryKey, {
+      items: [product, { ...product, id: "p2", name: "Друга сукня" }],
+    });
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/feed"]}>
+          <FeedPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    // Two cards on the deck, no ♥ on either.
+    expect(html.match(/<article/g)).toHaveLength(2);
+    expect(html).not.toMatch(/_heart_/);
+    // The like / skip buttons beside the card do it, as the swipes do.
+    expect(html).toMatch(
+      /<button[^>]*aria-label="Сподобалось: зберегти й показати наступну річ"/,
+    );
+    expect(html).toMatch(
+      /<button[^>]*aria-label="Не сьогодні: пропустити й показати наступну річ"/,
+    );
+  });
+
+  it("the catalogue's tile keeps it", () => {
+    expect(cardOf(pages.catalogue!())).toMatch(
+      /<button[^>]*_heart_[^>]*aria-pressed="false"/,
+    );
   });
 });

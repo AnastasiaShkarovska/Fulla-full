@@ -15,6 +15,10 @@ import {
   type ProductCardFrontProps,
 } from "../../shared/ProductCard/ProductCardFront";
 import { BrandName } from "../../shared/ProductCard/parts";
+import {
+  ProductTile,
+  type ProductTileProps,
+} from "../../shared/ProductCard/ProductTile";
 import { CatalogTile, CatalogTileView } from "./CatalogTile";
 
 // The heart's action is spied on: a click on the brand name must never reach it.
@@ -100,10 +104,13 @@ describe("brand name on a catalogue tile", () => {
       onLike,
       onOpen,
     });
-    // The tile is the shared ProductCard: its front holds the brand name.
-    const productCard = elements(tree).find(
-      (element) => element.type === ProductCard,
+    // The tile is the shared ProductTile → ProductCard: its front holds the brand name.
+    const productTile = elements(tree).find(
+      (element) => element.type === ProductTile,
     );
+    const productCard = elements(
+      ProductTile(productTile?.props as unknown as ProductTileProps),
+    ).find((element) => element.type === ProductCard);
     const brandName = elements(
       ProductCardFront(productCard?.props as unknown as ProductCardFrontProps),
     ).find((element) => element.type === BrandName);

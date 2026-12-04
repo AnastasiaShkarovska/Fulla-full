@@ -51,6 +51,7 @@ class SearchTest {
     UUID shirt;
     UUID draftJeans;
     UUID tee;
+    UUID navyBlouse;
 
     @BeforeEach
     void catalogue() {
@@ -70,6 +71,8 @@ class SearchTest {
             List.of(new ProductSize("28", false)), "синій", "бавовна", null);
         tee = card(source, mint, "Футболка базова", 900, true, "tops",
             List.of(new ProductSize("L", true)), "зелений", "бавовна", "Оксамитова на дотик");
+        navyBlouse = card(source, gepur, "Блуза шовкова", 2100, true, "shirts",
+            List.of(new ProductSize("M", true)), "Navy", "шовк", null);
     }
 
     private UUID brand(UUID source, String name) {
@@ -85,10 +88,19 @@ class SearchTest {
             ua.fulla.products.ProductGender.UNISEX));
     }
 
+    /** The IDs of every page of the results, in order (60 per page, the most allowed). */
     private List<String> ids(MockHttpServletRequestBuilder request) throws Exception {
-        String json = mvc.perform(request.param("limit", "100")).andExpect(status().isOk())
-            .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(json, "$.items[*].id");
+        List<String> all = new java.util.ArrayList<>();
+        int totalPages;
+        int page = 1;
+        do {
+            String json = mvc.perform(request.param("pageSize", "60").param("page", String.valueOf(page)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            all.addAll(JsonPath.read(json, "$.items[*].id"));
+            totalPages = JsonPath.read(json, "$.totalPages");
+            page++;
+        } while (page <= totalPages);
+        return all;
     }
 
     private List<String> search(String q) throws Exception {
@@ -175,6 +187,41 @@ class SearchTest {
     }
 
     @Test
+    void colourFilterUsesTheDictionaryAndIncludesShades() throws Exception {
+        assertThat(ids(get("/api/search").param("q", "gepur").param("color", "blue")))
+            .as("«Синій» includes «Темно-синій» (Navy)").contains(s(navyBlouse)).doesNotContain(s(dress), s(hoodie));
+        assertThat(ids(get("/api/search").param("q", "gepur").param("color", "navy"))).contains(s(navyBlouse));
+        assertThat(ids(get("/api/search").param("q", "gepur").param("color", "light-blue")))
+            .as("a shade finds only itself").doesNotContain(s(navyBlouse));
+        assertThat(ids(get("/api/search").param("q", "gepur").param("color", "beige").param("color", "blue")))
+            .as("several colours: OR").contains(s(dress), s(navyBlouse)).doesNotContain(s(hoodie));
+        assertThat(ids(get("/api/search").param("q", "gepur").param("color", "no-such-colour")))
+            .as("an unknown value is ignored").contains(s(dress), s(hoodie));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void colourFacetsAreKeysCountedUnderTheOtherFilters() throws Exception {
+        // The database is shared (every test adds its Gepur cards): counts are compared, not fixed.
+        String json = mvc.perform(get("/api/search").param("q", "gepur").param("color", "beige"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        // The chosen colour does not hide the others.
+        List<String> keys = JsonPath.read(json, "$.facets.colors[*].key");
+        assertThat(keys).contains("beige", "black", "blue", "navy").doesNotContain("light-blue", "brown");
+        assertThat(keys).as("in the panel's order").containsSubsequence("black", "beige", "blue", "navy");
+        // A base colour counts its shades: here every blue card is a Navy one.
+        List<Integer> blue = JsonPath.read(json, "$.facets.colors[?(@.key=='blue')].count");
+        List<Integer> navy = JsonPath.read(json, "$.facets.colors[?(@.key=='navy')].count");
+        assertThat(blue).isEqualTo(navy);
+        assertThat(blue.get(0)).isPositive();
+
+        mvc.perform(get("/api/search").param("q", "gepur").param("category", "dresses"))
+            // Another filter narrows the colours: only the dresses' beige is left.
+            .andExpect(jsonPath("$.facets.colors.length()").value(1))
+            .andExpect(jsonPath("$.facets.colors[0].key").value("beige"));
+    }
+
+    @Test
     void sortsByPriceAndNewest() throws Exception {
         assertThat(ids(get("/api/search").param("q", "gepur").param("sort", "price_asc")))
             .containsSubsequence(s(hoodie), s(dress));
@@ -185,20 +232,34 @@ class SearchTest {
     }
 
     @Test
-    void pagesFollowTheCursorAndCountTheTotal() throws Exception {
-        String first = mvc.perform(get("/api/search").param("q", "gepur").param("limit", "1"))
+    void numberedPagesCountTheItemsAndThePages() throws Exception {
+        String first = mvc.perform(get("/api/search").param("q", "gepur").param("pageSize", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.page").value(1))
+            .andExpect(jsonPath("$.pageSize").value(1))
+            .andExpect(jsonPath("$.nextCursor").doesNotExist())
             .andReturn().getResponse().getContentAsString();
-        int total = JsonPath.read(first, "$.total");
-        String cursor = JsonPath.read(first, "$.nextCursor");
-        assertThat(total).isGreaterThanOrEqualTo(2);
-        String second = mvc.perform(get("/api/search").param("q", "gepur").param("limit", "1").param("cursor", cursor))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        int totalItems = JsonPath.read(first, "$.totalItems");
+        int totalPages = JsonPath.read(first, "$.totalPages");
+        assertThat(totalItems).isGreaterThanOrEqualTo(2);
+        assertThat(totalPages).isEqualTo(totalItems);
+        String second = mvc.perform(get("/api/search").param("q", "gepur").param("pageSize", "1").param("page", "2"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.page").value(2))
+            .andReturn().getResponse().getContentAsString();
 
         List<String> both = new java.util.ArrayList<>(JsonPath.read(first, "$.items[*].id"));
         both.addAll(JsonPath.read(second, "$.items[*].id"));
-        assertThat(both).doesNotHaveDuplicates();
+        assertThat(both).hasSize(2).doesNotHaveDuplicates();
+
+        // 36 per page by default; past the last page: no items, the same totals.
+        mvc.perform(get("/api/search").param("q", "gepur"))
+            .andExpect(jsonPath("$.pageSize").value(36))
+            .andExpect(jsonPath("$.totalPages").value((totalItems + 35) / 36));
+        mvc.perform(get("/api/search").param("q", "gepur").param("page", String.valueOf(totalPages + 1)).param("pageSize", "1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(0))
+            .andExpect(jsonPath("$.totalItems").value(totalItems));
     }
 
     // ---------- input ----------
@@ -212,8 +273,11 @@ class SearchTest {
                 .andExpect(jsonPath("$.error.fields.q").value("VALIDATION_FAILED"));
         }
         mvc.perform(get("/api/search").param("q", "сукня").param("sort", "cheap")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/search").param("q", "сукня").param("cursor", "zzz")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/search").param("q", "сукня").param("limit", "0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/search").param("q", "сукня").param("page", "0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/search").param("q", "сукня").param("pageSize", "0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/search").param("q", "сукня").param("pageSize", "61"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.fields.pageSize").value("VALIDATION_FAILED"));
     }
 
     @Test

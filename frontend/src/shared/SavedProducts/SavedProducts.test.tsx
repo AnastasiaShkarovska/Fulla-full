@@ -4,6 +4,8 @@ import { renderToString } from "react-dom/server";
 import { favoritesLimitTexts, favoritesTexts } from "../messages.uk";
 import { lockPageScroll } from "../modalControl";
 import type { SavedProduct } from "../productLists";
+import type { CardHeart } from "../ProductCard/ProductCard";
+import { ProductTile } from "../ProductCard/ProductTile";
 import { ProductModal, ProductModalView } from "./ProductModal";
 import { SavedProductsView, type FocusTarget } from "./SavedProducts";
 import {
@@ -78,107 +80,90 @@ function page(initialItems: SavedProduct[] = [dress, shirt]) {
     const all = elements(SavedProductsView(props()));
     const modal = all.find((element) => element.type === ProductModal);
     if (!modal) throw new Error("no ProductModal");
+    const tiles = all.filter((element) => element.type === ProductTile);
+    /** The shared tile of a product (the same ProductTile as in the catalogue). */
     const cardOf = (id: string) =>
-      all.find((element) => element.props["data-focus-key"] === `card:${id}`);
-    const removeButtons = all.filter(
-      (element) =>
-        element.type === "button" && element.props["aria-label"] === REMOVE,
-    );
-    /** The «✕» inside the list item of a product (the item's React key is the product ID). */
-    const removeOf = (id: string) =>
-      elements(all.find((element) => element.key === id)?.props.children).find(
-        (child) =>
-          child.type === "button" && child.props["aria-label"] === REMOVE,
-      );
+      tiles.find((element) => (element.props.card as SavedProduct).id === id);
+    const hearts = tiles.map((element) => element.props.heart as CardHeart);
+    /** The pressed ♥ of a product's tile: it removes the product. */
+    const removeOf = (id: string) => cardOf(id)?.props.heart as CardHeart;
     const counter = all.find(
       (element) =>
         element.props["aria-label"] ===
         favoritesLimitTexts.counterLabel(items.length, LIMIT),
     );
-    return { all, modal, cardOf, removeButtons, removeOf, counter };
+    return { all, modal, cardOf, hearts, removeOf, counter };
   };
 
   const html = () => renderToString(SavedProductsView(props()));
 
-  const click = (element: ReactElement<AnyProps> | undefined) => {
-    if (!element) throw new Error("nothing to click");
-    const event = { stopPropagation: vi.fn() };
-    (element.props.onClick as (e: typeof event) => void)(event);
-    return event;
+  /** Clicks a tile (opens the full card). */
+  const open = (id: string) => {
+    const tile = render().cardOf(id);
+    if (!tile) throw new Error("no tile");
+    (tile.props.onOpen as () => void)();
+  };
+  /** Presses the ♥ of a tile (removes the product). */
+  const unlike = (id: string) => {
+    const heart = render().removeOf(id);
+    if (!heart) throw new Error("no ♥");
+    heart.onToggle();
   };
 
-  /** Clicks a card (opens the full card). */
-  const open = (id: string) => click(render().cardOf(id));
-
-  return { render, html, click, open, onRemove, requestFocus };
+  return { render, html, open, unlike, onRemove, requestFocus };
 }
 
-describe("«Вподобане»: the compact card", () => {
-  it("shows the photo, the name, the brand and the price — no ♥, no «Перевернути»", () => {
+describe("«Вподобане»: the catalogue's tile", () => {
+  it("the shared ProductTile: photo, name, brand, price, ♥ — no «Перевернути» on the front", () => {
     const markup = page().html();
     expect(markup).toMatch(
       /<img[^>]*src="https:\/\/example.com\/a.jpg"[^>]*alt="Сукня льняна"/,
     );
     expect(markup).toContain(">Сукня льняна</h2>");
-    expect(markup).toContain(">Бренд А</p>");
+    expect(markup).toContain(">Бренд А</a>");
     expect(markup).toContain(">2400 грн</p>");
-    expect(markup).not.toContain("aria-pressed");
-    expect(markup).not.toContain("Перевернути");
-    expect(markup).not.toContain(BRAND_LINK);
+    expect(markup).toMatch(
+      /<div class="_tile_\w+"><article[^>]*data-layout="tile"/,
+    );
+    expect(markup).not.toContain("data-flip-button");
+    expect(page().render().cardOf("a")?.type).toBe(ProductTile);
   });
 
-  it("each card has a round «✕» «Прибрати з вподобаного», not inside the card's button", () => {
-    const { render, html } = page();
-    const view = render();
-    expect(view.removeButtons).toHaveLength(2);
-    for (const button of view.removeButtons) {
-      expect(button.props.title).toBe(REMOVE);
-      expect(button.props.className).toMatch(/removeButton/);
+  it("each tile's ♥ is pressed and says «Прибрати з вподобаного»", () => {
+    const view = page().render();
+    expect(view.hearts).toHaveLength(2);
+    for (const heart of view.hearts) {
+      expect(heart.pressed).toBe(true);
+      expect(heart.label).toBe(REMOVE);
     }
     expect(favoritesTexts.removeLabel).toBe(REMOVE);
-    expect(html().match(/aria-label="Прибрати з вподобаного"/g)).toHaveLength(
-      2,
-    );
-    // The «✕» is a sibling of the card button, never nested in it.
-    const cardA = view.cardOf("a");
-    expect(
-      elements(cardA?.props.children).some((child) => child.type === "button"),
-    ).toBe(false);
   });
 
-  it("a click on the card, Enter or Space opens the full card", () => {
-    const { render, click } = page();
-    const card = render().cardOf("a");
-    expect(card?.props.role).toBe("button");
-    expect(card?.props["aria-label"]).toBe("Відкрити картку: Сукня льняна");
-    click(card);
+  it("a click on the tile opens the full card", () => {
+    const { render, open } = page();
+    open("a");
     expect(render().modal.props.product).toEqual(dress);
-
-    const { render: render2 } = page();
-    const space = { key: " ", preventDefault: vi.fn() };
-    (render2().cardOf("b")?.props.onKeyDown as (e: typeof space) => void)(
-      space,
+    const markup = page().html();
+    expect(markup).toMatch(
+      /<button[^>]*aria-label="Відкрити картку: Сукня льняна"[^>]*data-open-product="a"/,
     );
-    expect(space.preventDefault).toHaveBeenCalledOnce();
-    expect(render2().modal.props.product).toEqual(shirt);
   });
 });
 
-describe("«Вподобане»: the «✕» removes the product", () => {
+describe("«Вподобане»: the ♥ removes the product", () => {
   it("removes it at once, updates the counter and never opens the card", () => {
-    const { render, click, onRemove } = page();
+    const { render, unlike, onRemove } = page();
     expect(render().counter?.props.children).toBe(
       favoritesLimitTexts.counter(2, LIMIT),
     );
 
-    const event = click(render().removeOf("a"));
-    expect(event.stopPropagation).toHaveBeenCalledOnce();
+    unlike("a");
     expect(onRemove).toHaveBeenCalledExactlyOnceWith("a");
 
     const after = render();
     expect(after.cardOf("a")).toBeUndefined();
     expect(after.cardOf("b")).toBeDefined();
-    expect(after.removeButtons).toHaveLength(1);
+    expect(after.hearts).toHaveLength(1);
     expect(after.counter?.props.children).toBe(
       favoritesLimitTexts.counter(1, LIMIT),
     );
@@ -186,17 +171,17 @@ describe("«Вподобане»: the «✕» removes the product", () => {
   });
 
   it("moves the focus to the next card, then the previous one, then the title", () => {
-    const { render, click, requestFocus } = page();
-    click(render().removeOf("a"));
+    const { unlike, requestFocus } = page();
+    unlike("a");
     expect(requestFocus).toHaveBeenLastCalledWith({ kind: "card", id: "b" });
 
     const second = page();
-    second.click(second.render().removeOf("b"));
+    second.unlike("b");
     expect(second.requestFocus).toHaveBeenLastCalledWith({
       kind: "card",
       id: "a",
     });
-    second.click(second.render().removeOf("a"));
+    second.unlike("a");
     expect(second.requestFocus).toHaveBeenLastCalledWith({ kind: "title" });
     expect(second.render().counter?.props.children).toBe(
       favoritesLimitTexts.counter(0, LIMIT),
@@ -205,10 +190,15 @@ describe("«Вподобане»: the «✕» removes the product", () => {
 });
 
 describe("«Вподобане»: the full card over the page", () => {
-  it("has only its «×»: no ♥ from the list", () => {
-    const { render, click } = page();
-    click(render().cardOf("a"));
-    expect(render().modal.props.heart).toBeUndefined();
+  it("the swipe feed's open card: «Перевернути», no ♥", () => {
+    const { render, open } = page();
+    open("a");
+    expect(render().modal.props.product).toEqual(dress);
+    const html = renderToString(
+      <ProductModal product={dress} onClose={() => {}} />,
+    );
+    expect(html).not.toMatch(/_heart_/);
+    expect(html).toContain("data-flip-button");
   });
 
   it("the modal is a labelled dialog with the flipping card and «Перейти на сайт бренду» on it", () => {

@@ -133,6 +133,44 @@ class FeedTest {
         assertThat(feedIds()).as("deterministic between requests").isEqualTo(ids);
     }
 
+    @Test
+    void brandParameterGivesOnlyThatBrandsCards() throws Exception {
+        // «Свайпати <бренд>» of the hero carousel: /feed?brand=<key> (api.md §2.2)
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        MockHttpSession chosen = brand("Andre Tan " + suffix);
+        MockHttpSession other = brand("Other " + suffix);
+        String c1 = publish(chosen, createCard(chosen, "Сукня"));
+        String c2 = publish(chosen, createCard(chosen, "Жакет"));
+        String o1 = publish(other, createCard(other, "Сорочка"));
+
+        // the key of GET /api/brands: lower case, any spaces; the name works too
+        for (String brand : List.of("andre tan " + suffix, "ANDRE  TAN " + suffix)) {
+            String json = mvc.perform(get("/api/feed").param("limit", "1000").param("brand", brand))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andReturn().getResponse().getContentAsString();
+            List<String> ids = JsonPath.read(json, "$.items[*].id");
+            List<String> brands = JsonPath.read(json, "$.items[*].brandName");
+            assertThat(ids).containsExactlyInAnyOrder(c1, c2).doesNotContain(o1);
+            assertThat(brands).containsOnly("Andre Tan " + suffix);
+        }
+
+        // pages of one brand follow each other with the cursor too
+        String first = mvc.perform(get("/api/feed").param("limit", "1").param("brand", "andre tan " + suffix))
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andReturn().getResponse().getContentAsString();
+        String cursor = JsonPath.read(first, "$.nextCursor");
+        mvc.perform(get("/api/feed").param("limit", "1").param("brand", "andre tan " + suffix).param("cursor", cursor))
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.nextCursor").doesNotExist());
+
+        // an unknown brand: an empty feed, not an error
+        mvc.perform(get("/api/feed").param("brand", "no such brand " + suffix))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(0))
+            .andExpect(jsonPath("$.total").value(0));
+    }
+
     // ---------- pages (api.md §2.2 «Feed pages») ----------
 
     @Test

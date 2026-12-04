@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { ProductCategory } from "../../api/types";
+import { CATEGORY_PARAM, GENDER_PARAM } from "../../shared/filterLinks";
 import { browserStorage } from "../../shared/storage";
+import { withoutPage } from "../../shared/pagination";
+import type { ColorKey } from "../../shared/colors";
 import {
   applyPriceFilter,
   countActiveFilters,
@@ -12,6 +15,7 @@ import {
   withBrandToggled,
   withCategoryToggled,
   withCollection,
+  withColorToggled,
   withNearbyToggled,
   withSizeToggled,
   withoutFilter,
@@ -41,6 +45,13 @@ interface Options {
   nearbyAvailable?: boolean;
   /** Remember applied filters for «Повернути фільтри» (not on a catalogue brand page). */
   remember: boolean;
+  /**
+   * The page chooses «Жіноче» / «Чоловіче» (?gender=) and categories (?category=). Default true
+   * (/feed, /categories). False (/, the home page): neither is read nor kept in the URL, and
+   * remembered filters come back without them, so the home page always shows every category
+   * of every section — never a filter chosen elsewhere, unseen.
+   */
+  categories?: boolean;
   /** After every change made here; `scroll` = the list should start at its top. */
   onChange?: (scroll: boolean) => void;
   /**
@@ -63,10 +74,27 @@ export function useCatalogFilters({
   knownSizes = null,
   nearbyAvailable = false,
   remember,
+  categories = true,
   onChange,
   collectionItems = null,
 }: Options) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [urlParams, setSearchParams] = useSearchParams();
+  // Without categories the page reads the URL as if ?gender= and ?category= were not there…
+  const searchParams = useMemo(
+    () => (categories ? urlParams : withoutCategoryParams(urlParams)),
+    [categories, urlParams],
+  );
+  // …and drops them from the address bar (an older link, «/?gender=men&category=shirts»).
+  const strayParams =
+    !categories &&
+    (urlParams.has(GENDER_PARAM) || urlParams.has(CATEGORY_PARAM));
+  useEffect(() => {
+    if (strayParams) {
+      setSearchParams((current) => withoutCategoryParams(current), {
+        replace: true,
+      });
+    }
+  }, [strayParams, setSearchParams]);
   // «Сторінка бренду» (exactly one brand, nothing else) keeps even an unknown brand, so it
   // shows its own empty page; otherwise unknown brands are dropped once the catalogue is known.
   const rawFilters = parseFilters(searchParams);
@@ -100,14 +128,18 @@ export function useCatalogFilters({
   // Read again whenever the filters change or are forgotten.
   const [forgotten, setForgotten] = useState(0);
   const saved = useMemo(
-    () => readSavedFilters(browserStorage()),
+    () => {
+      const stored = readSavedFilters(browserStorage());
+      return categories || stored === null ? stored : withoutCategories(stored);
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filterKey, forgotten],
+    [filterKey, forgotten, categories],
   );
 
   const change = useCallback(
     (next: URLSearchParams, scroll: boolean) => {
-      setSearchParams(next);
+      // Any filter, category, section or colour change starts again on page 1.
+      setSearchParams(withoutPage(next));
       // Reaching «no filters» by the buyer's own action forgets the saved ones too.
       if (remember && forgetIfCleared(browserStorage(), next)) {
         setForgotten((count) => count + 1);
@@ -139,6 +171,12 @@ export function useCatalogFilters({
   /** A size click applies at once, like a brand; the panel stays open for more. */
   const toggleSize = useCallback(
     (key: string) => change(withSizeToggled(searchParams, key), true),
+    [searchParams, change],
+  );
+
+  /** A colour click applies at once, like a size; the panel stays open for more. */
+  const toggleColor = useCallback(
+    (key: ColorKey) => change(withColorToggled(searchParams, key), true),
     [searchParams, change],
   );
 
@@ -194,6 +232,7 @@ export function useCatalogFilters({
     toggleCategory,
     toggleNearby,
     toggleSize,
+    toggleColor,
     selectCollection,
     applyPrice,
     resetPrice,
@@ -201,6 +240,23 @@ export function useCatalogFilters({
     resetAll,
     restore,
   };
+}
+
+/** `params` without ?gender= and ?category= (the home page). */
+export function withoutCategoryParams(
+  params: URLSearchParams,
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  next.delete(GENDER_PARAM);
+  next.delete(CATEGORY_PARAM);
+  return next;
+}
+
+/** The filters without a section and categories (the home page). */
+export function withoutCategories(filters: CatalogFilters): CatalogFilters {
+  const rest = { ...filters, categories: [] };
+  delete rest.gender;
+  return rest;
 }
 
 /** The filters without ?nearby=1 (it does nothing while «Уся Україна» is chosen). */

@@ -1,24 +1,17 @@
 import { useEffect, useId, useRef, type Ref } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CloseIcon } from "../icons";
-import { withUtm } from "../links";
 import { savedProductsTexts as t } from "../messages.uk";
 import { handleCancelEvent, lockPageScroll } from "../modalControl";
-import { ProductCard, type CardHeart } from "../ProductCard/ProductCard";
+import { OpenProductCard } from "../ProductCard/ProductCard";
 import type { DetailedProduct } from "../productLists";
 import styles from "./ProductModal.module.css";
-import { PurchaseNote } from "../PurchaseNote/PurchaseNote";
 
 interface ProductModalProps {
   /** The product to show; null keeps the modal closed. */
   product: DetailedProduct | null;
   /** The «×», Esc and a click on the dimmed page. */
   onClose: () => void;
-  /**
-   * ♥ on the card (both sides): the same state and the same action as on the tile it was
-   * opened from (the catalogue: like; «Вподобане»: ask to remove).
-   */
-  heart?: CardHeart;
 }
 
 type ProductModalViewProps = ProductModalProps & {
@@ -37,14 +30,12 @@ type ProductModalViewProps = ProductModalProps & {
 export function ProductModalView({
   product,
   onClose,
-  heart,
   titleId,
   reduceMotion,
   dialogRef,
   closeRef,
   onExitComplete,
 }: ProductModalViewProps) {
-  const href = product !== null ? withUtm(product.productUrl) : null;
   const duration = reduceMotion ? 0 : 0.22;
   // An element, not a component, so the tests can find it in the element tree.
   const closeButton = (
@@ -92,16 +83,11 @@ export function ProductModalView({
           >
             {closeButton}
             <div className={styles.cardBox}>
-              {/* ♥ and «Перейти на сайт бренду» are on the card itself, as everywhere. */}
-              {/* A click anywhere on the card (not its buttons and links) flips it. */}
-              <ProductCard
-                card={product}
-                titleId={titleId}
-                heart={heart}
-                flipOnClick
-              />
+              {/* The same open card as in the swipe feed: «ПЕРЕВЕРНУТИ», no ♥, the details and
+                  «Перейти на сайт бренду» on the back. Only the dimmed page and «×» are the
+                  modal's own. */}
+              <OpenProductCard card={product} titleId={titleId} />
             </div>
-            {href !== null && <PurchaseNote variant="short" tone="onDark" />}
           </motion.div>
         )}
       </AnimatePresence>
@@ -110,9 +96,9 @@ export function ProductModalView({
 }
 
 /**
- * The full product card over the catalogue and «Вподобане» — the same ProductCard as in the
- * feed, with ♥, the flip, all the details and «Перейти на сайт бренду» — and, under it, the
- * note that FULLA does not sell. A native modal <dialog>: focus stays
+ * The opened product over the catalogue, the brand page, categories, search and «Вподобане»:
+ * the OpenProductCard of the swipe feed (no ♥; «ПЕРЕВЕРНУТИ», the details and «Перейти на
+ * сайт бренду» on the back) with «×» above it. A native modal <dialog>: focus stays
  * inside and starts on «×», Esc closes it, the page behind is dimmed, blurred and does not
  * scroll. After the closing animation the focus goes back to the card that opened it.
  */

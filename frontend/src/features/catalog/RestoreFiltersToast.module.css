@@ -1,20 +1,22 @@
 /* «Повернути фільтри: …»: a small dark plate at the bottom centre, over the page, for 6 s. */
 .toast {
   position: fixed;
-  bottom: var(--space-3);
+  /* Bottom centre, 24px from the edge (and the iPhone home bar). */
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   z-index: var(--z-header);
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 12px;
   width: max-content;
-  max-width: calc(100vw - 2 * var(--space-2));
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
+  max-width: min(420px, calc(100vw - 2 * var(--space-2)));
+  padding: 10px 14px;
+  border-radius: 8px;
   background-color: var(--color-black);
   box-shadow: var(--shadow-lg);
   color: var(--color-white);
-  font-size: var(--font-size-sm);
+  font-size: 14px;
+  line-height: 1.3;
   transform: translateX(-50%);
   animation: toast-in 200ms ease-out both;
   transition: opacity 200ms ease-in;
@@ -33,16 +35,22 @@
   }
 }
 
+/* One line; a long list of filters ends in «…» (the whole text is in the title). */
 .text {
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .restore {
   composes: gold from "../../shared/goldButton.module.css";
   flex: none;
-  min-height: 36px;
-  padding: 0 var(--space-2);
-  font-size: var(--font-size-sm);
+  min-height: 0;
+  padding: 6px 14px;
+  font-size: 14px;
+  line-height: 1.3;
 }
 
 .close {
@@ -50,8 +58,9 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
   padding: 0;
   border: 0;
   background: transparent;

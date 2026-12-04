@@ -1,0 +1,134 @@
+/* The pages under a product grid (Pagination.tsx), centred. Only tokens. */
+.pagination {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  text-align: center;
+}
+
+/* «НАСТУПНА СТОРІНКА →»: the site's button (index.css button) — black, white text, uppercase. */
+.next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-decoration: none;
+  text-transform: uppercase;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.next:hover {
+  border-color: var(--color-primary-hover);
+  background-color: var(--color-primary-hover);
+  color: var(--color-on-primary);
+}
+
+/* «← 1 2 3 … 40 →» */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page,
+.arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--icon-button-size);
+  min-height: var(--icon-button-size);
+  border-bottom: 2px solid transparent;
+  color: var(--color-black);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  text-decoration: none;
+}
+
+.page:hover,
+a.arrow:hover {
+  color: var(--color-green);
+}
+
+/* The current page: underlined in green. */
+.page[aria-current="page"] {
+  border-bottom-color: var(--color-green);
+  color: var(--color-green);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* «←» on the first page, «→» on the last. */
+.arrow[aria-disabled="true"] {
+  color: var(--color-gray-border);
+  cursor: default;
+}
+
+.gap {
+  color: var(--color-text-muted);
+}
+
+/* «2 / 40»: the phone's row only. */
+.compact {
+  display: none;
+  color: var(--color-black);
+  font-size: var(--font-size-md);
+}
+
+/* «Показано 37–72 з 1489 товарів». */
+.shown {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.page:focus-visible,
+.arrow:focus-visible,
+.next:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* A phone: «Наступна сторінка» across the whole width, «← 2 / 40 →». */
+@media (max-width: 600px) {
+  .pagination {
+    align-items: stretch;
+  }
+
+  .next {
+    width: 100%;
+  }
+
+  .row {
+    justify-content: center;
+  }
+
+  .pages {
+    display: none;
+  }
+
+  .compact {
+    display: inline;
+  }
+}

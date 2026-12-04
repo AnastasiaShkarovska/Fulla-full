@@ -7,8 +7,8 @@ import java.util.Optional;
 /**
  * Who a card is for: «Жіноче», «Чоловіче» or «Унісекс». Stored lowercase in
  * {@code products.gender} (CHECK), sent in JSON UPPER_CASE ({@code "WOMEN"}); the catalogue and
- * the feed take it lowercase in the URL ({@code ?gender=women}). A unisex card belongs to both
- * sections.
+ * the feed take it lowercase in the URL ({@code ?gender=women}). A unisex card belongs to neither
+ * section: it is shown only where no gender is chosen.
  */
 public enum ProductGender {
     WOMEN,

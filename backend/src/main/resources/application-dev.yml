@@ -49,6 +49,10 @@ fulla:
     # logo area of the brand tile on the home page: dark for a white logo, a colour for a logo on
     # a solid background (its corner pixel, read once by hand; the import never downloads the
     # logo, ADR-0015). Quote a colour: # starts a YAML comment. Anything else stops the start.
+    # Optional default-gender: women | men — a brand that sells only that gender: every card of the
+    # source is in that section («Жіноче» / «Чоловіче»), whatever its texts say; set on the stored
+    # cards on every start. Without it the site's section, URL, name and description decide
+    # (GenderClassifier). Not for vsisvoi (a marketplace).
     sources:
       - code: vsisvoi
         url: https://vsisvoi.ua
@@ -101,6 +105,7 @@ fulla:
         brand-name: Gepur
         sitemap-path: /xml/sitemap_uk.xml  # from robots.txt; /sitemap.xml only redirects
         logo-background: "#ffcfd6"         # the logo is white letters on pink
+        default-gender: women              # a women's clothing brand
       - code: andretan
         url: https://andretan.ua
         brand-name: Andre Tan

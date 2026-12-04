@@ -1,4 +1,4 @@
-/* The full product card over «Вподобане». The <dialog> covers the whole screen (top layer);
+/* The open product card (OpenProductCard) over the catalogue, brands, search and «Вподобане». The <dialog> covers the whole screen (top layer);
    its own ::backdrop is transparent: the dimmed, blurred page is the .backdrop element, so
    motion can fade it in and out. Olive palette colours, like the feed and the card. */
 .dialog {

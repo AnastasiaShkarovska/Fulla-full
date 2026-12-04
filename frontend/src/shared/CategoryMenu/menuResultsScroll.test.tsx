@@ -110,7 +110,7 @@ describe("the scroll to the results", () => {
 });
 
 describe("the heading over the grid says what was chosen", () => {
-  function page(url: string) {
+  function page(url: string, pathname = "/") {
     const client = new QueryClient();
     client.setQueryData(feedQueryKey, {
       items: [card("d1", "dresses"), card("s1", "skirts")],
@@ -119,10 +119,12 @@ describe("the heading over the grid says what was chosen", () => {
       <QueryClientProvider client={client}>
         <MemoryRouter
           initialEntries={[
-            { pathname: "/", search: url, state: RESULTS_SCROLL_STATE },
+            { pathname, search: url, state: RESULTS_SCROLL_STATE },
           ]}
         >
-          <CatalogPage />
+          <CatalogPage
+            view={pathname === "/categories" ? "categories" : "home"}
+          />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -134,9 +136,13 @@ describe("the heading over the grid says what was chosen", () => {
     expect(html).toMatch(/Новинки.*2 товари/);
   });
 
-  it("a category's name; «Усі товари» without one", () => {
-    expect(page("?category=dresses")).toMatch(/<h2[^>]*>Сукні/);
-    expect(page("")).toMatch(/<h2[^>]*>Усі товари/);
+  it("«Категорії»: a category's name; «Усі товари» without one", () => {
+    expect(page("?category=dresses", "/categories")).toMatch(/<h2[^>]*>Сукні/);
+    expect(page("", "/categories")).toMatch(/<h2[^>]*>Усі товари/);
+  });
+
+  it("the home page never: always «Усі товари»", () => {
+    expect(page("?category=dresses")).toMatch(/<h2[^>]*>Усі товари/);
   });
 
   it("a chosen category wins over «Новинки»", () => {

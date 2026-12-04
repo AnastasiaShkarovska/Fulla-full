@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import ua.fulla.products.ProductGender;
 
 /**
  * {@code fulla.import.*} from application-dev.yml (ADR-0014, addenda 2026-12-01 and 2026-12-02).
@@ -136,9 +137,14 @@ record ImportProperties(
      *                    the others are not. Such a source takes no source cap.
      * @param maxPerCollection with {@code collections} only: the most cards per collection
      *                    ({@value #DEFAULT_PER_COLLECTION} when not set, 1 … {@value #MAX_PER_COLLECTION})
+     * @param defaultGender optional: {@code women} or {@code men} for a brand that sells only that
+     *                    gender — every card of the source gets it, whatever its texts say
+     *                    (GenderClassifier decides only without it). Never a card the brand set
+     *                    by hand. Not for a marketplace (its brands differ).
      */
     record Source(String code, String url, String brandName, SourceType type, String sitemapPath,
-            String logoBackground, List<String> collections, Integer maxPerCollection) {
+            String logoBackground, List<String> collections, Integer maxPerCollection,
+            ProductGender defaultGender) {
 
         static final int DEFAULT_PER_COLLECTION = 15;
         static final int MAX_PER_COLLECTION = 100;
@@ -155,6 +161,14 @@ record ImportProperties(
                     "fulla.import.sources: code '" + code + "' must match ^[a-z0-9-]+$ (at most 30 characters)");
             }
             type = type == null ? SourceType.GENERIC : type;
+            if (defaultGender == ProductGender.UNISEX) {
+                throw new IllegalArgumentException(
+                    "fulla.import.sources: default-gender of '" + code + "' must be women or men");
+            }
+            if (defaultGender != null && type == SourceType.VSISVOI_FEED) {
+                throw new IllegalArgumentException(
+                    "fulla.import.sources: default-gender of '" + code + "' is not for a marketplace");
+            }
             url = origin(code, url);
             brandName = brandName == null || brandName.isBlank() ? null : brandName.strip();
             if (brandName == null && type != SourceType.VSISVOI_FEED) {

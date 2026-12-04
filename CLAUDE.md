@@ -295,6 +295,14 @@ Items marked **(proposal)** or Q-xx in the architecture docs are not agreed deci
 - No `DELETE` statements on business tables; no `ON DELETE` rules.
 - Java mapping: repository methods return records whose fields correspond 1:1 to the documented columns (camelCase in Java, snake_case in SQL).
 
+### 5.5. Картка товару — один спільний компонент
+
+Картка товару — один спільний компонент. Будь-яка зміна вигляду чи поведінки картки (відкритої або маленької в сітці) робиться в спільному компоненті й автоматично діє на ВСІХ сторінках: свайп, каталог, бренди, категорії, вподобане, профіль. Не створювати окремих варіантів картки для окремих сторінок. Після зміни перевірити всі ці сторінки.
+
+- **Відкрита картка** — `OpenProductCard` (`frontend/src/shared/ProductCard/ProductCard.tsx`, layout `full`): свайп-стрічка і вікно товару (`shared/SavedProducts/ProductModal.tsx`) з каталогу, брендів, категорій, пошуку, «Вподобаного». Лицьова сторона: фото зліва; назва, колір, бренд, ціна, розміри, підказка про залишки; «ПЕРЕВЕРНУТИ» внизу праворуч; сердечка немає. Зворот: «ДЕТАЛІ ТОВАРУ», розміри, матеріал, опис, «Перейти на сайт бренду», «НАЗАД».
+- **Маленька картка в сітці** — `ProductTile` (`frontend/src/shared/ProductCard/ProductTile.tsx`, layout `tile`): каталог, бренди, категорії, пошук, «Вподобане». Сторінки відрізняються лише тим, що робить ♥.
+- Сторінки міняють тільки «обгортку» навколо картки (у свайпі — «Не сьогодні / Сподобалось», у вікні — затемнений фон і «×»), ніколи саму картку. Тест `shared/ProductCard/openCardEverywhere.test.tsx` перевіряє, що розмітка однакова.
+
 ---
 
 ## 6. Strict prohibitions (MUST NOT)

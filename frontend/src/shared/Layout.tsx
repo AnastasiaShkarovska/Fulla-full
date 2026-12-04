@@ -28,6 +28,7 @@ export function Layout() {
   const isWide =
     isCabinet ||
     pathname === "/" ||
+    pathname === "/categories" ||
     pathname === "/feed" ||
     pathname === "/favorites" ||
     // Search results: the catalogue's grid, so the catalogue's width.

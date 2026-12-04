@@ -87,6 +87,8 @@ class CatalogImportJob {
         UUID sourceId = sync.registerSource(code, importer.baseUrl().toString(), importer.marketplaceName());
         // Like marketplace_name: follows the config on every start, also when the run is skipped.
         sync.saveLogoBackground(code, logoBackground(code));
+        // A one-gender brand (default-gender): its stored cards follow at once, new ones on import.
+        sync.useDefaultGender(code, defaultGender(code));
         // While a pass over the catalogue goes on, the next part comes sooner than an update.
         CrawlState state = sync.crawlState(code).orElseThrow();
         Duration minInterval = state.passInProgress() ? properties.continueInterval() : properties.minRunInterval();
@@ -190,6 +192,13 @@ class CatalogImportJob {
                 : null;
             return new ua.fulla.products.ProductSize(size.label(), size.available(), count);
         }).toList();
+    }
+
+    /** {@code default-gender} of the config entry with this code; null when there is none. */
+    private ua.fulla.products.ProductGender defaultGender(String code) {
+        return properties.sources().stream().filter(source -> source.code().equals(code))
+            .map(ImportProperties.Source::defaultGender).filter(java.util.Objects::nonNull).findFirst()
+            .orElse(null);
     }
 
     /** {@code logo-background} of the config entry with this code; light when there is none. */

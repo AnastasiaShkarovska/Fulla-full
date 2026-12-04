@@ -36,6 +36,8 @@ export const routes: RouteObject[] = [
         errorElement: <RouteError area="site" />,
         children: [
           { path: "/", element: <CatalogPage /> },
+          // «Категорії»: the only place to choose «Жіноче» / «Чоловіче» and categories.
+          { path: "/categories", element: <CatalogPage view="categories" /> },
           { path: "/feed", element: <FeedPage /> },
           // Old addresses that moved (legacyRoutes.ts).
           ...legacyRoutes,

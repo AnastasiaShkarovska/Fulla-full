@@ -3,6 +3,7 @@ import type { FeedCard } from "../../api/types";
 import { savedProductsTexts } from "../messages.uk";
 import { formatPrice } from "../price";
 import { StoreBadge } from "../StoreBadge";
+import { FlipButton } from "./FlipButton";
 import {
   AvailabilityLine,
   BrandName,
@@ -25,8 +26,13 @@ export type CardLayout = "full" | "tile";
 export interface ProductCardFrontProps {
   card: FeedCard;
   layout: CardLayout;
-  /** ♥ in the photo's corner; the page decides what it does. */
+  /** ♥ in the photo's corner (tiles only); the page decides what it does. */
   heart?: CardHeart;
+  /**
+   * «ПЕРЕВЕРНУТИ» at the bottom of the info (the open card, layout `full`): shows the back.
+   * Omitted on tiles: no button.
+   */
+  onFlip?: () => void;
   /**
    * A click on the card (not on its buttons and links) opens the full card: a transparent
    * button «Відкрити картку: …» under them. Omitted where a tap flips (the feed) or nothing
@@ -48,16 +54,17 @@ export interface ProductCardFrontProps {
 }
 
 /**
- * The front of the ONE product card (NFR-17), the same fields on every page: photo with ♥,
- * name with its colours, brand (and collection), store badge, price, the sizes (sold-out ones
- * grey and struck through) with one line of availability under them. «Перевернути» and
- * «Перейти на сайт бренду» are only on the back. A field without data is left out. The brand
- * logo is never shown.
+ * The front of the ONE product card (NFR-17), the same fields on every page: photo (with ♥ on
+ * a tile), name with its colours, brand (and collection), store badge, price, the sizes
+ * (sold-out ones grey and struck through) with one line of availability under them; on the
+ * open card «ПЕРЕВЕРНУТИ» at the bottom of the info. «Перейти на сайт бренду» is only on the back. A
+ * field without data is left out. The brand logo is never shown.
  */
 export function ProductCardFront({
   card,
   layout,
   heart,
+  onFlip,
   onOpen,
   photoStub,
   photoBlurred,
@@ -109,6 +116,7 @@ export function ProductCardFront({
           variant={layout === "tile" ? "tile" : "card"}
         />
         <AvailabilityLine sizes={card.sizes} />
+        {onFlip !== undefined && <FlipButton side="front" onFlip={onFlip} />}
       </div>
     </>
   );

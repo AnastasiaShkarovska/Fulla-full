@@ -9,6 +9,7 @@ import {
   BRAND_PARAM,
   CATEGORY_PARAM,
   COLLECTION_PARAM,
+  COLOR_PARAM,
   GENDER_PARAM,
   MAX_PRICE_PARAM,
   MIN_PRICE_PARAM,
@@ -16,27 +17,26 @@ import {
   SIZE_PARAM,
 } from "../../shared/filterLinks";
 import {
+  cardColorKeys,
+  COLOR_KEYS,
+  colorsMatching,
+  isColorKey,
+  matchesColors,
+  type ColorKey,
+} from "../../shared/colors";
+import {
   selectionCityKeys,
   selectionIn,
   type CitySelection,
 } from "../../shared/cities";
 import { CATEGORY_KEYS, categoryOf, isCategory } from "../../shared/categories";
-import { catalogTexts as t, categoryLabels } from "../../shared/messages.uk";
+import {
+  catalogTexts as t,
+  categoryLabels,
+  colorLabels,
+} from "../../shared/messages.uk";
 import { compareSizes, sizeKey } from "../../shared/sizes";
 import { formatPrice } from "../../shared/price";
-
-/** Tiles shown at first and added by each «Показати ще». */
-export const CATALOG_PAGE_SIZE = 24;
-
-/** How many tiles are shown after one more «Показати ще» (never more than there are). */
-export function nextVisibleCount(visible: number, total: number): number {
-  return Math.min(visible + CATALOG_PAGE_SIZE, total);
-}
-
-/** True while some products are still hidden behind «Показати ще». */
-export function hasMore(visible: number, total: number): boolean {
-  return visible < total;
-}
 
 /* ---------- Shuffled order of the catalogue tiles ---------- */
 
@@ -168,6 +168,7 @@ export {
   BRAND_PARAM,
   CATEGORY_PARAM,
   COLLECTION_PARAM,
+  COLOR_PARAM,
   GENDER_PARAM,
   MAX_PRICE_PARAM,
   MIN_PRICE_PARAM,
@@ -702,6 +703,55 @@ export function sizeOptions(
     .sort((a, b) => compareSizes(a.key, b.key));
 }
 
+/* ---------- Colour filter (client side: the colours of the imported cards) ---------- */
+
+export interface ColorOption {
+  /** A colour of the fixed list: the value in ?color=. */
+  key: ColorKey;
+  /** «Синій» (messages.uk.ts colorLabels). */
+  label: string;
+  /**
+   * Cards with this colour — a base colour counts its shades too, as the filter finds them.
+   * Count them over the cards that pass the OTHER filters (all but the colour).
+   */
+  count: number;
+}
+
+/**
+ * The colours the «Колір» group shows: only those with at least one card, in the order of the
+ * fixed list, with their counts; a chosen colour without cards stays with 0, so it can always
+ * be unchosen.
+ */
+export function colorOptions(
+  items: readonly { colors?: readonly { name: string }[] }[],
+  selected: readonly ColorKey[] = [],
+): ColorOption[] {
+  const counts = new Map<ColorKey, number>();
+  for (const item of items) {
+    const own = new Set(cardColorKeys(item));
+    for (const key of COLOR_KEYS) {
+      if (colorsMatching(key).some((shade) => own.has(shade))) {
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+  }
+  const chosen = new Set(selected);
+  return COLOR_KEYS.filter(
+    (key) => (counts.get(key) ?? 0) > 0 || chosen.has(key),
+  ).map((key) => ({
+    key,
+    label: colorLabels[key],
+    count: counts.get(key) ?? 0,
+  }));
+}
+
+/** The filters without the colour: what the «Колір» counts are taken over. */
+export function withoutColorFilter(filters: CatalogFilters): CatalogFilters {
+  const rest = { ...filters };
+  delete rest.colors;
+  return rest;
+}
+
 /* ---------- Collections of a marketplace brand (ADR-0020) ---------- */
 
 /** «Всі. Свої» → «SIL'», «Tim Faden»…: one collection with its cards in the brand. */
@@ -824,7 +874,7 @@ export function withCollection(
 /** Every filter of the catalogue; null price sides mean no limit, no brands/sizes means all. */
 export interface CatalogFilters {
   /**
-   * ?gender=women|men: the section «Жіноче» / «Чоловіче» (that gender and unisex). A section,
+   * ?gender=women|men: the section «Жіноче» / «Чоловіче» (only that gender, never unisex). A section,
    * not a filter: no chip, not in the badge count, kept by «Скинути все». Missing = all cards.
    */
   gender?: Section;
@@ -846,6 +896,11 @@ export interface CatalogFilters {
   collection?: string;
   /** Size keys (sizeKey), in URL order, without repeats. */
   sizes: readonly string[];
+  /**
+   * ?color=: colours of the fixed list (shared/colors.ts), in URL order, without repeats; a base
+   * colour includes its shades. Optional in the type (missing = every colour).
+   */
+  colors?: readonly ColorKey[];
 }
 
 export const NO_FILTERS: CatalogFilters = {
@@ -872,6 +927,15 @@ function categoriesInUrl(params: URLSearchParams): ProductCategory[] {
     .getAll(CATEGORY_PARAM)
     .map((value) => value.trim().toLowerCase())
     .filter(isCategory);
+  return [...new Set(keys)];
+}
+
+/** Colour keys of the URL: only keys of the fixed list, without repeats. */
+function colorsInUrl(params: URLSearchParams): ColorKey[] {
+  const keys = params
+    .getAll(COLOR_PARAM)
+    .map((value) => value.trim().toLowerCase())
+    .filter(isColorKey);
   return [...new Set(keys)];
 }
 
@@ -905,6 +969,7 @@ export function parseFilters(
       ? collectionKey(params.get(COLLECTION_PARAM) ?? "")
       : "";
   const section = sectionInUrl(params);
+  const colors = colorsInUrl(params);
   return {
     ...(section !== null ? { gender: section } : {}),
     categories: categoriesInUrl(params),
@@ -915,6 +980,8 @@ export function parseFilters(
     brands,
     ...(collection !== "" ? { collection } : {}),
     sizes,
+    // Only when chosen, so filters without it compare equal to the older shape.
+    ...(colors.length > 0 ? { colors } : {}),
   };
 }
 
@@ -922,7 +989,9 @@ export function parseFilters(
  * Cards that pass every filter: the category is one of the chosen ones (OR between
  * categories) AND the brand is one of the chosen ones (OR between brands) AND
  * one of the chosen sizes is in stock (OR between sizes; a card without sizes — every brand
- * card — has none) AND the price is in the range (both ends included).
+ * card — has none) AND one of its colours is one of the chosen ones or their shades (OR; a
+ * colour the dictionary does not know never matches) AND the price is in the range (both ends
+ * included).
  */
 export function filterCatalog<
   T extends {
@@ -932,6 +1001,7 @@ export function filterCatalog<
     category?: ProductCategory;
     gender?: ProductGender;
     sizes?: readonly { label: string; available: boolean }[];
+    colors?: readonly { name: string }[];
     brandStoreCities?: readonly string[];
   },
 >(
@@ -968,6 +1038,10 @@ export function filterCatalog<
       availableSizes(item).some((key) => sizes.has(key)),
     );
   }
+  const colors = filters.colors ?? [];
+  if (colors.length > 0) {
+    result = result.filter((item) => matchesColors(item, colors));
+  }
   return result;
 }
 
@@ -982,6 +1056,7 @@ export function isSingleBrandView(filters: CatalogFilters): boolean {
     filters.categories.length === 0 &&
     filters.nearby !== true &&
     filters.sizes.length === 0 &&
+    (filters.colors ?? []).length === 0 &&
     filters.minPrice === null &&
     filters.maxPrice === null
   );
@@ -995,13 +1070,14 @@ export function countActiveFilters(filters: CatalogFilters): number {
     filters.brands.length +
     (filters.collection !== undefined ? 1 : 0) +
     filters.sizes.length +
+    (filters.colors ?? []).length +
     (hasPriceRange(priceRangeOf(filters)) ? 1 : 0)
   );
 }
 
 /** Changes whenever any filter does (first page again, scroll, announcement). */
 export function filtersKey(filters: CatalogFilters): string {
-  return `${filters.gender ?? ""}:${filters.categories.join("|")}-${filters.nearby === true ? "n" : ""}-${filters.minPrice}-${filters.maxPrice}-${filters.brands.join("|")}-${filters.collection ?? ""}-${filters.sizes.join("|")}`;
+  return `${filters.gender ?? ""}:${filters.categories.join("|")}-${filters.nearby === true ? "n" : ""}-${filters.minPrice}-${filters.maxPrice}-${filters.brands.join("|")}-${filters.collection ?? ""}-${filters.sizes.join("|")}-${(filters.colors ?? []).join("|")}`;
 }
 
 /** New brands: the collection of the old brand never stays (ADR-0020). */
@@ -1074,10 +1150,34 @@ export function withCategoryToggled(
   );
 }
 
-/** «Скинути все»: no categories, price range, brands or sizes; other parameters stay. */
+function withColors(params: URLSearchParams, colors: readonly ColorKey[]) {
+  const next = new URLSearchParams(params);
+  next.delete(COLOR_PARAM);
+  for (const key of colors) next.append(COLOR_PARAM, key);
+  return next;
+}
+
+/** A click on a colour: adds it to ?color=, or removes it when it is already there. */
+export function withColorToggled(
+  params: URLSearchParams,
+  key: ColorKey,
+): URLSearchParams {
+  const colors = colorsInUrl(params);
+  return withColors(
+    params,
+    colors.includes(key)
+      ? colors.filter((item) => item !== key)
+      : [...colors, key],
+  );
+}
+
+/** «Скинути все»: no categories, price range, brands, sizes or colours; other parameters stay. */
 export function withoutFilters(params: URLSearchParams): URLSearchParams {
-  const next = withCategories(
-    withSizes(withBrands(withPriceRange(params, NO_PRICE_RANGE), []), []),
+  const next = withColors(
+    withCategories(
+      withSizes(withBrands(withPriceRange(params, NO_PRICE_RANGE), []), []),
+      [],
+    ),
     [],
   );
   next.delete(NEARBY_PARAM);
@@ -1152,6 +1252,14 @@ export function filterChips(
       removeLabel: t.sizeChipLabel(key),
     });
   }
+  for (const key of filters.colors ?? []) {
+    const label = colorLabels[key];
+    chips.push({
+      id: `color:${key}`,
+      label,
+      removeLabel: t.colorChipLabel(label),
+    });
+  }
   const price = priceRangeOf(filters);
   if (hasPriceRange(price)) {
     const range = formatPriceRange(price);
@@ -1182,6 +1290,13 @@ export function withoutFilter(
     return withCategories(
       params,
       categoriesInUrl(params).filter((item) => item !== category),
+    );
+  }
+  if (chipId.startsWith("color:")) {
+    const color = chipId.slice("color:".length);
+    return withColors(
+      params,
+      colorsInUrl(params).filter((item) => item !== color),
     );
   }
   if (chipId.startsWith("size:")) {

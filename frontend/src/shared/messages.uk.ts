@@ -1,4 +1,5 @@
 import type { CsvRowCode, ErrorCode, ProductCategory } from "../api/types";
+import type { ColorGroupKey, ColorKey } from "./colors";
 
 /**
  * Names of the fixed clothing categories (ADR-0019), keyed like the backend's ProductCategory.
@@ -17,6 +18,48 @@ export const categoryLabels: Record<ProductCategory, string> = {
   suits: "Костюми й комплекти",
   jumpsuits: "Комбінезони",
   home: "Білизна й домашній одяг",
+  other: "Інше",
+};
+
+/** «Колір» of the filter panel: the names of FULLA's fixed colours (shared/colors.ts). */
+export const colorLabels: Record<ColorKey, string> = {
+  white: "Білий",
+  black: "Чорний",
+  gray: "Сірий",
+  beige: "Бежевий",
+  brown: "Коричневий",
+  blue: "Синій",
+  green: "Зелений",
+  red: "Червоний",
+  pink: "Рожевий",
+  milky: "Молочний",
+  cream: "Кремовий",
+  sand: "Пісочний",
+  "light-blue": "Блакитний",
+  navy: "Темно-синій",
+  olive: "Оливковий",
+  khaki: "Хакі",
+  mint: "М'ятний",
+  burgundy: "Бордовий",
+  powder: "Пудровий",
+  yellow: "Жовтий",
+  mustard: "Гірчичний",
+  orange: "Помаранчевий",
+  terracotta: "Теракотовий",
+  purple: "Фіолетовий",
+  lavender: "Лавандовий",
+  multicolor: "Мультиколор / принт",
+  metallic: "Металік (срібний, золотий)",
+};
+
+/** The small titles over the groups of «Більше кольорів». */
+export const colorGroupLabels: Record<ColorGroupKey, string> = {
+  light: "Світлі",
+  blues: "Сині",
+  greens: "Зелені",
+  reds: "Червоні й рожеві",
+  warm: "Жовті й помаранчеві",
+  purples: "Фіолетові",
   other: "Інше",
 };
 
@@ -160,7 +203,6 @@ export const savedProductsTexts = {
  */
 export const purchaseNoteTexts = {
   full: "FULLA не продає товари. Щоб купити річ, перейдіть на сайт бренду — кнопка «На сайт бренду» в картці товару.",
-  short: "Покупка — на сайті бренду",
 } as const;
 
 /**
@@ -188,6 +230,9 @@ export const favoritesTexts = {
   listLabel: "Вподобані товари",
   /** The round «✕» in the top right corner of each card: removes the product. */
   removeLabel: "Прибрати з вподобаного",
+  /** Right of the title; the first press asks, the second (within 4 s) clears the whole list. */
+  clearAll: "Очистити все",
+  clearAllConfirm: "Точно очистити?",
 } as const;
 
 /** «Вподобане» is full (shared/FavoritesLimitDialog, the counter on /favorites). */
@@ -237,10 +282,6 @@ export const searchTexts = {
   found: (count: number) => `Знайдено ${productsCount(count)}`,
   sortLabel: sortTexts.label,
   sorts: sortTexts.options,
-  colors: "Колір",
-  colorLabel: (name: string, count: number) =>
-    `${name}, ${productsCount(count)}`,
-  colorChipLabel: (name: string) => `Скинути фільтр: ${name}`,
   emptyTitle: (query: string) => `Нічого не знайдено за запитом «${query}»`,
   emptyHints: [
     "Перевірте написання",
@@ -250,8 +291,6 @@ export const searchTexts = {
   popularBrands: "Популярні бренди",
   popularCategories: "Популярні категорії",
   noQuery: "Введіть запит у поле пошуку вгорі",
-  loadMore: "Показати ще",
-  loadingMore: "Завантажуємо ще…",
   error: "Не вдалося виконати пошук. Спробуйте ще раз.",
   retry: "Спробувати ще раз",
 } as const;
@@ -289,9 +328,7 @@ export const genderTexts = {
   unisex: "Унісекс",
   /** The tab list's name for screen readers. */
   tabs: "Розділ каталогу",
-  /** Under the tabs while no section has ever been chosen. */
-  offer: "Показуємо все. Оберіть розділ, щоб бачити лише своє",
-  /** The catalogue's category pills under the tabs. */
+  /** The catalogue's category pills (and the feed step's). */
   categories: "Категорії розділу",
   /** The cabinet card form. */
   formLabel: "Для кого",
@@ -332,7 +369,6 @@ export const categoryMenuTexts = {
 export const productCardTexts = {
   /** The whole card is a button that flips it (a click anywhere but its controls, Enter, Space). */
   flipCardLabel: "Перевернути картку",
-  flipCardHint: "Натисни, щоб перевернути",
   /** The brand name on the card: a link to the brand's site (its home page). */
   brandSiteLabel: (brand: string) =>
     `Відкрити сайт бренду ${brand} у новій вкладці`,
@@ -373,9 +409,11 @@ export const productCardTexts = {
   material: "Матеріал",
   description: "Опис",
   price: "Ціна",
+  /** FlipButton on the photo (front): shown in capitals by CSS. */
   flip: "Перевернути",
-  flipLabel: "Перевернути картку: деталі товару",
-  back: "Назад до фото",
+  flipLabel: "Перевернути картку",
+  /** FlipButton on the back, in the same corner. */
+  back: "Назад",
   backLabel: "Перевернути картку назад до фото",
   detailsTitle: "Деталі товару",
   noDetails: "Бренд ще не додав деталей до цього товару.",
@@ -408,6 +446,14 @@ export const feedTexts = {
   stampLike: "Подобається",
   stampSkip: "Не сьогодні",
   allViewed: "Ви переглянули всі доступні речі",
+  /** /feed?brand=<key> («Свайпати <бренд>» of the hero carousel): the plaque over the card. */
+  brandOnly: (brand: string) => `Бренд: ${brand}`,
+  brandOnlyRemove: (brand: string) =>
+    `Прибрати фільтр «${brand}» і свайпати все`,
+  /** /feed?brand=<key>: the brand's cards are all viewed. */
+  brandViewed: (brand: string) => `Ви переглянули всі товари ${brand}`,
+  swipeAll: "Свайпати все",
+  toHome: "На головну",
   /** Filters on /feed (the same as in the catalogue, shared through the URL). */
   filtersEmpty: "За цими фільтрами нових карток немає",
   resetFilters: "Скинути фільтри",
@@ -462,11 +508,33 @@ export const feedTexts = {
 } as const;
 
 /** Catalogue home page (/): banner, filters placeholder and the grid of all products. */
+/** The numbered pages under every product grid (shared/Pagination). */
+export const paginationTexts = {
+  label: "Сторінки",
+  next: "Наступна сторінка",
+  previousLabel: "Попередня сторінка",
+  nextLabel: "Наступна сторінка",
+  pageLabel: (page: number) => `Сторінка ${page}`,
+  /** The phone's «2 / 40». */
+  compactLabel: (page: number, total: number) => `Сторінка ${page} з ${total}`,
+  /** «Показано 37–72 з 1489 товарів» («з 1 товару», «з 21 товару»). */
+  shown: (from: number, to: number, total: number) =>
+    `Показано ${from}–${to} з ${total} ${total % 10 === 1 && total % 100 !== 11 ? "товару" : "товарів"}`,
+} as const;
+
 export const catalogTexts = {
   /** h1 over the hero photo, one entry per line. */
   bannerTitleLines: ["Свайпай і", "знаходь своє"],
   /** The button-styled text at the bottom of the banner link. */
   bannerCta: "Почати свайпати",
+  /** Hero carousel (HeroCarousel.tsx): slides 2–7 advertise a brand. */
+  heroCarouselLabel: "Головні пропозиції",
+  heroSlideLabel: (index: number, count: number) => `Слайд ${index} з ${count}`,
+  heroPrevious: "Попередній слайд",
+  heroNext: "Наступний слайд",
+  heroDot: (index: number) => `Показати слайд ${index}`,
+  heroBrandSubtitle: "Свайпай колекцію бренду",
+  heroBrandCta: (brand: string) => `Свайпати ${brand}`,
   title: "Усі товари",
   /** The heading over the grid for ?sort=newest («Новинки» of the header menu). */
   newest: "Новинки",
@@ -478,7 +546,7 @@ export const catalogTexts = {
   filtersClose: "Закрити фільтри",
   /** Panel order of the filter groups. */
   /** The categories are in the header («Одяг», shared/CategoryMenu), not in the panel. */
-  filterGroups: ["Розмір", "Ціна", "Бренд"],
+  filterGroups: ["Розмір", "Ціна", "Бренд", "Колір"],
   /** The top block of the filter panel on /feed (features/catalog/AppliedFilters). */
   appliedFilters: "Застосовані фільтри",
   /** «×» next to the chosen category's name over the grid. */
@@ -499,6 +567,18 @@ export const catalogTexts = {
   priceGroup: "Ціна",
   brandGroup: "Бренд",
   sizeGroup: "Розмір",
+  colorGroup: "Колір",
+  /** A colour: «Синій, 5 товарів». */
+  colorLabel: (label: string, count: number) =>
+    `${label}, ${productsCount(count)}`,
+  colorCount: (count: number) => `(${count})`,
+  colorChipLabel: (label: string) => `Скинути фільтр: колір ${label}`,
+  colorListLabel: "Кольори",
+  colorEmpty: "Кольорів поки немає",
+  /** Under the base colours: «Більше кольорів +» / «Згорнути −». */
+  colorShowMore: "Більше кольорів",
+  colorCollapse: "Згорнути",
+  colorMoreListLabel: "Більше кольорів",
   /** A size button: «Розмір M, 5 товарів». */
   sizeLabel: (size: string, count: number) =>
     `Розмір ${size}, ${productsCount(count)}`,
@@ -592,7 +672,6 @@ export const catalogTexts = {
   empty: "Товарів поки немає",
   error: "Не вдалося завантажити товари",
   retry: "Спробувати ще раз",
-  showMore: "Показати ще",
   listLabel: "Усі товари",
   favoriteLabel: (name: string) => `Додати у Вподобане: ${name}`,
   photoPlaceholder: "Фото недоступне",

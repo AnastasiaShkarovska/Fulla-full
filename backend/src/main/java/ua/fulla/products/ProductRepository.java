@@ -524,6 +524,17 @@ class ProductRepository {
      * the source still has that size in stock and gives no quantity itself (the feed of Всі. Свої
      * never does); a size out of stock loses it.
      */
+    /** Every card of the demo source gets {@code gender}; never one set by hand. */
+    int setImportedGender(UUID sourceId, ProductGender gender) {
+        return jdbc.sql("""
+                UPDATE products SET gender = :gender, updated_at = now()
+                WHERE source_id = :sourceId AND NOT gender_set_manually AND gender <> :gender
+                """)
+            .param("sourceId", sourceId)
+            .param("gender", gender.key())
+            .update();
+    }
+
     UUID upsertImported(ImportedCard card) {
         UUID id = jdbc.sql("""
                 INSERT INTO products (source_id, source_brand_id, external_id, last_synced_at, name, price_uah,

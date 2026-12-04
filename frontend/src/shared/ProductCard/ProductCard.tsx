@@ -19,7 +19,10 @@ interface ProductCardProps {
   /** Controlled flip (the feed flips by keyboard too); omit to let the card keep its own state. */
   flipped?: boolean;
   onFlippedChange?: (flipped: boolean) => void;
-  /** ♥ on both sides; the page decides what it does. */
+  /**
+   * ♥ on both sides of a TILE; the page decides what it does. The open card (layout `full`)
+   * never has one: liking is «Сподобалось» / the swipe beside it, or the ♥ of the tile.
+   */
   heart?: CardHeart;
   /** A click on the front (not on its controls) opens the full card. */
   onOpen?: () => void;
@@ -75,7 +78,6 @@ export function flipCardProps(tap: CardTap, flip: () => void) {
     role: "button",
     tabIndex: 0,
     "aria-label": t.flipCardLabel,
-    title: t.flipCardHint,
     "data-flip-card": "",
     onPointerDown: (event: CardPointerEvent) => tap.pointerDown(event),
     onPointerCancel: () => tap.pointerCancel(),
@@ -113,24 +115,15 @@ const hasSelection = () =>
 
 /**
  * The ONE product card (NFR-17) of every page: the swipe feed, the catalogue, the brand page,
- * search, «Вподобане» and the full card over them. ProductCardFront and ProductCardBack show
- * the same fields everywhere; pages differ only by `layout` and by what ♥ does.
+ * categories, search, «Вподобане», the account and the full card over them. ProductCardFront
+ * and ProductCardBack show the same fields everywhere. Two sizes only, each with its own
+ * wrapper — never a page-specific variant:
+ * - OpenProductCard (layout `full`): the swipe feed and the product modal. Photo left, info
+ *   right, «ПЕРЕВЕРНУТИ» / «НАЗАД», no ♥; the back has the details and the brand-site link.
+ * - ProductTile (layout `tile`): every grid. ♥ on the photo; a click opens the OpenProductCard.
  */
-export function ProductCard({
-  card,
-  layout = "full",
-  flipped: flippedProp,
-  onFlippedChange,
-  heart,
-  onOpen,
-  photoStub,
-  onPhotoError,
-  photoBlurred,
-  titleId,
-  photoOverlay,
-  storeBadge,
-  flipOnClick = false,
-}: ProductCardProps) {
+export function ProductCard(props: ProductCardProps) {
+  const { flipped: flippedProp, onFlippedChange } = props;
   const [ownFlipped, setOwnFlipped] = useState(false);
   const flipped = flippedProp ?? ownFlipped;
   const setFlipped = (value: boolean) => {
@@ -140,6 +133,47 @@ export function ProductCard({
   // A tap is a short press that barely moved (≤ 8 px): a swipe, a drag, a scroll of the back or
   // a text selection never flips (cardTap.ts).
   const [tap] = useState(() => createCardTap({ hasSelection }));
+  return (
+    <ProductCardView
+      {...props}
+      flipped={flipped}
+      setFlipped={setFlipped}
+      tap={tap}
+    />
+  );
+}
+
+type ProductCardViewProps = Omit<
+  ProductCardProps,
+  "flipped" | "onFlippedChange"
+> & {
+  flipped: boolean;
+  /** Turns the card: «ПЕРЕВЕРНУТИ» / «НАЗАД», a tap on the card, Enter / Space on it. */
+  setFlipped: (flipped: boolean) => void;
+  tap: CardTap;
+};
+
+/** Hook-free markup of ProductCard (the tests call it in node). */
+export function ProductCardView({
+  card,
+  layout = "full",
+  flipped,
+  setFlipped,
+  tap,
+  heart,
+  onOpen,
+  photoStub,
+  onPhotoError,
+  photoBlurred,
+  titleId,
+  photoOverlay,
+  storeBadge,
+  flipOnClick = false,
+}: ProductCardViewProps) {
+  // The open card (feed, modal): «ПЕРЕВЕРНУТИ» / «НАЗАД» and no ♥, wherever it is shown.
+  const isOpenCard = layout === "full";
+  const flipButton = isOpenCard;
+  const cardHeart = isOpenCard ? undefined : heart;
   const flipProps = flipOnClick
     ? flipCardProps(tap, () => setFlipped(!flipped))
     : {};
@@ -166,7 +200,8 @@ export function ProductCard({
           <ProductCardFront
             card={card}
             layout={layout}
-            heart={heart}
+            heart={cardHeart}
+            onFlip={flipButton ? () => setFlipped(true) : undefined}
             onOpen={onOpen}
             photoStub={photoStub}
             photoBlurred={photoBlurred}
@@ -178,17 +213,46 @@ export function ProductCard({
         </div>
         <div
           className={`${styles.face} ${styles.back}`}
+          data-flip-button={flipButton ? "" : undefined}
           inert={!flipped}
           aria-hidden={!flipped}
         >
           <ProductCardBack
             card={card}
             layout={layout}
-            heart={heart}
-            onFlipBack={() => setFlipped(false)}
+            heart={cardHeart}
+            onFlipBack={flipButton ? () => setFlipped(false) : undefined}
           />
         </div>
       </div>
     </article>
   );
+}
+
+type OpenProductCardProps = Omit<
+  ProductCardProps,
+  | "layout"
+  | "heart"
+  | "onOpen"
+  | "flipOnClick"
+  | "photoBlurred"
+  | "photoOverlay"
+> & {
+  /** A tap on the card flips it; off only while the swipe card flies away. Default: on. */
+  flipOnClick?: boolean;
+};
+
+/**
+ * The OPEN product card, the same to the pixel wherever a product is opened: the swipe feed
+ * (with «Не сьогодні» / «Сподобалось» around it) and the product modal of the catalogue, the
+ * brand page, categories, search, «Вподобане» and the account (dimmed page and «×» around it).
+ * Front: photo left; name, colours, brand, price, sizes, the stock hint; «ПЕРЕВЕРНУТИ» at the
+ * bottom right. No ♥. Back: «ДЕТАЛІ ТОВАРУ», sizes, material, description, «Перейти на сайт
+ * бренду», «НАЗАД». Pages change only what is around it, never the card.
+ */
+export function OpenProductCard({
+  flipOnClick = true,
+  ...props
+}: OpenProductCardProps) {
+  return <ProductCard {...props} layout="full" flipOnClick={flipOnClick} />;
 }

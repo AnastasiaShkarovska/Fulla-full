@@ -1,5 +1,4 @@
 import type { FeedCard } from "../../api/types";
-import { RotateIcon } from "../icons";
 import { productCardTexts as t } from "../messages.uk";
 import { formatPrice } from "../price";
 import { fewSizesInStock, lowStockGroups, stockHint } from "../sizes";
@@ -12,6 +11,7 @@ import {
   HeartButton,
   type CardHeart,
 } from "./parts";
+import { FlipButton } from "./FlipButton";
 import styles from "./ProductCard.module.css";
 import { SizeRow } from "./SizeRow";
 import type { CardLayout } from "./ProductCardFront";
@@ -20,15 +20,19 @@ export interface ProductCardBackProps {
   card: FeedCard;
   layout: CardLayout;
   heart?: CardHeart;
-  /** «Перевернути»: shows the front again. */
-  onFlipBack: () => void;
+  /**
+   * «НАЗАД» (the open card, layout `full`), where «ПЕРЕВЕРНУТИ» is on the front: shows the
+   * front again. Omitted on tiles: no button (a click on the card flips it back).
+   */
+  onFlipBack?: () => void;
 }
 
 /**
  * The back of the ONE product card (NFR-17), the same on every page: the name with its colours,
  * brand (and collection), price, the sizes in the same style as the front (sold-out ones grey
  * and struck through, one availability line under them), material, description, and the
- * buttons «Перевернути», ♥ and «Перейти на сайт бренду». A field without data is left out.
+ * buttons ♥ (tiles only) and «Перейти на сайт бренду»; on the open card «НАЗАД» under them, in the
+ * place of the front's «ПЕРЕВЕРНУТИ». A field without data is left out.
  */
 export function ProductCardBack({
   card,
@@ -97,21 +101,12 @@ export function ProductCardBack({
       </div>
 
       <div className={styles.actions}>
-        <button
-          type="button"
-          className={styles.flipButton}
-          aria-label={t.backLabel}
-          onClick={(event) => {
-            event.stopPropagation();
-            onFlipBack();
-          }}
-        >
-          <RotateIcon className={styles.flipIcon} />
-          {t.flip}
-        </button>
         {heart !== undefined && <HeartButton heart={heart} placement="row" />}
         <BrandSiteLink card={card} />
       </div>
+      {onFlipBack !== undefined && (
+        <FlipButton side="back" onFlip={onFlipBack} />
+      )}
     </>
   );
 }

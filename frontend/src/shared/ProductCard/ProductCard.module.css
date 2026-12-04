@@ -44,6 +44,18 @@
   gap: var(--space-2);
 }
 
+/* The open card (feed, modal): room at the bottom for «НАЗАД» (FlipButton, positioned in the face
+   where «ПЕРЕВЕРНУТИ» is on the front): its 52px, its offset and a gap. */
+.back[data-flip-button] {
+  padding-bottom: calc(52px + 2 * var(--space-2));
+}
+
+@container (min-width: 520px) {
+  .back[data-flip-button] {
+    padding-bottom: calc(52px + var(--space-3) + var(--space-2));
+  }
+}
+
 /* ---------- Front ---------- */
 .photoBox {
   position: relative;
@@ -138,8 +150,8 @@
   min-width: 0;
 }
 
-/* «Перевернути» / «Назад до фото», ♥ (back) and «Перейти на сайт бренду» in one row; they
-   wrap when the card is narrow. */
+/* The back's ♥, «Перейти на сайт бренду» and «НАЗАД» (FlipButton) in one row; they wrap when
+   the card is narrow. */
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -235,29 +247,6 @@
     var(--color-offwhite) 0 4px,
     var(--color-gray-border) 4px 8px
   );
-}
-
-.flipButton {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 0 var(--space-2);
-  border-color: var(--color-black);
-  background-color: transparent;
-  color: var(--color-black);
-}
-
-.flipButton:hover:not(:disabled) {
-  border-color: var(--color-olive-dark);
-  background-color: var(--color-olive-dark);
-  color: var(--color-offwhite);
-}
-
-.flipButton:focus-visible {
-  outline-color: var(--color-olive-dark);
-}
-
-.flipIcon {
-  font-size: var(--icon-size);
 }
 
 /* Wide card: photo left, narrow info column right. */
@@ -615,7 +604,6 @@
   padding: var(--space-2);
 }
 
-.card[data-layout="tile"] .flipButton,
 .card[data-layout="tile"] .brandSite {
   min-height: 40px;
   padding: 0 var(--space-1);

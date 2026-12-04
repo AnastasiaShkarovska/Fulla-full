@@ -1,3 +1,4 @@
+import type { ColorKey } from "../shared/colors";
 // Written by hand from the API contract (docs/architecture/api.md, ADR-0003).
 
 /** Same list as the Java enum ua.fulla.common.ErrorCode (api.md §3.2). */
@@ -283,7 +284,7 @@ export interface PublicCard {
    */
   category?: ProductCategory;
   /**
-   * Who the card is for; a UNISEX card is in both sections («Жіноче» and «Чоловіче»). The server
+   * Who the card is for; a UNISEX card is in neither section («Жіноче» / «Чоловіче»), only where no gender is chosen. The server
    * always sends it; optional for cards saved in localStorage before it existed (= UNISEX).
    */
   gender?: ProductGender;
@@ -345,12 +346,15 @@ export type FeedCard = PublicCard & {
   publishedAt?: string;
 };
 
-/** GET /api/feed?limit=&cursor= (api.md §2.2 «Feed pages»): one page of the feed. */
+/**
+ * GET /api/feed?limit=&cursor=&brand= (api.md §2.2 «Feed pages»): one page of the feed. With
+ * `brand` (a `BrandSummary.key`), only that brand's cards, and `total` counts only them.
+ */
 export interface FeedPageResponse {
   items: FeedCard[];
   /** The `cursor` of the next page; null on the last one. */
   nextCursor: string | null;
-  /** All Published cards when the page was read. */
+  /** All Published cards (of the brand, with `brand`) when the page was read. */
   total: number;
 }
 
@@ -364,16 +368,27 @@ export interface SearchFacets {
   categories: { key: ProductCategory; count: number }[];
   /** `key` = sizeKey of a size in stock. */
   sizes: { key: string; count: number }[];
-  colors: { name: string; hex: string | null; count: number }[];
+  /**
+   * Colours of FULLA's fixed list (shared/colors.ts), counted over the matches that pass the
+   * OTHER filters; a base colour counts its shades too. In the list's order.
+   */
+  colors: { key: ColorKey; count: number }[];
   price: { min: number; max: number } | null;
 }
 
-/** GET /api/search: a page of matching Published cards, in the feed's card format. */
+/**
+ * GET /api/search?page=&pageSize=: one numbered page of matching Published cards, in the feed's
+ * card format (`pageSize` 1…60, default 36).
+ */
 export interface SearchPageResponse {
   items: FeedCard[];
-  nextCursor: string | null;
+  /** From 1. */
+  page: number;
+  pageSize: number;
   /** Cards that match the query and the filters. */
-  total: number;
+  totalItems: number;
+  /** ⌈totalItems / pageSize⌉; 0 when nothing matches. */
+  totalPages: number;
   facets: SearchFacets;
 }
 
