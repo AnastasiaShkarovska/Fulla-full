@@ -1,0 +1,266 @@
+/* Hero carousel (HeroCarousel.tsx): slide 1 is the hedgehog banner (.banner of
+   CatalogPage.module.css, untouched), slides 2–7 advertise brands on the same light banner.
+   The banner's size, faces and colours stay; only the slides, arrows and dots are added. */
+
+.carousel {
+  position: relative;
+  outline: none;
+}
+
+.carousel:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--color-black);
+  outline-offset: var(--space-half);
+}
+
+/* Every slide in the same grid cell: they lie on top of each other, the banner's height stays. */
+.slides {
+  display: grid;
+}
+
+/* The cross-fade: 0.6s of opacity. On the slide's own wrapper, so the banner's scroll fade
+   (opacity of .banner, --hero-progress) is never overwritten. */
+.slide {
+  grid-area: 1 / 1;
+  min-width: 0;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s linear 0s;
+}
+
+.slide[data-active="false"] {
+  z-index: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s linear 0.6s;
+}
+
+.slide[data-active="true"] {
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide,
+  .slide[data-active="false"] {
+    transition: none;
+  }
+}
+
+/* ---------- Brand slide ---------- */
+/* Text on the left (the banner's face, #141414, a little smaller), 2–3 vertical photos on the
+   right, the whole height of the banner, 8px apart. Not a link as a whole: the button is. */
+.slide .brandSlide {
+  cursor: default;
+}
+
+.brandPhotos {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  display: flex;
+  gap: 8px;
+  width: 56%;
+}
+
+.brandPhoto {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  user-select: none;
+}
+
+.brandText {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 44%;
+  padding-inline: clamp(var(--space-3), 4vw, var(--space-6, 48px))
+    var(--space-3);
+  transform: translateY(-50%);
+}
+
+.brandSlide .brandTitle {
+  font-size: clamp(1.75rem, 4.4vw, 4rem);
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+}
+
+.brandSubtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--color-hero-title);
+  font-family: var(--font-heading);
+  font-size: clamp(0.95rem, 1.5vw, 1.35rem);
+  font-weight: var(--font-weight-heading);
+  letter-spacing: var(--letter-spacing-heading);
+  text-transform: uppercase;
+}
+
+/* The same gold button as «Почати свайпати» (.bannerButton), under the text. */
+.brandSlide .brandButton {
+  margin-top: clamp(24px, 3vw, 56px);
+  margin-left: 0;
+  padding: 24px 48px;
+  text-decoration: none;
+}
+
+/* Up to 900px «Почати свайпати» is as wide as the block; here it stays the text's width. */
+@media (max-width: 900px) {
+  .brandSlide .brandButton {
+    width: auto;
+    padding: 18px 28px;
+    font-size: 1rem;
+  }
+}
+
+/* A phone: one photo, the text a little more room, a smaller button that may wrap. */
+@media (max-width: 600px) {
+  .brandPhotos {
+    width: 42%;
+  }
+
+  .brandPhoto:nth-child(n + 2) {
+    display: none;
+  }
+
+  .brandText {
+    width: 58%;
+    padding-inline: 16px 12px;
+  }
+
+  .brandSlide .brandTitle {
+    font-size: clamp(1.25rem, 7vw, 1.9rem);
+  }
+
+  .brandSubtitle {
+    font-size: 0.8rem;
+  }
+
+  .brandSlide .brandButton {
+    padding: 14px 16px;
+    font-size: 0.85rem;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* ---------- Arrows and dots ---------- */
+.controls {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* White circles 48px with a thin dark chevron, on the left and right edges. */
+.arrow {
+  position: absolute;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-white);
+  color: var(--color-hero-title);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  pointer-events: auto;
+  transform: translateY(-50%);
+}
+
+.arrowPrevious {
+  left: var(--space-2);
+}
+
+.arrowNext {
+  right: var(--space-2);
+}
+
+.arrowIcon {
+  width: 22px;
+  height: 22px;
+}
+
+.arrow:focus-visible,
+.dot:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--color-black);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .arrow {
+    transition: box-shadow 0.2s ease;
+  }
+
+  .arrow:hover {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  }
+}
+
+/* Dots at the bottom centre; the active one is gold. */
+.dots {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+  transform: translateX(-50%);
+}
+
+/* A 24px target around a 10px dot. */
+.dot {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dot::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(20, 20, 20, 0.35);
+  border-radius: 50%;
+  background: var(--color-white);
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+.dot[data-active="true"]::before {
+  border-color: var(--color-gold);
+  background: var(--color-gold);
+}
+
+/* A phone: the finger swipes; no arrows. */
+@media (max-width: 600px) {
+  .arrow {
+    display: none;
+  }
+}
+
+/* The controls fade with the banner while the page scrolls over it (--hero-progress of .hero). */
+@media (prefers-reduced-motion: no-preference) {
+  .controls {
+    opacity: clamp(0, calc(1 - var(--hero-progress, 0) / 0.45), 1);
+  }
+}

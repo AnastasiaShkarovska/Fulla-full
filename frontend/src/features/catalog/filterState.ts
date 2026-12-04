@@ -14,6 +14,7 @@ import {
   BRAND_PARAM,
   CATEGORY_PARAM,
   COLLECTION_PARAM,
+  COLOR_PARAM,
   GENDER_PARAM,
   NEARBY_PARAM,
   SIZE_PARAM,
@@ -32,14 +33,21 @@ import {
 export const SAVED_FILTERS_KEY = "fulla.filters.v1";
 
 /**
- * The saved filters already offered once by the «Повернути фільтри» toast (the same query
- * string): not offered again — after a reload or «Назад» too — until filters are applied anew.
+ * The saved filters the buyer answered in the «Повернути фільтри» toast («Повернути» or ✕): the
+ * stored query string, the same on every page. Not offered again until the saved set changes.
  */
 export const OFFERED_FILTERS_KEY = "fulla.filters.offered.v1";
 
 /**
+ * sessionStorage: the toast has been shown in this browser session (answered or gone by itself
+ * after 6 s). Never again in the session: not on another page, a tab switch, a swipe or a
+ * re-render.
+ */
+export const RESTORE_HINT_SHOWN_KEY = "fulla.restoreFiltersHintShown";
+
+/**
  * The query string of the filters, in a fixed order: categories, prices, brands, the brand's
- * collection (ADR-0020), sizes.
+ * collection (ADR-0020), sizes, colours.
  */
 export function filterParams(filters: CatalogFilters): URLSearchParams {
   const params = new URLSearchParams();
@@ -57,6 +65,7 @@ export function filterParams(filters: CatalogFilters): URLSearchParams {
     params.set(COLLECTION_PARAM, filters.collection);
   }
   for (const key of filters.sizes) params.append(SIZE_PARAM, key);
+  for (const key of filters.colors ?? []) params.append(COLOR_PARAM, key);
   return params;
 }
 
@@ -81,6 +90,7 @@ export function withFiltersApplied(
     BRAND_PARAM,
     COLLECTION_PARAM,
     SIZE_PARAM,
+    COLOR_PARAM,
   ]) {
     next.delete(name);
   }
@@ -97,26 +107,55 @@ export function saveFilters(
     clearSavedFilters(storage);
     return;
   }
+  // The answer to the toast stays: the same set applied again is not offered again.
   safeSet(storage, SAVED_FILTERS_KEY, filterParams(filters).toString());
-  // Filters on again: the next time they are dropped, the toast offers them once more.
-  safeRemove(storage, OFFERED_FILTERS_KEY);
 }
 
-/** The toast offered these saved filters (it was shown): never again for the same ones. */
-export function markOffered(
-  storage: KeyValueStorage | undefined,
-  filters: CatalogFilters,
+/**
+ * «Повернути» or ✕ in the toast: the saved set as it is stored (the same string on every page,
+ * whatever part of it a page offers) is not offered again until it changes.
+ */
+export function markOffered(storage: KeyValueStorage | undefined): void {
+  const saved = safeGet(storage, SAVED_FILTERS_KEY);
+  if (saved !== null) safeSet(storage, OFFERED_FILTERS_KEY, saved);
+}
+
+/** The buyer already answered the toast for the filters saved now. */
+export function wasOffered(storage: KeyValueStorage | undefined): boolean {
+  const saved = safeGet(storage, SAVED_FILTERS_KEY);
+  return saved !== null && safeGet(storage, OFFERED_FILTERS_KEY) === saved;
+}
+
+/** The toast was shown in this browser session (sessionStorage). */
+export function restoreHintShown(
+  session: KeyValueStorage | undefined,
+): boolean {
+  return safeGet(session, RESTORE_HINT_SHOWN_KEY) !== null;
+}
+
+/** Marks the toast as shown for the rest of this browser session. */
+export function markRestoreHintShown(
+  session: KeyValueStorage | undefined,
 ): void {
-  safeSet(storage, OFFERED_FILTERS_KEY, filterParams(filters).toString());
+  safeSet(session, RESTORE_HINT_SHOWN_KEY, "1");
 }
 
-/** These saved filters were already offered once by the toast. */
-export function wasOffered(
+/**
+ * Whether «Повернути фільтри» may appear now: the page has saved filters to offer (not applied),
+ * it is ready (labels known), the toast has not been shown in this session, and the buyer has
+ * not answered it for these saved filters.
+ */
+export function shouldOfferRestore(
+  offer: CatalogFilters | null,
+  ready: boolean,
   storage: KeyValueStorage | undefined,
-  filters: CatalogFilters,
+  session: KeyValueStorage | undefined,
 ): boolean {
   return (
-    safeGet(storage, OFFERED_FILTERS_KEY) === filterParams(filters).toString()
+    offer !== null &&
+    ready &&
+    !restoreHintShown(session) &&
+    !wasOffered(storage)
   );
 }
 

@@ -12,9 +12,13 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { parseFilters } from "../catalog/catalog";
 import {
   markOffered,
+  markRestoreHintShown,
   OFFERED_FILTERS_KEY,
+  RESTORE_HINT_SHOWN_KEY,
+  restoreHintShown,
   SAVED_FILTERS_KEY,
   saveFilters,
+  shouldOfferRestore,
 } from "../catalog/filterState";
 import { createCountdown } from "../catalog/countdown";
 import {
@@ -106,10 +110,14 @@ describe("/feed with the catalogue filters", () => {
 });
 
 describe("«Повернути фільтри»", () => {
+  /** Saved filters in localStorage and a fresh browser session (sessionStorage). */
   function withSaved(query: string) {
     const storage = memoryStorage();
     storage.setItem(SAVED_FILTERS_KEY, query);
     vi.stubGlobal("localStorage", storage);
+    const session = memoryStorage();
+    vi.stubGlobal("sessionStorage", session);
+    return { storage, session };
   }
 
   it("is offered on /feed and / opened without filters, never applied by itself", () => {
@@ -146,6 +154,10 @@ describe("«Повернути фільтри»", () => {
         html.slice(html.indexOf("_toast") - 20),
       )?.[0];
       expect(toast).toContain("Повернути фільтри: MINT, Ціна: до 2500 грн");
+      // The whole text in the title (a long one ends in «…»).
+      expect(toast).toMatch(
+        /<span[^>]*title="Повернути фільтри: MINT, Ціна: до 2500 грн"/,
+      );
       expect(toast).toMatch(
         /<button[^>]*aria-label="Повернути фільтри: MINT, Ціна: до 2500 грн"[^>]*>Повернути<\/button>/,
       );
@@ -153,20 +165,66 @@ describe("«Повернути фільтри»", () => {
     }
   });
 
-  it("after it was shown once it does not come back (reload, «Назад»), until filters are applied and dropped anew", () => {
-    withSaved("maxPrice=2500&brand=mint");
-    const storage = localStorage;
-    // The toast marks the filters it offered when it shows (an effect in the browser).
-    markOffered(
+  it("is shown once per browser session: never again on another page, a re-render or a swipe", () => {
+    const { session } = withSaved("maxPrice=2500&brand=mint");
+    expect(render("/feed")).toContain("Повернути фільтри: MINT");
+    // It marks the session as soon as it shows (an effect in the browser; gone by itself after
+    // 6 s counts too: it does not answer it, the session mark is enough).
+    markRestoreHintShown(session);
+    expect(session.getItem(RESTORE_HINT_SHOWN_KEY)).toBe("1");
+    expect(render("/feed")).not.toContain("Повернути фільтри");
+    expect(render("/feed")).not.toContain("Повернути фільтри");
+    expect(render("/", "catalog")).not.toContain("Повернути фільтри");
+    expect(render("/feed?gender=women")).not.toContain("Повернути фільтри");
+    // A new browser session: offered again (it was not answered).
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    expect(render("/", "catalog")).toContain("Повернути фільтри: MINT");
+  });
+
+  it("after «Повернути» or ✕: not again — in later sessions too — until the saved filters change", () => {
+    const { storage } = withSaved("maxPrice=2500&brand=mint");
+    markOffered(storage);
+    expect(storage.getItem(OFFERED_FILTERS_KEY)).toBe(
+      "maxPrice=2500&brand=mint",
+    );
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    expect(render("/feed")).not.toContain("Повернути фільтри");
+    expect(render("/", "catalog")).not.toContain("Повернути фільтри");
+    // «Повернути» applied the same set (the page saves it again): still answered.
+    saveFilters(
       storage,
       parseFilters(new URLSearchParams("maxPrice=2500&brand=mint")),
     );
     expect(render("/feed")).not.toContain("Повернути фільтри");
-    expect(render("/", "catalog")).not.toContain("Повернути фільтри");
-    // Filters applied again (the page saves them) and then dropped: offered once more.
+    // Another set saved: offered again.
     saveFilters(storage, parseFilters(new URLSearchParams("brand=mint")));
-    expect(storage.getItem(OFFERED_FILTERS_KEY)).toBeNull();
     expect(render("/feed")).toContain("Повернути фільтри: MINT");
+  });
+
+  it("one rule for every page: the answer is the stored set, whatever part a page offers", () => {
+    const storage = memoryStorage();
+    const session = memoryStorage();
+    storage.setItem(SAVED_FILTERS_KEY, "category=dresses&brand=mint");
+    const offer = parseFilters(new URLSearchParams("brand=mint"));
+    expect(shouldOfferRestore(offer, true, storage, session)).toBe(true);
+    expect(shouldOfferRestore(offer, false, storage, session)).toBe(false);
+    expect(shouldOfferRestore(null, true, storage, session)).toBe(false);
+    markOffered(storage);
+    // The home page offers only «MINT» of it; /feed all of it: both see the answer.
+    expect(shouldOfferRestore(offer, true, storage, session)).toBe(false);
+    expect(
+      shouldOfferRestore(
+        parseFilters(new URLSearchParams("category=dresses&brand=mint")),
+        true,
+        storage,
+        session,
+      ),
+    ).toBe(false);
+    const fresh = memoryStorage();
+    fresh.setItem(SAVED_FILTERS_KEY, "brand=gunia");
+    expect(restoreHintShown(session)).toBe(false);
+    markRestoreHintShown(session);
+    expect(shouldOfferRestore(offer, true, fresh, session)).toBe(false);
   });
 
   it("«Повернути» brings the filters back and closes; ✕ and Escape close; hover and focus pause", () => {
@@ -238,6 +296,27 @@ describe("«Повернути фільтри»", () => {
     expect(css).toMatch(/position: fixed;/);
     expect(css).toMatch(/animation: toast-in 200ms/);
     expect(css).toMatch(/transition: opacity 200ms/);
+    // Small: 14px, 10px 14px, 12px gaps, 8px corners, ≤ 420px; bottom centre, 24px up.
+    const rule = (selector: string) =>
+      new RegExp(`${selector} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+    const toast = rule("\\.toast");
+    for (const value of [
+      "font-size: 14px;",
+      "padding: 10px 14px;",
+      "gap: 12px;",
+      "border-radius: 8px;",
+      "max-width: min(420px",
+      "bottom: calc(24px",
+      "left: 50%;",
+      "transform: translateX(-50%);",
+    ]) {
+      expect(toast).toContain(value);
+    }
+    expect(rule("\\.text")).toMatch(
+      /overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap;/,
+    );
+    expect(rule("\\.restore")).toMatch(/padding: 6px 14px;\s*font-size: 14px;/);
+    expect(rule("\\.close svg")).toMatch(/width: 16px;\s*height: 16px;/);
   });
 });
 

@@ -25,12 +25,12 @@ class SearchController {
         this.limiter = AttemptLimiter.perMinute(maxPerMinute, "Too many search requests, try again in a minute");
     }
 
-    /** {@code { items: FeedCard[], nextCursor, total, facets }}. */
+    /** {@code { items: FeedCard[], page, pageSize, totalItems, totalPages, facets }}. */
     @GetMapping("/api/search")
     SearchService.SearchPage search(HttpServletRequest request,
             @RequestParam(required = false) String q,
-            @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer pageSize,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) List<String> category,
             @RequestParam(required = false) List<String> brand,
@@ -40,9 +40,8 @@ class SearchController {
             @RequestParam(required = false) Integer maxPrice) {
         limiter.check(request);
         SearchService.Filters filters = new SearchService.Filters(SearchService.set(category), SearchService.set(brand),
-            SearchService.set(size), SearchService.set(color == null ? null
-                : color.stream().map(SearchService::colorKey).toList()), minPrice, maxPrice);
-        return service.search(q, filters, sort, cursor, limit);
+            SearchService.set(size), SearchService.colors(color), minPrice, maxPrice);
+        return service.search(q, filters, sort, page, pageSize);
     }
 
     /** {@code { brands: [≤ 3], categories: [≤ 3], products: [≤ 5] }} while the buyer types. */

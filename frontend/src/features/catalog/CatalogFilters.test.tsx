@@ -138,11 +138,9 @@ function results(items: FeedCard[], filters: CatalogFilters) {
   const props = {
     status: "success" as const,
     items,
-    visible: 24,
     chips: filterChips(filters, BRANDS),
     favoriteIds: new Set<string>(),
     onRetry: vi.fn(),
-    onShowMore: vi.fn(),
     onResetAll,
   };
   return { tree: CatalogResults(props), props, onResetAll };

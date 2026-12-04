@@ -5,9 +5,10 @@ import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FeedCard } from "../../api/types";
 import {
-  ProductCard,
+  OpenProductCard,
   type CardHeart,
 } from "../../shared/ProductCard/ProductCard";
+import { ProductTile } from "../../shared/ProductCard/ProductTile";
 import { ProductModalView } from "../../shared/SavedProducts/ProductModal";
 import { feedQueryKey } from "../feed/FeedPage";
 import { CatalogPage } from "./CatalogPage";
@@ -85,9 +86,9 @@ describe("a catalogue tile opens the full card", () => {
 
   it("a click on the photo (or anywhere but the heart and the brand) opens that product", () => {
     const { all, onOpen } = tile();
-    const productCard = all.find((element) => element.type === ProductCard);
-    expect(productCard?.props.layout).toBe("tile");
-    (productCard?.props.onOpen as () => void)();
+    // The shared grid tile (ProductCard in its tile layout), as on every grid.
+    const productTile = all.find((element) => element.type === ProductTile);
+    (productTile?.props.onOpen as () => void)();
     expect(onOpen).toHaveBeenCalledWith(CATALOGUE[1]);
     const markup = renderToString(
       <MemoryRouter>
@@ -106,8 +107,8 @@ describe("a catalogue tile opens the full card", () => {
 
   it("the heart and the brand link do their own thing and never open the card", () => {
     const { all, onOpen, onLike } = tile();
-    const productCard = all.find((element) => element.type === ProductCard);
-    const heart = productCard?.props.heart as CardHeart;
+    const productTile = all.find((element) => element.type === ProductTile);
+    const heart = productTile?.props.heart as CardHeart;
     expect(heart.label).toBe("Додати у Вподобане: Сукня g1");
     heart.onToggle();
     expect(onLike).toHaveBeenCalledTimes(1);
@@ -176,12 +177,13 @@ describe("a catalogue tile opens the full card", () => {
       "name",
       "brandLink",
       "price",
-      "flipButton",
       "brandSite",
       "back",
     ]) {
       expect(without).toMatch(new RegExp(`class="[^"]*_${part}_`));
     }
+    // «ПЕРЕВЕРНУТИ» is only on the open card (the swipe feed, the modal), never on a tile.
+    expect(without).not.toContain("data-flip-button");
   });
 });
 
@@ -203,10 +205,10 @@ describe("?product=<id>: the full card in the address", () => {
       /<dialog[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="[^"]+"/,
     );
     expect(markup).toContain("Перейти на сайт бренду");
-    // the heart is in the full card too, in the tile's state
-    expect(markup).toMatch(
-      /<dialog.*<button[^>]*aria-label="Додати у Вподобане: Сукня g1"[^>]*aria-pressed="false"/s,
-    );
+    // the open card of the swipe feed: «ПЕРЕВЕРНУТИ», no ♥ (the tile behind keeps its own)
+    const dialog = markup.slice(markup.indexOf("<dialog"));
+    expect(dialog).toContain("data-flip-button");
+    expect(dialog).not.toMatch(/_heart_/);
     // the brand page behind it is still the brand page (only Gunia's products)
     expect(markup).not.toContain("Сукня m1");
   });
@@ -252,11 +254,6 @@ describe("?product=<id>: the full card in the address", () => {
       ProductModalView({
         product: CATALOGUE[1]!,
         onClose,
-        heart: {
-          pressed: true,
-          label: "Додати у Вподобане: Сукня g1",
-          onToggle: () => {},
-        },
         titleId: "t",
         reduceMotion: true,
       }),
@@ -266,43 +263,31 @@ describe("?product=<id>: the full card in the address", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("the heart in the full card is the tile's: same state, same action", () => {
-    const onToggle = vi.fn();
+  it("the full card is the swipe feed's open card: «ПЕРЕВЕРНУТИ», no ♥, the details on the back", () => {
     const all = elements(
       ProductModalView({
         product: CATALOGUE[1]!,
         onClose: () => {},
-        heart: {
-          pressed: true,
-          label: "Додати у Вподобане: Сукня g1",
-          onToggle,
-        },
         titleId: "t",
         reduceMotion: true,
       }),
     );
-    // ♥ is on the card itself (both sides), with the tile's state and action.
-    const productCard = all.find((element) => element.type === ProductCard);
-    const heart = productCard?.props.heart as CardHeart;
-    expect(heart.pressed).toBe(true);
-    expect(heart.label).toBe("Додати у Вподобане: Сукня g1");
-    heart.onToggle();
-    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(all.some((element) => element.type === OpenProductCard)).toBe(true);
     const markup = renderToString(
-      <ProductModalView
-        product={CATALOGUE[1]!}
-        onClose={() => {}}
-        heart={{
-          pressed: true,
-          label: "Додати у Вподобане: Сукня g1",
-          onToggle,
-        }}
-        titleId="t"
-        reduceMotion
-      />,
+      <MemoryRouter>
+        <ProductModalView
+          product={CATALOGUE[1]!}
+          onClose={() => {}}
+          titleId="t"
+          reduceMotion
+        />
+      </MemoryRouter>,
     );
-    expect(markup).toMatch(
-      /<button[^>]*_heart[^>]*aria-label="Додати у Вподобане: Сукня g1"[^>]*aria-pressed="true"/,
-    );
+    expect(markup).toContain('data-layout="full"');
+    expect(markup).toMatch(/data-side="front"[^>]*>[\s\S]*?Перевернути/);
+    expect(markup).not.toMatch(/_heart_/);
+    expect(markup).not.toContain("aria-pressed");
+    expect(markup).toContain("Деталі товару");
+    expect(markup).toContain("Перейти на сайт бренду");
   });
 });

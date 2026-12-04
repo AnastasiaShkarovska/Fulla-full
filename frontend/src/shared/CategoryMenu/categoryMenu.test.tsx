@@ -14,7 +14,6 @@ import {
   CategoryMenuView,
   NEWEST_HREF,
   categoryHref,
-  menuRows,
 } from "./CategoryMenu";
 
 // «Категорія одягу» in the buyer header: the categories of the catalogue, each a shareable URL.
@@ -70,7 +69,10 @@ describe("the «Категорії» button", () => {
     expect(html).toContain(`href="${NEWEST_HREF}"`);
     expect(NEWEST_HREF).toBe("/?sort=newest");
     expect(html).toMatch(/href="\/"[^>]*>Всі товари</);
-    expect(html).toContain(`href="/?category=dresses"`);
+    expect(html).toContain(`href="/categories?category=dresses"`);
+    // No «Усі категорії»: «Всі товари» already shows every product.
+    expect(html).not.toContain("Усі категорії");
+    expect(html).not.toMatch(/href="\/categories"/);
     expect(html).toContain(">Сукні<");
     expect(html).toContain(">Светри, худі й світшоти<");
     expect(html.indexOf(t.newest)).toBeLessThan(html.indexOf("Сукні"));
@@ -94,11 +96,14 @@ describe("only categories with products, in the fixed order", () => {
         card("4"),
       ]),
     ).toEqual(["dresses", "skirts", "other"]);
-    expect(categoryHref("outerwear")).toBe("/?category=outerwear");
+    expect(categoryHref("outerwear")).toBe("/categories?category=outerwear");
+    expect(categoryHref("outerwear", "men")).toBe(
+      "/categories?gender=men&category=outerwear",
+    );
   });
 });
 
-describe("a category from the menu in the catalogue", () => {
+describe("a category from the menu in «Категорії» (/categories)", () => {
   function page(url: string) {
     const client = new QueryClient();
     client.setQueryData(feedQueryKey, {
@@ -107,14 +112,14 @@ describe("a category from the menu in the catalogue", () => {
     return renderToString(
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[url]}>
-          <CatalogPage />
+          <CatalogPage view="categories" />
         </MemoryRouter>
       </QueryClientProvider>,
     );
   }
 
   it("?category=dresses: «Сукні» over the grid with «×» to clear it, only dresses", () => {
-    const html = page("/?category=dresses");
+    const html = page("/categories?category=dresses");
     expect(html).toMatch(/<h2[^>]*>Сукні/);
     expect(html).toContain('aria-label="Скинути категорію: Сукні"');
     expect(html).toContain('data-open-product="d1"');
@@ -122,7 +127,7 @@ describe("a category from the menu in the catalogue", () => {
   });
 
   it("without a category: «Усі товари», no «×»", () => {
-    const html = page("/");
+    const html = page("/categories");
     expect(html).toMatch(/<h2[^>]*>Усі товари/);
     expect(html).not.toContain("Скинути категорію");
   });
@@ -162,24 +167,43 @@ describe("the panel's size and look (CSS)", () => {
     );
   });
 
-  it("low: 3 columns on a tablet, 4 from 1024px, up to 6 from 1280px", () => {
-    expect(rule(tablet, ".categoryList")).toMatch(
-      /grid-template-rows: repeat\(var\(--menu-rows-3, 5\), auto\);/,
+  it("the categories are bordered buttons that wrap; the current one dark green", () => {
+    const list = /\.categoryList \{[^}]*display: flex;[^}]*\}/.exec(css)?.[0];
+    expect(list).toMatch(/flex-wrap: wrap;/);
+    expect(css).not.toMatch(/--menu-rows|grid-template-rows/);
+    const pill = rule(css, ".menu .pill");
+    expect(pill).toMatch(/border: 1px solid var\(--color-gray-border\);/);
+    expect(pill).toMatch(/border-radius: var\(--radius-md\);/);
+    expect(pill).toMatch(/background: var\(--color-white\);/);
+    expect(rule(css, ".menu .pill:hover")).toMatch(
+      /border-color: var\(--color-green\);/,
     );
-    const desktop = css.slice(css.indexOf("@media (min-width: 1024px)"));
-    expect(rule(desktop, ".categoryList")).toMatch(/--menu-rows-4/);
-    const laptop = css.slice(css.indexOf("@media (min-width: 1280px)"));
-    expect(rule(laptop, ".categoryList")).toMatch(/--menu-rows-6/);
-    // 13 categories: 3 rows on a wide laptop instead of 5.
-    expect(menuRows(13, 6)).toBe(3);
-    expect(menuRows(13, 4)).toBe(4);
-    expect(menuRows(0, 6)).toBe(1);
-    const list = renderToString(
+    const current =
+      /\.menu \.pill\[aria-current="page"\] \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(current).toMatch(/background: var\(--color-green\);/);
+    expect(current).toMatch(/color: var\(--color-white\);/);
+  });
+
+  it("the category /categories shows now is marked (aria-current), the others are not", () => {
+    const html = renderToString(
       <MemoryRouter>
-        <CategoryList categories={["dresses", "skirts", "tops", "shorts"]} />
+        <CategoryList
+          categories={["dresses", "skirts", "tops"]}
+          section="women"
+          current="tops"
+        />
       </MemoryRouter>,
     );
-    expect(list).toContain("--menu-rows-3:2;--menu-rows-4:1;--menu-rows-6:1");
+    expect([...html.matchAll(/aria-current="page"/g)]).toHaveLength(1);
+    expect(html).toMatch(/<a[^>]*data-category="tops"[^>]*aria-current="page"/);
+    expect(html).toContain('href="/categories?gender=women&amp;category=tops"');
+    expect(
+      renderToString(
+        <MemoryRouter>
+          <CategoryList categories={["dresses"]} />
+        </MemoryRouter>,
+      ),
+    ).not.toContain("aria-current");
   });
 
   it("the quick links stay a column on the left with a thin line", () => {
@@ -224,7 +248,7 @@ describe("the panel's size and look (CSS)", () => {
     expect(rule(tablet, ".head")).toMatch(/clip-path: inset\(50%\);/);
   });
 
-  it("columns 48px apart, rows 36px with a mouse", () => {
+  it("the quick links 48px from the categories, rows 36px with a mouse", () => {
     expect(tokens).toMatch(/--category-menu-column-gap: 48px;/);
     expect(tokens).toMatch(/--category-menu-row-height: 36px;/);
   });

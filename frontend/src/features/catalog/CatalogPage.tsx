@@ -3,7 +3,14 @@ import {
   selectionToString,
   useCitySelection,
 } from "../../shared/cities";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { FeedCard, ProductCategory } from "../../api/types";
 import {
@@ -19,9 +26,10 @@ import { isFeedLoading, useFeed } from "../../shared/feedQuery";
 import {
   brandKey,
   brandOptions,
-  CATALOG_PAGE_SIZE,
   collectionOptions,
   sizeOptions,
+  colorOptions,
+  withoutColorFilter,
   sortByStoreIn,
   storeBadge,
   withSelectedSizes,
@@ -29,9 +37,7 @@ import {
   newShuffleSeed,
   appendBySeed,
   filterChips,
-  hasMore,
   isSingleBrandView,
-  nextVisibleCount,
   parseFilters,
   priceRangeOf,
   type FilterChip,
@@ -47,11 +53,7 @@ import { useCatalogFilters } from "./useCatalogFilters";
 import { BrandTiles } from "./BrandTiles";
 import { showBrandTiles } from "./brandGrid";
 import { CollectionPills } from "./CollectionPills";
-import {
-  CatalogTile,
-  CatalogTileSkeleton,
-  likeFromCatalog,
-} from "./CatalogTile";
+import { CatalogTile, CatalogTileSkeleton } from "./CatalogTile";
 import {
   closeAction,
   productOfUrl,
@@ -60,10 +62,6 @@ import {
 } from "./productParam";
 import { FilterPanel } from "./FilterPanel";
 import { HeroBanner } from "./HeroBanner";
-import { SectionCategories } from "./SectionCategories";
-import { GenderTabs } from "../../shared/GenderTabs/GenderTabs";
-import { sectionCategories } from "../../shared/genders";
-import { useSection } from "../../shared/useSection";
 import { revealDelay, useReveal } from "../../shared/reveal";
 import {
   focusHeaderFilters,
@@ -73,10 +71,19 @@ import {
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import {
   prefersReducedMotion,
+  RESULTS_SCROLL_STATE,
   scrollToResults,
   wantsResultsScroll,
 } from "../../shared/resultsScroll";
 import styles from "./CatalogPage.module.css";
+import {
+  clampPage,
+  pageInUrl,
+  pageSlice,
+  totalPagesOf,
+  withoutPage,
+} from "../../shared/pagination";
+import { Pagination } from "../../shared/Pagination/Pagination";
 import {
   chosenSortOf,
   sortProducts,
@@ -90,13 +97,23 @@ const DRAWER_QUERY = "(max-width: 1023px)";
 const NO_ITEMS: readonly FeedCard[] = [];
 
 /**
- * Home page (/): banner to the swipe feed and the catalogue of all published products
- * (GET /api/feed — brand-made and imported cards). Works anonymously, no forms (BR-03).
- * The filters live in the URL (?category=…&minPrice=A&maxPrice=B&brand=<key>…) and are
- * applied on the client: categories, brands and sizes OR among themselves, AND with each other
- * and with the price range.
+ * home (/): the banner, «Бренди» and «Усі товари» — every product, never filtered by a
+ * category or a section (?category= and ?gender= are dropped). categories (/categories): only
+ * the results of a choice in the header's «Категорії» panel (shared/CategoryMenu) — the one
+ * place where «ЖІНОЧЕ» / «ЧОЛОВІЧЕ» and a category are chosen — under «ФУТБОЛКИ Й ТОПИ ×
+ * N товарів»; the page itself has no tabs and no category buttons.
  */
-export function CatalogPage() {
+export type CatalogView = "home" | "categories";
+
+/**
+ * The catalogue of all published products (GET /api/feed — brand-made and imported cards):
+ * the home page (/) and «Категорії» (/categories), see CatalogView. Works anonymously, no
+ * forms (BR-03). The filters live in the URL (?minPrice=A&maxPrice=B&brand=<key>…, on
+ * /categories also ?gender= and ?category=) and are applied on the client: categories, brands
+ * and sizes OR among themselves, AND with each other and with the price range.
+ */
+export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
+  const isCategories = view === "categories";
   // Same query as the swipe feed: one cache, read page by page (shared/feedQuery.ts).
   const feed = useFeed();
   const allItems = feed.data?.items ?? NO_ITEMS;
@@ -158,7 +175,9 @@ export function CatalogPage() {
   const sort = chosenSortOf(searchParamsForView);
   const changeSort = useCallback(
     (next: ProductSort | null) => {
-      setSearchParamsForSort((current) => withChosenSort(current, next));
+      setSearchParamsForSort((current) =>
+        withoutPage(withChosenSort(current, next)),
+      );
       onFiltersChange(false);
     },
     [setSearchParamsForSort, onFiltersChange],
@@ -168,7 +187,8 @@ export function CatalogPage() {
   const sortWaits = sort !== null && loadingMore;
   // «Сторінка бренду»: exactly one brand, no other filter. It is decided before unknown
   // brands are dropped, so a brand that has no products shows its own empty page.
-  const brandView = brandViewKey(searchParamsForView);
+  // Only the home page has brand pages (/?brand=<key>).
+  const brandView = isCategories ? null : brandViewKey(searchParamsForView);
   const {
     filters,
     filterKey,
@@ -178,6 +198,7 @@ export function CatalogPage() {
     toggleCategory,
     toggleNearby,
     toggleSize,
+    toggleColor,
     selectCollection,
     applyPrice: applyPriceRange,
     resetPrice,
@@ -189,24 +210,12 @@ export function CatalogPage() {
     knownSizes,
     nearbyAvailable: city.kind !== "all",
     remember: brandView === null,
+    // ?gender= and ?category= (and their remembered values) filter only «Категорії».
+    categories: isCategories,
     onChange: onFiltersChange,
     // ?collection= of a collection that is not offered falls back to «Усі» once all is loaded.
     collectionItems: feed.isSuccess && !loadingMore ? allItems : null,
   });
-  // «ЖІНОЧЕ» / «ЧОЛОВІЧЕ» (?gender=): the remembered section is applied to the catalogue, not
-  // to a brand page. The categories under the tabs are the section's ones.
-  const {
-    section,
-    choice,
-    select: selectSection,
-  } = useSection({
-    applyRemembered: brandView === null,
-  });
-  const visibleCategories = useMemo(
-    () =>
-      sectionCategories(withoutBrokenPhotos(allItems, brokenPhotos), section),
-    [allItems, brokenPhotos, section],
-  );
   const items = useMemo(() => {
     // «Усі товари» and a category: the random order of this page load. «Сторінка бренду» (also
     // with a collection): the fixed server order, so its first cards are the brand's first
@@ -226,6 +235,21 @@ export function CatalogPage() {
     // filterKey / cityKey stand for objects that are new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shuffled, allItems, brandView, filterKey, cityKey, sort, brokenPhotos]);
+  // «Колір»: only colours with cards under the OTHER filters, each with its count.
+  const colors = useMemo(
+    () =>
+      colorOptions(
+        filterCatalog(
+          withoutBrokenPhotos(allItems, brokenPhotos),
+          withoutColorFilter(filters),
+          city,
+        ),
+        filters.colors ?? [],
+      ),
+    // filterKey / cityKey stand for objects that are new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allItems, filterKey, cityKey, brokenPhotos],
+  );
   const place = selectionIn(city);
   const chosenCategory =
     brandView === null && filters.categories.length === 1
@@ -254,20 +278,12 @@ export function CatalogPage() {
       ? undefined
       : options.find((option) => option.key === brandView)?.label;
 
-  // «Показати ще» counts within the filtered list; a filter change starts on the first page.
-  // A new sort starts on the first page too.
-  const pagingKey = `${filterKey}|${sort ?? "random"}`;
-  const [paging, setPaging] = useState({
-    filterKey: pagingKey,
-    visible: CATALOG_PAGE_SIZE,
-  });
-  const visible =
-    paging.filterKey === pagingKey ? paging.visible : CATALOG_PAGE_SIZE;
-  const showMore = () =>
-    setPaging({
-      filterKey: pagingKey,
-      visible: nextVisibleCount(visible, items.length),
-    });
+  // Numbered pages (?page=, 36 cards each) within the filtered list; a filter or sort change
+  // drops ?page= (useCatalogFilters, changeSort), so it starts on page 1. A ?page= past the last
+  // page shows the last one.
+  const totalPages = totalPagesOf(items.length);
+  const page = clampPage(pageInUrl(searchParamsForView), totalPages);
+  const pageCards = useMemo(() => pageSlice(items, page), [items, page]);
 
   const favorites = useProductList(favoriteList);
   const { limit } = useFavoritesLimit();
@@ -394,7 +410,7 @@ export function CatalogPage() {
 
   return (
     <div className={styles.page}>
-      {brandView === null ? (
+      {isCategories ? null : brandView === null ? (
         <HeroBanner />
       ) : (
         <>
@@ -419,37 +435,18 @@ export function CatalogPage() {
           banner while the page scrolls (.overHero); on a brand page it is a plain column. */}
       <div
         className={
-          brandView === null
+          brandView === null && !isCategories
             ? `${styles.pageBody} ${styles.overHero}`
             : styles.pageBody
         }
       >
-        {showBrandTiles({
-          status: feed.status,
-          activeFilters: activeCount,
-          singleBrandView: brandView !== null,
-          brandCount: options.length,
-        }) && <BrandTiles options={feed.isPending ? null : options} />}
-
-        {brandView === null && (
-          <div className={styles.sections}>
-            <GenderTabs
-              section={section}
-              onSelect={(next) => {
-                selectSection(next);
-                onFiltersChange(true);
-              }}
-              offer={choice === null}
-            />
-            {feed.isSuccess && (
-              <SectionCategories
-                categories={visibleCategories}
-                selected={filters.categories}
-                onToggle={toggleCategory}
-              />
-            )}
-          </div>
-        )}
+        {!isCategories &&
+          showBrandTiles({
+            status: feed.status,
+            activeFilters: activeCount,
+            singleBrandView: brandView !== null,
+            brandCount: options.length,
+          }) && <BrandTiles options={feed.isPending ? null : options} />}
 
         <div ref={toolbarRefCallback} className={styles.toolbar}>
           {brandView === null && (
@@ -464,7 +461,12 @@ export function CatalogPage() {
                   className={styles.titleReset}
                   aria-label={t.categoryReset(categoryLabels[chosenCategory])}
                   title={t.categoryReset(categoryLabels[chosenCategory])}
-                  onClick={() => toggleCategory(chosenCategory)}
+                  // «Категорії» shows only a choice: «×» goes back to every product (/).
+                  onClick={() =>
+                    isCategories
+                      ? void navigate("/", { state: RESULTS_SCROLL_STATE })
+                      : toggleCategory(chosenCategory)
+                  }
                 >
                   <CloseIcon />
                 </button>
@@ -472,8 +474,11 @@ export function CatalogPage() {
               {feed.isSuccess && (
                 <span className={styles.count}>
                   {t.count(
-                    // Before every page is in, only the unfiltered total is known for sure.
-                    loadingMore && activeCount === 0
+                    // Before every page is in, only the unfiltered total is known for sure
+                    // (a section filters too, though it is not counted as a filter).
+                    loadingMore &&
+                      activeCount === 0 &&
+                      filters.gender === undefined
                       ? (feed.data?.total ?? items.length)
                       : items.length,
                   )}
@@ -528,6 +533,11 @@ export function CatalogPage() {
               }
               selectedSizes={filters.sizes}
               onToggleSize={toggleSize}
+              color={{
+                options: feed.isPending ? null : colors,
+                selected: filters.colors ?? [],
+                onToggle: toggleColor,
+              }}
               onResetAll={resetAllHere}
               resultCount={items.length}
               applied={{ chips, onRemove: removeChip }}
@@ -546,33 +556,28 @@ export function CatalogPage() {
             // With a chosen order, the tiles wait for the whole catalogue (see sortWaits): the
             // loading tiles and «Завантажуємо каталог…» until every page is in.
             status={sortWaits ? "pending" : feed.status}
-            items={sortWaits ? NO_ITEMS : items}
-            visible={visible}
+            items={sortWaits ? NO_ITEMS : pageCards}
+            pagination={
+              sortWaits ? null : (
+                <Pagination
+                  page={page}
+                  totalPages={totalPages}
+                  totalItems={items.length}
+                />
+              )
+            }
             chips={chips}
             emptyText={brandView === null ? undefined : t.brandPageEmpty}
             favoriteIds={favoriteIds}
             onRetry={() => void feed.refetch()}
-            onShowMore={showMore}
             onResetAll={resetAllHere}
             onOpenProduct={openProduct}
           />
         </div>
       </div>
 
-      {/* The full card of ?product=<id> — the same modal as in «Вподобане», with the heart. */}
-      <ProductModal
-        product={openCard}
-        onClose={closeProduct}
-        heart={
-          openCard === null
-            ? undefined
-            : {
-                pressed: favoriteIds.has(openCard.id),
-                label: t.favoriteLabel(openCard.name),
-                onToggle: () => likeFromCatalog(openCard, limit),
-              }
-        }
-      />
+      {/* The full card of ?product=<id>: the same open card as in the swipe feed. */}
+      <ProductModal product={openCard} onClose={closeProduct} />
     </div>
   );
 }
@@ -622,9 +627,10 @@ export function BrandHeader({ label, count }: BrandHeaderProps) {
 
 interface CatalogResultsProps {
   status: "pending" | "error" | "success";
-  /** Already filtered. */
+  /** Already filtered: the cards of the page shown. */
   items: readonly FeedCard[];
-  visible: number;
+  /** «Наступна сторінка» and the page numbers under the grid (shared/Pagination). */
+  pagination?: ReactNode;
   /**
    * The active filters (their chips are in the filter panel, not here): with some, an empty
    * result says «Немає одягу за цими фільтрами» with «Скинути все».
@@ -632,7 +638,6 @@ interface CatalogResultsProps {
   chips: readonly FilterChip[];
   favoriteIds: ReadonlySet<string>;
   onRetry: () => void;
-  onShowMore: () => void;
   onResetAll: () => void;
   /** Empty result without chips (the brand page): this text instead of «Товарів поки немає». */
   emptyText?: string;
@@ -644,22 +649,21 @@ interface CatalogResultsProps {
   badgeFor?: (card: FeedCard) => string | null;
 }
 
-/** Hook-free list part of the page: grid, empty states, «Показати ще» (the chips are in the panel). */
+/** Hook-free list part of the page: grid, empty states, the pages (the chips are in the panel). */
 export function CatalogResults({
   status,
   items,
-  visible,
+  pagination = null,
   chips,
   favoriteIds,
   onRetry,
-  onShowMore,
   onResetAll,
   emptyText = t.empty,
   onOpenProduct,
   favoritesLimit,
   badgeFor,
 }: CatalogResultsProps) {
-  const shown = items.slice(0, visible);
+  const shown = items;
   const filtered = chips.length > 0;
 
   return (
@@ -726,17 +730,7 @@ export function CatalogResults({
         </ul>
       )}
 
-      {hasMore(visible, items.length) && (
-        <div className={styles.more}>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={onShowMore}
-          >
-            {t.showMore}
-          </button>
-        </div>
-      )}
+      {status === "success" && pagination}
     </section>
   );
 }

@@ -37,20 +37,20 @@ describe("sections", () => {
     category: "tops",
   };
 
-  it("a section has its own gender and unisex; no section has everything", () => {
+  it("«Жіноче» only WOMEN, «Чоловіче» only MEN, never UNISEX; no section has everything", () => {
     expect([dress, shirt, hoodie, old].map((c) => inSection(c, "men"))).toEqual(
-      [false, true, true, true],
+      [false, true, false, false],
     );
     expect(
       [dress, shirt, hoodie, old].map((c) => inSection(c, "women")),
-    ).toEqual([true, false, true, true]);
+    ).toEqual([true, false, false, false]);
     expect([dress, shirt, hoodie].every((c) => inSection(c, null))).toBe(true);
   });
 
   it("switching the section changes the list of categories", () => {
     const items = [dress, shirt, hoodie];
-    expect(sectionCategories(items, "women")).toEqual(["knitwear", "dresses"]);
-    expect(sectionCategories(items, "men")).toEqual(["shirts", "knitwear"]);
+    expect(sectionCategories(items, "women")).toEqual(["dresses"]);
+    expect(sectionCategories(items, "men")).toEqual(["shirts"]);
     expect(sectionCategories(items, null)).toEqual([
       "shirts",
       "knitwear",

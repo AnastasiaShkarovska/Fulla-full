@@ -20,6 +20,42 @@
   overflow-wrap: anywhere;
 }
 
+/* The title on the left, «Очистити все» pressed to the right edge of the same row. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* A text button: no background, underlined on hover; «Точно очистити?» in red. */
+.clearAll {
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-clear-all);
+  font-family: var(--font-body);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* Stronger than the global button:hover:not(:disabled) (index.css): no fill on hover. */
+.clearAll:hover:not(:disabled) {
+  border: none;
+  background: none;
+  color: var(--color-clear-all);
+  text-decoration: underline;
+}
+
+.clearAll[data-confirming],
+.clearAll[data-confirming]:hover:not(:disabled) {
+  color: var(--color-clear-all-confirm);
+}
+
 /* «18 з 25» next to «Вподобане»: the warning colour when ≤ 3 places are left (5:1 on the page). */
 .count[data-warning] {
   color: var(--color-error);
@@ -55,152 +91,22 @@
   color: var(--color-olive-dark);
 }
 
+/* The catalogue's grid (CatalogPage.module.css .grid): the same tiles in the same rows. */
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
-  gap: var(--space-3);
+  gap: var(--space-3) var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Each tile is as tall as its row: the bottom edges of a row line up. */
 .item {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
   min-width: 0;
-}
-
-/* The compact card; the «✕» is placed over the top right corner of the photo. */
-/* Every card of a row is as tall as the row: the bottom edges line up. */
-.cardBox {
-  position: relative;
-  flex: 1 1 auto;
-  width: 100%;
-}
-
-/* The whole compact card opens the full card. */
-.cardButton {
-  width: 100%;
-  height: 100%;
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-}
-
-/* White, thin frame, a barely visible shadow: photo 3:4, then name, brand, price. */
-.card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.photoBox {
-  position: relative;
-  flex: 0 0 auto;
-  aspect-ratio: 3 / 4;
-  background-color: var(--color-offwhite);
-}
-
-.photo,
-.photoPlaceholder {
-  position: absolute;
-  inset: 0;
-}
-
-.photo {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.photoPlaceholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-half);
-  color: var(--color-olive-dark);
-  font-size: var(--font-size-sm);
-  text-align: center;
-}
-
-.info {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: var(--space-half);
-  padding: var(--space-2);
-  min-width: 0;
-}
-
-.name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  margin: 0;
-  color: var(--color-black);
-  font-family: var(--font-body);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-tight);
-  letter-spacing: normal;
-  text-transform: none;
-  overflow-wrap: anywhere;
-  /* Room for 2 lines, even when the name is shorter. */
-  min-height: calc(2em * var(--line-height-tight));
-}
-
-.brand {
-  overflow: hidden;
-  margin: 0;
-  color: var(--color-olive-dark);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-wide);
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.price {
-  margin: auto 0 0;
-  color: var(--color-black);
-  font-family: var(--font-heading);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-bold);
-  white-space: nowrap;
-}
-
-/* Round, ≥ 44×44 px, a dark see-through disc so it reads on any photo. */
-.removeButton {
-  position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
-  z-index: 1;
-  width: var(--icon-button-size);
-  height: var(--icon-button-size);
-  min-height: var(--icon-button-size);
-  padding: 0;
-  border-color: transparent;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-photo-button);
-  color: var(--color-on-photo-button);
-  font-size: var(--icon-size);
-}
-
-.removeButton:hover:not(:disabled) {
-  border-color: transparent;
-  background-color: var(--color-photo-button-hover);
-  color: var(--color-on-photo-button);
 }
 
 .primaryLink,
@@ -251,6 +157,7 @@
 @media (min-width: 768px) {
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-3);
   }
 }
 

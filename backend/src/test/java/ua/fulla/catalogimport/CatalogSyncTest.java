@@ -763,6 +763,34 @@ class CatalogSyncTest {
         return new ImportBatch(List.of(items), true);
     }
 
+    // ---------- default-gender: a source that sells only one gender ----------
+
+    @Test
+    void aOneGenderSourceGivesEveryCardItsGenderStoredAndNew() {
+        ImportedItem mens = new ImportedItem("M1", "Test Brand", "Сорочка чоловіча", 1000,
+            "https://cdn.example.com/M1.jpg", "https://shop.example.com/M1", true, List.of(new ProductSize("M", true)),
+            List.of(), null, null);
+        run(crawl -> {
+            crawl.store(item("A", 1000, true), pageOf("A"), null);
+            crawl.store(mens, pageOf("M1"), null);
+        });
+        assertThat(card("A").get("gender")).isEqualTo("unisex");
+        assertThat(card("M1").get("gender")).isEqualTo("men");
+
+        // default-gender: women — the stored cards follow at once…
+        assertThat(sync.useDefaultGender(code, ua.fulla.products.ProductGender.WOMEN)).isEqualTo(2);
+        assertThat(card("A").get("gender")).isEqualTo("women");
+        assertThat(card("M1").get("gender")).isEqualTo("women");
+        // …and so do the cards of the next runs, whatever their texts say.
+        run(crawl -> crawl.store(mens, pageOf("M1"), "2026-12-04"));
+        assertThat(card("M1").get("gender")).isEqualTo("women");
+
+        // Without it the texts decide again.
+        sync.useDefaultGender(code, null);
+        run(crawl -> crawl.store(mens, pageOf("M1"), "2026-12-05"));
+        assertThat(card("M1").get("gender")).isEqualTo("men");
+    }
+
     static ImportedItem item(String externalId, int price, boolean available) {
         return new ImportedItem(externalId, "Test Brand", "Товар " + externalId, price,
             "https://cdn.example.com/" + externalId + ".jpg", "https://shop.example.com/" + externalId, available,

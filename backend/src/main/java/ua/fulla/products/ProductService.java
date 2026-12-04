@@ -181,6 +181,14 @@ public class ProductService {
      * Only rows with a {@code source_id} are touched; T-1 (consent) and T-2 (brand name) don't
      * apply to them (data-model.md §5.4). Returns the card ID.
      */
+    /**
+     * A one-gender source (import config {@code default-gender}): every card of it gets that
+     * gender, except those set by hand. Returns how many cards changed.
+     */
+    public int setImportedGender(UUID sourceId, ProductGender gender) {
+        return repository.setImportedGender(sourceId, gender);
+    }
+
     /** Per brand, its Published cards by gender (logged after every import). */
     public List<GenderCount> genderCountsByBrand() {
         return repository.genderCountsByBrand();

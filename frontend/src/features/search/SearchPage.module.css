@@ -1,6 +1,6 @@
 /* The results page /search (ADR-0025). The page itself is the catalogue's (.page, .title,
    .toolbar, .catalog, the grid and the tiles of CatalogPage.module.css), inside the layout's wide
-   container like «Усі товари»; here only what the catalogue has not: the colour swatch, «Показати ще» and the empty state. */
+   container like «Усі товари»; here only what the catalogue has not: «Показати ще» and the empty state. */
 
 /* A long query wraps instead of widening the page. */
 .heading {
@@ -14,22 +14,6 @@
 
 .results {
   min-width: 0;
-}
-
-.more {
-  display: flex;
-  justify-content: center;
-  padding-top: var(--space-3);
-}
-
-.swatch {
-  display: inline-block;
-  width: var(--space-2);
-  height: var(--space-2);
-  margin-right: var(--space-half);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: 50%;
-  vertical-align: middle;
 }
 
 .empty {

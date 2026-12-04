@@ -19,11 +19,3 @@
     (var(--line-height-base) * 1em - var(--purchase-note-icon-size)) / 2
   );
 }
-
-/* Over the dimmed page of the product modal: light text with a dark halo, readable over any
-   photo or page behind the blur. */
-.note[data-tone="onDark"] {
-  justify-content: center;
-  color: var(--color-on-photo-overlay);
-  text-shadow: var(--shadow-text-on-dark);
-}

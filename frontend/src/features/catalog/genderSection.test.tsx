@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type { FeedCard } from "../../api/types";
+import { feedQueryKey } from "../feed/FeedPage";
+import { CatalogPage } from "./CatalogPage";
 import {
   CategoryList,
   categoryHref,
@@ -16,7 +20,13 @@ import {
   withoutFilters,
 } from "./catalog";
 import { filterParams, withFiltersApplied } from "./filterState";
-import { SectionCategories } from "./SectionCategories";
+import { withoutCategories, withoutCategoryParams } from "./useCatalogFilters";
+
+// The tiles' entrance animation is not under test.
+vi.mock("../../shared/reveal", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../shared/reveal")>()),
+  useReveal: () => () => undefined,
+}));
 
 function card(
   id: string,
@@ -61,7 +71,7 @@ function findAll(
   return found;
 }
 
-describe("«ЖІНОЧЕ» / «ЧОЛОВІЧЕ» tabs", () => {
+describe("«ЖІНОЧЕ» / «ЧОЛОВІЧЕ» tabs (the header's «Категорії» menu)", () => {
   it("are two big tabs; the active one is pressed", () => {
     const html = renderToString(
       <GenderTabs section="women" onSelect={() => undefined} />,
@@ -71,12 +81,14 @@ describe("«ЖІНОЧЕ» / «ЧОЛОВІЧЕ» tabs", () => {
     expect(html).not.toContain("Оберіть розділ");
   });
 
-  it("offer to choose while no section was ever chosen", () => {
-    const html = renderToString(
-      <GenderTabs section={null} onSelect={() => undefined} offer />,
+  it("have one size everywhere: no smaller variant", () => {
+    const css = readFileSync(
+      new URL("../../shared/GenderTabs/GenderTabs.module.css", import.meta.url)
+        .pathname,
+      "utf8",
     );
-    expect(html).toContain("Показуємо все. Оберіть розділ");
-    expect(html).not.toContain('aria-pressed="true"');
+    expect(css).toMatch(/\.tab \{[^}]*font-size: var\(--font-size-h2\);/);
+    expect(css).not.toContain(".compact");
   });
 
   it("a tab chooses its section; the active tab again shows all cards", () => {
@@ -91,25 +103,28 @@ describe("«ЖІНОЧЕ» / «ЧОЛОВІЧЕ» tabs", () => {
   });
 });
 
-describe("the switch changes the list of categories", () => {
+describe("the switch changes the list of categories (the header's «Категорії» panel)", () => {
   function pills(section: Section | null): string[] {
-    return findAll(
-      SectionCategories({
-        categories: sectionCategories(CATALOGUE, section),
-        selected: [],
-        onToggle: () => undefined,
-      }),
-      (element) => element.type === "button",
-    ).map((element) => String(element.props["data-category"]));
+    const html = renderToString(
+      <MemoryRouter>
+        <CategoryList
+          categories={sectionCategories(CATALOGUE, section)}
+          section={section}
+        />
+      </MemoryRouter>,
+    );
+    return [...html.matchAll(/data-category="([^"]+)"/g)].map(
+      (match) => match[1]!,
+    );
   }
 
-  it("«Жіноче» shows the women's and unisex categories, «Чоловіче» the men's", () => {
-    expect(pills("women")).toEqual(["knitwear", "dresses", "skirts"]);
-    expect(pills("men")).toEqual(["shirts", "knitwear"]);
+  it("«Жіноче» shows only the women's categories, «Чоловіче» only the men's (no unisex)", () => {
+    expect(pills("women")).toEqual(["dresses", "skirts"]);
+    expect(pills("men")).toEqual(["shirts"]);
     expect(pills(null)).toEqual(["shirts", "knitwear", "dresses", "skirts"]);
   });
 
-  it("the header menu lists the section's categories and its links keep the section", () => {
+  it("the header menu lists the section's categories; its links open «Категорії» in that section", () => {
     const html = renderToString(
       <MemoryRouter>
         <CategoryList
@@ -118,22 +133,149 @@ describe("the switch changes the list of categories", () => {
         />
       </MemoryRouter>,
     );
-    expect(html).toContain('href="/?gender=men&amp;category=shirts"');
+    expect(html).toContain('href="/categories?gender=men&amp;category=shirts"');
     expect(html).not.toContain("dresses");
-    expect(categoryHref("dresses")).toBe("/?category=dresses");
+    expect(categoryHref("dresses")).toBe("/categories?category=dresses");
   });
 });
 
-describe("?gender= in the catalogue filters", () => {
-  it("men see no women's cards; unisex cards are in both sections", () => {
+/** The page at `url` («/» or «/categories…»), the catalogue loaded (`complete: false` = pages coming). */
+function render(
+  url: string,
+  feed: object = { items: CATALOGUE, complete: true },
+) {
+  const client = new QueryClient();
+  client.setQueryData(feedQueryKey, feed);
+  const view = url.startsWith("/categories") ? "categories" : "home";
+  return renderToString(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[url]}>
+        <CatalogPage view={view} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const tiles = (html: string) =>
+  [...html.matchAll(/data-open-product="([^"]+)"/g)]
+    .map((match) => match[1])
+    .sort();
+
+const pillsOn = (html: string) =>
+  [...html.matchAll(/data-category="([^"]+)"/g)].map((match) => match[1]);
+
+/** «N товарів» next to the heading over the grid (the last count: «Бренди» has one too). */
+const countOf = (html: string) =>
+  [...html.matchAll(/_count_[^"]*">([^<]+)</g)].at(-1)?.[1] ?? null;
+
+const EVERY_CARD = ["dress", "hoodie", "shirt", "skirt"];
+
+describe("the home page: the banner, «Бренди» and every product", () => {
+  it("no «ЖІНОЧЕ» / «ЧОЛОВІЧЕ» tabs and no category buttons", () => {
+    const html = render("/");
+    expect(html).not.toContain("data-section=");
+    expect(html).not.toContain("Розділ каталогу");
+    expect(pillsOn(html)).toEqual([]);
+    expect(html).toMatch(/<h2[^>]*>Усі товари/);
+    expect(tiles(html)).toEqual(EVERY_CARD);
+    expect(countOf(html)).toBe("4 товари");
+  });
+
+  it("ignores ?gender= and ?category= in the URL: always every product", () => {
+    for (const url of [
+      "/?gender=men",
+      "/?category=dresses",
+      "/?gender=women&category=shirts",
+    ]) {
+      const html = render(url);
+      expect(tiles(html)).toEqual(EVERY_CARD);
+      expect(html).toMatch(/<h2[^>]*>Усі товари/);
+      expect(html).not.toContain("Скинути категорію");
+    }
+  });
+
+  it("never reads the remembered section, and remembered filters come back without both", () => {
+    const source = readFileSync(
+      new URL("./CatalogPage.tsx", import.meta.url).pathname,
+      "utf8",
+    );
+    // The section is read only for «Категорії».
+    expect(source).not.toContain("useSection");
+    expect(source).toContain("categories: isCategories");
+    const saved = parseFilters(
+      new URLSearchParams("gender=men&category=shirts&maxPrice=2000"),
+    );
+    const home = withoutCategories(saved);
+    expect(home).not.toHaveProperty("gender");
+    expect(home.categories).toEqual([]);
+    expect(home.maxPrice).toBe(2000);
+    expect(
+      withoutCategoryParams(
+        new URLSearchParams("gender=men&category=shirts&sort=newest"),
+      ).toString(),
+    ).toBe("sort=newest");
+  });
+});
+
+describe("«Категорії» (/categories): only the results of a choice in the header panel", () => {
+  it("no heading, no «ЖІНОЧЕ» / «ЧОЛОВІЧЕ», no category buttons on the page", () => {
+    for (const url of [
+      "/categories",
+      "/categories?gender=men",
+      "/categories?gender=women&category=dresses",
+    ]) {
+      const html = render(url);
+      expect(html).not.toMatch(/<h1[^>]*>Категорії/);
+      expect(html).not.toContain("data-section=");
+      expect(pillsOn(html)).toEqual([]);
+    }
+    const all = render("/categories");
+    expect(tiles(all)).toEqual(EVERY_CARD);
+    expect(countOf(all)).toBe("4 товари");
+  });
+
+  it("a section: only its gender's products, never a unisex one", () => {
+    const men = render("/categories?gender=men");
+    expect(tiles(men)).toEqual(["shirt"]);
+    expect(countOf(men)).toBe("1 товар");
+    const women = render("/categories?gender=women");
+    expect(tiles(women)).toEqual(["dress", "skirt"]);
+    expect(countOf(women)).toBe("2 товари");
+    // «Усі товари» still has the unisex hoodie.
+    expect(tiles(render("/"))).toContain("hoodie");
+  });
+
+  it("a category: «СУКНІ × 1 товар» — its name, «×» to reset, the count follows the filter", () => {
+    const html = render("/categories?gender=women&category=dresses");
+    expect(html).toMatch(
+      /<h2[^>]*>Сукні<button[^>]*aria-label="Скинути категорію: Сукні"[\s\S]*?_count_[^"]*">1 товар</,
+    );
+    expect(tiles(html)).toEqual(["dress"]);
+    expect(countOf(html)).toBe("1 товар");
+    expect(countOf(render("/categories?category=knitwear"))).toBe("1 товар");
+  });
+
+  it("while pages are still coming, a section's count is its own, not the server's total", () => {
+    const loading = { items: CATALOGUE, total: 900, complete: false };
+    expect(countOf(render("/", loading))).toBe("900 товарів");
+    expect(countOf(render("/categories?gender=men", loading))).toBe("1 товар");
+    expect(countOf(render("/categories?category=dresses", loading))).toBe(
+      "1 товар",
+    );
+  });
+});
+
+describe("?gender= in the feed's filters (/feed only)", () => {
+  it("men see only men's cards, women only women's; unisex cards only without a section", () => {
     const ids = (query: string) =>
       filterCatalog(CATALOGUE, parseFilters(new URLSearchParams(query))).map(
         (item) => item.id,
       );
-    expect(ids("gender=men")).toEqual(["shirt", "hoodie"]);
-    expect(ids("gender=women")).toEqual(["dress", "skirt", "hoodie"]);
+    expect(ids("gender=men")).toEqual(["shirt"]);
+    expect(ids("gender=women")).toEqual(["dress", "skirt"]);
     expect(ids("")).toEqual(["dress", "skirt", "shirt", "hoodie"]);
-    expect(ids("gender=men&category=knitwear")).toEqual(["hoodie"]);
+    expect(ids("gender=men&category=knitwear")).toEqual([]);
+    expect(ids("category=knitwear")).toEqual(["hoodie"]);
     // An unknown value is no section.
     expect(ids("gender=kids")).toHaveLength(4);
   });

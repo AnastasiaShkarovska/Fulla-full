@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { CloseIcon } from "../../shared/icons";
 import { catalogTexts as t } from "../../shared/messages.uk";
-import { browserStorage } from "../../shared/storage";
+import { browserSessionStorage, browserStorage } from "../../shared/storage";
 import type { CatalogFilters } from "./catalog";
 import { createCountdown, type Countdown } from "./countdown";
-import { filterParams, markOffered, wasOffered } from "./filterState";
+import {
+  filterParams,
+  markOffered,
+  markRestoreHintShown,
+  shouldOfferRestore,
+} from "./filterState";
 import styles from "./RestoreFiltersToast.module.css";
 
 /** How long the toast stays by itself (paused while the pointer or the focus is in it). */
@@ -23,10 +28,15 @@ interface RestoreFiltersToastProps {
 }
 
 /**
- * «Повернути фільтри: …» as a short toast at the bottom of / and /feed: shown once when the page
- * is opened without the filters that were on before, gone after 6 s, «Повернути» or ✕. The
- * remembered filters are marked as offered when it shows, so a reload or «Назад» does not bring
- * it back; it comes again only after filters are applied and dropped anew (filterState.ts).
+ * «Повернути фільтри: …» as a small toast at the bottom centre of / and /feed: offered when the
+ * page is opened without the filters that were on before. At most once per browser session — it
+ * marks the session (sessionStorage) as soon as it shows, so another page, a tab switch, a swipe
+ * or a re-render never brings it back. Gone after 6 s, «Повернути» or ✕; «Повернути» and ✕ also
+ * keep it away from the same saved filters in later sessions (localStorage, filterState.ts).
+ *
+ * The decision is made once per page visit during render (`offering`): it was shown again and
+ * again because the old mark was cleared every time filters were applied, and the home page and
+ * /feed marked different parts of the same saved set as «offered».
  */
 export function RestoreFiltersToast({
   filters,
@@ -48,25 +58,34 @@ export function RestoreFiltersToast({
   if (
     offering === null &&
     key !== null &&
-    filters !== null &&
-    ready &&
     closed !== key &&
-    !wasOffered(browserStorage(), filters)
+    shouldOfferRestore(
+      filters,
+      ready,
+      browserStorage(),
+      browserSessionStorage(),
+    )
   ) {
     setOffering(key);
   }
   const visible = offering !== null && offering === key && closed !== key;
 
-  // Shown: never again for the same filters (reload, «Назад», another page).
+  // Shown: never again in this browser session (another page, a tab, a re-render).
   useEffect(() => {
-    if (visible && filters !== null) markOffered(browserStorage(), filters);
-  }, [visible, filters]);
+    if (visible) markRestoreHintShown(browserSessionStorage());
+  }, [visible]);
 
   const countdown = useRef<Countdown | null>(null);
-  const close = () => {
+  /** Gone by itself after 6 s: counts as shown (the session), not as an answer. */
+  const hide = () => {
     if (leaving) return;
     countdown.current?.cancel();
     setLeaving(true);
+  };
+  /** «Повернути», ✕ or Escape: also not again for these saved filters. */
+  const close = () => {
+    markOffered(browserStorage());
+    hide();
   };
   useEffect(() => {
     if (!visible || leaving) return;
@@ -130,7 +149,10 @@ export function RestoreFiltersToastView({
         if (event.key === "Escape") onClose();
       }}
     >
-      <span className={styles.text}>{label}</span>
+      {/* A long list of filters ends in «…»; the whole text is in its title. */}
+      <span className={styles.text} title={label}>
+        {label}
+      </span>
       <button
         type="button"
         className={styles.restore}

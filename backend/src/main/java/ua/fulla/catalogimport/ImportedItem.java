@@ -57,8 +57,12 @@ record ImportedItem(
         return CategoryClassifier.classify(sourceCategories, name);
     }
 
-    /** Who the item is for: the source's category texts, then the product URL, then the name. */
+    /**
+     * Who the item is for: the source's category texts, the product URL, the name and the
+     * description must agree (GenderClassifier); a source's default-gender is applied by
+     * CatalogSyncService instead.
+     */
     ProductGender gender() {
-        return GenderClassifier.classify(sourceCategories, productUrl, name, category());
+        return GenderClassifier.classify(sourceCategories, productUrl, name, description, category());
     }
 }

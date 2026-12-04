@@ -9,7 +9,8 @@ import type {
   SearchPageResponse,
   SearchSuggestions,
 } from "../../api/types";
-import { searchTexts as t } from "../../shared/messages.uk";
+import { paginationTexts, searchTexts as t } from "../../shared/messages.uk";
+import { pageInUrl, PAGE_SIZE } from "../../shared/pagination";
 import { brokenStorage, memoryStorage } from "../../shared/testStorage";
 import { BuyerHeaderView } from "../../shared/BuyerHeader";
 import { highlight } from "./highlight";
@@ -30,21 +31,13 @@ import {
 } from "./searchBoxState";
 import {
   apiQuery,
-  colorsOf,
   isSearchable,
   searchUrl,
   sortOf,
-  withColorToggled,
   withSort,
 } from "./searchParams";
 import { createDebouncer } from "./useDebouncedValue";
-import {
-  colorChips,
-  EmptyResults,
-  facetOptions,
-  mergePages,
-  SearchPage,
-} from "./SearchPage";
+import { EmptyResults, facetOptions, SearchPage } from "./SearchPage";
 
 const card = (id: string, name = `Сукня ${id}`): FeedCard => ({
   id,
@@ -304,7 +297,7 @@ describe("/search: the query and the filters live in the URL", () => {
     const params = new URLSearchParams(
       "q=сукня&category=dresses&brand=gepur&size=S&color=бежевий&minPrice=100&maxPrice=2000&sort=price_asc&product=x",
     );
-    const query = apiQuery(params, "CUR", 24);
+    const query = apiQuery(params, 2, 36);
     expect(query.get("q")).toBe("сукня");
     expect(query.getAll("category")).toEqual(["dresses"]);
     expect(query.getAll("brand")).toEqual(["gepur"]);
@@ -312,23 +305,18 @@ describe("/search: the query and the filters live in the URL", () => {
     expect(query.getAll("color")).toEqual(["бежевий"]);
     expect(query.get("minPrice")).toBe("100");
     expect(query.get("sort")).toBe("price_asc");
-    expect(query.get("cursor")).toBe("CUR");
+    expect(query.get("page")).toBe("2");
+    expect(query.get("pageSize")).toBe("36");
+    expect(query.has("cursor")).toBe(false);
     expect(query.get("product")).toBeNull();
   });
 
-  it("sort and colours are toggled in the URL; «Спочатку дешевші» is the default", () => {
+  it("sort is kept in the URL; «Спочатку дешевші» is the default", () => {
     let params = new URLSearchParams("q=сукня");
     expect(sortOf(params)).toBe("price_asc");
     params = withSort(params, "newest");
     expect(params.get("sort")).toBe("newest");
     expect(withSort(params, "price_asc").has("sort")).toBe(false);
-    params = withColorToggled(params, "Бежевий");
-    params = withColorToggled(params, "чорний");
-    expect(colorsOf(params)).toEqual(["Бежевий", "чорний"]);
-    expect(colorsOf(withColorToggled(params, "бежевий"))).toEqual(["чорний"]);
-    expect(colorChips(["чорний"])[0]?.removeLabel).toBe(
-      t.colorChipLabel("чорний"),
-    );
   });
 
   it("a new query gets a clean URL; at least 2 letters", () => {
@@ -351,7 +339,11 @@ describe("/search: the query and the filters live in the URL", () => {
         { key: "XL", count: 1 },
         { key: "S", count: 2 },
       ],
-      colors: [{ name: "бежевий", hex: "url(x)", count: 1 }],
+      colors: [
+        { key: "beige", count: 1 },
+        // an unknown key (an older server) is dropped
+        { key: "no-such" as "beige", count: 5 },
+      ],
       price: { min: 100, max: 2000 },
     });
     expect(options.categories?.map((c) => c.key)).toEqual([
@@ -359,40 +351,22 @@ describe("/search: the query and the filters live in the URL", () => {
       "dresses",
     ]); // the fixed category order
     expect(options.sizes?.map((s) => s.key)).toEqual(["S", "XL"]);
-    expect(options.colors?.[0]?.hex).toBeNull();
+    expect(options.colors).toEqual([
+      { key: "beige", label: "Бежевий", count: 1 },
+    ]);
     expect(facetOptions(undefined).brands).toBeNull();
-  });
-
-  it("pages are merged, each card once", () => {
-    const page = (ids: string[], next: string | null): SearchPageResponse => ({
-      items: ids.map((id) => card(id)),
-      nextCursor: next,
-      total: 3,
-      facets: {
-        brands: [],
-        categories: [],
-        sizes: [],
-        colors: [],
-        price: null,
-      },
-    });
-    expect(
-      mergePages([page(["a", "b"], "c"), page(["b", "c"], null)]).map(
-        (c) => c.id,
-      ),
-    ).toEqual(["a", "b", "c"]);
   });
 });
 
-function renderSearch(url: string, pages?: SearchPageResponse[]) {
+function renderSearch(url: string, response?: SearchPageResponse) {
   const client = new QueryClient();
-  if (pages !== undefined) {
+  if (response !== undefined) {
     const params = new URL(`http://x${url}`).searchParams;
     params.delete("product");
-    client.setQueryData(["search", apiQuery(params, null, 24).toString()], {
-      pages,
-      pageParams: [null],
-    });
+    client.setQueryData(
+      ["search", apiQuery(params, pageInUrl(params), PAGE_SIZE).toString()],
+      response,
+    );
   }
   return renderToString(
     <QueryClientProvider client={client}>
@@ -413,20 +387,33 @@ describe("the page /search", () => {
   };
 
   it("shows «Знайдено N товарів», the grid of the catalogue and the sort", () => {
-    const html = renderSearch("/search?q=сукня&sort=price_asc", [
-      { items: [card("a"), card("b")], nextCursor: "n", total: 30, facets },
-    ]);
+    const html = renderSearch("/search?q=сукня&sort=price_asc", {
+      items: [card("a"), card("b")],
+      page: 1,
+      pageSize: 36,
+      totalItems: 80,
+      totalPages: 3,
+      facets,
+    });
     expect(html).toContain(t.resultsFor("сукня"));
-    expect(html).toContain(t.found(30));
+    expect(html).toContain(t.found(80));
     expect(html).toContain("Сукня a");
     expect(html).toMatch(/<option value="price_asc" selected=""/);
-    expect(html).toContain(t.loadMore);
+    // Numbered pages instead of «Показати ще» / the endless scroll.
+    expect(html).toContain("data-next-page");
+    expect(html).toContain(paginationTexts.shown(1, 36, 80));
+    expect(html).not.toContain("Показати ще");
   });
 
   it("nothing found: the query, what to try and popular categories", () => {
-    const html = renderSearch("/search?q=zzzz", [
-      { items: [], nextCursor: null, total: 0, facets },
-    ]);
+    const html = renderSearch("/search?q=zzzz", {
+      items: [],
+      page: 1,
+      pageSize: 36,
+      totalItems: 0,
+      totalPages: 0,
+      facets,
+    });
     expect(html).toContain(t.emptyTitle("zzzz").replace(/«|»/g, (m) => m));
     for (const hint of t.emptyHints) expect(html).toContain(hint);
     expect(html).toContain(t.popularCategories);
@@ -446,14 +433,14 @@ describe("the page /search", () => {
   });
 
   it("a card from the URL (?product=) opens in the modal, as in the catalogue", () => {
-    const html = renderSearch("/search?q=сукня&product=a", [
-      {
-        items: [card("a", "Сукня міді плісе")],
-        nextCursor: null,
-        total: 1,
-        facets,
-      },
-    ]);
+    const html = renderSearch("/search?q=сукня&product=a", {
+      items: [card("a", "Сукня міді плісе")],
+      page: 1,
+      pageSize: 36,
+      totalItems: 1,
+      totalPages: 1,
+      facets,
+    });
     expect(html.match(/Сукня міді плісе/g)?.length ?? 0).toBeGreaterThanOrEqual(
       1,
     );
@@ -487,9 +474,14 @@ describe("/search looks like the catalogue (same width, grid and cards)", () => 
       colors: [],
       price: null,
     };
-    const html = renderSearch("/search?q=сукня", [
-      { items: [card("a")], nextCursor: null, total: 1, facets },
-    ]);
+    const html = renderSearch("/search?q=сукня", {
+      items: [card("a")],
+      page: 1,
+      pageSize: 36,
+      totalItems: 1,
+      totalPages: 1,
+      facets,
+    });
     const home = renderToString(
       <QueryClientProvider
         client={(() => {

@@ -1,0 +1,80 @@
+/* «↻ ПЕРЕВЕРНУТИ» / «↻ НАЗАД» (FlipButton.tsx), the open card (feed, modal): a white pill
+   with a dark frame across the info column, pressed to its bottom; dark with white text on
+   hover. The back puts «НАЗАД» in the same place. The card is the size container
+   (ProductCard.module.css): wide from 520px (photo left, info column right). */
+.flip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  height: 52px;
+  min-height: 52px;
+  /* The last thing in the info: down to its bottom (the photo's bottom on a wide card). */
+  margin-top: auto;
+  padding: 0 var(--space-2);
+  border: 1.5px solid var(--color-flip-button);
+  border-radius: 999px;
+  background: var(--color-white);
+  color: var(--color-flip-button);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.flip:hover:not(:disabled) {
+  border-color: var(--color-flip-button);
+  background: var(--color-flip-button);
+  color: var(--color-white);
+}
+
+.flip:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+.icon {
+  flex: 0 0 auto;
+  font-size: 1.125rem;
+}
+
+/* «НАЗАД» lies on the back exactly where «ПЕРЕВЕРНУТИ» is on the front: positioned in the back
+   face (the card's own box, so the feed's % info width means the same), with the offsets of the
+   front's info column — --space-2 at the sides and at the bottom on a narrow card (--space-1
+   below 360px), the info column's width with --space-2 inside and --space-3 at the bottom on a
+   wide one. The back keeps room for it (ProductCard.module.css, data-flip-button). */
+.flip[data-side="back"] {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  width: auto;
+  margin: 0;
+}
+
+@container (max-width: 359px) {
+  .flip[data-side="back"] {
+    bottom: var(--space-1);
+  }
+}
+
+@container (min-width: 520px) {
+  .flip[data-side="back"] {
+    bottom: var(--space-3);
+    left: auto;
+    width: calc(
+      var(--card-info-width, clamp(180px, 34%, 260px)) - 2 * var(--space-2)
+    );
+  }
+}

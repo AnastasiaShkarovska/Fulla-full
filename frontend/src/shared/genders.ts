@@ -1,6 +1,7 @@
 /**
- * «Жіноче» / «Чоловіче»: the two sections of the catalogue and the feed. A section shows the
- * cards of that gender and the unisex ones. The chosen section is in the URL (?gender=women),
+ * «Жіноче» / «Чоловіче»: the two sections of the catalogue and the feed. A section shows only
+ * the cards of that gender: unisex cards are in neither, only where no section is chosen
+ * («Усі товари», «Новинки», brand pages, the feed without a section). The chosen section is in the URL (?gender=women),
  * and the buyer's last choice is remembered in this browser (fulla.gender.v1) — for guests and
  * signed-in buyers alike: the server keeps nothing about a buyer's taste (CLAUDE.md §6.13).
  */
@@ -33,16 +34,13 @@ export function genderOf(card: { gender?: ProductGender }): ProductGender {
   return card.gender ?? "UNISEX";
 }
 
-/** A card is in a section when it is of that gender or unisex; no section = every card. */
+/** A card is in a section only when it is of that gender (never unisex); no section = every card. */
 export function inSection(
   card: { gender?: ProductGender },
   section: Section | null | undefined,
 ): boolean {
   if (section === null || section === undefined) return true;
-  const gender = genderOf(card);
-  return (
-    gender === "UNISEX" || gender === (section === "women" ? "WOMEN" : "MEN")
-  );
+  return genderOf(card) === (section === "women" ? "WOMEN" : "MEN");
 }
 
 export function isSection(value: string | null | undefined): value is Section {
@@ -145,20 +143,21 @@ export function rememberedSection(
 const WORD = "[\\p{L}\\p{N}\\p{M}_]";
 const START = `(?<!${WORD})`;
 const WOMEN = new RegExp(
-  `жіноч|${START}жінк|${START}жінок|${START}женск|${START}женщин|zhinoch|zhinok|zhinky|zhensk` +
+  `жіноч|${START}жінк|${START}жінок|${START}женск|${START}женщин|${START}для\\s+неї(?!${WORD})|zhinoch|zhinok|zhinky|zhensk` +
     "|(?<![a-z])wom[ae]n(?:s|'s)?(?![a-z])|(?<![a-z])ladies(?![a-z])|(?<![a-z])female(?![a-z])",
   "iu",
 );
 const MEN = new RegExp(
-  `${START}чолов|${START}мужск|${START}мужчин|cholovi|cholovy|muzhsk|muzhchin` +
+  `${START}чолов|${START}мужск|${START}мужчин|${START}для\\s+нього(?!${WORD})|cholovi|cholovy|muzhsk|muzhchin` +
     "|(?<![a-z])m[ae]n(?:s|'s)?(?![a-z])|(?<![a-z])male(?![a-z])",
   "iu",
 );
 const UNISEX = /унісекс|унисекс|unisex/iu;
 const WOMEN_ONLY = new RegExp(
   `${START}сукн|${START}сукен|${START}сукон|${START}платт|${START}платье|${START}спідниц|${START}юбк` +
-    `|${START}бюстгальтер|${START}ліфчик` +
+    `|${START}бюстгальтер|${START}ліфчик|${START}купальник|${START}бікіні|${START}бикини` +
     "|(?<![a-z])dress(?:es)?(?![a-z])|(?<![a-z])skirts?(?![a-z])|(?<![a-z])bras?(?![a-z])" +
+    "|(?<![a-z])bikini(?![a-z])|kupalnyk" +
     "|sukni|sukny|spidnyc",
   "iu",
 );

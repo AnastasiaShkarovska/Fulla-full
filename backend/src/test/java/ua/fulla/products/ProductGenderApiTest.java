@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * «Жіноче» / «Чоловіче» on embedded Postgres: «Для кого» in the cabinet card form, the feed's
- * {@code gender} filter (unisex cards are in both sections), the categories of each section,
+ * {@code gender} filter (strict: unisex cards are in neither section), the categories of each section,
  * the schema check and imports that never override the brand's choice. The database is shared
  * with other tests: every check looks at this test's own card IDs.
  */
@@ -47,6 +47,9 @@ class ProductGenderApiTest {
 
     @Autowired
     ProductService products;
+
+    @Autowired
+    javax.sql.DataSource dataSource;
 
     @Test
     void createWithoutGenderGuessesItFromTheName() throws Exception {
@@ -81,19 +84,21 @@ class ProductGenderApiTest {
     }
 
     @Test
-    void menGetNoWomensCardsAndUnisexIsInBothSections() throws Exception {
+    void womenGetOnlyWomensCardsMenOnlyMensUnisexOnlyWithoutASection() throws Exception {
         MockHttpSession brand = brand();
         String dress = published(brand, "Сукня Ліна", "WOMEN", "dresses");
         String shirt = published(brand, "Сорочка Остап", "MEN", "shirts");
         String hoodie = published(brand, "Худі Тиша", "UNISEX", "knitwear");
 
+        // «Чоловіче»: no WOMEN and no UNISEX card at all.
         Map<String, String> men = feed("men");
-        assertThat(men).containsKeys(shirt, hoodie).doesNotContainKey(dress);
-        assertThat(men.values()).doesNotContain("WOMEN");
+        assertThat(men).containsKey(shirt).doesNotContainKeys(dress, hoodie);
+        assertThat(men.values()).containsOnly("MEN");
 
+        // «Жіноче»: no MEN and no UNISEX card at all.
         Map<String, String> women = feed("women");
-        assertThat(women).containsKeys(dress, hoodie).doesNotContainKey(shirt);
-        assertThat(women.values()).doesNotContain("MEN");
+        assertThat(women).containsKey(dress).doesNotContainKeys(shirt, hoodie);
+        assertThat(women.values()).containsOnly("WOMEN");
 
         Map<String, String> all = feed(null);
         assertThat(all).containsEntry(dress, "WOMEN").containsEntry(shirt, "MEN").containsEntry(hoodie, "UNISEX");
@@ -121,8 +126,8 @@ class ProductGenderApiTest {
             .andReturn().getResponse().getContentAsString();
         List<String> women = JsonPath.read(json, "$.women");
         List<String> men = JsonPath.read(json, "$.men");
-        assertThat(women).contains("dresses", "knitwear");
-        assertThat(men).contains("shirts", "knitwear");
+        assertThat(women).contains("dresses");
+        assertThat(men).contains("shirts");
         // Only what Published cards have: compare with the database, every category in the fixed order.
         assertThat(women).isEqualTo(categoriesOf("women"));
         assertThat(men).isEqualTo(categoriesOf("men"));
@@ -142,6 +147,26 @@ class ProductGenderApiTest {
         update(brand, id.toString(), "Сукня Ліна", "UNISEX").andExpect(status().isOk());
         products.storeBrandImported(imported(brandId, external, ProductGender.WOMEN), true);
         assertThat(row(id.toString())).containsEntry("gender", "unisex").containsEntry("gender_set_manually", true);
+    }
+
+    @Test
+    void theRecomputeNeverTouchesTheBrandsChoice() throws Exception {
+        MockHttpSession brand = brand();
+        UUID brandId = jdbc.sql("SELECT brand_id FROM brand_profiles WHERE name = :n")
+            .param("n", lastBrandName).query(UUID.class).single();
+        String external = "/p/" + UUID.randomUUID();
+        products.storeBrandImported(imported(brandId, external, ProductGender.WOMEN), true);
+        UUID id = jdbc.sql("SELECT id FROM products WHERE brand_id = :b AND external_id = :e")
+            .param("b", brandId).param("e", external).query(UUID.class).single();
+        // The brand says men's; the name «Сукня Ліна» would say women's.
+        update(brand, id.toString(), "Сукня Ліна для нього", "MEN").andExpect(status().isOk());
+        jdbc.sql("UPDATE products SET name = 'Сукня жіноча' WHERE id = :id").param("id", id).update();
+
+        try (var connection = dataSource.getConnection()) {
+            GenderBackfill.recompute(connection);
+        }
+        products.storeBrandImported(imported(brandId, external, ProductGender.WOMEN), true);
+        assertThat(row(id.toString())).containsEntry("gender", "men").containsEntry("gender_set_manually", true);
     }
 
     @Test
@@ -168,7 +193,7 @@ class ProductGenderApiTest {
     private List<String> categoriesOf(String section) {
         List<String> present = jdbc.sql("""
                 SELECT DISTINCT category FROM products
-                WHERE status = 'published' AND gender IN (:g, 'unisex')
+                WHERE status = 'published' AND gender = :g
                 """).param("g", section).query(String.class).list();
         return ProductCategory.keys().stream().filter(present::contains).toList();
     }

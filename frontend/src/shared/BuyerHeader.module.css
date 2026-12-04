@@ -529,6 +529,29 @@
   .burger {
     grid-area: shop;
   }
+
+  /* «☰ КАТЕГОРІЇ ⌄ | ФІЛЬТРИ» pressed to the bottom of the black header, not centred: a thin
+     strip of --header-cats-bottom (14px) between their gold underline and the header's edge.
+     The underline is --space-1 above the buttons' bottom (.trigger::after, HeaderFiltersButton
+     ::after) and the row ends --space-2 above the edge (.inner padding), hence the negative
+     margin. The header's height is the logo's, so nothing else moves; the panels still open
+     right under the header (they are positioned against it). */
+  .cats {
+    --header-cats-bottom: 14px;
+    align-self: end;
+    margin-bottom: calc(
+      var(--header-cats-bottom) - var(--space-1) - var(--space-2)
+    );
+  }
+
+  /* The folded (thin) bar: «Фільтри» there is the small icon without an underline, pressed to
+     the bottom too, the icon's lower edge the same 14px above the bar's edge. */
+  .barFilters {
+    align-self: end;
+    margin-bottom: calc(
+      14px - (var(--icon-button-size) - var(--icon-size-sm)) / 2
+    );
+  }
 }
 
 /* --bp-desktop: two rows; city and language always visible top right, no burger.
