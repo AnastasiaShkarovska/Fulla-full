@@ -25,7 +25,11 @@ import {
   RECENT_MAX,
 } from "./recentSearches";
 import { SearchBoxView } from "./SearchBox";
-import { headerSearchTarget, shownQuery } from "./HeaderSearch";
+import {
+  headerSearchKey,
+  headerSearchTarget,
+  shownQuery,
+} from "./HeaderSearch";
 import {
   CLOSED,
   enterTarget,
@@ -256,7 +260,49 @@ describe("the search box: open, close, keys", () => {
     expect(headerSearchTarget("   ")).toBeNull();
   });
 
-  it("the field: gold underline like «Категорії», a visible focus, full width on a phone", () => {
+  it("typing fills the field; Esc clears it; Enter with the typed text goes to /search?q=…", () => {
+    // The field is controlled: every typed character becomes its value (onChange); keys other
+    // than Esc are left to the browser.
+    let value = "";
+    for (const ch of "сукня") {
+      const key = headerSearchKey(value, ch);
+      expect(key.handled).toBe(false);
+      value += ch;
+    }
+    expect(headerSearchTarget(value)).toBe(
+      "/search?q=%D1%81%D1%83%D0%BA%D0%BD%D1%8F",
+    );
+    expect(headerSearchKey(value, "Escape")).toEqual({
+      value: "",
+      handled: true,
+    });
+    // Esc on an empty field is left alone (it may fold the expanded header).
+    expect(headerSearchKey("", "Escape").handled).toBe(false);
+  });
+
+  it("the field is visible: 40px high, never width 0, hidden, transparent or click-through", () => {
+    const fieldCss = readFileSync(
+      "src/features/search/HeaderSearch.module.css",
+      "utf8",
+    );
+    const headerCss = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+    for (const css of [fieldCss, headerCss]) {
+      const search = [...css.matchAll(/\.search[^{]*\{([^}]*)\}/g)]
+        .map((m) => m[1])
+        .join("\n");
+      expect(search).not.toMatch(/(^|[^-])width: 0/);
+      expect(search).not.toMatch(/display: none/);
+      expect(search).not.toMatch(/opacity: 0;/);
+      expect(search).not.toMatch(/pointer-events: none/);
+    }
+    expect(fieldCss).toMatch(/\.search \{[^}]*height: 40px;/);
+    // As wide as «Категорії | Фільтри»: stretched across their column, no width of its own.
+    expect(headerCss).toMatch(
+      /\.search \{\s*align-self: stretch;\s*contain: inline-size;\s*\}/,
+    );
+  });
+
+  it("the field's look: gold underline like «Категорії», light text, gold caret, brighter on focus", () => {
     const fieldCss = readFileSync(
       "src/features/search/HeaderSearch.module.css",
       "utf8",
@@ -264,7 +310,12 @@ describe("the search box: open, close, keys", () => {
     expect(fieldCss).toMatch(
       /border-bottom: var\(--border-width\) solid\s+color-mix\(in srgb, var\(--color-gold\) 45%, transparent\)/,
     );
-    expect(fieldCss).toMatch(/\.input:focus-visible \{[^}]*outline:/);
+    expect(fieldCss).toMatch(/\.input \{[^}]*color: #f7f4ee;/);
+    expect(fieldCss).toMatch(/caret-color: var\(--color-gold\);/);
+    expect(fieldCss).toMatch(/::placeholder \{[^}]*color: #9a958a;/);
+    expect(fieldCss).toMatch(
+      /\.search:focus-within \{[^}]*border-bottom-color: var\(--color-gold\);[^}]*box-shadow:/,
+    );
     const headerCss = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
     expect(headerCss).toMatch(
       /"cats logo menu"\s+"search search search"\s+"nav nav nav"/,

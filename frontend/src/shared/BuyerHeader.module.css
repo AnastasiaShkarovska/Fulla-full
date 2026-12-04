@@ -531,21 +531,23 @@
   }
 
   /* The search field above «Категорії | Фільтри», left-aligned with them and exactly as wide:
-     the column is as wide as the buttons (the field adds no width of its own: width 0,
-     min-width 100%). The block sits at the bottom of the left cell (see .cats below). */
+     the column is as wide as the buttons, and the field, stretched across it, adds no width of
+     its own (contain: inline-size). The block sits at the bottom of the left cell (see .cats
+     below). */
   .left {
     grid-area: cats;
     justify-self: start;
     align-self: end;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: var(--space-half);
     min-width: 0;
   }
 
   .search {
-    width: 0;
-    min-width: 100%;
+    align-self: stretch;
+    contain: inline-size;
   }
 
   .groupShop {

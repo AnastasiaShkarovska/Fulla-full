@@ -1,7 +1,8 @@
 /* The search field on the black header (HeaderSearch.tsx), in the header's own style: no frame,
    no fill; a gold magnifier on the left and the same thin half-transparent gold underline as
    «Категорії» / «Фільтри» (shared/CategoryMenu, HeaderFiltersButton), fully gold on hover and
-   while typing. Light-gray placeholder, light text, the header's body font.
+   while typing. Placeholder #9a958a (7.0:1 on the black header), text #f7f4ee, gold caret,
+   the header's body font. Always visible, also when empty.
    Selectors are doubled so they win over the global input / button styles in index.css. */
 
 .search {
@@ -10,21 +11,34 @@
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-  height: 36px;
+  height: 40px;
   border-bottom: var(--border-width) solid
     color-mix(in srgb, var(--color-gold) 45%, transparent);
-  transition: border-color var(--transition-fast);
+  background-color: transparent;
+  cursor: text;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
-.search:hover,
-.search:focus-within {
+.search:hover {
   border-bottom-color: var(--color-gold);
 }
 
+/* Typing: the line fully gold and twice as thick (the extra pixel is a shadow, so nothing
+   moves). */
+.search:focus-within {
+  border-bottom-color: var(--color-gold);
+  box-shadow: 0 var(--border-width) 0 var(--color-gold);
+}
+
 .search .input {
-  flex: 1;
+  display: block;
+  flex: 1 1 auto;
   width: 100%;
   min-width: 0;
+  opacity: 1;
+  pointer-events: auto;
   height: 100%;
   min-height: 0;
   padding: 0;
@@ -32,27 +46,26 @@
   border-radius: 0;
   background-color: transparent;
   box-shadow: none;
-  color: var(--color-header-highlight);
+  color: #f7f4ee;
+  caret-color: var(--color-gold);
   font-family: var(--font-body);
   font-size: var(--font-size-sm);
   appearance: none;
 }
 
 .search .input::placeholder {
-  color: var(--color-on-header);
-  opacity: 0.75;
+  color: #9a958a;
+  opacity: 1;
 }
 
+/* The focus shows on the whole field (the brighter, thicker line above), not as a ring
+   around the text only. */
 .search .input:hover,
-.search .input:focus {
-  border: none;
-  box-shadow: none;
-}
-
-/* The keyboard ring in the gold (8.0:1 on the black header), like «Категорії». */
+.search .input:focus,
 .search .input:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-gold);
-  outline-offset: var(--focus-ring-width);
+  border: none;
+  outline: none;
+  box-shadow: none;
 }
 
 /* The browser's own ✕ of type="search": ours is the button below. */
