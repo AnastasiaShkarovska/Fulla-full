@@ -11,9 +11,12 @@ import {
   formatPriceRange,
   hasPriceRange,
   type BrandOption,
+  type ColorOption,
   type PriceRange,
   type SizeOption,
 } from "./catalog";
+import type { ColorKey } from "../../shared/colors";
+import { ColorFilter } from "./ColorFilter";
 import { SizeFilter } from "./SizeFilter";
 import { BrandFilter } from "./BrandFilter";
 import { FilterGroup } from "./FilterGroup";
@@ -45,6 +48,15 @@ interface FilterPanelProps {
   selectedSizes: readonly string[];
   onToggleSize: (key: string) => void;
   /**
+   * «Колір»: the colours with cards under the other filters (colorOptions); null while loading.
+   * Omitted: no «Колір» group.
+   */
+  color?: {
+    options: readonly ColorOption[] | null;
+    selected: readonly ColorKey[];
+    onToggle: (key: ColorKey) => void;
+  } | null;
+  /**
    * «Лише бренди з магазином у моєму місті» (?nearby=1). null / omitted while «Уся Україна» is
    * chosen in the header: the switch is not shown.
    */
@@ -55,7 +67,7 @@ interface FilterPanelProps {
   resultCount: number;
   /** «Знайдено N товарів» after a change; inside the dialog so screen readers hear it. */
   announcement: ReactNode;
-  /** More groups after the catalogue's own (the search page's «Колір», ADR-0025). */
+  /** More groups after the catalogue's own. */
   extraGroups?: ReactNode;
   /**
    * «Сортування» under the price slider (the catalogue and the search; not the swipe feed,
@@ -83,7 +95,8 @@ interface FilterPanelProps {
  * Filter groups of the catalogue, all collapsed behind «+» (a group with an active filter
  * opens expanded). Every group works on the client over the full list of GET /api/feed (all
  * published cards in one response), kept in the URL: ?category=<key>&category=<key2>
- * (ADR-0019), ?size=, ?minPrice=A&maxPrice=B and ?brand=<key>&brand=<key2>.
+ * (ADR-0019), ?size=, ?minPrice=A&maxPrice=B, ?brand=<key>&brand=<key2> and
+ * ?color=<key>&color=<key2> (the search page: the same values, filtered on the server).
  */
 export function FilterPanel({
   id,
@@ -98,6 +111,7 @@ export function FilterPanel({
   sizeOptions,
   selectedSizes,
   onToggleSize,
+  color = null,
   nearby = null,
   onResetAll,
   resultCount,
@@ -112,6 +126,8 @@ export function FilterPanel({
   const [brandsExpanded, setBrandsExpanded] = useState(false);
   // «Інші розміри» in «Розмір»: collapsed on every opening, like «Показати всі».
   const [sizesExpanded, setSizesExpanded] = useState(false);
+  // «Більше кольорів» in «Колір»: collapsed on every opening, like «Інші розміри».
+  const [colorsExpanded, setColorsExpanded] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   // Keyboard users land in the panel when it opens.
@@ -257,6 +273,29 @@ export function FilterPanel({
                 onToggleExpanded={() => setSizesExpanded((value) => !value)}
               />
             </FilterGroup>
+          ) : group === t.colorGroup ? (
+            color === null ? null : (
+              <FilterGroup
+                key={group}
+                id={`${id}-color`}
+                title={group}
+                summary={
+                  color.selected.length > 0
+                    ? t.brandSelected(color.selected.length)
+                    : undefined
+                }
+                initialOpen={color.selected.length > 0}
+              >
+                <ColorFilter
+                  id={`${id}-color`}
+                  options={color.options}
+                  selected={color.selected}
+                  onToggle={color.onToggle}
+                  expanded={colorsExpanded}
+                  onToggleExpanded={() => setColorsExpanded((value) => !value)}
+                />
+              </FilterGroup>
+            )
           ) : (
             <FilterGroup key={group} id={`${id}-group-${index}`} title={group}>
               <p className={styles.groupSoon}>{t.soon}</p>

@@ -1,0 +1,46 @@
+import type { Ref } from "react";
+import type { FeedCard } from "../../api/types";
+import { ProductCard, type CardHeart } from "./ProductCard";
+import styles from "./ProductTile.module.css";
+
+export interface ProductTileProps {
+  card: FeedCard;
+  /** ♥ on the photo: the catalogue likes / unlikes, «Вподобане» removes. */
+  heart: CardHeart;
+  /** A click on the tile (not on ♥ or the brand): opens the OpenProductCard in the modal. */
+  onOpen?: () => void;
+  /** «Магазин у Львові» (catalog.ts storeBadge); null = none. */
+  storeBadge?: string | null;
+  /** The photo did not load (the catalogue leaves the tile out); omitted: «Фото недоступне». */
+  onPhotoError?: () => void;
+  /** The wrapper, for the entrance animation (useReveal). */
+  revealRef?: Ref<HTMLDivElement>;
+}
+
+/**
+ * The ONE small product card of every grid: the catalogue («Усі товари», «Новинки»), the brand
+ * page, categories, search and «Вподобане». The ONE ProductCard in its tile layout — photo with
+ * ♥, name with colours, brand, price, sizes; a click opens the full card. Pages differ only in
+ * what ♥ does, never in how the tile looks.
+ */
+export function ProductTile({
+  card,
+  heart,
+  onOpen,
+  storeBadge,
+  onPhotoError,
+  revealRef,
+}: ProductTileProps) {
+  return (
+    <div ref={revealRef} className={styles.tile}>
+      <ProductCard
+        card={card}
+        layout="tile"
+        heart={heart}
+        onOpen={onOpen}
+        storeBadge={storeBadge}
+        onPhotoError={onPhotoError}
+      />
+    </div>
+  );
+}

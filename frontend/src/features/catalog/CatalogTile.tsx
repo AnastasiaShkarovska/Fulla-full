@@ -7,7 +7,7 @@ import {
 } from "../../shared/favoritesLimit";
 import { toggleFavorite } from "../../shared/productLists";
 import { cardRevealDelay, useReveal } from "../../shared/reveal";
-import { ProductCard } from "../../shared/ProductCard/ProductCard";
+import { ProductTile } from "../../shared/ProductCard/ProductTile";
 import { reportBrokenPhoto } from "../../shared/brokenPhotos";
 import styles from "./CatalogTile.module.css";
 
@@ -35,10 +35,10 @@ export function likeFromCatalog(card: FeedCard, limit: number) {
 }
 
 /**
- * A product in the catalogue grid (catalogue, brand page, search): the ONE ProductCard
- * (NFR-17) in its tile layout, so it shows the same fields as the swipe feed and «Вподобане» —
- * photo with ♥, name with its colours, brand, price, sizes with the availability line
- * («Перевернути» and «Перейти на сайт бренду» are only on the back). The brand name
+ * A product in the catalogue grid (catalogue, brand page, categories, search): the shared
+ * ProductTile (the ONE ProductCard in its tile layout, NFR-17), the same tile as in
+ * «Вподобане» — photo with ♥, name with its colours, brand, price, sizes with the
+ * availability line («Перейти на сайт бренду» is only on the back). The brand name
  * links to the clothes of that brand (/?brand=<key>). A click anywhere else on the front opens
  * the full card. The brand logo is never shown to buyers.
  */
@@ -86,20 +86,18 @@ export function CatalogTileView({
   onPhotoError?: () => void;
 }) {
   return (
-    <div ref={revealRef} className={styles.tile}>
-      <ProductCard
-        card={card}
-        layout="tile"
-        heart={{
-          pressed: isFavorite,
-          label: t.favoriteLabel(card.name),
-          onToggle: onLike,
-        }}
-        onOpen={onOpen === undefined ? undefined : () => onOpen(card)}
-        storeBadge={storeBadge}
-        onPhotoError={onPhotoError}
-      />
-    </div>
+    <ProductTile
+      card={card}
+      heart={{
+        pressed: isFavorite,
+        label: t.favoriteLabel(card.name),
+        onToggle: onLike,
+      }}
+      onOpen={onOpen === undefined ? undefined : () => onOpen(card)}
+      storeBadge={storeBadge}
+      onPhotoError={onPhotoError}
+      revealRef={revealRef}
+    />
   );
 }
 

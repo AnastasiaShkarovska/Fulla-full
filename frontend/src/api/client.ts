@@ -146,17 +146,22 @@ export function uploadProductsCsv(file: File): Promise<CsvImportReport> {
   return apiUpload<CsvImportReport>("/api/brand/import/csv", form);
 }
 
-/** One page of the Published cards in the feed order (api.md §2.2 «Feed pages»). */
+/**
+ * One page of the Published cards in the feed order (api.md §2.2 «Feed pages»); with `brand`
+ * (a brand key of GET /api/brands), only that brand's cards.
+ */
 export function getFeedPage(
   cursor: string | null,
   limit: number,
+  brand?: string,
 ): Promise<FeedPageResponse> {
   const query = new URLSearchParams({ limit: String(limit) });
   if (cursor !== null) query.set("cursor", cursor);
+  if (brand !== undefined && brand !== "") query.set("brand", brand);
   return apiGet<FeedPageResponse>(`/api/feed?${query.toString()}`);
 }
 
-/** A page of search results (api.md §2.2 «Search»); `query` holds q, filters, sort, cursor. */
+/** A page of search results (api.md §2.2 «Search»); `query` holds q, filters, sort, page, pageSize. */
 export function getSearchPage(
   query: URLSearchParams,
 ): Promise<SearchPageResponse> {

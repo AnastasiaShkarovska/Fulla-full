@@ -497,10 +497,6 @@ button:disabled {
 
 /* --bp-tablet: logo and navigation in one row. */
 @media (min-width: 768px) {
-  .layout {
-    --layout-gutter: var(--space-3);
-  }
-
   .layout-header {
     margin-bottom: var(--space-4);
   }
@@ -513,13 +509,6 @@ button:disabled {
   .layout-nav .layout-logout {
     margin-left: 0;
     padding: 0 var(--space-3);
-  }
-}
-
-/* --bp-desktop */
-@media (min-width: 1024px) {
-  .layout {
-    --layout-gutter: var(--space-4);
   }
 }
 

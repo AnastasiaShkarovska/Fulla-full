@@ -19,6 +19,12 @@
   --color-offwhite: #f4f4f2; /* page background */
   --color-gray-border: #d4d4cf; /* thin borders of cards and fields */
   --color-gray-text: #6b6b66; /* secondary text; 4.9:1 on --color-offwhite */
+  /* «ПЕРЕВЕРНУТИ» / «НАЗАД» on the swipe feed's card (shared/ProductCard/FlipButton): its text
+     and frame, and its fill on hover (the text then white). */
+  --color-flip-button: #2e2e2b;
+  /* «Очистити все» on «Вподобане», and its «Точно очистити?». */
+  --color-clear-all: #2e2e2b;
+  --color-clear-all-confirm: #a33a2b;
   /* Warning red: a size's own badge with 1–4 items left; white text on it 5.6:1. */
   --color-danger: #c62828;
   --color-on-danger: var(--color-white);
@@ -79,15 +85,17 @@
   --color-on-primary: var(--color-white);
   /* Hover of a black button: dark olive under white text (10:1). */
   --color-primary-hover: var(--color-olive-dark);
-  /* Hero banner (catalog/HeroBanner.tsx): a full-width photo under a light veil. */
+  /* Hero banner (catalog/HeroBanner.tsx): a full-width photo under a light veil (≤ 0.1). */
   /* The hero photo's own edge colour: shown while it loads and in the corners the sway uncovers. */
   --color-hero-placeholder: #e7e6e2;
   /* Text over the hero photo (on the light veil, see .banner::after). */
   --color-hero-title: #141414;
-  --color-hero-button: #5e7046;
-  --color-hero-button-active: #73904f; /* cursor anywhere over the banner */
-  --color-hero-button-hover: #7fa057; /* cursor on the button itself */
-  --shadow-hero-button: 0 8px 20px rgba(94, 112, 70, 0.35);
+  /* «Почати свайпати»: the site's gold (the same as «Повернути» and the cabinet's buttons). */
+  --color-hero-button: var(--color-gold);
+  --color-hero-button-text: #111111;
+  --color-hero-button-active: #b08f45; /* cursor anywhere over the banner */
+  --color-hero-button-hover: #b08f45; /* cursor on the button itself */
+  --shadow-hero-button: 0 8px 20px rgba(0, 0, 0, 0.25);
 
   /* Font families */
   --font-heading:
@@ -180,8 +188,9 @@
   --container-form: 960px;
   /* Side column of such a form on desktop (the photo block). */
   --form-aside-width: 320px;
-  /* Side padding of the page; grows at the breakpoints in index.css. */
-  --layout-gutter: var(--space-2);
+  /* Side padding of the page (and of the header, the menus): equal on both sides, growing
+     with the window — 16px on a phone, 3vw between, 48px from 1600px. */
+  --layout-gutter: clamp(16px, 3vw, 48px);
   /* Auth pages (/login, /register, /brand/register): one card size for all three. The width
      follows the screen: the whole column on a phone, ~80vw from --bp-tablet,
      clamp(320px, 50vw, 880px) from --bp-desktop (set in the media queries at the end). */

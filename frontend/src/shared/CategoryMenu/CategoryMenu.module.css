@@ -178,8 +178,43 @@
   padding-top: var(--space-1);
 }
 
-.categoryList li {
-  break-inside: avoid;
+/* The category buttons: bordered pills that wrap, the current one dark green. */
+.categoryList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+}
+
+.menu .pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--icon-button-size);
+  padding: var(--space-half) var(--space-2);
+  border: 1px solid var(--color-gray-border);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.menu .pill:hover {
+  border-color: var(--color-green);
+}
+
+.menu .pill[aria-current="page"] {
+  border-color: var(--color-green);
+  background: var(--color-green);
+  color: var(--color-white);
+}
+
+.menu .pill:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
 }
 
 /* A whole row is the link: ≥ 44px tall on a phone. */
@@ -224,7 +259,8 @@
   .menu .trigger,
   .menu .trigger::after,
   .chevron,
-  .menu .link {
+  .menu .link,
+  .menu .pill {
     transition: none;
   }
 }
@@ -248,7 +284,7 @@
   }
 
   /* Across the whole window, right under the header: the cream and the shadow edge to edge,
-     the links inside the page's container (.inner). Low: many columns, few rows. */
+     the links inside the page's container (.inner). */
   .panel {
     position: absolute;
     top: 100%;
@@ -298,35 +334,15 @@
     padding-top: 0;
   }
 
-  /* Columns filled top to bottom; --menu-rows-N (set by the component) = the rows N columns
-     need. Three columns on a tablet. */
-  .categoryList {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(var(--menu-rows-3, 5), auto);
-    column-gap: var(--category-menu-column-gap);
+  /* Dense rows with a mouse; a long name wraps instead of widening its column. */
+  .menu .link,
+  .menu .pill {
+    min-height: var(--category-menu-row-height);
   }
 
-  /* Dense rows with a mouse; a long name wraps instead of widening its column. */
   .menu .link {
-    min-height: var(--category-menu-row-height);
     padding-block: var(--space-half);
     font-size: var(--font-size-sm);
-  }
-}
-
-/* --bp-desktop: four columns. */
-@media (min-width: 1024px) {
-  .categoryList {
-    grid-template-rows: repeat(var(--menu-rows-4, 4), auto);
-  }
-}
-
-/* Wide laptops: up to six columns (two or three rows). */
-@media (min-width: 1280px) {
-  .categoryList {
-    grid-template-rows: repeat(var(--menu-rows-6, 3), auto);
   }
 }
 

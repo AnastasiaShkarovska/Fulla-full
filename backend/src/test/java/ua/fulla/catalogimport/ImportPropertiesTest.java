@@ -208,6 +208,29 @@ class ImportPropertiesTest {
     }
 
     @Test
+    void defaultGenderIsWomenOrMenForASingleBrandSiteOnly() {
+        Map<String, String> settings = new HashMap<>();
+        settings.put("fulla.import.sources[0].code", "gepur");
+        settings.put("fulla.import.sources[0].url", "https://gepur.com");
+        settings.put("fulla.import.sources[0].brand-name", "Gepur");
+        settings.put("fulla.import.sources[0].default-gender", "women");
+        settings.put("fulla.import.sources[1].code", "mix");
+        settings.put("fulla.import.sources[1].url", "https://mix.com.ua");
+        settings.put("fulla.import.sources[1].brand-name", "Mix");
+        assertThat(bind(settings).sources()).extracting(ImportProperties.Source::defaultGender)
+            .containsExactly(ua.fulla.products.ProductGender.WOMEN, null);
+
+        settings.put("fulla.import.sources[1].default-gender", "unisex");
+        assertThatThrownBy(() -> bind(settings)).isInstanceOf(BindException.class);
+        settings.remove("fulla.import.sources[1].default-gender");
+        settings.put("fulla.import.sources[2].code", "vsisvoi");
+        settings.put("fulla.import.sources[2].url", "https://vsisvoi.ua");
+        settings.put("fulla.import.sources[2].type", "vsisvoi-feed");
+        settings.put("fulla.import.sources[2].default-gender", "men");
+        assertThatThrownBy(() -> bind(settings)).isInstanceOf(BindException.class);
+    }
+
+    @Test
     void noSourcesIsAnEmptyList() {
         assertThat(bind(Map.of("fulla.import.enabled", "true")).sources()).isEmpty();
     }

@@ -1,8 +1,6 @@
 package ua.fulla.feed;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -38,14 +36,20 @@ class SearchService {
 
     static final int MIN_QUERY = 2;
     static final int MAX_QUERY = 100;
-    static final int DEFAULT_LIMIT = 24;
-    static final int MAX_LIMIT = 100;
+    /** Cards per page of the results: 36 by default, at most 60. */
+    static final int DEFAULT_PAGE_SIZE = 36;
+    static final int MAX_PAGE_SIZE = 60;
+    /** Far past any real page (at most 5 000 matches are ranked): a guard against nonsense. */
+    static final int MAX_PAGE = 10_000;
     /** A brand word run this similar to a brand name (Latin skeletons) is that brand. */
     static final double BRAND_SIMILARITY = 0.5;
 
     enum Sort { RELEVANCE, PRICE_ASC, PRICE_DESC, NEWEST }
 
-    /** The filters of the catalogue (same keys as its URL) plus colour; empty = no filter. */
+    /**
+     * The filters of the catalogue (same keys as its URL); {@code colors} are keys of
+     * {@link ColorFamily}; empty = no filter.
+     */
     record Filters(Set<String> categories, Set<String> brands, Set<String> sizes, Set<String> colors,
             Integer minPrice, Integer maxPrice) {
 
@@ -60,15 +64,25 @@ class SearchService {
 
     record SizeFacet(String key, int count) {}
 
-    record ColorFacet(String name, String hex, int count) {}
+    /** A colour of {@link ColorFamily#KEYS}; a base colour counts the cards of its shades too. */
+    record ColorFacet(String key, int count) {}
 
     record PriceFacet(int min, int max) {}
 
-    /** What the filter panel offers for this query: over every match, before the filters. */
+    /**
+     * What the filter panel offers for this query: over every match, before the filters — the
+     * colours over the matches that pass the OTHER filters (all but the colour).
+     */
     record Facets(List<BrandFacet> brands, List<CategoryFacet> categories, List<SizeFacet> sizes,
             List<ColorFacet> colors, PriceFacet price) {}
 
-    record SearchPage(List<FeedCard> items, String nextCursor, int total, Facets facets) {}
+    /**
+     * One numbered page of the results: {@code page} from 1, {@code totalItems} = the matches that
+     * pass the filters, {@code totalPages} = ceil(totalItems / pageSize) (0 when nothing matches).
+     * A page past the last one has no items.
+     */
+    record SearchPage(List<FeedCard> items, int page, int pageSize, int totalItems, int totalPages,
+            Facets facets) {}
 
     record BrandSuggestion(String key, String name, String collection, int productCount) {}
 
@@ -83,20 +97,25 @@ class SearchService {
     }
 
     @Transactional(readOnly = true)
-    SearchPage search(String q, Filters filters, String sort, String cursor, Integer limit) {
-        int size = limit == null ? DEFAULT_LIMIT : limit;
-        if (size < 1 || size > MAX_LIMIT) {
-            throw invalid("limit", "limit must be 1…" + MAX_LIMIT);
+    SearchPage search(String q, Filters filters, String sort, Integer page, Integer pageSize) {
+        int size = pageSize == null ? DEFAULT_PAGE_SIZE : pageSize;
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw invalid("pageSize", "pageSize must be 1…" + MAX_PAGE_SIZE);
+        }
+        int number = page == null ? 1 : page;
+        if (number < 1 || number > MAX_PAGE) {
+            throw invalid("page", "page must be 1…" + MAX_PAGE);
         }
         Sort order = parseSort(sort);
-        int offset = decodeCursor(cursor);
+        long offset = (long) (number - 1) * size;
         Matches matches = match(q);
         List<Hit> passing = matches.hits().stream().filter(passes(filters)).toList();
         List<Hit> sorted = new ArrayList<>(passing);
         sorted.sort(comparator(order));
         List<UUID> pageIds = sorted.stream().skip(offset).limit(size).map(Hit::id).toList();
-        String next = offset + size < sorted.size() ? encodeCursor(offset + size) : null;
-        return new SearchPage(cards.publishedByIds(pageIds), next, sorted.size(), facets(matches.hits()));
+        int totalPages = (sorted.size() + size - 1) / size;
+        return new SearchPage(cards.publishedByIds(pageIds), number, size, sorted.size(), totalPages,
+            facets(matches.hits(), filters));
     }
 
     @Transactional(readOnly = true)
@@ -240,7 +259,7 @@ class SearchService {
         return hit -> (f.categories().isEmpty() || f.categories().contains(hit.category()))
             && (f.brands().isEmpty() || f.brands().contains(BrandKey.of(hit.brandName())))
             && (f.sizes().isEmpty() || inStockSizes(hit).stream().anyMatch(f.sizes()::contains))
-            && (f.colors().isEmpty() || hit.colors().stream().anyMatch(c -> f.colors().contains(colorKey(c.name()))))
+            && (f.colors().isEmpty() || colorKeys(hit).stream().anyMatch(ColorFamily.expand(f.colors())::contains))
             && (f.minPrice() == null || hit.priceUah() >= f.minPrice())
             && (f.maxPrice() == null || hit.priceUah() <= f.maxPrice());
     }
@@ -257,8 +276,49 @@ class SearchService {
         return keys;
     }
 
-    static String colorKey(String name) {
-        return name == null ? "" : name.strip().toLowerCase(Locale.forLanguageTag("uk"));
+    /** The {@code ?color=} values as colour keys (names go through the dictionary), unknown ones dropped. */
+    static Set<String> colors(List<String> values) {
+        Set<String> keys = new LinkedHashSet<>();
+        if (values != null) {
+            for (String value : values) {
+                String key = ColorFamily.ofParam(value);
+                if (key != null) {
+                    keys.add(key);
+                }
+            }
+        }
+        return keys;
+    }
+
+    /** The colours of a card as keys of the list, each once; unknown names dropped. */
+    static Set<String> colorKeys(Hit hit) {
+        Set<String> keys = new LinkedHashSet<>();
+        for (ProductColor color : hit.colors()) {
+            String key = ColorFamily.of(color.name());
+            if (key != null) {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
+    /** Over every match; the colours over those that pass the other filters. */
+    static Facets facets(List<Hit> hits, Filters filters) {
+        Filters otherFilters = new Filters(filters.categories(), filters.brands(), filters.sizes(), Set.of(),
+            filters.minPrice(), filters.maxPrice());
+        Map<String, Integer> colorCounts = new HashMap<>();
+        hits.stream().filter(passes(otherFilters)).forEach(hit -> {
+            Set<String> own = colorKeys(hit);
+            for (String key : ColorFamily.KEYS) {
+                if (ColorFamily.matching(key).stream().anyMatch(own::contains)) {
+                    colorCounts.merge(key, 1, Integer::sum);
+                }
+            }
+        });
+        List<ColorFacet> colorFacets = ColorFamily.KEYS.stream().filter(colorCounts::containsKey)
+            .map(key -> new ColorFacet(key, colorCounts.get(key))).toList();
+        Facets all = facets(hits);
+        return new Facets(all.brands(), all.categories(), all.sizes(), colorFacets, all.price());
     }
 
     static Facets facets(List<Hit> hits) {
@@ -266,7 +326,6 @@ class SearchService {
         Map<String, Integer> brandCounts = new HashMap<>();
         Map<String, Integer> categories = new HashMap<>();
         Map<String, Integer> sizes = new HashMap<>();
-        Map<String, ColorFacet> colors = new LinkedHashMap<>();
         Integer min = null;
         Integer max = null;
         for (Hit hit : hits) {
@@ -275,14 +334,6 @@ class SearchService {
             brandCounts.merge(key, 1, Integer::sum);
             categories.merge(hit.category(), 1, Integer::sum);
             inStockSizes(hit).forEach(s -> sizes.merge(s, 1, Integer::sum));
-            Set<String> seen = new HashSet<>();
-            for (ProductColor color : hit.colors()) {
-                String ck = colorKey(color.name());
-                if (!ck.isEmpty() && seen.add(ck)) {
-                    colors.merge(ck, new ColorFacet(color.name(), color.hex(), 1),
-                        (a, b) -> new ColorFacet(a.name(), a.hex() != null ? a.hex() : b.hex(), a.count() + 1));
-                }
-            }
             min = min == null ? hit.priceUah() : Math.min(min, hit.priceUah());
             max = max == null ? hit.priceUah() : Math.max(max, hit.priceUah());
         }
@@ -297,10 +348,7 @@ class SearchService {
             .map(e -> new CategoryFacet(e.getKey(), e.getValue())).sorted(Comparator.comparing(CategoryFacet::key)).toList();
         List<SizeFacet> sizeFacets = sizes.entrySet().stream().map(e -> new SizeFacet(e.getKey(), e.getValue()))
             .sorted(Comparator.comparing(SizeFacet::key)).toList();
-        List<ColorFacet> colorFacets = colors.values().stream()
-            .sorted(Comparator.comparingInt(ColorFacet::count).reversed().thenComparing(ColorFacet::name, collator))
-            .toList();
-        return new Facets(brands, categoryFacets, sizeFacets, colorFacets, min == null ? null : new PriceFacet(min, max));
+        return new Facets(brands, categoryFacets, sizeFacets, List.of(), min == null ? null : new PriceFacet(min, max));
     }
 
     static Comparator<Hit> comparator(Sort sort) {
@@ -325,27 +373,6 @@ class SearchService {
             case "newest" -> Sort.NEWEST;
             default -> throw invalid("sort", "sort must be relevance, price_asc, price_desc or newest");
         };
-    }
-
-    // ---------- cursor ----------
-
-    static String encodeCursor(int offset) {
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(("o:" + offset).getBytes(StandardCharsets.UTF_8));
-    }
-
-    static int decodeCursor(String cursor) {
-        if (cursor == null || cursor.isEmpty()) {
-            return 0;
-        }
-        try {
-            String plain = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
-            if (plain.matches("o:\\d{1,6}")) {
-                return Integer.parseInt(plain.substring(2));
-            }
-        } catch (IllegalArgumentException e) {
-            // falls through
-        }
-        throw invalid("cursor", "Unknown cursor");
     }
 
     private static ApiException invalid(String field, String message) {

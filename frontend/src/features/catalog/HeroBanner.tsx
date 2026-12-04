@@ -11,6 +11,7 @@ import {
   heroFoldProgress,
   heroPhotoFadeDistance,
 } from "./heroFold";
+import { HeroCarousel } from "./HeroCarousel";
 import styles from "./CatalogPage.module.css";
 
 /**
@@ -24,6 +25,9 @@ import styles from "./CatalogPage.module.css";
  * → banner fully covered) goes to --hero-progress and CSS fades the banner from it. The outer
  * block also carries the entrance animation, so the two never fight over transform/opacity.
  * With prefers-reduced-motion the banner is an ordinary static block.
+ *
+ * Since 2026-12-04 the hedgehog is slide 1 of a carousel (HeroCarousel.tsx); slides 2–7
+ * advertise brands. The outer block, its scroll fade and entrance stay here, around all slides.
  */
 export function HeroBanner() {
   // The photo is the first thing the banner paints: fetch it early.
@@ -40,38 +44,46 @@ export function HeroBanner() {
     [revealBanner],
   );
   useHeroFold(ref);
+
+  return (
+    <div ref={heroRef} className={styles.hero}>
+      <HeroCarousel hedgehog={<HedgehogSlide />} />
+    </div>
+  );
+}
+
+/** Slide 1: the hedgehog, «Свайпай і знаходь своє» and «Почати свайпати»; the whole slide is the link. */
+function HedgehogSlide() {
   // The swipe feed opens with the catalogue's current filters (shared through the URL).
   const { search } = useLocation();
 
   return (
-    <div ref={heroRef} className={styles.hero}>
-      <Link to={withFilterParams("/feed", search)} className={styles.banner}>
-        <div className={styles.bannerCard} aria-hidden="true">
-          <div className={styles.bannerPhotoSway}>
-            <picture>
-              <source srcSet={mainWebp} type="image/webp" />
-              <img
-                className={styles.bannerCardImage}
-                src={mainPng}
-                alt=""
-                decoding="async"
-              />
-            </picture>
-          </div>
+    <Link to={withFilterParams("/feed", search)} className={styles.banner}>
+      <div className={styles.bannerCard} aria-hidden="true">
+        <div className={styles.bannerPhotoSway}>
+          <picture>
+            <source srcSet={mainWebp} type="image/webp" />
+            <img
+              className={styles.bannerCardImage}
+              src={mainPng}
+              alt=""
+              decoding="async"
+            />
+          </picture>
         </div>
-        <div className={styles.bannerContent}>
-          <h1 className={styles.bannerTitle}>
-            <span className={styles.bannerTitleLine}>
-              {t.bannerTitleLines[0]}
-            </span>{" "}
-            <span className={styles.bannerTitleLine}>
-              {t.bannerTitleLines[1]}
-            </span>
-          </h1>
-          <span className={styles.bannerButton}>{t.bannerCta}</span>
-        </div>
-      </Link>
-    </div>
+      </div>
+      <div className={styles.bannerContent}>
+        <h1 className={styles.bannerTitle}>
+          <span className={styles.bannerTitleLine}>
+            {t.bannerTitleLines[0]}
+          </span>{" "}
+          <span className={styles.bannerTitleLine}>
+            {t.bannerTitleLines[1]}
+          </span>
+        </h1>
+        <span className={styles.bannerButton}>{t.bannerCta}</span>
+      </div>
+    </Link>
   );
 }
 

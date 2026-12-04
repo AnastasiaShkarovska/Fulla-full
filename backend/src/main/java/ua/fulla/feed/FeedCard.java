@@ -25,7 +25,7 @@ record FeedCard(
         String productUrl,
         /** ADR-0019: the category key («dresses», …, «other»); every card has one. */
         String category,
-        /** Who the card is for: WOMEN, MEN or UNISEX (a unisex card is in both sections). */
+        /** Who the card is for: WOMEN, MEN or UNISEX (a unisex card is in neither section). */
         ProductGender gender,
         /**
          * Store cities of the card's brand (data-model.md §2.7), city-directory keys in directory

@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
-  type CSSProperties,
   type ReactNode,
   type Ref,
 } from "react";
@@ -15,6 +14,7 @@ import { useFeed } from "../feedQuery";
 import { CATEGORY_PARAM, GENDER_PARAM } from "../filterLinks";
 import {
   rememberedSection,
+  saveSectionChoice,
   sectionCategories,
   sectionInUrl,
   useSectionChoice,
@@ -28,8 +28,14 @@ import { RESULTS_SCROLL_STATE } from "../resultsScroll";
 import styles from "./CategoryMenu.module.css";
 
 /**
- * The catalogue filtered by one category: shareable, the category is in the URL; with a section
- * («Жіноче» / «Чоловіче») the section too: «/?gender=women&category=dresses».
+ * /categories: the results of a choice in this menu (the products of a section and a category,
+ * «ФУТБОЛКИ Й ТОПИ × N товарів»). The page has no tabs or buttons of its own: they are here.
+ */
+export const CATEGORIES_PATH = "/categories";
+
+/**
+ * «Категорії» filtered by one category, in the menu's section: shareable, both are in the URL
+ * («/categories?gender=women&category=dresses»). The home page never filters by them.
  */
 export function categoryHref(
   key: ProductCategory,
@@ -38,7 +44,7 @@ export function categoryHref(
   const params = new URLSearchParams();
   if (section !== null) params.set(GENDER_PARAM, section);
   params.set(CATEGORY_PARAM, key);
-  return `/?${params.toString()}`;
+  return `${CATEGORIES_PATH}?${params.toString()}`;
 }
 
 /** «Новинки»: the whole catalogue, the newest first (shared/productSort.ts). */
@@ -55,8 +61,8 @@ interface CategoryMenuProps {
 /**
  * «Категорії» in the buyer header (left, opposite the icons). From --bp-tablet a low
  * panel under the header across the whole window, its links inside the page's container: the
- * quick links «Новинки» and «Всі товари», a thin line, and the categories that have products
- * in up to six columns. Its heading is for screen readers there (the button already says it). It opens on mouse hover, on a tap and from the
+ * quick links «Новинки» and «Всі товари», a thin line, «ЖІНОЧЕ» / «ЧОЛОВІЧЕ» and the buttons
+ * of the categories that have products in that section — the only place to choose them. Its heading is for screen readers there (the button already says it). It opens on mouse hover, on a tap and from the
  * keyboard (Enter / Space on the button, then Tab into it); it closes when the mouse leaves,
  * on a click outside, on Esc and when a link is chosen. On a phone the button is a burger and
  * the list fills the screen. A disclosure: the button has aria-expanded / aria-controls and
@@ -116,7 +122,9 @@ export function CategoryMenu({ pathname }: CategoryMenuProps) {
       open={open}
       // Only an open menu reads the feed (cached on the catalogue pages; elsewhere it is
       // loaded once the menu is opened). A closed one asks for nothing.
-      categoryList={open ? <FeedCategoryList onChoose={hide} /> : null}
+      categoryList={
+        open ? <FeedCategoryList pathname={pathname} onChoose={hide} /> : null
+      }
       wrapperRef={wrapperRef}
       buttonRef={buttonRef}
       onToggle={() => (open ? hide() : show())}
@@ -128,20 +136,42 @@ export function CategoryMenu({ pathname }: CategoryMenuProps) {
 }
 
 /**
- * «ЖІНОЧЕ» / «ЧОЛОВІЧЕ» and the categories that have products in that section, from the feed
- * (the open menu only). It opens in the page's section (?gender=), else the remembered one;
- * a tab here only changes the list, the chosen link takes the section along.
+ * «ЖІНОЧЕ» / «ЧОЛОВІЧЕ» — the only place to choose a section — and the categories that have
+ * products in it, from the feed (the open menu only). It opens in the page's section (?gender=
+ * of /categories or /feed), else the remembered one; a tab changes the list and is remembered
+ * in this browser (shared/genders.ts). A link opens «Категорії» (/categories) in that section
+ * and category.
  */
-function FeedCategoryList({ onChoose }: { onChoose: () => void }) {
+function FeedCategoryList({
+  pathname,
+  onChoose,
+}: {
+  pathname: string;
+  onChoose: () => void;
+}) {
   const feed = useFeed();
   const [params] = useSearchParams();
   const remembered = rememberedSection(useSectionChoice());
   const [section, setSection] = useState<Section | null>(
     () => sectionInUrl(params) ?? remembered,
   );
+  // The category /categories shows now, if the tab is its section: that button is dark green.
+  const shown = params.getAll(CATEGORY_PARAM);
+  const current =
+    pathname === CATEGORIES_PATH &&
+    shown.length === 1 &&
+    sectionInUrl(params) === section
+      ? ((shown[0] as ProductCategory | undefined) ?? null)
+      : null;
   return (
     <>
-      <GenderTabs section={section} onSelect={setSection} compact />
+      <GenderTabs
+        section={section}
+        onSelect={(next) => {
+          setSection(next);
+          saveSectionChoice(next ?? "all");
+        }}
+      />
       <CategoryList
         categories={
           feed.data ? sectionCategories(feed.data.items, section) : null
@@ -149,6 +179,7 @@ function FeedCategoryList({ onChoose }: { onChoose: () => void }) {
         failed={feed.isError}
         onChoose={onChoose}
         section={section}
+        current={current}
       />
     </>
   );
@@ -159,21 +190,22 @@ interface CategoryListProps {
   categories: readonly ProductCategory[] | null;
   failed?: boolean;
   onChoose?: () => void;
-  /** The section the links open (?gender=); null = all cards. */
+  /** The section the links open (?gender=); null = both. */
   section?: Section | null;
+  /** The category the page shows now (aria-current, dark green); null = none. */
+  current?: ProductCategory | null;
 }
 
-/** Rows that `count` links need in `columns` columns (at least one). */
-export function menuRows(count: number, columns: number): number {
-  return Math.max(1, Math.ceil(count / columns));
-}
-
-/** The category links (hook-free, for the tests). */
+/**
+ * The category buttons (hook-free, for the tests): bordered pills, the current one dark green.
+ * Each is a link to /categories in the tab's section; choosing one closes the panel.
+ */
 export function CategoryList({
   categories,
   failed = false,
   onChoose = () => undefined,
   section = null,
+  current = null,
 }: CategoryListProps) {
   if (categories === null) {
     return (
@@ -183,25 +215,15 @@ export function CategoryList({
     );
   }
   return (
-    <ul
-      className={styles.categoryList}
-      aria-label={t.categories}
-      // The columns are filled top to bottom: the rows for 3 (tablet), 4 (desktop) and
-      // 6 (wide laptop) columns.
-      style={
-        {
-          "--menu-rows-3": menuRows(categories.length, 3),
-          "--menu-rows-4": menuRows(categories.length, 4),
-          "--menu-rows-6": menuRows(categories.length, 6),
-        } as CSSProperties
-      }
-    >
+    <ul className={styles.categoryList} aria-label={t.categories}>
       {categories.map((key) => (
         <li key={key}>
           <Link
             to={categoryHref(key, section)}
             state={RESULTS_SCROLL_STATE}
-            className={styles.link}
+            className={styles.pill}
+            data-category={key}
+            aria-current={key === current ? "page" : undefined}
             onClick={onChoose}
           >
             {categoryLabels[key]}

@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getBrands, getSearchPage } from "../../api/client";
-import type {
-  FeedCard,
-  SearchFacets,
-  SearchPageResponse,
-} from "../../api/types";
+import type { FeedCard, SearchFacets } from "../../api/types";
 import {
-  catalogTexts,
   categoryLabels,
+  colorLabels,
   searchTexts as t,
 } from "../../shared/messages.uk";
+import { isColorKey } from "../../shared/colors";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
@@ -26,13 +23,11 @@ import {
   withCategoryToggled,
   type BrandOption,
   type CategoryOption,
-  type FilterChip,
+  type ColorOption,
   type PriceRange,
   type SizeOption,
 } from "../catalog/catalog";
 import { CatalogResults } from "../catalog/CatalogPage";
-import { likeFromCatalog } from "../catalog/CatalogTile";
-import { FilterGroup } from "../catalog/FilterGroup";
 import { FilterPanel } from "../catalog/FilterPanel";
 import {
   closeAction,
@@ -42,23 +37,20 @@ import {
 } from "../catalog/productParam";
 import { useCatalogFilters } from "../catalog/useCatalogFilters";
 import catalogStyles from "../catalog/CatalogPage.module.css";
-import { ColorFilter } from "./ColorFilter";
 import { addRecent } from "./recentSearches";
-import {
-  apiQuery,
-  colorsOf,
-  isSearchable,
-  sortOf,
-  withColorToggled,
-  withSort,
-} from "./searchParams";
+import { apiQuery, isSearchable, sortOf, withSort } from "./searchParams";
 import styles from "./SearchPage.module.css";
-
-/** Cards per page of results. */
-export const SEARCH_PAGE = 24;
+import {
+  clampPage,
+  pageInUrl,
+  PAGE_SIZE,
+  withoutPage,
+  withPage,
+} from "../../shared/pagination";
+import { Pagination, usePageScroll } from "../../shared/Pagination/Pagination";
+const NO_CARDS: readonly FeedCard[] = [];
 const PANEL_ID = "search-filters";
 const DRAWER_QUERY = "(max-width: 1023px)";
-const COLOR_CHIP = "color:";
 
 /** The filter panel's options from the server's facets (over every match of the query). */
 export function facetOptions(facets: SearchFacets | undefined) {
@@ -75,26 +67,17 @@ export function facetOptions(facets: SearchFacets | undefined) {
   const sizes: SizeOption[] = [...facets.sizes]
     .sort((a, b) => compareSizes(a.key, b.key))
     .map((s) => ({ key: s.key, label: s.key, count: s.count }));
-  const colors = facets.colors.map((c) => ({
-    ...c,
-    hex: c.hex !== null && /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : null,
-  }));
+  // The fixed colours the server counted (unknown keys of an older server are dropped).
+  const colors: ColorOption[] = facets.colors
+    .filter((c) => isColorKey(c.key))
+    .map((c) => ({ key: c.key, label: colorLabels[c.key], count: c.count }));
   return { brands, categories, sizes, colors };
-}
-
-/** The colour chips after the catalogue's chips; ✕ removes that colour. */
-export function colorChips(colors: readonly string[]): FilterChip[] {
-  return colors.map((color) => ({
-    id: COLOR_CHIP + color,
-    label: color,
-    removeLabel: t.colorChipLabel(color),
-  }));
 }
 
 /**
  * The results page /search?q=… (ADR-0025): the catalogue's grid of the matching Published
- * cards, «Знайдено N товарів», the catalogue's filters (+ colour) and a sort, more cards as the
- * buyer scrolls. Everything is in the URL, so the page can be copied and «Назад» works. The
+ * cards, «Знайдено N товарів», the catalogue's filters (+ colour) and a sort, 36 cards a page
+ * (?page=). Everything is in the URL, so the page can be copied and «Назад» works. The
  * heart, «Вподобане» and the full card (?product=) work as in the catalogue.
  */
 export function SearchPage() {
@@ -102,31 +85,29 @@ export function SearchPage() {
   const q = params.get("q") ?? "";
   const searchable = isSearchable(q);
   const sort = sortOf(params);
-  const colors = colorsOf(params);
 
+  // ?page= of the URL; the server's totalPages decides the last one.
+  const page = pageInUrl(params);
   // The API query of the page without ?product= (opening a card doesn't search again).
   const apiKey = useMemo(() => {
     const withoutProduct = new URLSearchParams(params);
     withoutProduct.delete("product");
-    return apiQuery(withoutProduct, null, SEARCH_PAGE).toString();
-  }, [params]);
+    return apiQuery(withoutProduct, page, PAGE_SIZE).toString();
+  }, [params, page]);
 
-  const results = useInfiniteQuery({
+  const results = useQuery({
     queryKey: ["search", apiKey],
-    queryFn: ({ pageParam }) =>
-      getSearchPage(
-        apiQuery(new URLSearchParams(apiKey), pageParam, SEARCH_PAGE),
-      ),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last: SearchPageResponse) => last.nextCursor,
+    queryFn: () => getSearchPage(new URLSearchParams(apiKey)),
     enabled: searchable,
     staleTime: 60_000,
+    // The grid keeps the old page until the next one is in (no jump to the skeleton).
+    placeholderData: keepPreviousData,
   });
-  const pages = results.data?.pages;
-  const items = useMemo(() => mergePages(pages), [pages]);
-  const first = pages?.[0];
-  const total = first?.total ?? 0;
-  const options = facetOptions(first?.facets);
+  const data = results.data;
+  const items = data?.items ?? NO_CARDS;
+  const total = data?.totalItems ?? 0;
+  const totalPages = data?.totalPages ?? 0;
+  const options = facetOptions(data?.facets);
 
   // Every query that ran is a recent one (also when the page was opened by a link).
   useEffect(() => {
@@ -157,6 +138,7 @@ export function SearchPage() {
     activeCount,
     toggleBrand,
     toggleSize,
+    toggleColor,
     applyPrice: applyPriceRange,
     resetPrice,
     removeChip,
@@ -171,33 +153,18 @@ export function SearchPage() {
   const applyPrice = (range: PriceRange) => {
     if (!applyPriceRange(range, isDrawer)) headerFilters.close();
   };
-  const toggleColor = (color: string) => {
-    setParams(withColorToggled(params, color));
-    setAnnounce(true);
-  };
-  const allActive = activeCount + colors.length;
+  const allActive = activeCount;
   // «Фільтри» is in the header (shared/headerFilters.ts) and opens this page's panel.
   const { open: filtersOpen, close: closeFilters } = useHeaderFilters(
     PANEL_ID,
     allActive,
   );
 
-  const chips = [
-    ...filterChips(filters, options.brands ?? [], { kind: "all" }, []),
-    ...colorChips(colors),
-  ];
-  const onRemoveChip = (id: string) => {
-    if (id.startsWith(COLOR_CHIP)) toggleColor(id.slice(COLOR_CHIP.length));
-    else removeChip(id);
-  };
-  const onResetAll = () => {
-    const next = new URLSearchParams(params);
-    next.delete("color");
-    setParams(next);
-    resetAll();
-  };
+  const chips = filterChips(filters, options.brands ?? [], { kind: "all" }, []);
+  const onRemoveChip = removeChip;
+  const onResetAll = resetAll;
 
-  // The full card of ?product=<id>, with the heart, as in the catalogue.
+  // The full card of ?product=<id>, as in the catalogue.
   const location = useLocation();
   const navigate = useNavigate();
   const openCard = productOfUrl(params, items);
@@ -217,28 +184,16 @@ export function SearchPage() {
   );
   const { limit } = useFavoritesLimit();
 
-  // More cards when the end of the grid comes into view.
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = results;
+  // ?page= past the last page (the results shrank since the link was made): the last page.
   useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (
-      sentinel === null ||
-      !hasNextPage ||
-      typeof IntersectionObserver === "undefined"
-    )
+    if (results.isPlaceholderData || totalPages < 1 || page <= totalPages)
       return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting) && !isFetchingNextPage) {
-          void fetchNextPage();
-        }
-      },
-      { rootMargin: "600px 0px" },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, items.length]);
+    setParams((current) => withPage(current, totalPages), { replace: true });
+  }, [page, totalPages, results.isPlaceholderData, setParams]);
+
+  // A page link scrolls back to the heading once the new page is in.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  usePageScroll(headingRef, results.isSuccess && !results.isPlaceholderData);
 
   if (!searchable) {
     return (
@@ -263,7 +218,11 @@ export function SearchPage() {
     // The catalogue's own container, heading, toolbar and grid (CatalogPage.module.css): the
     // results line up with «Усі товари» at every width.
     <div className={catalogStyles.page}>
-      <h1 className={`${catalogStyles.title} ${styles.heading}`}>
+      <h1
+        ref={headingRef}
+        tabIndex={-1}
+        className={`${catalogStyles.title} ${styles.heading}`}
+      >
         {t.resultsFor(q)}
         {status === "success" && (
           <span className={catalogStyles.count} role="status">
@@ -277,7 +236,7 @@ export function SearchPage() {
           layout="inline"
           value={sort}
           onChange={(next) => {
-            if (next !== null) setParams(withSort(params, next));
+            if (next !== null) setParams(withoutPage(withSort(params, next)));
           }}
         />
       </div>
@@ -297,6 +256,12 @@ export function SearchPage() {
             sizeOptions={options.sizes}
             selectedSizes={filters.sizes}
             onToggleSize={toggleSize}
+            // The server counts the colours under the other filters (facets.colors).
+            color={{
+              options: options.colors,
+              selected: filters.colors ?? [],
+              onToggle: toggleColor,
+            }}
             onResetAll={onResetAll}
             resultCount={total}
             applied={{ chips, onRemove: onRemoveChip }}
@@ -304,30 +269,16 @@ export function SearchPage() {
             sort={{
               value: sort,
               onChange: (next) => {
-                if (next !== null) setParams(withSort(params, next));
+                if (next !== null)
+                  setParams(withoutPage(withSort(params, next)));
               },
             }}
             announcement={
               <div className={catalogStyles.visuallyHidden} aria-live="polite">
                 {announce && status === "success" && (
-                  <p key={filterKey + colors.join()}>{t.found(total)}</p>
+                  <p key={filterKey}>{t.found(total)}</p>
                 )}
               </div>
-            }
-            extraGroups={
-              options.colors !== null && options.colors.length > 0 ? (
-                <FilterGroup
-                  id={`${PANEL_ID}-color`}
-                  title={t.colors}
-                  initialOpen={colors.length > 0}
-                >
-                  <ColorFilter
-                    options={options.colors}
-                    selected={colors}
-                    onToggle={toggleColor}
-                  />
-                </FilterGroup>
-              ) : null
             }
           />
         )}
@@ -339,60 +290,28 @@ export function SearchPage() {
             <CatalogResults
               status={status}
               items={items}
-              visible={items.length}
+              pagination={
+                <Pagination
+                  page={clampPage(page, totalPages)}
+                  totalPages={totalPages}
+                  totalItems={total}
+                />
+              }
               chips={chips}
               favoriteIds={favoriteIds}
               favoritesLimit={limit}
               emptyText={t.emptyTitle(q)}
               onRetry={() => void results.refetch()}
-              onShowMore={() => void fetchNextPage()}
               onResetAll={onResetAll}
               onOpenProduct={openProduct}
             />
-            <div ref={sentinelRef} aria-hidden="true" />
-            {hasNextPage && (
-              <div className={styles.more}>
-                <button
-                  type="button"
-                  className={catalogStyles.secondaryButton}
-                  disabled={isFetchingNextPage}
-                  onClick={() => void fetchNextPage()}
-                >
-                  {isFetchingNextPage ? t.loadingMore : t.loadMore}
-                </button>
-              </div>
-            )}
           </div>
         )}
       </div>
 
-      <ProductModal
-        product={openCard}
-        onClose={closeProduct}
-        heart={
-          openCard === null
-            ? undefined
-            : {
-                pressed: favoriteIds.has(openCard.id),
-                label: catalogTexts.favoriteLabel(openCard.name),
-                onToggle: () => likeFromCatalog(openCard, limit),
-              }
-        }
-      />
+      <ProductModal product={openCard} onClose={closeProduct} />
     </div>
   );
-}
-
-/** The pages' cards, each once (a card may move between pages while they load). */
-export function mergePages(
-  pages: readonly SearchPageResponse[] | undefined,
-): FeedCard[] {
-  const byId = new Map<string, FeedCard>();
-  for (const page of pages ?? []) {
-    for (const card of page.items)
-      if (!byId.has(card.id)) byId.set(card.id, card);
-  }
-  return [...byId.values()];
 }
 
 /** «Нічого не знайдено за запитом "…"», what to try, and popular brands and categories. */

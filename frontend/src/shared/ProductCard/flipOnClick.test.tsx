@@ -161,7 +161,7 @@ describe("the keyboard: the card is a button «Перевернути картк
 
 describe("where it is", () => {
   const BUTTON =
-    /<div[^>]*_inner_[^>]*role="button"[^>]*tabindex="0"[^>]*aria-label="Перевернути картку"[^>]*title="Натисни, щоб перевернути"/;
+    /<div[^>]*_inner_[^>]*role="button"[^>]*tabindex="0"[^>]*aria-label="Перевернути картку"/;
 
   it("the full card in the modal", () => {
     const html = renderToString(
@@ -173,8 +173,8 @@ describe("where it is", () => {
       />,
     );
     expect(html).toMatch(BUTTON);
-    // «Перевернути» stays.
-    expect(html).toContain("Перевернути</button>");
+    // The swipe feed's open card: «ПЕРЕВЕРНУТИ» too, besides a click on the card.
+    expect(html).toContain("data-flip-button");
   });
 
   it("the swipe card", () => {
@@ -206,22 +206,18 @@ describe("where it is", () => {
     expect(html).not.toMatch(/_inner_[^>]*role="button"/);
   });
 
-  it("the sizes are a no-flip zone, ♥ is a button, «Перейти на сайт бренду» a link", () => {
+  it("the sizes are a no-flip zone, «Перевернути» a button, «Перейти на сайт бренду» a link", () => {
     const html = renderToString(
       <ProductModalView
         product={card}
         onClose={() => {}}
-        heart={{
-          pressed: false,
-          label: "Додати у Вподобане",
-          onToggle: () => {},
-        }}
         titleId="t"
         reduceMotion
       />,
     );
     expect(html).toMatch(/<div[^>]*_row_[^>]*data-no-flip=""/);
-    expect(html).toMatch(/<button[^>]*_heart_/);
+    expect(html).toMatch(/<button[^>]*data-flip-button=""/);
+    expect(html).not.toMatch(/_heart_/);
     expect(html).toMatch(/<a[^>]*_brandSite_[^>]*>Перейти на сайт бренду/);
   });
 

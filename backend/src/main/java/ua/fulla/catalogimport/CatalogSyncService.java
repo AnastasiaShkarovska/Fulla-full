@@ -14,6 +14,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import ua.fulla.images.ImageService;
 import ua.fulla.products.ImportedCard;
+import ua.fulla.products.ProductGender;
 import ua.fulla.products.ProductService;
 
 /**
@@ -28,6 +29,8 @@ class CatalogSyncService {
 
     private final CatalogSourceRepository sources;
     private final ProductService products;
+    /** default-gender per source code (CatalogImportJob sets it before every run). */
+    private final Map<String, ProductGender> defaultGenders = new java.util.concurrent.ConcurrentHashMap<>();
     private final ImageService images;
 
     CatalogSyncService(CatalogSourceRepository sources, ProductService products, ImageService images) {
@@ -155,6 +158,30 @@ class CatalogSyncService {
      * stands. At the end of a complete pass whose every page was read, the source's Published
      * cards not synced since the pass began are no longer on the site and go to Draft.
      */
+    /**
+     * The source's {@code default-gender} (null = none, GenderClassifier decides): kept for the
+     * items of its next runs, and set on its stored cards now — except those the brand set by
+     * hand. Returns how many cards changed.
+     */
+    int useDefaultGender(String code, ProductGender gender) {
+        if (gender == null) {
+            defaultGenders.remove(code);
+            return 0;
+        }
+        defaultGenders.put(code, gender);
+        int changed = products.setImportedGender(sources.findId(code).orElseThrow(), gender);
+        if (changed > 0) {
+            log.info("Source {}: {} cards set to its default gender {}", code, changed, gender);
+        }
+        return changed;
+    }
+
+    /** Who an item of this source is for: its default-gender, else what its texts say. */
+    private ProductGender genderOf(String code, ImportedItem item) {
+        ProductGender gender = defaultGenders.get(code);
+        return gender == null ? item.gender() : gender;
+    }
+
     /** One log line per brand: how many of its Published cards are WOMEN, MEN and UNISEX. */
     void logGenderCounts() {
         products.genderCountsByBrand().forEach(count -> log.info("Gender of Published cards — {}", count));
@@ -191,7 +218,7 @@ class CatalogSyncService {
                 UUID brandId = brandIds.computeIfAbsent(item.brandName(), name -> sources.sourceBrandId(sourceId, name));
                 products.upsertImported(new ImportedCard(sourceId, brandId, item.externalId(), item.name(),
                     item.priceUah(), item.photoUrl(), item.productUrl(), item.available(), item.sizes(), item.colors(),
-                    item.material(), item.description(), item.category(), read.pageUrl(), read.lastmod(), item.gender()));
+                    item.material(), item.description(), item.category(), read.pageUrl(), read.lastmod(), genderOf(code, item)));
                 stored++;
             } catch (DataIntegrityViolationException e) {
                 log.warn("Imported item {} rejected by the database: {}", item.externalId(), e.getMostSpecificCause().getMessage());

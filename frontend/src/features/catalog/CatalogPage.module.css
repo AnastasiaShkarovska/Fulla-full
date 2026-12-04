@@ -61,12 +61,13 @@
   cursor: pointer;
 }
 
-/* Light veil over the photo (and its drawn ✕ / ❤) so the dark text reads; under the text. */
+/* The veil over the photo, under the text: at most 0.1 anywhere, so the hedgehog stays sharp.
+   The blur is in the image itself; no CSS or JS blurs the photo or its wrappers. */
 .banner::after {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: rgba(245, 244, 240, 0.55);
+  background: rgba(245, 244, 240, 0.1);
   content: "";
   pointer-events: none;
 }
@@ -131,39 +132,50 @@
   user-select: none;
 }
 
-/* ---------- Text over the photo: on the left, centred vertically, above the veil ----------
-   Heading and button start from one left edge, --banner-inset from the banner's side (16px on
-   a phone); on the right the usual --space-2 keeps them off the edge. */
+/* ---------- Text over the photo: right of the hedgehog's nose, centred vertically ----------
+   The hedgehog fills the left part of the photo; the heading and the button start at
+   --banner-text-start of the banner's width (41%, 34% up to 1100px) and keep free space on
+   the right. On a phone (≤ 900px) they are centred, 16px from both sides. */
 .bannerContent {
-  --banner-inset: clamp(24px, 6vw, 96px);
+  /* A plain number, so the heading's size can use it with cqi (see .bannerTitle). */
+  --banner-text-start: 0.41;
+  --banner-inset: var(--space-2);
   position: absolute;
   top: 50%;
+  right: 0;
   left: 0;
   z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  width: 100%;
-  padding-inline: var(--banner-inset) var(--space-2);
+  margin-left: calc(var(--banner-text-start) * 100%);
+  padding-inline: 0 var(--banner-inset);
   text-align: left;
   transform: translateY(-50%);
   pointer-events: none;
 }
 
 /* The same wide heavy face as the wordmark (Unbounded 800), two lines. The longer line
-   («ЗНАХОДЬ СВОЄ») is ~10.6em wide: on a phone 2.5rem would break it into a third line, so the
-   size is also capped by the banner's inner width (only below ~570px; above it the clamp wins). */
+   («ЗНАХОДЬ СВОЄ») is ~10.6em wide, so the size is also capped by the room right of the
+   hedgehog (the banner's width after --banner-text-start): it never runs off the edge. */
 .bannerTitle {
   margin: 0;
   color: var(--color-hero-title);
   font-family: var(--font-heading);
   font-size: min(
-    clamp(calc(2.5rem - 13px), calc(7vw - 13px), calc(6.5rem - 13px)),
-    calc((100cqi - var(--banner-inset) - var(--space-2)) / 10.8 - 13px)
+    clamp(
+      calc((2.5rem - 13px) * 0.92),
+      calc((7vw - 13px) * 0.92),
+      calc((6.5rem - 13px) * 0.92)
+    ),
+    calc(
+      (100cqi * (1 - var(--banner-text-start)) - 2 * var(--banner-inset)) / 11
+    )
   );
   font-weight: var(--font-weight-heading);
-  line-height: 0.95;
+  line-height: 1.02;
   letter-spacing: var(--letter-spacing-heading);
+  text-align: left;
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
@@ -172,20 +184,26 @@
   display: block;
 }
 
+/* «СВАЙПАЙ І» a step right of «ЗНАХОДЬ СВОЄ», as in the design. */
+.bannerTitleLine:first-child {
+  padding-left: 0.9em;
+}
+
 /* Looks like a button; the whole banner is the link, so this is a plain span. */
 .bannerButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: var(--control-height);
-  /* Under the heading, on its left edge. */
-  margin-top: clamp(24px, 3vw, 40px);
-  padding: 28px 72px;
+  /* Well under the heading, about under its middle. */
+  margin-top: clamp(48px, 5vw, 96px);
+  margin-left: clamp(50px, 6.5vw, 150px);
+  padding: 32px 84px;
   border-radius: 0;
   background-color: var(--color-hero-button);
-  color: var(--color-white);
+  color: var(--color-hero-button-text);
   font-family: var(--font-body);
-  font-size: clamp(1.1rem, 1.6vw, 1.4rem);
+  font-size: clamp(1.1rem, 1.6vw, 1.45rem);
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -195,21 +213,48 @@
   pointer-events: auto;
 }
 
-/* A phone: 16px from the left (and the right), the button as wide as the block. */
-@media (max-width: 600px) {
+/* Up to 1100px a little more room for the text: it starts at 34%. */
+@media (max-width: 1100px) {
   .bannerContent {
+    --banner-text-start: 0.34;
+  }
+}
+
+/* Phones and small tablets: heading and button centred, 16px from both sides, no step and no
+   shift of the button, the button as wide as the block. */
+@media (max-width: 900px) {
+  .bannerContent {
+    --banner-text-start: 0;
     --banner-inset: 16px;
+    align-items: center;
+    padding-inline: var(--banner-inset);
+    text-align: center;
+  }
+
+  .bannerTitle {
+    text-align: center;
+  }
+
+  .bannerTitleLine:first-child {
+    padding-left: 0;
   }
 
   .bannerButton {
     width: 100%;
+    margin-left: 0;
+  }
+}
+
+/* A phone: a smaller button. */
+@media (max-width: 600px) {
+  .bannerButton {
     padding: 20px 24px;
     font-size: 1rem;
   }
 }
 
-/* The button wakes up while the cursor is anywhere over the banner, a bit brighter on the
-   button itself. Only for real pointers, so it never sticks "hovered" after a tap. */
+/* The button wakes up while the cursor is anywhere over the banner (a darker gold #B08F45,
+   lifted, a neutral shadow), the same on the button itself. Only for real pointers, so it never sticks "hovered" after a tap. */
 @media (hover: hover) {
   .bannerButton {
     transition:
@@ -378,14 +423,6 @@
   display: none;
 }
 
-/* «ЖІНОЧЕ» / «ЧОЛОВІЧЕ» and the section's categories, above «Усі товари». */
-.sections {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
 .toolbar {
   /* Below the thin header bar: <html> has scroll-padding-top = the bar (BuyerHeader). */
   scroll-margin-top: var(--space-2);
@@ -510,11 +547,6 @@
 }
 
 /* «Повернути фільтри: …»: a quiet underlined text line, left-aligned; may wrap on a phone. */
-.more {
-  display: flex;
-  justify-content: center;
-}
-
 .message {
   display: flex;
   flex-direction: column;
@@ -838,6 +870,101 @@
 }
 
 .sizeMore:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* «Колір»: two columns of colours (one on a narrow phone); each a row «swatch, name, (count)».
+   The swatch: a 22 px circle with a thin ring (white gets the grey border, so it shows on
+   white); multicolor and metallic are gradients (shared/colors.ts). Chosen: a ✓ on the swatch
+   and the name underlined in green (--color-green, #5E7046). */
+.colorList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0 var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.color,
+.color:hover:not(:disabled) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--icon-button-size);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.colorSwatch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgb(0 0 0 / 0.15);
+  border-radius: 50%;
+  color: var(--color-white);
+  font-size: 14px;
+}
+
+.colorSwatch[data-color="white"],
+.colorSwatch[data-color="milky"],
+.colorSwatch[data-color="cream"] {
+  border-color: var(--color-gray-border);
+  color: var(--color-green);
+}
+
+.colorSwatch svg {
+  visibility: hidden;
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
+}
+
+.color[aria-pressed="true"] .colorSwatch svg {
+  visibility: visible;
+}
+
+.color[aria-pressed="true"] .colorSwatch {
+  box-shadow:
+    0 0 0 2px var(--color-white),
+    0 0 0 3px var(--color-green);
+}
+
+.colorName {
+  min-width: 0;
+}
+
+.color:hover:not(:disabled) .colorName,
+.color[aria-pressed="true"] .colorName {
+  text-decoration: underline;
+  text-decoration-color: var(--color-green);
+  text-decoration-thickness: 2px;
+  text-underline-offset: var(--underline-offset);
+}
+
+.color[aria-pressed="true"] .colorName {
+  color: var(--color-green);
+  font-weight: var(--font-weight-medium);
+}
+
+.colorCount {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.color:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-olive-dark);
   outline-offset: var(--focus-ring-width);
 }

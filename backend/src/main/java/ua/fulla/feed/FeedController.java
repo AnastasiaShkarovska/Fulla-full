@@ -16,13 +16,15 @@ class FeedController {
 
     /**
      * {@code { items: FeedCard[], nextCursor, total }}; an empty list is valid (US-08.1 CL).
-     * {@code gender=women|men}: only that section, unisex cards included; left out = every card.
+     * {@code gender=women|men}: only that gender's cards (no unisex); left out = every card.
+     * {@code brand=<brand key>}: only that brand's cards (the key of {@code GET /api/brands}).
      */
     @GetMapping("/api/feed")
     FeedService.FeedPage feed(@RequestParam(required = false) Integer limit,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) String gender) {
-        return service.page(limit, cursor, gender);
+            @RequestParam(required = false) String gender,
+            @RequestParam(required = false) String brand) {
+        return service.page(limit, cursor, gender, brand);
     }
 
     /** {@code { women: ["dresses", …], men: [...] }}: the categories with cards in each section. */

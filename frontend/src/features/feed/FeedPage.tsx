@@ -19,7 +19,7 @@ import {
   UndoIcon,
 } from "../../shared/icons";
 import { catalogTexts as ct, feedTexts as t } from "../../shared/messages.uk";
-import { ProductCard } from "../../shared/ProductCard/ProductCard";
+import { OpenProductCard } from "../../shared/ProductCard/ProductCard";
 import {
   reportBrokenPhoto,
   useBrokenPhotoIds,
@@ -38,6 +38,8 @@ import {
   filtersKey,
   priceRangeOf,
   sizeOptions,
+  colorOptions,
+  withoutColorFilter,
   storeBadge,
   withSelectedSizes,
   type PriceRange,
@@ -103,9 +105,6 @@ import styles from "./FeedPage.module.css";
 export { feedQueryKey } from "../../shared/feedQuery";
 
 const PANEL_ID = "feed-filters";
-
-/** ♥ of the inert card under the top one: it can't be pressed. */
-const noop = () => {};
 
 /**
  * Swipe feed (US-08.1, US-08.2, US-09, US-10). Works anonymously, no forms in front (BR-03).
@@ -179,6 +178,7 @@ export function FeedPage() {
     toggleBrand,
     toggleNearby,
     toggleSize,
+    toggleColor,
     applyPrice: applyPriceRange,
     resetPrice,
     removeChip,
@@ -198,13 +198,16 @@ export function FeedPage() {
   // The remembered section applies to /feed too; the step is offered by itself only to a
   // buyer who has never chosen, and again from «Розділ: …» above the card.
   const [stepSearch, setStepSearch] = useSearchParams();
+  // «Свайпати <бренд>» of the hero carousel (/feed?brand=<key>): only that brand's cards, so the
+  // remembered section is not added and the section offer is not shown.
+  const brandFeed = brandFeedOf(filters.brands);
   const { section, choice: sectionChoice } = useSection({
-    applyRemembered: true,
+    applyRemembered: brandFeed === null,
   });
   // A buyer who has never chosen gets «Що показати?» above the card — the card stays there and
   // works (BR-03: nothing in front of the feed). A choice opens the categories step.
-  const [offerOpen, setOfferOpen] = useState(() =>
-    offerStepFirst(sectionChoice, stepSearch),
+  const [offerOpen, setOfferOpen] = useState(
+    () => brandFeed === null && offerStepFirst(sectionChoice, stepSearch),
   );
   /** The step in the card's place: false = closed, else where it starts (null = first screen). */
   const [step, setStep] = useState<false | { startAt: SectionChoice | null }>(
@@ -561,6 +564,15 @@ export function FeedPage() {
     return number === null ? undefined : t.demoPicture(number);
   };
 
+  // The brand of /feed?brand=<key> as the catalogue spells it, in capitals («ANDRE TAN»).
+  const brandFeedName =
+    brandFeed === null
+      ? null
+      : (
+          allOptions.find((option) => option.key === brandFeed)?.label ??
+          brandFeed
+        ).toLocaleUpperCase("uk");
+
   let content;
   // No card to show yet, but more pages of the feed are on their way: wait for them rather than
   // say «all viewed» or «nothing passes the filters» too early (shared/feedQuery.ts).
@@ -577,6 +589,24 @@ export function FeedPage() {
         >
           {t.retry}
         </button>
+      </div>
+    );
+  } else if (top === null && brandFeedName !== null && activeCount === 1) {
+    // /feed?brand=<key> and nothing else: the brand's cards are all viewed.
+    content = (
+      <div className={styles.empty}>
+        <p className={styles.emptyTitle}>{t.brandViewed(brandFeedName)}</p>
+        <button
+          type="button"
+          className={styles.secondaryButton}
+          onClick={resetAll}
+        >
+          {t.swipeAll}
+        </button>
+        <Link to="/" className={styles.primaryLink}>
+          {t.toHome}
+        </Link>
+        {undoable.length > 0 && undoButton}
       </div>
     );
   } else if (
@@ -630,11 +660,10 @@ export function FeedPage() {
               aria-hidden="true"
               inert
             >
-              {/* The same fields as on top (♥ included); inert, so it does nothing. */}
-              <ProductCard
+              {/* The same fields as on top; inert, so it does nothing. */}
+              <OpenProductCard
                 card={under}
                 flipped={false}
-                heart={{ pressed: false, label: t.likeLabel, onToggle: noop }}
                 photoStub={photoStub(under)}
                 storeBadge={storeBadge(under, city)}
                 // Its photo loads before it comes on top: a broken one never gets there.
@@ -653,14 +682,6 @@ export function FeedPage() {
             photoStub={photoStub(top)}
             storeBadge={storeBadge(top, city)}
             onPhotoError={() => reportBrokenPhoto(top.id)}
-            // ♥ on the card = «Сподобалось» (the same page action as the swipe, BR-11).
-            heart={{
-              pressed: false,
-              label: t.likeLabel,
-              onToggle: () => {
-                if (!actionsDisabled) decide("right");
-              },
-            }}
             enterFrom={isReturning ? returning.from : null}
             onEntered={handleEntered}
           />
@@ -761,6 +782,13 @@ export function FeedPage() {
       />
       {!filtersOpen && announcement}
 
+      {brandFeed !== null && brandFeedName !== null && !stepOpen && (
+        <BrandOnlyPlaque
+          name={brandFeedName}
+          onRemove={() => toggleBrand(brandFeed)}
+        />
+      )}
+
       {offerOpen && !stepOpen && (
         <SectionOffer
           onChoose={(chosen) => {
@@ -805,6 +833,17 @@ export function FeedPage() {
           }
           selectedSizes={filters.sizes}
           onToggleSize={toggleSize}
+          // Like the sizes: over the unviewed cards, under the other filters.
+          color={{
+            options: feed.isPending
+              ? null
+              : colorOptions(
+                  filterCatalog(pendingAll, withoutColorFilter(filters), city),
+                  filters.colors ?? [],
+                ),
+            selected: filters.colors ?? [],
+            onToggle: toggleColor,
+          }}
           onResetAll={resetAll}
           applied={{ chips, onRemove: removeChip }}
           resultCount={resultCount}
@@ -819,6 +858,34 @@ export function FeedPage() {
 
       <HintDialog open={hintOpen} onClose={() => setHintOpen(false)} />
     </section>
+  );
+}
+
+/** The one brand of /feed?brand=<key>; null without it or with several brands. */
+export function brandFeedOf(brands: readonly string[]): string | null {
+  return brands.length === 1 ? brands[0]! : null;
+}
+
+/** «Бренд: ANDRE TAN ×» over the card: × takes the brand away and the whole feed comes back. */
+export function BrandOnlyPlaque({
+  name,
+  onRemove,
+}: {
+  name: string;
+  onRemove: () => void;
+}) {
+  return (
+    <p className={styles.brandOnly}>
+      <span>{t.brandOnly(name)}</span>
+      <button
+        type="button"
+        className={styles.brandOnlyRemove}
+        aria-label={t.brandOnlyRemove(name)}
+        onClick={onRemove}
+      >
+        <CloseIcon className={styles.brandOnlyIcon} />
+      </button>
+    </p>
   );
 }
 

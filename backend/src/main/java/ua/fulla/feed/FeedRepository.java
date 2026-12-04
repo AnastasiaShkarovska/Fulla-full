@@ -50,9 +50,17 @@ class FeedRepository {
 
     /**
      * Like {@link #page(FeedCursor, int)}, only the cards of one section: {@code gender} WOMEN or
-     * MEN gives that gender's cards and the unisex ones; null gives every card.
+     * MEN gives only that gender's cards (never the unisex ones); null gives every card.
      */
     Page page(FeedCursor after, int limit, ProductGender gender) {
+        return page(after, limit, gender, null);
+    }
+
+    /**
+     * Like {@link #page(FeedCursor, int, ProductGender)}, only the cards whose brand name (as
+     * joined, INV-03) is one of {@code brandNames}; null = every brand.
+     */
+    Page page(FeedCursor after, int limit, ProductGender gender, List<String> brandNames) {
         List<Row> rows = jdbc.sql("""
                 WITH ordered AS (
                     SELECT p.id,
@@ -60,8 +68,13 @@ class FeedRepository {
                                               ORDER BY p.published_at, p.id) AS round,
                            md5(COALESCE(p.brand_id, p.source_brand_id)::text) AS brand_hash
                     FROM products p
+                    LEFT JOIN brand_profiles obp ON obp.brand_id = p.brand_id
+                    LEFT JOIN source_brands osb ON osb.id = p.source_brand_id
+                    LEFT JOIN catalog_sources ocs ON ocs.id = p.source_id
                     WHERE p.status = 'published'
-                      AND (CAST(:gender AS varchar) IS NULL OR p.gender IN (CAST(:gender AS varchar), 'unisex'))
+                      AND (CAST(:gender AS varchar) IS NULL OR p.gender = CAST(:gender AS varchar))
+                      AND (NOT CAST(:byBrand AS boolean)
+                           OR COALESCE(obp.name, ocs.marketplace_name, osb.name) IN (:brandNames))
                 ), page AS (
                     SELECT * FROM ordered
                     WHERE CAST(:afterRound AS bigint) IS NULL
@@ -86,6 +99,9 @@ class FeedRepository {
                 ORDER BY page.round, page.brand_hash, page.id
                 """)
             .param("gender", gender == null ? null : gender.key())
+            .param("byBrand", brandNames != null)
+            // IN () is not SQL: an unused one-element list when no brand is asked for.
+            .param("brandNames", brandNames == null || brandNames.isEmpty() ? List.of("") : brandNames)
             .param("afterRound", after == null ? null : after.round())
             .param("afterHash", after == null ? null : after.brandHash())
             .param("afterId", after == null ? null : after.id())
@@ -136,16 +152,45 @@ class FeedRepository {
         return countPublished(null);
     }
 
-    /** The Published cards of one section (that gender and unisex); null = all of them. */
+    /** The Published cards of one section (only that gender); null = all of them. */
     int countPublished(ProductGender gender) {
+        return countPublished(gender, null);
+    }
+
+    /** Like {@link #countPublished(ProductGender)}, only these brand names; null = every brand. */
+    int countPublished(ProductGender gender, List<String> brandNames) {
         return jdbc.sql("""
-                SELECT count(*) FROM products
-                WHERE status = 'published'
-                  AND (CAST(:gender AS varchar) IS NULL OR gender IN (CAST(:gender AS varchar), 'unisex'))
+                SELECT count(*) FROM products p
+                LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
+                LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
+                LEFT JOIN catalog_sources cs ON cs.id = p.source_id
+                WHERE p.status = 'published'
+                  AND (CAST(:gender AS varchar) IS NULL OR p.gender = CAST(:gender AS varchar))
+                  AND (NOT CAST(:byBrand AS boolean)
+                       OR COALESCE(bp.name, cs.marketplace_name, sb.name) IN (:brandNames))
                 """)
             .param("gender", gender == null ? null : gender.key())
+            .param("byBrand", brandNames != null)
+            .param("brandNames", brandNames == null || brandNames.isEmpty() ? List.of("") : brandNames)
             .query(Integer.class)
             .single();
+    }
+
+    /** Every brand name (as joined, INV-03) that has a Published card, each spelling once. */
+    List<String> publishedBrandNames() {
+        return jdbc.sql("""
+                SELECT DISTINCT COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name
+                FROM products p
+                LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
+                LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
+                LEFT JOIN catalog_sources cs ON cs.id = p.source_id
+                WHERE p.status = 'published'
+                """)
+            .query(String.class)
+            .list()
+            .stream()
+            .filter(java.util.Objects::nonNull)
+            .toList();
     }
 
     /** Every (category, gender) pair that has a Published card. */

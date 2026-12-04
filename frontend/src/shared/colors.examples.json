@@ -1,0 +1,572 @@
+{
+  "names": [
+    {
+      "name": "Білий",
+      "color": "white"
+    },
+    {
+      "name": "біла",
+      "color": "white"
+    },
+    {
+      "name": "БІЛИЙ меланж",
+      "color": "white"
+    },
+    {
+      "name": "white",
+      "color": "white"
+    },
+    {
+      "name": "Optic White",
+      "color": "white"
+    },
+    {
+      "name": "Чорний",
+      "color": "black"
+    },
+    {
+      "name": "чорна",
+      "color": "black"
+    },
+    {
+      "name": "Black",
+      "color": "black"
+    },
+    {
+      "name": "чорний матовий",
+      "color": "black"
+    },
+    {
+      "name": "черный",
+      "color": "black"
+    },
+    {
+      "name": "Сірий",
+      "color": "gray"
+    },
+    {
+      "name": "сірий меланж",
+      "color": "gray"
+    },
+    {
+      "name": "Grey",
+      "color": "gray"
+    },
+    {
+      "name": "light gray",
+      "color": "gray"
+    },
+    {
+      "name": "графітовий меланж",
+      "color": "gray"
+    },
+    {
+      "name": "антрацит",
+      "color": "gray"
+    },
+    {
+      "name": "світло-сірий",
+      "color": "gray"
+    },
+    {
+      "name": "Бежевий",
+      "color": "beige"
+    },
+    {
+      "name": "беж",
+      "color": "beige"
+    },
+    {
+      "name": "Beige",
+      "color": "beige"
+    },
+    {
+      "name": "camel",
+      "color": "beige"
+    },
+    {
+      "name": "світло-бежевий",
+      "color": "beige"
+    },
+    {
+      "name": "нюдовий",
+      "color": "beige"
+    },
+    {
+      "name": "Коричневий",
+      "color": "brown"
+    },
+    {
+      "name": "темно-коричневий",
+      "color": "brown"
+    },
+    {
+      "name": "Brown",
+      "color": "brown"
+    },
+    {
+      "name": "шоколадний",
+      "color": "brown"
+    },
+    {
+      "name": "кавовий",
+      "color": "brown"
+    },
+    {
+      "name": "Синій",
+      "color": "blue"
+    },
+    {
+      "name": "синя",
+      "color": "blue"
+    },
+    {
+      "name": "Blue",
+      "color": "blue"
+    },
+    {
+      "name": "електрик",
+      "color": "blue"
+    },
+    {
+      "name": "джинсовий",
+      "color": "blue"
+    },
+    {
+      "name": "Синій меланж",
+      "color": "blue"
+    },
+    {
+      "name": "Зелений",
+      "color": "green"
+    },
+    {
+      "name": "темно-зелений",
+      "color": "green"
+    },
+    {
+      "name": "Green",
+      "color": "green"
+    },
+    {
+      "name": "смарагдовий",
+      "color": "green"
+    },
+    {
+      "name": "сіро-зелений",
+      "color": "green"
+    },
+    {
+      "name": "Червоний",
+      "color": "red"
+    },
+    {
+      "name": "червона",
+      "color": "red"
+    },
+    {
+      "name": "Red",
+      "color": "red"
+    },
+    {
+      "name": "яскраво-червоний",
+      "color": "red"
+    },
+    {
+      "name": "Рожевий",
+      "color": "pink"
+    },
+    {
+      "name": "світло-рожевий",
+      "color": "pink"
+    },
+    {
+      "name": "Pink",
+      "color": "pink"
+    },
+    {
+      "name": "фуксія",
+      "color": "pink"
+    },
+    {
+      "name": "малиновий",
+      "color": "pink"
+    },
+    {
+      "name": "молочний",
+      "color": "milky"
+    },
+    {
+      "name": "Молочна",
+      "color": "milky"
+    },
+    {
+      "name": "екрю",
+      "color": "milky"
+    },
+    {
+      "name": "Ivory",
+      "color": "milky"
+    },
+    {
+      "name": "off-white",
+      "color": "milky"
+    },
+    {
+      "name": "Кремовий",
+      "color": "cream"
+    },
+    {
+      "name": "крем",
+      "color": "cream"
+    },
+    {
+      "name": "Cream",
+      "color": "cream"
+    },
+    {
+      "name": "ванільний",
+      "color": "cream"
+    },
+    {
+      "name": "Пісочний",
+      "color": "sand"
+    },
+    {
+      "name": "пісочна",
+      "color": "sand"
+    },
+    {
+      "name": "Sand",
+      "color": "sand"
+    },
+    {
+      "name": "Блакитний",
+      "color": "light-blue"
+    },
+    {
+      "name": "голубий",
+      "color": "light-blue"
+    },
+    {
+      "name": "світло-синій",
+      "color": "light-blue"
+    },
+    {
+      "name": "Light blue",
+      "color": "light-blue"
+    },
+    {
+      "name": "сіро-блакитний",
+      "color": "light-blue"
+    },
+    {
+      "name": "Темно-синій",
+      "color": "navy"
+    },
+    {
+      "name": "темно-синя",
+      "color": "navy"
+    },
+    {
+      "name": "Navy",
+      "color": "navy"
+    },
+    {
+      "name": "NAVY BLUE",
+      "color": "navy"
+    },
+    {
+      "name": "dark blue",
+      "color": "navy"
+    },
+    {
+      "name": "Темно-синій меланж",
+      "color": "navy"
+    },
+    {
+      "name": "Оливковий",
+      "color": "olive"
+    },
+    {
+      "name": "олива",
+      "color": "olive"
+    },
+    {
+      "name": "Olive",
+      "color": "olive"
+    },
+    {
+      "name": "Хакі",
+      "color": "khaki"
+    },
+    {
+      "name": "khaki",
+      "color": "khaki"
+    },
+    {
+      "name": "темний хакі",
+      "color": "khaki"
+    },
+    {
+      "name": "М'ятний",
+      "color": "mint"
+    },
+    {
+      "name": "м’ятна",
+      "color": "mint"
+    },
+    {
+      "name": "Mint",
+      "color": "mint"
+    },
+    {
+      "name": "ментоловий",
+      "color": "mint"
+    },
+    {
+      "name": "Бордовий",
+      "color": "burgundy"
+    },
+    {
+      "name": "бордо",
+      "color": "burgundy"
+    },
+    {
+      "name": "Burgundy",
+      "color": "burgundy"
+    },
+    {
+      "name": "винний",
+      "color": "burgundy"
+    },
+    {
+      "name": "марсала",
+      "color": "burgundy"
+    },
+    {
+      "name": "Пудровий",
+      "color": "powder"
+    },
+    {
+      "name": "пудра",
+      "color": "powder"
+    },
+    {
+      "name": "Powder",
+      "color": "powder"
+    },
+    {
+      "name": "пильна троянда",
+      "color": "powder"
+    },
+    {
+      "name": "Жовтий",
+      "color": "yellow"
+    },
+    {
+      "name": "жовта",
+      "color": "yellow"
+    },
+    {
+      "name": "Yellow",
+      "color": "yellow"
+    },
+    {
+      "name": "лимонний",
+      "color": "yellow"
+    },
+    {
+      "name": "Гірчичний",
+      "color": "mustard"
+    },
+    {
+      "name": "гірчична",
+      "color": "mustard"
+    },
+    {
+      "name": "Mustard",
+      "color": "mustard"
+    },
+    {
+      "name": "охра",
+      "color": "mustard"
+    },
+    {
+      "name": "Помаранчевий",
+      "color": "orange"
+    },
+    {
+      "name": "оранжевий",
+      "color": "orange"
+    },
+    {
+      "name": "Orange",
+      "color": "orange"
+    },
+    {
+      "name": "кораловий",
+      "color": "orange"
+    },
+    {
+      "name": "Теракотовий",
+      "color": "terracotta"
+    },
+    {
+      "name": "теракота",
+      "color": "terracotta"
+    },
+    {
+      "name": "Terracotta",
+      "color": "terracotta"
+    },
+    {
+      "name": "цегляний",
+      "color": "terracotta"
+    },
+    {
+      "name": "Фіолетовий",
+      "color": "purple"
+    },
+    {
+      "name": "фіолетова",
+      "color": "purple"
+    },
+    {
+      "name": "Purple",
+      "color": "purple"
+    },
+    {
+      "name": "сливовий",
+      "color": "purple"
+    },
+    {
+      "name": "Лавандовий",
+      "color": "lavender"
+    },
+    {
+      "name": "лаванда",
+      "color": "lavender"
+    },
+    {
+      "name": "Lavender",
+      "color": "lavender"
+    },
+    {
+      "name": "бузковий",
+      "color": "lavender"
+    },
+    {
+      "name": "lilac",
+      "color": "lavender"
+    },
+    {
+      "name": "Мультиколор",
+      "color": "multicolor"
+    },
+    {
+      "name": "принт",
+      "color": "multicolor"
+    },
+    {
+      "name": "Print",
+      "color": "multicolor"
+    },
+    {
+      "name": "різнокольоровий",
+      "color": "multicolor"
+    },
+    {
+      "name": "чорно-білий",
+      "color": "multicolor"
+    },
+    {
+      "name": "леопардовий",
+      "color": "multicolor"
+    },
+    {
+      "name": "Металік",
+      "color": "metallic"
+    },
+    {
+      "name": "срібний",
+      "color": "metallic"
+    },
+    {
+      "name": "золотий",
+      "color": "metallic"
+    },
+    {
+      "name": "Silver",
+      "color": "metallic"
+    },
+    {
+      "name": "Gold",
+      "color": "metallic"
+    },
+    {
+      "name": "rose gold",
+      "color": "metallic"
+    },
+    {
+      "name": "",
+      "color": null
+    },
+    {
+      "name": "   ",
+      "color": null
+    },
+    {
+      "name": "невідомий",
+      "color": null
+    },
+    {
+      "name": "мікс",
+      "color": null
+    },
+    {
+      "name": "Asphalt?",
+      "color": null
+    },
+    {
+      "name": "однотонний",
+      "color": null
+    },
+    {
+      "name": "—",
+      "color": null
+    },
+    {
+      "name": "комбінований",
+      "color": "multicolor"
+    },
+    {
+      "name": "аква",
+      "color": "light-blue"
+    },
+    {
+      "name": "бургунді",
+      "color": "burgundy"
+    },
+    {
+      "name": "корал",
+      "color": "orange"
+    },
+    {
+      "name": "попелястий",
+      "color": "gray"
+    },
+    {
+      "name": "лайм",
+      "color": "green"
+    },
+    {
+      "name": "темно",
+      "color": null
+    },
+    {
+      "name": "бірюза",
+      "color": null
+    }
+  ]
+}

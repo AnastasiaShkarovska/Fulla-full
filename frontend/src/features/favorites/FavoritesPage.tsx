@@ -4,12 +4,22 @@ import { useMemo } from "react";
 import { useFeed } from "../../shared/feedQuery";
 import {
   favoriteList,
+  type ProductList,
   useProductList,
   withCurrentDetails,
 } from "../../shared/productLists";
 import { withDemoFallback } from "../feed/demoFeed";
 import { SavedProducts } from "../../shared/SavedProducts/SavedProducts";
 import { PurchaseNote } from "../../shared/PurchaseNote/PurchaseNote";
+
+/**
+ * «Очистити все»: every saved product leaves the list the same way as with its own ♥
+ * (`remove`): a guest's list changes in this browser, a buyer's removals go to the server too
+ * (shared/favoritesSync.ts).
+ */
+export function clearFavorites(list: Pick<ProductList, "read" | "remove">) {
+  for (const item of list.read()) list.remove(item.id);
+}
 
 /**
  * «Вподобане» (/favorites): the one list of liked products — likes from the swipe feed and
@@ -44,6 +54,7 @@ export function FavoritesPage() {
       listLabel={t.listLabel}
       removeLabel={t.removeLabel}
       onRemove={(id) => favoriteList.remove(id)}
+      onClearAll={() => clearFavorites(favoriteList)}
       limit={limit}
       note={<PurchaseNote />}
     />

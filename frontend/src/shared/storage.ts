@@ -13,6 +13,18 @@ export function browserStorage(): KeyValueStorage | undefined {
   }
 }
 
+/**
+ * sessionStorage (this tab's session: gone when the browser is closed), or undefined when the
+ * browser blocks it.
+ */
+export function browserSessionStorage(): KeyValueStorage | undefined {
+  try {
+    return globalThis.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Reads a value; any storage failure counts as «nothing stored». */
 export function safeGet(
   storage: KeyValueStorage | undefined,

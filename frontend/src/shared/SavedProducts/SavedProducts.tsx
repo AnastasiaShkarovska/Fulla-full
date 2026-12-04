@@ -2,22 +2,22 @@ import {
   useEffect,
   useReducer,
   useRef,
-  useState,
   type Dispatch,
-  type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Link } from "react-router";
-import { CloseIcon } from "../icons";
+import { Link, useSearchParams } from "react-router";
 import { isNearLimit } from "../favoritesLimit";
 import {
   favoritesLimitTexts as limitTexts,
-  productCardTexts,
   savedProductsTexts as t,
 } from "../messages.uk";
-import { formatPrice } from "../price";
+import { ProductTile } from "../ProductCard/ProductTile";
 import type { DetailedProduct } from "../productLists";
+import { ClearAllButton } from "./ClearAllButton";
+import { clampPage, pageInUrl, pageSlice, totalPagesOf } from "../pagination";
+import { PaginationView, usePageScroll } from "../Pagination/Pagination";
 import { ProductModal } from "./ProductModal";
 import {
   initialSavedProductsState,
@@ -36,15 +36,19 @@ interface SavedProductsProps {
   emptyLinks: readonly { to: string; text: string }[];
   /** Accessible name of the list. */
   listLabel: string;
-  /** aria-label of the round «✕» in the top right corner of each card. */
+  /** aria-label of the pressed ♥ on each tile, which removes the product. */
   removeLabel: string;
-  /** Called by the «✕» of a card: the product leaves the list at once. */
+  /** Called by the ♥ of a tile: the product leaves the list at once. */
   onRemove: (id: string) => void;
   /** «Вподобане»: the limit, shown as «18 з 25» instead of the product count. */
   limit?: number;
   /** A small line right under the title (/favorites: «FULLA не продає товари…»). */
   note?: ReactNode;
+  /** «Очистити все» right of the title (/favorites), only while the list has products. */
+  onClearAll?: () => void;
 }
+
+const NO_SEARCH = new URLSearchParams();
 
 /** Where the focus goes after the next render. */
 export type FocusTarget = { kind: "card"; id: string } | { kind: "title" };
@@ -55,39 +59,18 @@ type SavedProductsViewProps = SavedProductsProps & {
   reduceMotion: boolean;
   /** Asks to move the focus once the update is on the screen. */
   requestFocus: (target: FocusTarget) => void;
+  /**
+   * The URL's query string: its ?page= picks the page of a list of more than 36 products
+   * (the pages under the grid keep it). None = page 1.
+   */
+  search?: URLSearchParams;
+  /** The title, for the scroll of a page link. */
+  titleRef?: Ref<HTMLHeadingElement>;
 };
 
-/** `data-focus-key` of a card: how the focus finds it after a render. */
-export const focusKey = (id: string) => `card:${id}`;
-
-/** Photo with a placeholder on error; the card and its «✕» keep working (NFR-10). */
-function SavedPhoto({ url, alt }: { url: string; alt: string }) {
-  const [failed, setFailed] = useState(url.trim() === "");
-  if (failed) {
-    return (
-      <div
-        className={styles.photoPlaceholder}
-        role="img"
-        aria-label={productCardTexts.photoPlaceholder}
-      >
-        <span aria-hidden="true">FULLA</span>
-        <span>{productCardTexts.photoPlaceholder}</span>
-      </div>
-    );
-  }
-  return (
-    <img
-      className={styles.photo}
-      src={url}
-      alt={alt}
-      draggable={false}
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-    />
-  );
-}
+/** The element the focus goes to for a product: the «open the card» button of its tile. */
+export const focusSelector = (id: string) =>
+  `[data-open-product="${CSS.escape(id)}"]`;
 
 /**
  * The markup of the page, without hooks. Exported for the tests, which read its element
@@ -104,17 +87,24 @@ export function SavedProductsView({
   onRemove,
   limit,
   note,
+  onClearAll,
   state,
   dispatch,
   reduceMotion,
   requestFocus,
+  search = NO_SEARCH,
+  titleRef,
 }: SavedProductsViewProps) {
+  // Up to 36 products: one grid, no pages. More: 36 a page, ?page= in the URL.
+  const totalPages = totalPagesOf(items.length);
+  const page = clampPage(pageInUrl(search), totalPages);
+  const shown = totalPages > 1 ? pageSlice(items, page) : items;
   const openItem = items.find((item) => item.id === state.openId) ?? null;
 
   const remove = (id: string) => {
     // The focus goes to the next card (or the previous one for the last; the title if none).
-    const index = items.findIndex((item) => item.id === id);
-    const neighbour = items[index + 1] ?? items[index - 1];
+    const index = shown.findIndex((item) => item.id === id);
+    const neighbour = shown[index + 1] ?? shown[index - 1];
     onRemove(id);
     if (state.openId === id) dispatch({ type: "close" });
     requestFocus(
@@ -126,22 +116,33 @@ export function SavedProductsView({
 
   return (
     <section className={styles.page} aria-labelledby={titleId}>
-      <h1 id={titleId} className={styles.title} tabIndex={-1}>
-        {title}
-        {limit !== undefined ? (
-          <span
-            className={styles.count}
-            data-warning={isNearLimit(items.length, limit) || undefined}
-            aria-label={limitTexts.counterLabel(items.length, limit)}
-          >
-            {limitTexts.counter(items.length, limit)}
-          </span>
-        ) : (
-          items.length > 0 && (
-            <span className={styles.count}>{t.count(items.length)}</span>
-          )
+      <div className={styles.head}>
+        <h1 id={titleId} ref={titleRef} className={styles.title} tabIndex={-1}>
+          {title}
+          {limit !== undefined ? (
+            <span
+              className={styles.count}
+              data-warning={isNearLimit(items.length, limit) || undefined}
+              aria-label={limitTexts.counterLabel(items.length, limit)}
+            >
+              {limitTexts.counter(items.length, limit)}
+            </span>
+          ) : (
+            items.length > 0 && (
+              <span className={styles.count}>{t.count(items.length)}</span>
+            )
+          )}
+        </h1>
+        {onClearAll !== undefined && items.length > 0 && (
+          <ClearAllButton
+            onClear={() => {
+              onClearAll();
+              if (state.openId !== null) dispatch({ type: "close" });
+              requestFocus({ kind: "title" });
+            }}
+          />
         )}
-      </h1>
+      </div>
       {note}
 
       {items.length === 0 ? (
@@ -164,7 +165,7 @@ export function SavedProductsView({
       ) : (
         <ul className={styles.grid} aria-label={listLabel}>
           <AnimatePresence initial={false}>
-            {items.map((item) => {
+            {shown.map((item) => {
               const open = () => dispatch({ type: "open", id: item.id });
               return (
                 <motion.li
@@ -176,61 +177,29 @@ export function SavedProductsView({
                   }
                   transition={{ duration: reduceMotion ? 0 : 0.25 }}
                 >
-                  <div className={styles.cardBox}>
-                    {/* The whole card opens the full card over the page. */}
-                    <div
-                      className={styles.cardButton}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={t.openCardLabel(item.name)}
-                      data-focus-key={focusKey(item.id)}
-                      onClick={open}
-                      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-                        if (event.key !== "Enter" && event.key !== " ") return;
-                        event.preventDefault(); // Space must not scroll the page.
-                        open();
-                      }}
-                    >
-                      <article className={styles.card}>
-                        <div className={styles.photoBox}>
-                          <SavedPhoto
-                            key={item.photoUrl}
-                            url={item.photoUrl}
-                            alt={item.name}
-                          />
-                        </div>
-                        <div className={styles.info}>
-                          <h2 className={styles.name} title={item.name}>
-                            {item.name}
-                          </h2>
-                          <p className={styles.brand} title={item.brandName}>
-                            {item.brandName}
-                          </p>
-                          <p className={styles.price}>
-                            {formatPrice(item.priceUah)}
-                          </p>
-                        </div>
-                      </article>
-                    </div>
-                    <button
-                      type="button"
-                      className={styles.removeButton}
-                      aria-label={removeLabel}
-                      title={removeLabel}
-                      onClick={(event) => {
-                        event.stopPropagation(); // never opens the card
-                        remove(item.id);
-                      }}
-                    >
-                      <CloseIcon />
-                    </button>
-                  </div>
+                  {/* The same tile as in the catalogue; its ♥ (pressed) removes. */}
+                  <ProductTile
+                    card={item}
+                    heart={{
+                      pressed: true,
+                      label: removeLabel,
+                      onToggle: () => remove(item.id),
+                    }}
+                    onOpen={open}
+                  />
                 </motion.li>
               );
             })}
           </AnimatePresence>
         </ul>
       )}
+
+      <PaginationView
+        page={page}
+        totalPages={totalPages}
+        totalItems={items.length}
+        search={search}
+      />
 
       <ProductModal
         product={openItem}
@@ -241,10 +210,10 @@ export function SavedProductsView({
 }
 
 /**
- * A page with a grid of saved products: compact cards with the photo, name, brand and price.
- * A click on the card opens the full card (with «Перейти на сайт бренду») over the page; the
- * round «✕» in the top right corner removes the product. Phone: one column; tablet: 3 in a
- * row; laptop: 4.
+ * A page with a grid of saved products: the shared ProductTile of the catalogue (photo with ♥,
+ * name, colours, brand, price, sizes). A click on the tile opens the OpenProductCard over the
+ * page; the pressed ♥ removes the product. Phone: 2 in a row; tablet: 3; laptop: 4 — as in the
+ * catalogue.
  */
 export function SavedProducts(props: SavedProductsProps) {
   const [state, dispatch] = useReducer(
@@ -254,6 +223,10 @@ export function SavedProducts(props: SavedProductsProps) {
   const reduceMotion = useReducedMotion() ?? false;
   const pendingFocus = useRef<FocusTarget | null>(null);
   const { titleId } = props;
+  const [search] = useSearchParams();
+  // A page link (more than 36 products) scrolls back to the title.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  usePageScroll(titleRef);
 
   // After every render: move the focus asked for by the last action, if any.
   useEffect(() => {
@@ -263,9 +236,7 @@ export function SavedProducts(props: SavedProductsProps) {
     const element =
       target.kind === "title"
         ? document.getElementById(titleId)
-        : document.querySelector<HTMLElement>(
-            `[data-focus-key="${CSS.escape(focusKey(target.id))}"]`,
-          );
+        : document.querySelector<HTMLElement>(focusSelector(target.id));
     element?.focus();
   });
 
@@ -275,6 +246,8 @@ export function SavedProducts(props: SavedProductsProps) {
       state={state}
       dispatch={dispatch}
       reduceMotion={reduceMotion}
+      search={search}
+      titleRef={titleRef}
       requestFocus={(target) => {
         pendingFocus.current = target;
       }}

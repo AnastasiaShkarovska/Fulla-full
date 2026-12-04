@@ -9,6 +9,8 @@ export const MAX_PRICE_PARAM = "maxPrice";
 export const BRAND_PARAM = "brand";
 /** Repeated: ?size=M&size=XS%2FS (catalog.ts sizeKey). */
 export const SIZE_PARAM = "size";
+/** ?color=<key>&color=<key2>: colours of the fixed list (shared/colors.ts), OR. */
+export const COLOR_PARAM = "color";
 /** Repeated: ?category=dresses&category=skirts (shared/categories.ts keys, ADR-0019). */
 export const CATEGORY_PARAM = "category";
 /** ?nearby=1: only brands with a shop in the buyer's city / region (shared/cities.ts). */
@@ -19,7 +21,7 @@ export const NEARBY_PARAM = "nearby";
  */
 export const COLLECTION_PARAM = "collection";
 /**
- * ?gender=women|men: the section «Жіноче» / «Чоловіче» (unisex cards are in both); missing = all
+ * ?gender=women|men: the section «Жіноче» / «Чоловіче» (only that gender; unisex cards in neither); missing = all
  * cards. Carried between / and /feed like the filters (shared/genders.ts).
  */
 export const GENDER_PARAM = "gender";
@@ -32,6 +34,7 @@ export const FILTER_PARAMS: readonly string[] = [
   BRAND_PARAM,
   COLLECTION_PARAM,
   SIZE_PARAM,
+  COLOR_PARAM,
 ];
 
 /** Only the filter parameters of a query string, in their order (other parameters dropped). */

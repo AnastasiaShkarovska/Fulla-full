@@ -39,13 +39,16 @@ export interface CardHeart {
 const DRAG_START_EVENTS = ["pointerdown", "mousedown", "touchstart"] as const;
 
 /** Keeps a click inside the card from flipping it, opening the product or starting a swipe. */
-const stop = (event: SyntheticEvent) => event.stopPropagation();
+export const stop = (event: SyntheticEvent) => event.stopPropagation();
 
 /**
  * The swipe card listens to the native pointer starts (motion's drag) before React's events:
  * stop them at the control itself, so pressing it never starts a swipe.
  */
-function useNoDragStart(ref: RefObject<HTMLElement | null>, key: unknown) {
+export function useNoDragStart(
+  ref: RefObject<HTMLElement | null>,
+  key: unknown,
+) {
   useEffect(() => {
     const element = ref.current;
     if (element === null) return;

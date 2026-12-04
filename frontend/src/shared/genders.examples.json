@@ -11,6 +11,11 @@
     { "name": "Чоловіче темно-сіре поло", "gender": "MEN" },
     { "name": "Сорочка для чоловіків", "gender": "MEN" },
     { "name": "Men's linen trousers", "gender": "MEN" },
+    { "name": "Футболка для неї", "gender": "WOMEN" },
+    { "name": "Сорочка для нього", "gender": "MEN" },
+    { "name": "Купальник роздільний", "gender": "WOMEN" },
+    { "name": "Бікіні з високою посадкою", "gender": "WOMEN" },
+    { "name": "Bikini top", "gender": "WOMEN" },
     { "name": "Худі унісекс", "gender": "UNISEX" },
     { "name": "Футболка жіноча та чоловіча", "gender": "UNISEX" },
     { "name": "Худі оверсайз", "gender": "UNISEX" },
@@ -97,6 +102,30 @@
       "url": null,
       "name": "Модель 12",
       "gender": "WOMEN"
+    },
+    {
+      "sources": ["Жінкам > Футболки", "Чоловікам > Футболки"],
+      "url": null,
+      "name": "Футболка «Оберіг» біла",
+      "gender": "UNISEX"
+    },
+    {
+      "sources": ["Жіночий одяг"],
+      "url": "https://brand.ua/dlya-cholovikiv/futbolky/f-9",
+      "name": "Футболка базова",
+      "gender": "UNISEX"
+    },
+    {
+      "sources": ["Women > Tops"],
+      "url": null,
+      "name": "Футболка чоловіча",
+      "gender": "UNISEX"
+    },
+    {
+      "sources": ["Men"],
+      "url": "https://brand.ua/collections/men/products/tee",
+      "name": "Tee",
+      "gender": "MEN"
     }
   ]
 }

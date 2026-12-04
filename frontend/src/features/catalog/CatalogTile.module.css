@@ -1,13 +1,4 @@
-/* A catalogue tile: the ONE ProductCard in its tile layout (ProductCard.module.css draws it).
-   The wrapper only carries the entrance animation (useReveal) and fills its grid cell. */
-.tile {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-width: 0;
-}
-
-/* ---------- Loading stub ---------- */
+/* The catalogue's loading stub of a tile (the tile itself is shared/ProductCard/ProductTile). */
 .skeleton {
   display: flex;
   flex-direction: column;
