@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
@@ -10,13 +11,17 @@ import { brandsQueryKey } from "./BrandTiles";
 import { HeroCarousel } from "./HeroCarousel";
 import {
   HERO_AUTOPLAY_MS,
-  brandFeedHref,
+  heroBannerSlides,
   heroBrandSlides,
   nextSlide,
   previousSlide,
   scheduleAutoplay,
+  settleTrack,
+  slideAtTrack,
   slideForKey,
   slideForSwipe,
+  trackPosition,
+  trackSlides,
 } from "./heroSlides";
 
 function brand(name: string, productCount: number): BrandSummary {
@@ -82,25 +87,40 @@ describe("hero carousel: the six brands", () => {
     ]);
   });
 
-  it("2–3 photos per brand: its first cards that have a photo", () => {
-    const [andreTan] = heroBrandSlides(brands, items);
-    const first = items.filter((card) => card.brandName === "Andre Tan");
-    expect(andreTan!.photos.map((photo) => photo.id)).toEqual(
-      first.slice(0, 3).map((card) => card.id),
+  it("each brand is a slide of the «Бренди» design: its colour, logo and count from GET /api/brands", () => {
+    const withLogos = brands.map((summary) =>
+      summary.name === "Andre Tan"
+        ? {
+            ...summary,
+            logoUrl: "/api/images/andre",
+            logoBackground: "dark" as const,
+          }
+        : summary.name === "Mamakazala"
+          ? {
+              ...summary,
+              logoUrl: "https://mamakazala.example/logo.png",
+              logoBackground: "#020106" as const,
+            }
+          : summary,
     );
-    for (const slide of heroBrandSlides(brands, items)) {
-      expect(slide.photos.length).toBeGreaterThan(0);
-      expect(slide.photos.length).toBeLessThanOrEqual(3);
-      for (const photo of slide.photos) expect(photo.photoUrl).not.toBe("");
-    }
-  });
-
-  it("the button of a brand opens the swipe feed of that brand only", () => {
-    expect(brandFeedHref("andre tan")).toBe("/feed?brand=andre+tan");
-    expect(new URLSearchParams("brand=andre+tan").get("brand")).toBe(
-      "andre tan",
+    const slides = heroBannerSlides(withLogos, items);
+    expect(slides.map((slide) => slide.label)).toEqual(
+      heroBrandSlides(brands, items).map((brand) => brand.name),
     );
-    expect(brandFeedHref("cher'17")).toBe("/feed?brand=cher%2717");
+    expect(slides[0]).toMatchObject({
+      key: "andre tan",
+      label: "Andre Tan",
+      count: 300,
+      logoUrl: "/api/images/andre",
+      background: "var(--brand-logo-dark-bg)",
+      foreground: "var(--color-white)",
+    });
+    expect(slides.at(-1)).toMatchObject({
+      background: "#020106",
+      foreground: "var(--color-white)",
+    });
+    // No logo: the monogram colours, as on its tile.
+    expect(slides[1]!.background).toMatch(/^var\(--monogram-/);
   });
 });
 
@@ -130,19 +150,104 @@ describe("hero carousel: the slides", () => {
     expect(slides).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(html.match(/data-active="true"/g)?.length).toBe(2); // slide 1 + its dot
     expect(html).toContain("Свайпай і знаходь своє");
-    // 7 dots, arrows on the edges
+    // 7 dots (the hedgehog + 6 brands), the arrows one over the other at the right edge:
+    // «›» (Наступний) on top, «‹» (Попередній) under it, in that order in the DOM too.
     expect(html.match(/Показати слайд \d/g)?.length).toBe(7);
+    const arrows = html.slice(html.indexOf("_arrows_"), html.indexOf("_dots_"));
+    const buttons = [
+      ...arrows.matchAll(
+        /<button[^>]*aria-label="([^"]*)"[^>]*>[\s\S]*?<\/button>/g,
+      ),
+    ];
+    expect(buttons.map((match) => match[1])).toEqual([
+      "Наступний слайд",
+      "Попередній слайд",
+    ]);
+    // Each label on its own chevron: «›» = M9 5l7 7-7 7, «‹» = M15 5l-7 7 7 7.
+    expect(buttons[0]![0]).toContain('d="M9 5l7 7-7 7"');
+    expect(buttons[1]![0]).toContain('d="M15 5l-7 7 7 7"');
+    // Never disabled, not on the first slide either.
+    expect(arrows).not.toContain("disabled");
     expect(html).toContain('aria-label="Попередній слайд"');
     expect(html).toContain('aria-label="Наступний слайд"');
   });
 
-  it("a brand slide: the name, «Свайпай колекцію бренду» and «СВАЙПАТИ <БРЕНД>» to /feed?brand=", () => {
+  it("endless: a copy of the last brand before the hedgehog, copies of the hedgehog and the first brand after the last", () => {
     const html = renderCarousel();
-    expect(html).toContain("ANDRE TAN");
-    expect(html).toContain("Свайпай колекцію бренду");
-    expect(html).toContain('href="/feed?brand=andre+tan"');
-    expect(html).toContain("Свайпати ANDRE TAN");
-    expect(html).not.toContain("BEVZA");
+    const track = html.slice(
+      html.indexOf("_track_"),
+      html.indexOf("_controls_"),
+    );
+    const places = [...track.matchAll(/data-hero-(slide|copy)="(\d+)"/g)].map(
+      (match) => `${match[1]}${match[2]}`,
+    );
+    expect(places).toEqual([
+      "copy7",
+      "slide1",
+      "slide2",
+      "slide3",
+      "slide4",
+      "slide5",
+      "slide6",
+      "slide7",
+      "copy1",
+      "copy2",
+    ]);
+    // The copies are never read out or focused; the hedgehog's copy is the hedgehog.
+    const copies = [...track.matchAll(/<div[^>]*data-hero-copy="\d+"[^>]*>/g)];
+    for (const copy of copies) {
+      expect(copy[0]).toContain('aria-hidden="true"');
+      expect(copy[0]).toContain('inert=""');
+      expect(copy[0]).not.toContain("role=");
+    }
+    expect(track.match(/Свайпай і знаходь своє/g)?.length).toBe(2);
+    // The hedgehog is shown first: the track stands at place 1.
+    expect(track).toMatch(/--index:1/);
+  });
+
+  it("a brand slide: the big name and «Переглянути бренд» to its brand page /?brand=", () => {
+    const html = renderCarousel();
+    expect(html).toMatch(/<h2[^>]*_name_[^>]*>Andre Tan<\/h2>/);
+    // The real slide 2 (the track begins with a copy of the last brand).
+    const slide2 = html.slice(html.indexOf('data-hero-slide="2"'));
+    const link =
+      slide2.match(/<a[^>]*_cta_[^>]*>Переглянути бренд<\/a>/)?.[0] ?? "";
+    expect(link).toContain('href="/?brand=andre+tan"');
+    expect(link).toContain(
+      'aria-label="Переглянути бренд Andre Tan, 300 товарів"',
+    );
+    expect(html).toContain("--banner-bg:var(--monogram-");
+    // The old light slides and the gold «Свайпати …» are gone.
+    expect(html).not.toContain("Свайпай колекцію бренду");
+    expect(html).not.toContain('href="/feed?brand=');
+    expect(html).not.toContain("Bevza");
+  });
+
+  it("the hedgehog stays slide 1, as it was", () => {
+    const html = renderCarousel();
+    expect(html).toMatch(
+      /data-hero-slide="1"[^>]*>(<[^>]*>)*?<a href="\/feed">Свайпай і знаходь своє<\/a>/,
+    );
+  });
+
+  it("the look: a row with a piece of the next slide, a 500ms slide, 56px white square arrows", () => {
+    const css = readFileSync(
+      "src/features/catalog/HeroCarousel.module.css",
+      "utf8",
+    );
+    expect(css).toMatch(
+      /\.track \{[^}]*transform: translateX\(calc\(var\(--index, 0\) \* -1 \* \(100% - var\(--peek\)\)\)\);[^}]*transition: transform 500ms ease;/,
+    );
+    expect(css).toMatch(/--peek: 40px;/);
+    expect(css).toMatch(
+      /min-width: 1024px\) \{\s*\.carousel \{\s*--peek: 180px;/,
+    );
+    expect(css).toMatch(
+      /\.arrows \.arrow \{[^}]*width: 56px;[^}]*height: 56px;[^}]*border-radius: 0;[^}]*background: var\(--color-white\);/,
+    );
+    expect(css).toMatch(/\.arrows \{[^}]*flex-direction: column;/);
+    // The dots stay.
+    expect(css).toMatch(/\.dot\[data-active="true"\]::before/);
   });
 
   it("without brands yet: the hedgehog alone, no arrows or dots", () => {
@@ -208,6 +313,49 @@ describe("hero carousel: switching", () => {
     expect(advance).not.toHaveBeenCalled();
     vi.advanceTimersByTime(2000);
     expect(advance).toHaveBeenCalledTimes(1);
+  });
+
+  it("the endless track: from the last slide on to the first, from the first back to the last", () => {
+    const count = 7;
+    expect(trackSlides(count)).toEqual([6, 0, 1, 2, 3, 4, 5, 6, 0, 1]);
+    // The hedgehog (slide 0) at place 1, the last brand at place 7.
+    expect(trackPosition(0, count)).toBe(1);
+    expect(trackPosition(6, count)).toBe(7);
+    // «›» on the last slide: place 8 = a copy of the hedgehog (the dots show slide 1), then a
+    // jump to the real hedgehog at place 1 — on in the same direction, never back through all.
+    expect(slideAtTrack(8, count)).toBe(0);
+    expect(settleTrack(8, count)).toBe(1);
+    // The piece of the next slide on the last one shows the hedgehog: the place after 7.
+    expect(trackSlides(count)[trackPosition(6, count) + 1]).toBe(0);
+    // «‹» on the hedgehog: place 0 = a copy of the last brand, then the jump to place 7.
+    expect(slideAtTrack(0, count)).toBe(6);
+    expect(settleTrack(0, count)).toBe(7);
+    // One more step during the slide onto the copy: place 9 = the first brand, to place 2.
+    expect(slideAtTrack(9, count)).toBe(1);
+    expect(settleTrack(9, count)).toBe(2);
+    // On a real slide: no jump.
+    for (let place = 1; place <= count; place += 1) {
+      expect(settleTrack(place, count)).toBeNull();
+      expect(slideAtTrack(place, count)).toBe(place - 1);
+    }
+    // The hedgehog alone: no copies.
+    expect(trackSlides(1)).toEqual([0]);
+    expect(settleTrack(0, 1)).toBeNull();
+  });
+
+  it("the jump from a copy has no animation; prefers-reduced-motion: none at all", () => {
+    const css = readFileSync(
+      "src/features/catalog/HeroCarousel.module.css",
+      "utf8",
+    );
+    expect(css).toMatch(
+      /\.track\[data-animate="false"\] \{\s*transition: none;/,
+    );
+    expect(css).toMatch(
+      /prefers-reduced-motion: reduce\) \{\s*\.track \{\s*transition: none;/,
+    );
+    // The scroll fade of the brand slides never reaches the hedgehog or its copy.
+    expect(css).toMatch(/\.slide:not\(\[data-hedgehog\]\) \{/);
   });
 
   it("round and round; ← →; a finger swipe left = next", () => {

@@ -48,6 +48,28 @@ public final class CheckoutTestSupport {
             .query(UUID.class).single();
     }
 
+    /**
+     * A Published card of the demo import (ADR-0014): no brand account ({@code brand_id} null),
+     * a source and a source brand, with the given sizes ({@code products.sizes}).
+     */
+    public static UUID importedProduct(JdbcClient jdbc, String brandName, String name, int priceUah, String sizesJson) {
+        String code = "src-" + UUID.randomUUID().toString().substring(0, 8);
+        UUID source = jdbc.sql("INSERT INTO catalog_sources (code, base_url) VALUES (:code, :url) RETURNING id")
+            .param("code", code).param("url", "https://" + code + ".example.com").query(UUID.class).single();
+        UUID sourceBrand = jdbc.sql("INSERT INTO source_brands (source_id, name) VALUES (:s, :name) RETURNING id")
+            .param("s", source).param("name", brandName).query(UUID.class).single();
+        return jdbc.sql("""
+                INSERT INTO products (name, price_uah, photo_url, product_url, status, published_at, sizes,
+                                      source_id, source_brand_id, external_id, last_synced_at)
+                VALUES (:name, :price, 'https://example.com/i.jpg', 'https://example.com/i', 'published', now(),
+                        CAST(:sizes AS jsonb), :s, :b, :e, now())
+                RETURNING id
+                """)
+            .param("name", name).param("price", priceUah).param("sizes", sizesJson)
+            .param("s", source).param("b", sourceBrand).param("e", UUID.randomUUID().toString())
+            .query(UUID.class).single();
+    }
+
     /** A variant managed by the brand with a known (or null) stock. */
     public static UUID variant(JdbcClient jdbc, UUID productId, String size, Integer stock) {
         return jdbc.sql("""

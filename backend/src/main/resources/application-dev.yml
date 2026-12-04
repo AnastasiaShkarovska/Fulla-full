@@ -1,6 +1,11 @@
 # Local development and the laptop demo (profile `dev`, ADR-0010).
 
 fulla:
+  checkout:
+    # Demo: «Додати в кошик» on every card, also the demo import's (brandId = null) with a size in
+    # stock: variants from its sizes (stock unknown), orders on the demo account «FULLA демо-імпорт»
+    # and the fake payment. Checkout itself still needs FULLA_CHECKOUT_ENABLED=true.
+    demo-import-purchasable: true
   payments:
     # Checkout (ADR-0029, off unless FULLA_CHECKOUT_ENABLED=true): the local fake payment page
     # unless FULLA_PAYMENTS_PROVIDER=liqpay with sandbox keys in the env.
@@ -53,6 +58,9 @@ fulla:
     # logo area of the brand tile on the home page: dark for a white logo, a colour for a logo on
     # a solid background (its corner pixel, read once by hand; the import never downloads the
     # logo, ADR-0015). Quote a colour: # starts a YAML comment. Anything else stops the start.
+    # Optional logo-url: the brand's logo as an absolute https:// URL, when the automatic search on
+    # the home page can't open it (e.g. it is on another host). Stored as a URL on every start
+    # (never downloaded); that source's own logo search is skipped.
     # Optional default-gender: women | men — a brand that sells only that gender: every card of the
     # source is in that section («Жіноче» / «Чоловіче»), whatever its texts say; set on the stored
     # cards on every start. Without it the site's section, URL, name and description decide
@@ -109,6 +117,7 @@ fulla:
         brand-name: Gepur
         sitemap-path: /xml/sitemap_uk.xml  # from robots.txt; /sitemap.xml only redirects
         logo-background: "#ffcfd6"         # the logo is white letters on pink
+        logo-url: https://img.gepur.com/logo.png  # its JSON-LD logo; on img.gepur.com, a host the import never requests
         default-gender: women              # a women's clothing brand
       - code: andretan
         url: https://andretan.ua

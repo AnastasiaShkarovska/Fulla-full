@@ -7,8 +7,13 @@ import {
   useRemoveCartItem,
   useSetCartQuantity,
 } from "../../shared/cart/cartApi";
-import { maxQuantity, sizeName } from "../../shared/cart/cartView";
+import {
+  maxQuantity,
+  sizeName,
+  stockLimitNote,
+} from "../../shared/cart/cartView";
 import styles from "../../shared/cart/shop.module.css";
+import css from "./CartPage.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { cartTexts as t, errorText } from "../../shared/messages.uk";
 import { NotFoundPage } from "../../shared/NotFoundPage";
@@ -42,8 +47,8 @@ export function CartPage() {
 export function CartView({ cart }: { cart: Cart }) {
   if (cart.groups.length === 0) {
     return (
-      <section className={styles.page} aria-labelledby="cart-title">
-        <h1 id="cart-title" className={styles.title}>
+      <section className={css.page} aria-labelledby="cart-title">
+        <h1 id="cart-title" className={css.title}>
           {t.title}
         </h1>
         <div className={styles.empty}>
@@ -60,16 +65,16 @@ export function CartView({ cart }: { cart: Cart }) {
     g.items.some((i) => i.problem !== undefined),
   );
   return (
-    <section className={styles.page} aria-labelledby="cart-title">
-      <h1 id="cart-title" className={styles.title}>
+    <section className={css.page} aria-labelledby="cart-title">
+      <h1 id="cart-title" className={css.title}>
         {t.title}
       </h1>
-      <div className={styles.layout}>
-        <div className={styles.list}>
+      <div className={css.layout}>
+        <div className={css.groups}>
           {cart.groups.map((group) => (
             <section
               key={group.brandName}
-              className={styles.panel}
+              className={`${styles.panel} ${css.card}`}
               aria-label={group.brandName}
             >
               <div className={styles.panelHead}>
@@ -78,7 +83,7 @@ export function CartView({ cart }: { cart: Cart }) {
                   {t.brandSubtotal}: {formatPrice(group.subtotalUah)}
                 </p>
               </div>
-              <ul className={styles.list}>
+              <ul className={css.lines}>
                 {group.items.map((line) => (
                   <CartLineView key={line.variantId} line={line} />
                 ))}
@@ -86,27 +91,30 @@ export function CartView({ cart }: { cart: Cart }) {
             </section>
           ))}
         </div>
-        <aside className={`${styles.panel} ${styles.sticky}`}>
-          <p className={styles.row}>
+        <aside className={`${styles.panel} ${css.card} ${css.summary}`}>
+          <p className={css.summaryRow}>
             <span>{t.itemsCount(cart.itemCount)}</span>
           </p>
-          <p className={`${styles.row} ${styles.total}`}>
+          <p className={`${css.summaryRow} ${css.total}`}>
             <span>{t.total}</span>
             <span>{formatPrice(cart.totalUah)}</span>
           </p>
-          <p className={styles.muted}>{t.delivery}</p>
+          <p className={css.note}>{t.delivery}</p>
           {cart.groups.length > 1 && (
-            <p className={styles.muted}>{t.parcelsNote(cart.groups.length)}</p>
+            <p className={css.note}>{t.parcelsNote(cart.groups.length)}</p>
           )}
           {hasProblems && <p className={styles.problem}>{t.fixProblems}</p>}
           {cart.readyForCheckout ? (
-            <Link to="/checkout" className={`${styles.primary} ${styles.wide}`}>
+            <Link
+              to="/checkout"
+              className={`${styles.primary} ${css.checkout}`}
+            >
               {t.checkout}
             </Link>
           ) : (
             <button
               type="button"
-              className={`${styles.primary} ${styles.wide}`}
+              className={`${styles.primary} ${css.checkout}`}
               disabled
             >
               {t.checkout}
@@ -126,66 +134,86 @@ function CartLineView({ line }: { line: CartLine }) {
   const error = setQuantity.error ?? remove.error;
   const change = (quantity: number) =>
     setQuantity.mutate({ variantId: line.variantId, quantity });
+  // «−» at 1 removes the line, like «Видалити»; it is never disabled for the quantity.
+  const removesLine = line.quantity <= 1;
+  const limitNote = stockLimitNote(line);
 
   return (
-    <li className={styles.line}>
+    <li className={css.line}>
       {line.photoUrl ? (
         <img
-          className={styles.photo}
+          className={css.photo}
           src={line.photoUrl}
           alt=""
           loading="lazy"
           referrerPolicy="no-referrer"
         />
       ) : (
-        <div className={styles.photo} aria-hidden="true" />
+        <div className={css.photo} aria-hidden="true" />
       )}
-      <div className={styles.lineBody}>
-        <p className={styles.lineName}>{line.name}</p>
+      <div className={css.lineBody}>
+        <p className={css.lineName}>{line.name}</p>
         <p className={styles.muted}>
           {t.sizeLabel(sizeName(line.size))}
           {line.color ? ` · ${line.color}` : ""}
         </p>
-        <p className={styles.price}>{formatPrice(line.priceUah)}</p>
+        <p className={css.price}>{formatPrice(line.priceUah)}</p>
         {line.problem !== undefined && (
           <p className={styles.problem}>{errorText(line.problem)}</p>
         )}
-        <div className={styles.lineControls}>
-          <div className={styles.stepper} role="group" aria-label={t.quantity}>
+        {error instanceof ApiError && (
+          <p className={styles.problem} role="alert">
+            {errorText(error.code)}
+          </p>
+        )}
+      </div>
+      <div className={css.controls}>
+        <div className={css.quantity}>
+          <div className={css.stepper} role="group" aria-label={t.quantity}>
             <button
               type="button"
-              aria-label={t.decrease}
-              disabled={busy || line.quantity <= 1}
-              onClick={() => change(line.quantity - 1)}
+              className={css.step}
+              aria-label={removesLine ? t.removeFromCart : t.decrease}
+              title={removesLine ? t.removeFromCart : t.decrease}
+              disabled={busy}
+              onClick={() =>
+                removesLine
+                  ? remove.mutate(line.variantId)
+                  : change(line.quantity - 1)
+              }
             >
               −
             </button>
-            <output aria-live="polite">{line.quantity}</output>
+            <output className={css.count} aria-live="polite">
+              {line.quantity}
+            </output>
             <button
               type="button"
+              className={css.step}
               aria-label={t.increase}
+              title={t.increase}
               disabled={busy || line.quantity >= max}
               onClick={() => change(line.quantity + 1)}
             >
               +
             </button>
           </div>
-          <span className={styles.price}>{formatPrice(line.lineTotalUah)}</span>
-          <button
-            type="button"
-            className={styles.textButton}
-            aria-label={t.removeLabel(line.name)}
-            disabled={busy}
-            onClick={() => remove.mutate(line.variantId)}
-          >
-            {t.remove}
-          </button>
+          {limitNote !== null && (
+            <p className={css.limit} role="status">
+              {limitNote}
+            </p>
+          )}
         </div>
-        {error instanceof ApiError && (
-          <p className={styles.problem} role="alert">
-            {errorText(error.code)}
-          </p>
-        )}
+        <span className={css.lineTotal}>{formatPrice(line.lineTotalUah)}</span>
+        <button
+          type="button"
+          className={css.remove}
+          aria-label={t.removeLabel(line.name)}
+          disabled={busy}
+          onClick={() => remove.mutate(line.variantId)}
+        >
+          {t.remove}
+        </button>
       </div>
     </li>
   );

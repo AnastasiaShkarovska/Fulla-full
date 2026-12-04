@@ -3,35 +3,38 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type TouchEvent,
+  type TransitionEvent,
 } from "react";
-import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useReducedMotion } from "motion/react";
 import { getBrands } from "../../api/client";
 import { isFeedLoading, useFeed } from "../../shared/feedQuery";
 import { catalogTexts as t } from "../../shared/messages.uk";
+import { BrandBannerSlide } from "./BrandBannerSlide";
+import type { BrandBannerSlide as BrandSlideData } from "./brandBanner";
 import { brandsQueryKey } from "./BrandTiles";
 import {
-  brandFeedHref,
-  heroBrandSlides,
-  nextSlide,
-  previousSlide,
+  heroBannerSlides,
   scheduleAutoplay,
+  settleTrack,
+  slideAtTrack,
   slideForKey,
   slideForSwipe,
-  type HeroBrandSlide,
+  trackPosition,
+  trackSlides,
 } from "./heroSlides";
-import bannerStyles from "./CatalogPage.module.css";
 import styles from "./HeroCarousel.module.css";
 
 /**
  * The hero of the home page as a carousel: slide 1 is the hedgehog banner (given as `hedgehog`,
  * unchanged), slides 2–7 advertise the six brands with the most Published cards with a photo
- * (heroCarousel.ts). The brand slides come once GET /api/brands and the whole feed are in;
- * until then the hedgehog is alone.
+ * (heroSlides.ts), each a BrandBannerSlide: the brand's colour, its big name, «Переглянути
+ * бренд». The brand slides come once GET /api/brands and the whole feed are in; until then the
+ * hedgehog is alone.
  */
 export function HeroCarousel({ hedgehog }: { hedgehog: ReactNode }) {
   const feed = useFeed();
@@ -40,7 +43,7 @@ export function HeroCarousel({ hedgehog }: { hedgehog: ReactNode }) {
   const slides = useMemo(
     () =>
       feedReady && brands.isSuccess
-        ? heroBrandSlides(brands.data, feed.data.items)
+        ? heroBannerSlides(brands.data, feed.data.items)
         : [],
     [feedReady, brands.isSuccess, brands.data, feed.data],
   );
@@ -48,22 +51,33 @@ export function HeroCarousel({ hedgehog }: { hedgehog: ReactNode }) {
 }
 
 /**
- * The carousel itself. Slides lie on top of each other and cross-fade (0.6s); auto-advance every
- * 6 seconds round and round, paused under the cursor and while the keyboard focus is inside, the
- * 6 seconds start anew after every switch, none with prefers-reduced-motion. «‹ ›» on the edges
- * and dots at the bottom; ← → while the focus is in it; a finger swipe on a phone (the arrows
- * are hidden there).
+ * The carousel itself. The slides lie in a row: the current one leaves a piece of the next one
+ * on the right, and the row slides by one in 500 ms (none with prefers-reduced-motion). Endless:
+ * after the last slide comes the first (the hedgehog), before the first the last; the row holds
+ * copies of the edge slides (trackSlides), slides onto a copy in the same direction and then
+ * jumps to the real slide without animation (settleTrack), so it never runs back through them.
+ * Auto-advance every 6 seconds round and round, paused under the cursor and while the keyboard
+ * focus is inside, the 6 seconds start anew after every switch, none with prefers-reduced-motion.
+ * «› ‹» as white squares one over the other at the right edge, dots at the bottom; ← → while the
+ * focus is in it; a finger swipe on a phone (the arrows are hidden there).
  */
 export function HeroCarouselView({
   hedgehog,
   brands,
 }: {
   hedgehog: ReactNode;
-  brands: readonly HeroBrandSlide[];
+  brands: readonly BrandSlideData[];
 }) {
   const count = 1 + brands.length;
-  const [current, setCurrent] = useState(0);
-  const index = current % count;
+  // The place in the track (heroSlides.ts trackSlides): 1 = the hedgehog; 0 and > count are copies.
+  const [position, setPosition] = useState(1);
+  // False for the one frame of the jump from a copy to its real slide.
+  const [animate, setAnimate] = useState(true);
+  const positionRef = useRef(position);
+  positionRef.current = position;
+  // A step asked for during the jump: made as soon as the animation is back.
+  const pendingStep = useRef<number | null>(null);
+  const index = slideAtTrack(position, count);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   // Bumped by every manual switch, so even a click on the current dot starts the 6 s anew.
@@ -74,14 +88,72 @@ export function HeroCarouselView({
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(
-    () =>
-      scheduleAutoplay({ paused, reducedMotion, count }, () =>
-        setCurrent((value) => nextSlide(value % count, count)),
-      ),
+    () => scheduleAutoplay({ paused, reducedMotion, count }, () => step(1)),
+    // `step` reads the position from a ref: it never goes stale.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [index, paused, reducedMotion, count, restart],
   );
 
-  function go(next: number) {
+  /** From a copy to its real slide, without animation. */
+  function jump(target: number) {
+    setAnimate(false);
+    setPosition(target);
+  }
+
+  // On a copy: the jump once the slide is over (transitionend); this timer only in case that
+  // never comes (a hidden tab).
+  useEffect(() => {
+    const target = settleTrack(position, count);
+    if (target === null) return;
+    const timer = setTimeout(() => jump(target), 700);
+    return () => clearTimeout(timer);
+  }, [position, count]);
+
+  // The jump is painted: the slide animation is back on, then a step asked for meanwhile.
+  useEffect(() => {
+    if (animate) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        setAnimate(true);
+        const pending = pendingStep.current;
+        pendingStep.current = null;
+        if (pending !== null) setPosition((value) => value + pending);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [animate]);
+
+  function onTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget) return;
+    const target = settleTrack(positionRef.current, count);
+    if (target !== null) jump(target);
+  }
+
+  /** One slide on (+1) or back (−1), round and round. */
+  function step(direction: 1 | -1) {
+    if (count < 2) return;
+    const now = positionRef.current;
+    const settled = settleTrack(now, count);
+    if (reducedMotion) {
+      // No slide to watch: straight to the real slide, never through a copy.
+      setPosition(trackPosition(slideAtTrack(now + direction, count), count));
+    } else if (settled !== null) {
+      // Still on a copy: jump first, then slide on from the real slide.
+      pendingStep.current = direction;
+      jump(settled);
+    } else if (!animate) {
+      pendingStep.current = direction;
+    } else {
+      setPosition(now + direction);
+    }
+  }
+
+  /** The focus never stays in a slide that turns inert: it moves to the carousel. */
+  function releaseFocus() {
     // The focus never stays in a slide that turns inert: it moves to the carousel.
     const root = rootRef.current;
     const focus = document.activeElement;
@@ -93,15 +165,26 @@ export function HeroCarouselView({
     ) {
       root.focus();
     }
-    setCurrent(next);
+  }
+
+  /** A manual step: «›» / «‹», ← →, a swipe. The 6 seconds start anew. */
+  function manualStep(direction: 1 | -1) {
+    releaseFocus();
+    step(direction);
+    setRestart((value) => value + 1);
+  }
+
+  /** A dot: straight to that slide. */
+  function goTo(target: number) {
+    releaseFocus();
+    setPosition(trackPosition(target, count));
     setRestart((value) => value + 1);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const next = slideForKey(event.key, index, count);
-    if (next === null) return;
+    if (slideForKey(event.key, index, count) === null) return;
     event.preventDefault();
-    go(next);
+    manualStep(event.key === "ArrowRight" ? 1 : -1);
   }
 
   function onTouchStart(event: TouchEvent<HTMLDivElement>) {
@@ -115,18 +198,18 @@ export function HeroCarouselView({
     const point = event.changedTouches[0];
     touch.current = null;
     if (start === null || point === undefined) return;
-    const next = slideForSwipe(
-      point.clientX - start.x,
-      point.clientY - start.y,
-      index,
-      count,
-    );
-    if (next !== null) go(next);
+    const deltaX = point.clientX - start.x;
+    if (slideForSwipe(deltaX, point.clientY - start.y, index, count) === null)
+      return;
+    // A finger move to the left = the next slide.
+    manualStep(deltaX < 0 ? 1 : -1);
   }
 
   const slides: ReactNode[] = [
     hedgehog,
-    ...brands.map((brand) => <BrandSlide key={brand.key} brand={brand} />),
+    ...brands.map((brand) => (
+      <BrandBannerSlide key={brand.key} slide={brand} />
+    )),
   ];
 
   return (
@@ -152,45 +235,79 @@ export function HeroCarouselView({
       onTouchEnd={onTouchEnd}
     >
       {/* Read out only when the buyer switches; never while it turns by itself. */}
-      <div className={styles.slides} aria-live={paused ? "polite" : "off"}>
-        {slides.map((slide, position) => {
-          const active = position === index;
-          return (
-            <div
-              key={position === 0 ? "hedgehog" : brands[position - 1]!.key}
-              className={styles.slide}
-              data-hero-slide={position + 1}
-              data-active={active}
-              role="group"
-              aria-roledescription="слайд"
-              aria-label={t.heroSlideLabel(position + 1, count)}
-              aria-hidden={!active}
-              inert={!active}
-            >
-              {slide}
-            </div>
-          );
-        })}
+      <div className={styles.viewport}>
+        <div
+          className={styles.track}
+          style={
+            {
+              "--index": count < 2 ? 0 : position,
+            } as CSSProperties
+          }
+          data-animate={animate}
+          aria-live={paused ? "polite" : "off"}
+          onTransitionEnd={onTransitionEnd}
+        >
+          {trackSlides(count).map((slide, place) => {
+            const copy = count > 1 && (place === 0 || place > count);
+            const key = slide === 0 ? "hedgehog" : brands[slide - 1]!.key;
+            if (copy) {
+              // A copy of an edge slide: only seen while the row slides round, never read out
+              // or focused.
+              return (
+                <div
+                  key={`copy-${place}-${key}`}
+                  className={styles.slide}
+                  data-hero-copy={slide + 1}
+                  data-hedgehog={slide === 0 ? "" : undefined}
+                  aria-hidden="true"
+                  inert
+                >
+                  {slides[slide]}
+                </div>
+              );
+            }
+            const active = slide === index;
+            return (
+              <div
+                key={key}
+                className={styles.slide}
+                data-hero-slide={slide + 1}
+                data-hedgehog={slide === 0 ? "" : undefined}
+                data-active={active}
+                role="group"
+                aria-roledescription="слайд"
+                aria-label={t.heroSlideLabel(slide + 1, count)}
+                aria-hidden={!active}
+                inert={!active}
+              >
+                {slides[slide]}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {count > 1 && (
         <div className={styles.controls}>
-          <button
-            type="button"
-            className={`${styles.arrow} ${styles.arrowPrevious}`}
-            aria-label={t.heroPrevious}
-            onClick={() => go(previousSlide(index, count))}
-          >
-            <ArrowIcon direction="left" />
-          </button>
-          <button
-            type="button"
-            className={`${styles.arrow} ${styles.arrowNext}`}
-            aria-label={t.heroNext}
-            onClick={() => go(nextSlide(index, count))}
-          >
-            <ArrowIcon direction="right" />
-          </button>
+          <div className={styles.arrows}>
+            {/* «›» on top, «‹» under it: the same order on screen and for Tab. */}
+            <button
+              type="button"
+              className={styles.arrow}
+              aria-label={t.heroNext}
+              onClick={() => manualStep(1)}
+            >
+              <ArrowIcon direction="right" />
+            </button>
+            <button
+              type="button"
+              className={styles.arrow}
+              aria-label={t.heroPrevious}
+              onClick={() => manualStep(-1)}
+            >
+              <ArrowIcon direction="left" />
+            </button>
+          </div>
           <div className={styles.dots}>
             {slides.map((_, position) => (
               <button
@@ -200,53 +317,12 @@ export function HeroCarouselView({
                 data-active={position === index}
                 aria-label={t.heroDot(position + 1)}
                 aria-current={position === index ? "true" : undefined}
-                onClick={() => go(position)}
+                onClick={() => goTo(position)}
               />
             ))}
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-/**
- * Slides 2–7: on the light background of the hedgehog slide, the brand's name and «Свайпай
- * колекцію бренду» on the left in the banner's face, the gold «Свайпати <бренд>» under them (a
- * link to /feed?brand=<key>), 2–3 of its photos on the right (one on a phone).
- */
-function BrandSlide({ brand }: { brand: HeroBrandSlide }) {
-  const name = brand.name.toLocaleUpperCase("uk");
-  return (
-    <div className={`${bannerStyles.banner} ${styles.brandSlide}`}>
-      <div className={styles.brandPhotos} aria-hidden="true">
-        {brand.photos.map((photo) => (
-          <img
-            key={photo.id}
-            className={styles.brandPhoto}
-            src={photo.photoUrl}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            // A photo that fails to load leaves; the others take its room.
-            onError={(event) => {
-              event.currentTarget.hidden = true;
-            }}
-          />
-        ))}
-      </div>
-      <div className={styles.brandText}>
-        <h2 className={`${bannerStyles.bannerTitle} ${styles.brandTitle}`}>
-          {name}
-        </h2>
-        <p className={styles.brandSubtitle}>{t.heroBrandSubtitle}</p>
-        <Link
-          to={brandFeedHref(brand.key)}
-          className={`${bannerStyles.bannerButton} ${styles.brandButton}`}
-        >
-          {t.heroBrandCta(name)}
-        </Link>
-      </div>
     </div>
   );
 }
@@ -260,7 +336,7 @@ function isKeyboardFocus(element: Element): boolean {
   }
 }
 
-/** «‹» / «›»: a thin dark chevron. */
+/** «‹» / «›»: a thin dark chevron in a white square. */
 function ArrowIcon({ direction }: { direction: "left" | "right" }) {
   return (
     <svg
@@ -268,7 +344,7 @@ function ArrowIcon({ direction }: { direction: "left" | "right" }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.25"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

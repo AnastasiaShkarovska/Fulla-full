@@ -12,15 +12,26 @@
   padding-right: calc(var(--size-count-badge) / 3);
 }
 
+/* Tile: under the brand, on the left; circles ~34px with 13px type (a narrow tile on a phone:
+   ~30px, 12px). */
 .row[data-variant="tile"] {
   --dot: var(--size-dot-tile);
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
-/* A narrow tile puts the row under the price: then it starts on the left. */
+.row[data-variant="tile"] .dot,
+.row[data-variant="tile"] .more {
+  font-size: 0.8125rem;
+}
+
 @container (max-width: 219px) {
   .row[data-variant="tile"] {
-    justify-content: flex-start;
+    --dot: var(--size-dot-tile-narrow);
+  }
+
+  .row[data-variant="tile"] .dot,
+  .row[data-variant="tile"] .more {
+    font-size: 0.75rem;
   }
 }
 
@@ -146,7 +157,28 @@
 }
 
 .row[data-variant="tile"][data-expanded="true"] .list {
-  justify-content: flex-end;
+  justify-content: flex-start;
+}
+
+/* The card's back: compact squares ~52×40 with only the size (14px, bold), a light 1px frame,
+   wrapping onto more lines; sold-out ones grey and struck through (above), with no caption. */
+.row[data-variant="back"] .list {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.row[data-variant="back"] .dot {
+  min-width: 52px;
+  height: 40px;
+  padding: 0 var(--space-1);
+  border-color: var(--color-gray-border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: var(--font-weight-bold);
+}
+
+.row[data-variant="back"] .dot[data-available="false"] {
+  background-color: var(--color-white);
 }
 
 /* The anchor of the size's own badge. */

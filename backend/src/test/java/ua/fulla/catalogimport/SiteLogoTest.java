@@ -189,6 +189,61 @@ class SiteLogoTest {
         assertThat(logo).isEqualTo(new SiteLogo.Logo(null, null, "dark", "https://vsisvoi.ua/images/logo.svg"));
     }
 
+    /**
+     * cher17.com (2026-12-04): a 28 px GIF "black_logo.gif" in the promo line (not a logo we can
+     * store), then the header's {@code <a class="logo">} with the dark SVG and a white twin.
+     */
+    @Test
+    void cher17GetsItsDarkHeaderSvg() {
+        URI home = URI.create("https://cher17.com/");
+        String html = """
+            <html><head>
+              <meta property="og:image" content="https://cher17.com/assets/img/logo.svg" />
+              <link rel="icon" type="image/x-icon" href="/assets/img/favicon.ico" />
+            </head><body><header class="header">
+              <a class="promo-line"><div class="promo-line__text">
+                <img src="/assets/img/black_logo.gif" width="28" height="28" alt=""></div></a>
+              <div class="wrapper"><a class="logo" title="CHER&#039;17">
+                <img src="/assets/img/logo.svg" width="100" height="17" alt="CHER&#039;17">
+                <img src="/assets/img/logo-white.svg" class="logo-white" width="100" height="17" alt="CHER&#039;17">
+              </a></div>
+            </header></body></html>""";
+        Map<String, byte[]> site = new HashMap<>();
+        site.put("https://cher17.com/assets/img/black_logo.gif", "GIF89a....".getBytes(StandardCharsets.US_ASCII));
+        site.put("https://cher17.com/assets/img/logo.svg",
+            "<svg width=\"100\" height=\"17\"><path d=\"M0 0h9v9H0z\" fill=\"#1D1D1B\"/></svg>"
+                .getBytes(StandardCharsets.UTF_8));
+        site.put("https://cher17.com/assets/img/logo-white.svg",
+            "<svg><path fill=\"#FFFFFF\"/></svg>".getBytes(StandardCharsets.UTF_8));
+
+        SiteLogo.Logo logo = SiteLogo.download(SiteLogo.candidates(html, home), loader(site, new ArrayList<>()));
+        assertThat(logo).isEqualTo(new SiteLogo.Logo(null, null, "light", "https://cher17.com/assets/img/logo.svg"));
+    }
+
+    /** onebyone.ua (2026-12-04): {@code <a class="header__logo"><img alt="logo" src="…logo-obo.svg">}. */
+    @Test
+    void oneByOneGetsItsHeaderSvg() {
+        URI home = URI.create("https://onebyone.ua/");
+        String html = """
+            <html><head>
+              <link rel="icon" href="/img/icon/favicon_new_2.png" type="image/png" sizes="256x256">
+              <meta property="og:image" content="https://onebyone.ua/image/placeholder.png">
+            </head><body><header class="header-box">
+              <button aria-label="Меню"><img src="/img/icon/menu.svg" alt="menu" /></button>
+              <a href="https://onebyone.ua/" class="header__logo"><img src="/img/icon/logo-obo.svg" alt="logo" /></a>
+              <img src="/img/icon/search.svg?v=2" alt="search" />
+            </header></body></html>""";
+        Map<String, byte[]> site = new HashMap<>();
+        site.put("https://onebyone.ua/img/icon/logo-obo.svg",
+            "<svg width=\"165\" height=\"20\" fill=\"none\"><path fill=\"#1E1E1E\"/></svg>"
+                .getBytes(StandardCharsets.UTF_8));
+
+        assertThat(SiteLogo.candidates(html, home).getFirst())
+            .isEqualTo(new SiteLogo.Candidate("https://onebyone.ua/img/icon/logo-obo.svg", SiteLogo.Kind.HEADER_SVG));
+        SiteLogo.Logo logo = SiteLogo.download(SiteLogo.candidates(html, home), loader(site, new ArrayList<>()));
+        assertThat(logo).isEqualTo(new SiteLogo.Logo(null, null, "light", "https://onebyone.ua/img/icon/logo-obo.svg"));
+    }
+
     @Test
     void anSvgLogoReadsOnDarkOnlyWhenEverythingItPaintsIsLight() {
         assertThat(svgBackground("<svg fill=\"none\"><path fill=\"white\"/><path stroke=\"#FFF\"/></svg>"))

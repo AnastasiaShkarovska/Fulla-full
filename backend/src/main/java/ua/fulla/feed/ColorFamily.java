@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * «Колір» of the filter panel: FULLA's fixed list of colours and the dictionary that maps a
@@ -127,6 +128,72 @@ final class ColorFamily {
     static String ofParam(String value) {
         String text = normalize(value);
         return KEYS.contains(text) ? text : of(text);
+    }
+
+    // ---------- colour WORDS of a search query or a product name (search only) ----------
+
+    /**
+     * What may follow a colour stem for the word to be that colour: an adjective's ending in any
+     * gender, number or case (синій, синя, синє, сині, синю, синього; рожева, бежевий, блакитна,
+     * бордовий), Russian endings too, or nothing (хакі, black). «Білизна», «синтетика», «сережки»
+     * or «джинси» are not colours.
+     */
+    private static final Pattern ADJECTIVE_REST = Pattern.compile(
+        "(?:ов|ев|єв|ков|в|н|к)?"
+            + "(?:ий|ій|а|я|е|є|і|у|ю|ого|ього|ому|ьому|ої|ей|их|іх|им|ім|ими|іми|ою|ею|ая|ое|ые|ый|ой|ую)?");
+
+    /** Stems that, at the start of a query word, more often mean a thing than a colour. */
+    private static final Set<String> NOT_COLOR_WORDS = Set.of("джинс", "denim", "сер", "кав");
+
+    /** «темно-», «світло-» before a colour: one colour with it (темно-синій is navy). */
+    private static final Set<String> DARK = Set.of("темно", "dark");
+    private static final Set<String> LIGHT = Set.of("світло", "light", "sky", "baby", "блідо");
+
+    /**
+     * The colours a search query or a product name names as colour WORDS («синя сукня», «Худі
+     * темно-синє», «чорні джинси»), in order, each once. Stricter than {@link #of} (a brand's
+     * colour name): only colour adjectives count, not things («джинси», «білизна»), and no
+     * patterns (принт, клітинка: no «головний колір»). «Темно-синій» gives navy only, not blue.
+     */
+    static List<String> named(String text) {
+        String[] words = normalize(text).split("[^\\p{L}\\p{N}']+");
+        Set<String> keys = new LinkedHashSet<>();
+        for (int i = 0; i < words.length; i++) {
+            String word = words[i];
+            if (word.isEmpty()) {
+                continue;
+            }
+            boolean dark = DARK.contains(word);
+            if ((dark || LIGHT.contains(word)) && i + 1 < words.length) {
+                String next = colorWord(words[i + 1]);
+                if (next != null) {
+                    keys.add("blue".equals(next) ? (dark ? "navy" : "light-blue") : next);
+                    i++;
+                    continue;
+                }
+            }
+            String key = "navy".equals(word) ? "navy" : colorWord(word);
+            if (key != null) {
+                keys.add(key);
+            }
+        }
+        return List.copyOf(keys);
+    }
+
+    /** One word as a colour adjective, or {@code null}. */
+    static String colorWord(String word) {
+        for (Entry entry : STEMS) {
+            if ("multicolor".equals(entry.key())) {
+                continue;
+            }
+            for (String stem : entry.words()) {
+                if (word.startsWith(stem) && !NOT_COLOR_WORDS.contains(stem)
+                        && ADJECTIVE_REST.matcher(word.substring(stem.length())).matches()) {
+                    return entry.key();
+                }
+            }
+        }
+        return null;
     }
 
     /** What a chosen colour finds: itself and, for a base colour, its shades. */

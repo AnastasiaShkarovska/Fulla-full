@@ -160,7 +160,8 @@ class VariantRepository {
             .update();
     }
 
-    List<VariantOffer> offers(Collection<UUID> variantIds) {
+    /** {@code demoImport}: the dev demo's imported cards may be bought too (CheckoutProperties). */
+    List<VariantOffer> offers(Collection<UUID> variantIds, boolean demoImport) {
         if (variantIds.isEmpty()) {
             return List.of();
         }
@@ -169,8 +170,9 @@ class VariantRepository {
                        COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
                        p.name, p.price_uah, p.photo_image_id, p.photo_url, p.product_url,
                        v.size_label, v.color, v.sku, v.stock,
-                       (v.active AND p.status = 'published' AND p.brand_id IS NOT NULL
-                        AND p.missing_since IS NULL AND bp.consent_given_at IS NOT NULL) AS purchasable
+                       (v.active AND p.status = 'published' AND p.missing_since IS NULL
+                        AND ((p.brand_id IS NOT NULL AND bp.consent_given_at IS NOT NULL)
+                             OR (:demoImport AND p.brand_id IS NULL AND p.source_id IS NOT NULL))) AS purchasable
                 FROM product_variants v
                 JOIN products p ON p.id = v.product_id
                 LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
@@ -179,6 +181,7 @@ class VariantRepository {
                 WHERE v.id = ANY(:ids)
                 """)
             .param("ids", variantIds.toArray(new UUID[0]))
+            .param("demoImport", demoImport)
             .query((rs, n) -> new VariantOffer(
                 rs.getObject("variant_id", UUID.class),
                 rs.getObject("product_id", UUID.class),
@@ -196,15 +199,26 @@ class VariantRepository {
             .list();
     }
 
-    /** Is the card one a buyer could buy on FULLA (for the «В кошик» button). */
-    boolean isPurchasableProduct(UUID productId) {
+    /**
+     * Is the card one a buyer could buy on FULLA (for the «В кошик» button). {@code demoImport}
+     * (dev demo only): also a Published card of the demo import with a size in stock.
+     */
+    boolean isPurchasableProduct(UUID productId, boolean demoImport) {
         return jdbc.sql("""
                 SELECT EXISTS (
-                    SELECT 1 FROM products p JOIN brand_profiles bp ON bp.brand_id = p.brand_id
+                    SELECT 1 FROM products p LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
                     WHERE p.id = :id AND p.status = 'published' AND p.missing_since IS NULL
-                      AND bp.consent_given_at IS NOT NULL)
+                      AND ((p.brand_id IS NOT NULL AND bp.consent_given_at IS NOT NULL)
+                           OR (:demoImport AND p.brand_id IS NULL AND p.source_id IS NOT NULL
+                               AND EXISTS (
+                                   SELECT 1 FROM jsonb_array_elements(
+                                       CASE WHEN jsonb_typeof(p.sizes) = 'array' THEN p.sizes ELSE '[]'::jsonb END) s(value)
+                                   WHERE jsonb_typeof(s.value) = 'object'
+                                     AND btrim(COALESCE(s.value->>'label', '')) <> ''
+                                     AND COALESCE((s.value->>'available')::boolean, true)))))
                 """)
             .param("id", productId)
+            .param("demoImport", demoImport)
             .query(Boolean.class)
             .single();
     }

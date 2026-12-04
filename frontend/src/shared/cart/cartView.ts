@@ -34,3 +34,17 @@ export function chosenVariant(
 export function maxQuantity(line: Pick<CartLine, "stock">): number {
   return Math.min(line.stock ?? 99, 99);
 }
+
+/**
+ * The small note under the quantity once the line holds all there is: «Залишилось N шт.» for a
+ * stock of 5 or less, else «Більше немає в наявності». Null below the limit or when the stock
+ * is unknown («під замовлення»: no limit to show).
+ */
+export function stockLimitNote(
+  line: Pick<CartLine, "stock" | "quantity">,
+): string | null {
+  if (line.stock === undefined || line.quantity < maxQuantity(line)) {
+    return null;
+  }
+  return line.stock <= 5 ? t.leftPieces(line.stock) : t.noMoreInStock;
+}

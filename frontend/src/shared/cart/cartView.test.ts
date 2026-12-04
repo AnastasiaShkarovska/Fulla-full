@@ -5,6 +5,7 @@ import {
   maxQuantity,
   ONE_SIZE_VARIANT,
   sizeName,
+  stockLimitNote,
   stockNote,
 } from "./cartView";
 
@@ -50,5 +51,18 @@ describe("cart view helpers", () => {
     expect(maxQuantity({ stock: 3 })).toBe(3);
     expect(maxQuantity({ stock: 500 })).toBe(99);
     expect(maxQuantity({ stock: undefined })).toBe(99);
+  });
+
+  it("says under the quantity when the known stock is reached", () => {
+    // Unknown stock («під замовлення», every imported card): never a note.
+    expect(stockLimitNote({ stock: undefined, quantity: 99 })).toBeNull();
+    // Below the stock: nothing yet.
+    expect(stockLimitNote({ stock: 3, quantity: 2 })).toBeNull();
+    expect(stockLimitNote({ stock: 3, quantity: 3 })).toBe("Залишилось 3 шт.");
+    expect(stockLimitNote({ stock: 1, quantity: 1 })).toBe("Залишилось 1 шт.");
+    expect(stockLimitNote({ stock: 5, quantity: 5 })).toBe("Залишилось 5 шт.");
+    expect(stockLimitNote({ stock: 6, quantity: 6 })).toBe(
+      "Більше немає в наявності",
+    );
   });
 });

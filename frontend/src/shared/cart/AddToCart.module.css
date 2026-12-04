@@ -37,6 +37,7 @@
 
 .chip:focus-visible,
 .add:focus-visible,
+.cardAdd:focus-visible,
 .link:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-accent);
   outline-offset: 2px;
@@ -59,6 +60,42 @@
   font-weight: var(--font-weight-regular);
   opacity: 0.85;
   text-decoration: none;
+}
+
+/* The card's back: compact squares ~52×40, only the size (14px, bold), a light 1px frame; the
+   chosen one black with white text, sold-out ones grey and struck through (.chip:disabled). */
+.compactSizes {
+  gap: var(--space-1);
+}
+
+.chip.compactChip {
+  justify-content: center;
+  min-width: 52px;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 var(--space-1);
+  border-color: var(--color-gray-border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.chip.compactChip:hover:not(:disabled) {
+  border-color: var(--color-black);
+}
+
+.chip.compactChip.chipSelected {
+  border-color: var(--color-black);
+  background-color: var(--color-black);
+  color: var(--color-white);
+}
+
+.chip.compactChip:disabled {
+  border-color: var(--color-gray-border);
+  background-color: var(--color-white);
+  color: var(--color-gray-text);
 }
 
 .single {
@@ -84,6 +121,42 @@
 }
 
 .add:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+/* «Додати в кошик» at the bottom of the card's back: black, white capitals with letter spacing,
+   the pill of the site; as wide as its place (about half the card, ProductCard.module.css). */
+.cardAdd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: 52px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: 999px;
+  background-color: var(--color-black);
+  color: var(--color-white);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: background-color var(--transition-fast);
+}
+
+.cardAdd:hover:not(:disabled) {
+  background-color: var(--color-flip-button);
+}
+
+.cardAdd:disabled {
   opacity: 0.7;
   cursor: progress;
 }

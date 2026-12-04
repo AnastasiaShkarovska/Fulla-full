@@ -230,11 +230,21 @@ describe("the front side: every size as circles, sold-out ones struck through", 
         description: "Вільний крій",
       }),
     );
+    // The open card: the name and the brand in one row, the colours under them.
     expect(html).toMatch(
-      /<h2[^>]*>Сукня льняна<\/h2><ul[^>]*_colors[^>]*aria-label="Колір"[^>]*><li[^>]*_color[^>]*><span[^>]*_colorSwatch[^>]*><\/span>Молочний<\/li>/,
+      /<h2[^>]*>Сукня льняна<\/h2><div[^>]*_brandBlock_[\s\S]*?<\/div><\/div><ul[^>]*_colors[^>]*aria-label="Колір"[^>]*><li[^>]*_color[^>]*><span[^>]*_colorSwatch[^>]*><\/span>Молочний<\/li>/,
     );
     expect(html).not.toContain("100% льон");
     expect(html).not.toContain("Вільний крій");
+  });
+
+  it("the open card's panel: name and brand, colours, a line, «Розміри» with the circles, the price last", () => {
+    const html = front(
+      card({ ...fewCard, colors: [{ name: "Молочний", hex: "#f5f0e6" }] }),
+    );
+    expect(html).toMatch(
+      /_headRow_[\s\S]*_brandBlock_[\s\S]*_colors_[\s\S]*_divider_[^>]*aria-hidden="true"[\s\S]*_sizesBlock_[^>]*><p[^>]*_sizesLabel_[^>]*aria-hidden="true">Розміри<\/p>[\s\S]*_price_[^>]*>[^<]*грн<\/p>(?![\s\S]*_sizesBlock_)/,
+    );
   });
 });
 
@@ -348,11 +358,14 @@ describe("the back side", () => {
         description: "Вільний крій",
       }),
     );
-    // The colour under the name, as on the front.
+    // The colour under the name and brand (left column); material and description in the
+    // right column, past the line.
     expect(full).toMatch(
-      /<h2[^>]*>Сукня льняна<\/h2><ul[^>]*_colors[^>]*>.*Молочний/,
+      /<h2[^>]*>Сукня льняна<\/h2><div class="[^"]*_backBrand_[\s\S]*?_backColors_[^"]*"><ul[^>]*_colors[^>]*>.*Молочний/,
     );
-    expect(full).toMatch(/<h3[^>]*>Матеріал<\/h3><p[^>]*>100% льон/);
+    expect(full).toMatch(
+      /_backRight_[^"]*"><section[^>]*><h3[^>]*>Матеріал<\/h3><p[^>]*>100% льон/,
+    );
     expect(full).toMatch(/<h3[^>]*>Опис<\/h3><p[^>]*>Вільний крій/);
 
     const bare = back(card(base));
@@ -360,6 +373,7 @@ describe("the back side", () => {
       expect(bare).not.toContain(`>${title}</h3>`);
     }
     expect(bare).not.toContain("_colors");
+    expect(bare).not.toContain("_backRight_");
     expect(bare).toContain(">2400 грн</p>");
     expect(bare).toContain(t.noDetails);
   });
@@ -374,8 +388,48 @@ function hasSizesWithoutCount(html: string): boolean {
   );
 }
 
+describe("the tile's front: layout", () => {
+  const css = readFileSync(
+    "src/shared/ProductCard/ProductCard.module.css",
+    "utf8",
+  );
+  const sizeCss = readFileSync(
+    "src/shared/ProductCard/SizeRow.module.css",
+    "utf8",
+  );
+  const tokens = readFileSync("src/shared/tokens.css", "utf8");
+
+  it("the name centred, the brand ~20px under the colour, the sizes ~14px under the brand, on the left", () => {
+    expect(css).toMatch(
+      /\.card\[data-layout="tile"\] \.front \.name \{\s*text-align: center;/,
+    );
+    expect(css).toMatch(
+      /\.card\[data-layout="tile"\] \.front \.tileBrand \{[^}]*margin-top: 20px;/,
+    );
+    expect(css).toMatch(
+      /\.card\[data-layout="tile"\] \.front \.tileBrand \+ \* \{\s*margin-top: 14px;/,
+    );
+    expect(sizeCss).toMatch(
+      /\.row\[data-variant="tile"\] \{[^}]*justify-content: flex-start;/,
+    );
+    expect(tokens).toMatch(/--size-dot-tile: 2\.125rem;/);
+    expect(sizeCss).toMatch(
+      /\.row\[data-variant="tile"\] \.more \{\s*font-size: 0\.8125rem;/,
+    );
+  });
+
+  it("the line and the price pressed to the bottom: on one level across a row; the price 26px, 900", () => {
+    expect(css).toMatch(
+      /\.card\[data-layout="tile"\] \.front \.tileFoot \{\s*margin-top: auto;\s*padding-top: 26px;/,
+    );
+    expect(css).toMatch(
+      /\.card\[data-layout="tile"\] \.front \.tileFoot \.price \{\s*padding-top: 14px;\s*border-top: var\(--border-width\) solid var\(--color-gray-border\);\s*font-size: 26px;\s*font-weight: 900;/,
+    );
+  });
+});
+
 describe("the sizes are everywhere the product is, never with an aggregate count", () => {
-  it("on the catalogue tile, in the row with the price", () => {
+  it("on the catalogue tile, under the brand, with the line and the price at the bottom", () => {
     const html = renderToString(
       <MemoryRouter>
         <CatalogTile card={fewCard} isFavorite={false} index={0} />
@@ -383,7 +437,7 @@ describe("the sizes are everywhere the product is, never with an aggregate count
     );
     expect(hasSizesWithoutCount(html)).toBe(true);
     expect(html).toMatch(
-      /<p[^>]*_price[^>]*>2400 грн<\/p><div[^>]*data-variant="tile"/,
+      /_tileBrand_[\s\S]*?<\/div><\/div><div[^>]*data-variant="tile"[\s\S]*?<div class="[^"]*_tileFoot_[^"]*"><p[^>]*_price[^>]*>2400 грн<\/p><\/div><\/div>/,
     );
     expect(html).not.toContain("Залишилось 2 розміри</");
   });
@@ -438,7 +492,7 @@ describe("the sizes are everywhere the product is, never with an aggregate count
     expect(hasSizesWithoutCount(html)).toBe(true);
   });
 
-  it("with many sizes in stock, a quiet note on the back only (every page alike); not with few sizes or without sizes", () => {
+  it("no «Наявність на сайті бренду може змінитися» on any side, with any number of sizes", () => {
     const modal = (product: FeedCard) =>
       renderToString(
         <ProductModalView
@@ -448,18 +502,16 @@ describe("the sizes are everywhere the product is, never with an aggregate count
           reduceMotion
         />,
       );
-    const note = t.stockMayChange;
-    expect(note).toBe("Наявність на сайті бренду може змінитися");
-    // Many sizes (XS, S, M, L in stock): the note once, on the back under the list of sizes.
-    expect(modal(stockCard).split(note)).toHaveLength(2);
-    // Two sizes in stock: «Лише 2 розміри в наявності» instead.
+    const note = "Наявність на сайті бренду може змінитися";
+    expect(Object.values(t)).not.toContain(note);
+    expect(modal(stockCard)).not.toContain(note);
+    // Two sizes in stock: «Лише 2 розміри в наявності», as before.
     expect(modal(fewCard)).not.toContain(note);
     expect(modal(fewCard)).toContain("Лише 2 розміри в наявності");
     expect(modal(base)).not.toContain(note);
-    // The same card everywhere: the feed's card has it on its back too.
-    const feedCard = renderToString(<ProductCard card={stockCard} />);
-    expect(front(feedCard)).not.toContain(note);
-    expect(back(feedCard)).toContain(note);
+    expect(renderToString(<ProductCard card={stockCard} />)).not.toContain(
+      note,
+    );
   });
 });
 
@@ -485,7 +537,7 @@ describe("withCurrentDetails («Вподобане» takes sizes from the feed)"
   });
 });
 
-describe("the photo of the card is never cropped (US-08.1 CL, A-14)", () => {
+describe("the photo of the card", () => {
   const css = readFileSync(
     "src/shared/ProductCard/ProductCard.module.css",
     "utf8",
@@ -499,11 +551,23 @@ describe("the photo of the card is never cropped (US-08.1 CL, A-14)", () => {
     );
   });
 
-  it("only the tile layout keeps the catalogue's 3:4 crop", () => {
+  it("the tile keeps the catalogue's 3:4 crop", () => {
     expect(css).toMatch(
       /\.card\[data-layout="tile"\] \.photo\s*{\s*object-fit: cover;\s*}/,
     );
-    expect(css.match(/object-fit: cover/g)).toHaveLength(1);
+  });
+
+  it("the open card has no empty bands: its photo column follows the photo, up to 65%", () => {
+    expect(css).toMatch(
+      /\.card\[data-layout="full"\] \.front \.photo\s*{\s*object-fit: cover;\s*object-position: center top;\s*}/,
+    );
+    expect(css).toMatch(
+      /\.card\[data-layout="full"\] \.front \.photoArea\s*{[^}]*max-width: 65%;/,
+    );
+    expect(css).toMatch(
+      /\.card\[data-layout="full"\] \.front \.photo\s*{[^}]*width: auto;[^}]*height: 100%;/,
+    );
+    expect(css.match(/object-fit: cover/g)).toHaveLength(2);
   });
 });
 
@@ -897,7 +961,7 @@ describe("few sizes left: which ones, from availability only (fewSizesInStock)",
     expect(html).toMatch(
       /_availability[^>]*data-kind="few"[^>]*>Залишився лише розмір M<\/p>/,
     );
-    expect(html).not.toContain(t.stockMayChange);
+    expect(html).not.toContain("Наявність на сайті бренду може змінитися");
   });
 
   it("two sizes in stock → «Лише 2 розміри в наявності»", () => {

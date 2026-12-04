@@ -67,7 +67,7 @@ describe("the open card has it: the swipe feed and the product modal", () => {
       /_info_[^"]*">[\s\S]*<button[^>]*_flip_[^>]*data-side="front"[^>]*aria-label="Перевернути картку"><svg[\s\S]*?<\/svg>Перевернути<\/button><\/div>/,
     );
     expect(html).toMatch(
-      /_back_[^"]*" data-flip-button=""[\s\S]*<button[^>]*_flip_[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/button><\/div>/,
+      /_back_[^"]*" data-flip-button=""[\s\S]*_backBar_[^"]*"><div class="[^"]*_backMain_[^"]*">[\s\S]*?<\/div><button[^>]*_flip_[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/button><\/div>/,
     );
     expect(html).not.toMatch(/_heart_/);
     expect(html).not.toContain("Натисни, щоб перевернути");
@@ -149,10 +149,15 @@ describe("the open card has it: the swipe feed and the product modal", () => {
     expect(css).toMatch(
       /\.flip:hover:not\(:disabled\) \{[^}]*background: var\(--color-flip-button\);[^}]*color: var\(--color-white\);/,
     );
-    // «НАЗАД» on the back: where «ПЕРЕВЕРНУТИ» is on the front, the info column on a wide card.
+    // «НАЗАД» on the back: in the bottom row, under «Додати в кошик» on a narrow card (as wide
+    // as the row), right of it on a wide one (as wide as its text); never laid over anything.
     expect(css).toMatch(
-      /@container \(min-width: 520px\) \{\s*\.flip\[data-side="back"\] \{[^}]*width: calc\(\s*var\(--card-info-width/,
+      /\.flip\[data-side="back"\] \{[^}]*width: 100%;[^}]*margin: 0;/,
     );
+    expect(css).toMatch(
+      /@container \(min-width: 520px\) \{\s*\.flip\[data-side="back"\] \{[^}]*width: auto;/,
+    );
+    expect(css).not.toMatch(/position: absolute/);
   });
 });
 

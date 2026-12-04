@@ -7,6 +7,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The heading's place while the results load: its height, no text. */
+.headingPending {
+  visibility: hidden;
+}
+
 .lead {
   margin: 0;
   color: var(--color-text-muted);
@@ -16,54 +21,263 @@
   min-width: 0;
 }
 
+/* ---------- Nothing found (0 results) ---------- */
+
+/* The query in quotes: the deep gold of the site (#8a6a1c, 5.3:1 on white). Plain colours here:
+   the gold tokens belong to the cabinets (cabinetStyles.test.ts). */
+/* «ПОШУК: «запит»» and «Нічого не знайдено» on one line. */
+.emptyHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  row-gap: var(--space-half);
+}
+
+.emptyHeader > h1 {
+  margin-bottom: 0;
+}
+
+.emptyHeading {
+  font-family: var(--font-heading);
+}
+
+.emptyQuery {
+  color: #8a6a1c;
+  text-transform: none;
+}
+
+.emptyNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* The card, then the brands, then the categories, ~48px apart. */
 .empty {
-  padding: var(--space-3) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+/* A white card across the page: the hedgehog left, the text right. */
+.emptyCard {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 24px 32px;
+  border: var(--border-width) solid #e3ded3;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-white);
+}
+
+.hedgehog {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: var(--color-beige);
+}
+
+.hedgehogImage {
+  display: block;
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.emptyBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.emptyCardTitle {
+  margin: 0;
+  font-size: 22px;
+  line-height: var(--line-height-tight);
 }
 
 .emptyTitle {
-  margin: 0 0 var(--space-1);
-  font-size: var(--font-size-lg);
+  margin: 0;
+  color: var(--color-primary);
+  font-family: var(--font-body, inherit);
+  font-size: 18px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: var(--line-height-tight);
+  /* Always one line: a long query ends in «…» (the full text in the title attribute). */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emptyText {
+  margin: 0;
+  color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 
-.hints {
-  margin: 0 0 var(--space-3);
-  padding-left: var(--space-3);
-  color: var(--color-text-muted);
+/* Phone: the hedgehog over the text, in the centre. */
+@media (max-width: 767px) {
+  .emptyCard {
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-3);
+    text-align: center;
+  }
+
+  /* The text column takes the card's whole width, so the one-line title ends in «…» inside it. */
+  .emptyBody {
+    align-self: stretch;
+    width: 100%;
+  }
+
+  .hints {
+    justify-content: center;
+  }
 }
 
 .popular {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 48px;
+}
+
+.popularBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* «ПОПУЛЯРНІ БРЕНДИ» with «УСІ БРЕНДИ →» on the right of the same line. */
+.popularHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
 }
 
 .popularTitle {
-  margin: var(--space-2) 0 0;
-  font-size: var(--font-size-md);
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 15px;
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
 }
 
-.links {
+.allBrands {
+  color: #8a6a1c;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--underline-offset);
+  text-transform: uppercase;
+}
+
+.allBrands:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Up to 6 small logo tiles (~160×64) in one row; they wrap on a narrow screen. */
+.brandTiles {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.link {
-  display: inline-flex;
+.brandTile {
+  display: flex;
   align-items: center;
-  min-height: var(--control-height);
-  padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  color: var(--color-text);
+  justify-content: center;
+  width: 160px;
+  height: 64px;
+  padding: var(--space-1) var(--space-2);
+  overflow: hidden;
+  border: var(--border-width) solid #e3ded3;
+  border-radius: var(--radius-md);
+  background-color: var(--color-white);
+  color: var(--color-black);
   text-decoration: none;
+  transition: border-color var(--transition-fast);
 }
 
-.link:hover,
-.link:focus-visible {
-  border-color: var(--color-primary);
+/* The same backgrounds as the brand tiles of the home page (BrandTiles.module.css). */
+.brandTile[data-background="dark"] {
+  background-color: var(--brand-logo-dark-bg);
+}
+
+.brandTile[data-background="color"] {
+  background-color: var(--logo-box-bg);
+}
+
+.brandTile:hover,
+.brandTile:focus-visible {
+  border-color: var(--color-black);
+}
+
+.brandTile:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-width);
+}
+
+.brandLogo {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.brandName {
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 479px) {
+  .brandTile {
+    width: calc(50vw - 2 * var(--space-2));
+  }
+}
+
+/* Categories: plain text links in a row, a thin gold underline; darker on hover. */
+.categoryLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.categoryLink {
+  color: var(--color-black);
+  font-size: 16px;
+  text-decoration: underline;
+  text-decoration-color: #c9a44c;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--underline-offset);
+  transition: text-decoration-color var(--transition-fast);
+}
+
+.categoryLink:hover,
+.categoryLink:focus-visible {
+  text-decoration-color: #8a6a1c;
 }

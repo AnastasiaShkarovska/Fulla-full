@@ -8,7 +8,7 @@ import type { SearchSort } from "../api/types";
  * default (the API still accepts it, the client never sends it). The filter panel's choice and
  * the search's «Сортування» list read and write the same parameter, so they always agree.
  */
-export type ProductSort = Exclude<SearchSort, "relevance">;
+export type ProductSort = Exclude<SearchSort, "relevance" | "random">;
 
 export const SORT_PARAM = "sort";
 
@@ -27,8 +27,9 @@ export function sortOf(params: URLSearchParams): ProductSort {
 }
 
 /**
- * The catalogue (/): the order the buyer chose in ?sort=, or null when none is chosen — then the
- * catalogue shows its own random order (features/catalog/catalog.ts). The search keeps sortOf.
+ * The order the buyer chose in ?sort=, or null when none is chosen — then the catalogue (/)
+ * shows its own random order (features/catalog/catalog.ts) and the search (/search) asks the
+ * API for sort=random with the page load's seed.
  */
 export function chosenSortOf(params: URLSearchParams): ProductSort | null {
   const sort = params.get(SORT_PARAM);

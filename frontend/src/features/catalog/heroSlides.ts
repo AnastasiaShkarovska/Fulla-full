@@ -1,29 +1,42 @@
 import type { BrandSummary, FeedCard } from "../../api/types";
-import { BRAND_PARAM } from "../../shared/filterLinks";
+import {
+  brandBannerSlides,
+  campaignsByKey,
+  type BrandBannerSlide,
+} from "./brandBanner";
+import { logoBackgroundsByKey, logosByKey } from "./brandGrid";
 import { brandKey } from "./catalog";
 
 /**
  * The hero carousel of the home page (HeroCarousel.tsx): slide 1 is the hedgehog banner, slides
- * 2–7 advertise the brands with the most Published cards with a photo. Pure helpers, tested in
- * heroCarousel.test.ts.
+ * 2–7 advertise the brands with the most Published cards with a photo, each in the design of
+ * BrandBannerSlide (the brand's colour, its big name, «Переглянути бренд», its logo). Pure
+ * helpers, tested in heroCarousel.test.tsx.
  */
 
 /** How many brand slides follow the hedgehog. */
 export const HERO_BRAND_SLIDES = 6;
-/** Photos of a brand slide (one on a phone: CSS hides the others). */
+/**
+ * Product photos kept per brand slide: 2 are shown side by side (1 on a phone); the third takes
+ * the place of one that fails to load.
+ */
 export const HERO_BRAND_PHOTOS = 3;
 /** Auto-advance: the next slide after this long, round and round. */
 export const HERO_AUTOPLAY_MS = 6000;
 /** A horizontal finger move longer than this switches the slide. */
 export const HERO_SWIPE_PX = 40;
 
-export interface HeroBrandSlide {
-  /** brandKey(name): the ?brand= value of its swipe feed. */
+export interface HeroBrand {
+  /** brandKey(name): the ?brand= value of its brand page. */
   key: string;
   name: string;
+  /** Its Published cards in the whole catalogue (GET /api/brands productCount). */
+  count: number;
   /** The first Published cards of the brand that have a photo, in the feed's order. */
-  photos: readonly Pick<FeedCard, "id" | "name" | "photoUrl">[];
+  photos: readonly HeroBrandPhoto[];
 }
+
+export type HeroBrandPhoto = Pick<FeedCard, "id" | "name" | "photoUrl">;
 
 /** Demo brands («Bevza(demo)») are never advertised. */
 function isDemoBrand(name: string): boolean {
@@ -43,7 +56,7 @@ export function heroBrandSlides(
   brands: readonly BrandSummary[],
   items: readonly FeedCard[],
   limit: number = HERO_BRAND_SLIDES,
-): HeroBrandSlide[] {
+): HeroBrand[] {
   const photos = new Map<string, FeedCard[]>();
   for (const card of items) {
     if (!hasPhoto(card)) continue;
@@ -66,15 +79,70 @@ export function heroBrandSlides(
     .map(({ brand, cards }) => ({
       key: brandKey(brand.key),
       name: brand.name,
+      count: brand.productCount,
       photos: cards
         .slice(0, HERO_BRAND_PHOTOS)
         .map(({ id, name, photoUrl }) => ({ id, name, photoUrl })),
     }));
 }
 
-/** «Свайпати <бренд>»: the swipe feed of this brand only, /feed?brand=<key>. */
-export function brandFeedHref(key: string): string {
-  return `/feed?${new URLSearchParams({ [BRAND_PARAM]: key }).toString()}`;
+/**
+ * Slides 2–7 of the carousel: the brands of heroBrandSlides with their colour, logo and optional
+ * campaign from the same GET /api/brands (brandBanner.ts), and their product photos from the
+ * feed (no other request). Only the first brand slide loads its photos at once.
+ */
+export function heroBannerSlides(
+  brands: readonly BrandSummary[],
+  items: readonly FeedCard[],
+): BrandBannerSlide[] {
+  const heroBrands = heroBrandSlides(brands, items);
+  return brandBannerSlides(
+    heroBrands.map(({ key, name, count }) => ({ key, label: name, count })),
+    logosByKey(brands),
+    logoBackgroundsByKey(brands),
+    campaignsByKey(brands),
+  ).map((slide, index) => ({
+    ...slide,
+    productPhotos: heroBrands[index]!.photos,
+    eagerPhotos: index === 0,
+  }));
+}
+
+/*
+ * The endless row (HeroCarousel): with 2+ slides the track holds a copy of the last slide before
+ * the first one and copies of the first two after the last one, so «вперед» from the last slide
+ * slides on to the first (and the piece of the next slide on the right shows it), «назад» from
+ * the first slides back to the last, both in their own direction. Once the slide is over, the
+ * track jumps without animation from the copy to the real slide (settleTrack).
+ * A track position counts the places in that row: 0 = the copy of the last slide, 1…count = the
+ * real slides, count + 1 and count + 2 = the copies of the first two.
+ */
+
+/** The slide index (0…count − 1) shown at each place of the track, in order. */
+export function trackSlides(count: number): number[] {
+  if (count < 2) return count === 1 ? [0] : [];
+  const real = Array.from({ length: count }, (_, index) => index);
+  return [count - 1, ...real, 0, 1];
+}
+
+/** The track position of the real slide `index`. */
+export function trackPosition(index: number, count: number): number {
+  return count < 2 ? 0 : index + 1;
+}
+
+/** The slide shown at track position `position` (the copies count as their originals). */
+export function slideAtTrack(position: number, count: number): number {
+  if (count < 2) return 0;
+  return (((position - 1) % count) + count) % count;
+}
+
+/** After sliding onto a copy: the position of its real slide; on a real slide: null. */
+export function settleTrack(position: number, count: number): number | null {
+  if (count < 2) return null;
+  if (position < 1 || position > count) {
+    return trackPosition(slideAtTrack(position, count), count);
+  }
+  return null;
 }
 
 /** The slide after `index`, round and round. */

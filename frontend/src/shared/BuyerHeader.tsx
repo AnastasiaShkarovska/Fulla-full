@@ -42,7 +42,7 @@ import {
 import logoPng from "../assets/brand/fulla-logo.png";
 import { HedgehogIcon } from "./HedgehogIcon";
 import { BuyerAvatar } from "./BuyerAvatar/BuyerAvatar";
-import { SearchButton } from "../features/search/SearchBox";
+import { HeaderSearch } from "../features/search/HeaderSearch";
 import {
   saveCitySelection,
   useCitySelection,
@@ -261,11 +261,15 @@ function HeaderContent({
 
   return (
     <div className={`${styles.container} ${styles.inner}`}>
-      {/* «Категорія одягу» (a burger on a phone) and, on pages with filters, «Фільтри»: left,
-          opposite the icons. */}
-      <div className={styles.cats}>
-        <CategoryMenu pathname={pathname} />
-        <HeaderFiltersButton />
+      {/* Left, opposite the icons: the search field (ADR-0025) and, under it, «Категорія одягу»
+          (a burger on a phone) and, on pages with filters, «Фільтри». On a phone the field is
+          its own full-width row under the logo. */}
+      <div className={styles.left}>
+        <HeaderSearch className={styles.search} />
+        <div className={styles.cats}>
+          <CategoryMenu pathname={pathname} />
+          <HeaderFiltersButton />
+        </div>
       </div>
       <Link
         ref={reveal ? logoRef : undefined}
@@ -337,7 +341,7 @@ function HeaderContent({
       </div>
 
       <nav className={styles.nav} aria-label={t.navLabel}>
-        {/* One group, left to right: Свайпати, Пошук, Вподобане, Профіль. */}
+        {/* One group, left to right: Свайпати, Вподобане, Кошик, Профіль. */}
         <ul
           ref={reveal ? iconsRef : undefined}
           className={`${styles.group} ${styles.groupShop}`}
@@ -350,7 +354,6 @@ function HeaderContent({
           >
             <SwipeIcon className={styles.icon} />
           </IconLink>
-          <SearchButton className={styles.iconLink} />
           <IconLink
             to="/favorites"
             label={t.favorites}

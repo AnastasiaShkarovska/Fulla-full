@@ -376,7 +376,9 @@ export interface FeedPageResponse {
 }
 
 /** `sort` of GET /api/search (api.md §2.2 «Search», ADR-0025). */
-export type SearchSort = "relevance" | "price_asc" | "price_desc" | "newest";
+/** `random` needs `seed` (an unsigned 32-bit integer): one order per seed (ADR-0025). */
+export type SearchSort =
+  "relevance" | "price_asc" | "price_desc" | "newest" | "random";
 
 /** What the filter panel offers for a search: over every match, before the filters. */
 export interface SearchFacets {
@@ -460,6 +462,14 @@ export interface BrandSummary {
   clicks30d?: number;
   /** When the brand appeared in FULLA (registration / first import), ISO-8601 UTC. */
   firstSeenAt?: string;
+  /**
+   * Optional, for the brand's slide of the «Бренди» carousel on the home page: the campaign
+   * photo (a model on a transparent PNG; `https://` or `/api/images/…`). Missing or null → the
+   * slide shows the brand's logo. Not sent by the server yet (no data source).
+   */
+  campaignPhotoUrl?: string | null;
+  /** Optional: the name of the collection under «Колекція:» on that slide; missing → no block. */
+  campaignCollection?: string | null;
 }
 
 /** POST /api/brands/clicks: one click on a brand (its key or name; the server normalises it). */

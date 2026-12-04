@@ -44,18 +44,6 @@
   gap: var(--space-2);
 }
 
-/* The open card (feed, modal): room at the bottom for «НАЗАД» (FlipButton, positioned in the face
-   where «ПЕРЕВЕРНУТИ» is on the front): its 52px, its offset and a gap. */
-.back[data-flip-button] {
-  padding-bottom: calc(52px + 2 * var(--space-2));
-}
-
-@container (min-width: 520px) {
-  .back[data-flip-button] {
-    padding-bottom: calc(52px + var(--space-3) + var(--space-2));
-  }
-}
-
 /* ---------- Front ---------- */
 .photoBox {
   position: relative;
@@ -150,16 +138,6 @@
   min-width: 0;
 }
 
-/* The back's ♥, «Перейти на сайт бренду» and «НАЗАД» (FlipButton) in one row; they wrap when
-   the card is narrow. */
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-}
-
 /* Product names are content, not section titles: body font, as written by the brand. */
 .name,
 .backName {
@@ -171,7 +149,10 @@
   line-height: var(--line-height-tight);
   letter-spacing: normal;
   text-transform: none;
-  overflow-wrap: anywhere;
+  /* Words never split in the middle; only a single word longer than the line wraps. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: manual;
 }
 
 /* Long names and brands: two lines, then an ellipsis (US-08.2 CL). */
@@ -191,7 +172,10 @@
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  /* «ANDRE TAN» never becomes «AND / RE»: words break only between each other. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: manual;
 }
 
 /* ADR-0020: the collection of a marketplace brand, under the brand, smaller; one line. */
@@ -276,10 +260,6 @@
     padding: var(--space-3) var(--space-2);
     overflow-y: auto;
   }
-
-  .info > .actions {
-    margin-top: auto;
-  }
 }
 
 /* Very small phones: keep the photo as large as possible. */
@@ -297,7 +277,172 @@
   }
 }
 
+/* ---------- The open card's front (layout `full`): the swipe feed and the product modal ----------
+   Phone (narrow card): the photo on top across the card, the white info panel under it.
+   Wide card (≥ 520px): the photo left, as wide as its own proportions need (no empty bands; a
+   very wide photo stops at 65% and is cropped from the top centre); the panel takes the rest. */
+.card[data-layout="full"] .front .photo {
+  object-fit: cover;
+  object-position: center top;
+}
+
+.card[data-layout="full"] .front .info {
+  gap: 0;
+  padding: var(--space-2) var(--space-2) var(--space-2);
+}
+
+/* The name left; the brand right of it, a little higher. */
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.card[data-layout="full"] .front .name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The brand stays whole: when the name leaves no room, it moves under the name, on the right. */
+.brandBlock {
+  display: flex;
+  flex: 0 0 auto;
+  margin-left: auto;
+  flex-direction: column;
+  align-self: flex-start;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  text-align: right;
+}
+
+.card[data-layout="full"] .front .brand {
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 3px;
+}
+
+.brandBlock .brandLink {
+  align-self: flex-end;
+}
+
+/* The sub-brand (collection) under the brand: small and grey. */
+.brandBlock .collection {
+  max-width: 100%;
+}
+
+.card[data-layout="full"] .front .colors {
+  margin-top: var(--space-1);
+}
+
+.card[data-layout="full"] .front .color {
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+}
+
+.card[data-layout="full"] .front .colorSwatch {
+  width: 17px;
+  height: 17px;
+}
+
+/* A thin light line between the colours and the sizes. */
+.divider {
+  flex: 0 0 auto;
+  height: 1px;
+  margin: var(--space-2) 0 var(--space-1);
+  background-color: var(--color-gray-border);
+}
+
+/* «РОЗМІРИ»: a small grey label over the size circles; the block a little to the right. */
+.sizesBlock {
+  margin-left: 12px;
+}
+
+.sizesLabel {
+  margin: 0 0 var(--space-1);
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+/* The price pressed down, just above «ПЕРЕВЕРНУТИ», big and bold. */
+.card[data-layout="full"] .front .price {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  margin-bottom: 20px;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+}
+
+/* «ПЕРЕВЕРНУТИ» right under the price (the price takes the free space above). */
+.card[data-layout="full"] .front .info > button[data-side="front"] {
+  margin-top: 0;
+}
+
+@container (min-width: 520px) {
+  .card[data-layout="full"] .front .photoArea {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 35%;
+    max-width: 65%;
+    height: 100%;
+  }
+
+  .card[data-layout="full"] .front .photoBox {
+    height: 100%;
+  }
+
+  /* In the flow: its height is the card's, its width follows the photo's proportions. */
+  .card[data-layout="full"] .front .photo {
+    position: static;
+    width: auto;
+    min-width: 100%;
+    max-width: 100%;
+    height: 100%;
+  }
+
+  .card[data-layout="full"] .front .info {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 var(--space-3) var(--space-3);
+  }
+
+  .card[data-layout="full"] .front .name {
+    padding-top: 48px;
+    font-size: 27px;
+  }
+
+  /* 30px higher than the name. */
+  .brandBlock {
+    padding-top: 18px;
+  }
+
+  .card[data-layout="full"] .front .colors {
+    margin-top: var(--space-3);
+  }
+
+  .divider {
+    margin: 28px 0 18px;
+  }
+
+  .card[data-layout="full"] .front .price {
+    margin-left: calc(75px - var(--space-3));
+    font-size: 33px;
+  }
+}
+
 /* ---------- Back ---------- */
+/* «ДЕТАЛІ ТОВАРУ», two columns (the name, brand, colours and sizes left; material and
+   description right, past a thin line), then the price and the row of buttons at the bottom.
+   A narrow card (phone, tile): one column, the right under the left, no line. Every rule is
+   under .back, so the open card's front rules never reach it. */
 .backScroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -305,7 +450,7 @@
 }
 
 .backKicker {
-  margin: 0 0 var(--space-1);
+  margin: 0 0 var(--space-2);
   text-align: center;
   color: var(--color-olive-dark);
   font-size: var(--font-size-xs);
@@ -314,49 +459,111 @@
   text-transform: uppercase;
 }
 
-/* Sections of the back side: a small heading and its content. */
-.section {
-  margin-top: var(--space-2);
+.backColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
 }
 
-.sectionTitle {
-  margin: 0 0 var(--space-half);
-  color: var(--color-olive-dark);
-  font-family: var(--font-body);
-  font-size: var(--font-size-xs);
+.backLeft,
+.backRight {
+  min-width: 0;
+}
+
+/* The name, and the brand line under its end (sticking out ~20px on the right). */
+.back .backTitle {
+  display: inline-flex;
+  flex-direction: column;
+  max-width: calc(100% - 20px);
+}
+
+.back .backName {
+  font-size: 24px;
   font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-wide);
+}
+
+.back .backBrand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-self: flex-end;
+  gap: 0 var(--space-1);
+  min-width: 0;
+  max-width: calc(100% + 20px);
+  margin: var(--space-half) -20px 0 0;
+}
+
+.back .brand {
+  display: inline;
+  color: var(--color-black);
+  font-size: 13px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 2px;
+}
+
+.back .collection {
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+}
+
+.back .backColors {
+  margin-top: 30px;
+}
+
+.back .backColors:empty {
+  display: none;
+}
+
+.back .color {
+  gap: var(--space-1);
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+}
+
+.back .colorSwatch {
+  width: 16px;
+  height: 16px;
+}
+
+.back .sizesChoice {
+  margin-top: 34px;
+}
+
+/* Small grey capitals: «ОБЕРІТЬ РОЗМІР», «МАТЕРІАЛ», «ОПИС». */
+.back .sectionTitle {
+  margin: 0 0 var(--space-1);
+  color: var(--color-gray-text);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 2px;
   text-transform: uppercase;
 }
 
-.sectionText {
+.back .section + .section {
+  margin-top: 30px;
+}
+
+.back .sectionText {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 /* A long description scrolls inside the card (the back side scrolls as a whole too). */
-.description {
+.back .description {
   max-height: var(--card-description-max-height);
   overflow-y: auto;
   white-space: pre-line;
 }
 
-.backPrice {
-  margin-top: var(--space-1);
+/* The price: at the bottom of the card, over the buttons, on the left; large. */
+.back .backPrice {
+  flex: 0 0 auto;
+  margin-top: var(--space-2);
   font-family: var(--font-heading);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
-}
-
-/* The product modal's back, with many sizes in stock: «Наявність на сайті бренду може змінитися»,
-   quiet — small, grey (5.4:1 on white), regular weight, in italics. */
-.stockNote {
-  margin: var(--space-half) 0 0;
-  color: var(--color-gray-text);
-  font-size: var(--font-size-xs);
-  font-style: italic;
-  font-weight: var(--font-weight-regular);
-  line-height: var(--line-height-tight);
+  font-size: 38px;
+  font-weight: 900;
+  line-height: 1.1;
 }
 
 /* The one line under the sizes. «Залишився лише розмір M» / «Лише 2 розміри в наявності»: small,
@@ -370,6 +577,11 @@
   line-height: var(--line-height-tight);
 }
 
+.availability[data-kind="none"] {
+  color: var(--color-gray-text);
+  font-weight: var(--font-weight-regular);
+}
+
 /* «Залишилось мало: XS, S — по 1 шт.» under the sizes on the back: dark olive (10:1 on white). */
 .lowStock {
   margin: var(--space-1) 0 0;
@@ -378,9 +590,53 @@
   font-weight: var(--font-weight-medium);
 }
 
-.availability[data-kind="none"] {
-  color: var(--color-gray-text);
-  font-weight: var(--font-weight-regular);
+/* The buttons, no line over them: «Додати в кошик» (or «Перейти на сайт бренду») wide and black,
+   «НАЗАД» outlined (♥ on a tile) on the right. The open card on a phone: one under the other,
+   each the whole width. */
+.backBar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.backMain {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.backMain > * {
+  flex: 1 1 auto;
+}
+
+.backStatus {
+  flex: 0 0 auto;
+  text-align: center;
+}
+
+.card[data-layout="full"] .backBar {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+@container (min-width: 520px) {
+  .backColumns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .back .backRight {
+    padding-top: 22px;
+    padding-left: var(--space-4);
+    border-left: var(--border-width) solid var(--color-gray-border);
+  }
+
+  .card[data-layout="full"] .backBar {
+    flex-direction: row;
+    align-items: center;
+  }
 }
 
 .noDetails {
@@ -567,10 +823,64 @@
   min-height: calc(var(--font-size-xs) * var(--line-height-tight));
 }
 
-/* The sizes (or, without them, the availability line) right after the price: pressed to the
-   bottom of the tile. */
-.card[data-layout="tile"] .price + * {
+/* The tile's front, under the photo: the name centred; the colour on the left; ~20px; the brand
+   (collection under it); ~14px; the sizes on the left; at least ~26px; a thin line; ~14px; the
+   price on the left, pressed to the bottom (margin-top: auto), so the lines and prices of a
+   row stand on one level. Narrow tiles (phone): the same proportions, smaller type. */
+.card[data-layout="tile"] .front .name {
+  text-align: center;
+}
+
+.card[data-layout="tile"] .front .tileBrand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+  margin-top: 20px;
+}
+
+.card[data-layout="tile"] .front .tileBrand + * {
+  margin-top: 14px;
+}
+
+.card[data-layout="tile"] .front .availability {
+  text-align: left;
+}
+
+.card[data-layout="tile"] .front .tileFoot {
   margin-top: auto;
+  padding-top: 26px;
+}
+
+.card[data-layout="tile"] .front .tileFoot .price {
+  padding-top: 14px;
+  border-top: var(--border-width) solid var(--color-gray-border);
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+@container (max-width: 219px) {
+  .card[data-layout="tile"] .front .name {
+    font-size: var(--font-size-xs);
+  }
+
+  .card[data-layout="tile"] .front .tileBrand {
+    margin-top: 16px;
+  }
+
+  .card[data-layout="tile"] .front .tileBrand + * {
+    margin-top: 12px;
+  }
+
+  .card[data-layout="tile"] .front .tileFoot {
+    padding-top: 20px;
+  }
+
+  .card[data-layout="tile"] .front .tileFoot .price {
+    padding-top: 12px;
+    font-size: 22px;
+  }
 }
 
 .card[data-layout="tile"] .photoArea {
@@ -602,6 +912,14 @@
 
 .card[data-layout="tile"] .back {
   padding: var(--space-2);
+}
+
+.card[data-layout="tile"] .back .backName {
+  font-size: var(--font-size-md);
+}
+
+.card[data-layout="tile"] .back .backPrice {
+  font-size: var(--font-size-lg);
 }
 
 .card[data-layout="tile"] .brandSite {

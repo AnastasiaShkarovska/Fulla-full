@@ -34,6 +34,10 @@ export function Layout() {
     pathname === "/favorites" ||
     // Search results: the catalogue's grid, so the catalogue's width.
     pathname === "/search" ||
+    // The cart: the list and the «Разом» column side by side, in the catalogue's width.
+    pathname === "/cart" ||
+    // Checkout: the steps and «Ваше замовлення» side by side, like the cart.
+    pathname === "/checkout" ||
     // The auth card is up to 880px wide (--auth-card-width): more than the narrow column.
     pathname === "/login" ||
     pathname === "/register" ||

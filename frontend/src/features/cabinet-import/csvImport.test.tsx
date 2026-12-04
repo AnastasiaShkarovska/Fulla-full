@@ -92,7 +92,6 @@ describe("the report of an upload", () => {
     errorCode: null,
     onFile: () => {},
     onTemplate: () => {},
-    onInstruction: () => {},
   };
   const render = (overrides: Partial<CsvImportViewProps>) =>
     renderToString(
@@ -105,7 +104,8 @@ describe("the report of an upload", () => {
     const html = render({});
     expect(html).toContain("Завантажити шаблон");
     expect(html).toContain("Завантажити файл");
-    expect(html).toContain("Інструкція (.txt)");
+    expect(html).toContain("Інструкція");
+    expect(html).not.toContain(".txt");
     expect(html).toContain('accept=".csv,text/csv"');
     expect(html).not.toContain("Результат імпорту");
   });

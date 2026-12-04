@@ -1,0 +1,283 @@
+/* /checkout (ADR-0029): the page's own layout, the same as /cart. Its container is the
+   catalogue's (Layout.tsx puts /checkout in the wide layout), so the heading starts at its left
+   edge. Phone first: one column, «Ваше замовлення» folded above the steps; from --bp-tablet
+   the contact fields two in a row; from --bp-desktop the steps and a ~360px sticky «Ваше
+   замовлення» side by side, 32px apart.
+   Selectors on buttons are doubled so they win over the global button styles in index.css. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  padding-block: var(--space-2) var(--space-4);
+  color: var(--color-text);
+}
+
+/* The size of «КОШИК» (the h1 of the site); on a phone it may wrap between the two words. */
+.title {
+  margin: 0;
+  text-align: left;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Phone: a little less padding inside the cards, so the fields keep their width at 375px. */
+.page .card {
+  padding: var(--space-2);
+}
+
+/* Each step's fields: one under another, the whole width of the step card. */
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* A long email scrolls inside the field; the frame is never cut. */
+.page .input {
+  min-width: 0;
+  text-overflow: clip;
+}
+
+/* «Далі» and «Оплатити · …»: the site's black button, the whole width of the step card. */
+.page .stepButton {
+  display: flex;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  text-decoration: none;
+}
+
+/* ---------- «Ваше замовлення» ---------- */
+
+/* Above the steps until --bp-desktop (the grid's first row). */
+.summary {
+  order: -1;
+  min-width: 0;
+}
+
+/* The heading the size of the steps' titles; «ЗАМОВЛЕННЯ» never splits. */
+.summaryTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
+/* Phone and tablet: one row «Ваше замовлення … 4 800 грн ▾» that unfolds the list. */
+.page .summaryToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font-family: inherit;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.page .summaryToggle:hover:not(:disabled) {
+  border: none;
+  background: none;
+  color: var(--color-text);
+}
+
+.page .summaryToggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.toggleTotal {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.chevron {
+  display: inline-block;
+  transition: transform var(--transition-fast);
+}
+
+.summaryToggle[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+/* The heading of the open column (--bp-desktop): the toggle is not needed there. */
+.summaryHeading {
+  display: none;
+}
+
+.summaryBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.summaryBody[data-expanded="false"] {
+  display: none;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.brandName {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: break-word;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One item: a 56px photo, the name (up to 2 lines) with «M × 1» under it, the price right. */
+.item {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: start;
+}
+
+.photo {
+  display: block;
+  width: 56px;
+  height: 75px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background-color: var(--color-offwhite);
+}
+
+.itemBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.itemName {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: break-word;
+}
+
+.itemMeta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.itemPrice {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* «Разом» left, the sum right, in one row. */
+.totalRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.totalRow > :last-child {
+  white-space: nowrap;
+}
+
+/* The delivery text: a plain paragraph across the column. */
+.note {
+  width: 100%;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+}
+
+/* --bp-tablet: roomier cards; Ім'я/Прізвище and Телефон/Email two in a row. */
+@media (min-width: 768px) {
+  .page .card {
+    padding: var(--space-3);
+  }
+
+  .fieldsTwo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* --bp-desktop: the heading in one line; the steps and a sticky ~360px column, 32px apart;
+   «Ваше замовлення» always open. */
+@media (min-width: 1024px) {
+  .title {
+    white-space: nowrap;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: var(--space-4);
+  }
+
+  .summary {
+    order: 0;
+    position: sticky;
+    top: var(--space-4);
+  }
+
+  .page .summaryToggle {
+    display: none;
+  }
+
+  .summaryHeading {
+    display: block;
+  }
+
+  .summaryBody[data-expanded="false"] {
+    display: flex;
+  }
+}

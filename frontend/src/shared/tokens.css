@@ -246,7 +246,8 @@
   /* /brand: the round logo / monogram of the profile header, the «Товари» card and its counts. */
   /* Size pills on the back of the product card; size circles on the tile and the front. */
   --size-pill-height: 1.75rem;
-  --size-dot-tile: 1.75rem;
+  --size-dot-tile: 2.125rem; /* 34px */
+  --size-dot-tile-narrow: 1.875rem; /* 30px, a narrow tile on a phone */
   --size-dot-card: 2rem;
   --size-count-badge: 1.125rem;
   --card-description-max-height: 12rem;

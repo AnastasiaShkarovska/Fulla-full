@@ -1,0 +1,313 @@
+/* /cart (ADR-0029): the page's own layout. Its container is the catalogue's (Layout.tsx puts
+   /cart in the wide layout, like «Усі товари» on /), so the heading starts at its left edge.
+   Phone first: one column; from --bp-tablet the summary still under the list, full width;
+   from --bp-desktop the list and a ~360px sticky summary side by side.
+   Selectors on buttons are doubled so they win over the global button styles in index.css. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  padding-block: var(--space-2) var(--space-4);
+  color: var(--color-text);
+}
+
+.title {
+  margin: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The brand cards and «Разом»: on a phone a little less padding, so the quantity, the line total
+   and «Видалити» fit one row at 375px. */
+.page .card {
+  padding: var(--space-2);
+}
+
+/* ---------- one product line ---------- */
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Photo on the left; name, size and price on the right; the controls in one row under them —
+   on a phone under the photo too (the whole width of the line), from --bp-tablet in the text
+   column. */
+.line {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-areas:
+    "photo body"
+    "controls controls";
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  align-items: start;
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.line:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.photo {
+  grid-area: photo;
+  display: block;
+  width: 88px;
+  height: 117px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background-color: var(--color-offwhite);
+}
+
+.lineBody {
+  grid-area: body;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.lineName {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  /* A long name wraps between words; a single endless word still breaks inside the column. */
+  overflow-wrap: break-word;
+}
+
+.price {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* Quantity, the line total (pushed right) and «Видалити», in one row (at 320px «Видалити» may
+   move under them, never a word apart). */
+.controls {
+  grid-area: controls;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-1);
+  row-gap: var(--space-half);
+  min-width: 0;
+}
+
+.lineTotal {
+  margin-left: auto;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.page .remove {
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-decoration: underline;
+  text-transform: none;
+  text-underline-offset: var(--underline-offset);
+  white-space: nowrap;
+}
+
+.page .remove:hover:not(:disabled) {
+  border: none;
+  background: none;
+  color: var(--color-text);
+}
+
+.page .remove:disabled {
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  opacity: 0.6;
+}
+
+/* ---------- the quantity: one pill, «−» | number | «+», all 44px high ---------- */
+
+.stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  height: 44px;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+}
+
+.page .step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background-color: var(--color-surface);
+  color: var(--color-primary);
+  font-family: inherit;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Active: a black sign; hover fills it black with a white sign, so it reads as a button. */
+.page .step:hover:not(:disabled) {
+  border: none;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+/* Disabled («+» at the known stock, or while a change is saved): a light gray sign on the same
+   white field, and the not-allowed cursor. */
+.page .step:disabled {
+  border: none;
+  background-color: var(--color-surface);
+  color: var(--color-gray-border);
+  cursor: not-allowed;
+}
+
+.page .step:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+/* The quantity and, under it, the stock note. */
+.quantity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-half);
+}
+
+.limit {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  padding-inline: var(--space-half);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- «Разом» ---------- */
+
+.summary {
+  min-width: 0;
+}
+
+.summaryRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.summaryRow > :last-child {
+  white-space: nowrap;
+}
+
+.total {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.note {
+  margin: 0;
+  width: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+}
+
+/* «Оформити замовлення»: the site's black button, one line, the whole width of the column. */
+.page .checkout {
+  display: flex;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+/* Phone: the button already fills the column; long words in the notes break inside it. */
+@media (min-width: 768px) {
+  .page .card {
+    padding: var(--space-3);
+  }
+
+  .line {
+    grid-template-columns: 120px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "photo body"
+      "photo controls";
+    column-gap: var(--space-3);
+  }
+
+  .controls {
+    align-self: end;
+    column-gap: var(--space-2);
+  }
+
+  .photo {
+    width: 120px;
+    height: 160px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: var(--space-4);
+  }
+
+  .summary {
+    position: sticky;
+    top: var(--space-4);
+  }
+}

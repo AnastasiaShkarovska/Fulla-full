@@ -157,6 +157,50 @@ class LogoBackgroundTest {
     }
 
     @Test
+    void devConfigSetsGepursLogoByHandAndLeavesTheOthersToTheSearch() throws IOException {
+        assertThat(devSources()).extracting(ImportProperties.Source::code, ImportProperties.Source::logoUrl)
+            .contains(
+                tuple("gepur", "https://img.gepur.com/logo.png"),
+                tuple("onebyone", null),
+                tuple("cher17", null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://img.gepur.com/logo.png", "/logo.png", "img.gepur.com/logo.png",
+        "javascript:alert(1)", "data:image/png;base64,AAAA", "https://user@img.gepur.com/logo.png", "https://"})
+    void anInvalidLogoUrlStopsTheStart(String value) {
+        assertThatThrownBy(() -> bindLogoUrl(value))
+            .isInstanceOf(BindException.class)
+            .rootCause().hasMessageContaining("logo-url");
+    }
+
+    /**
+     * logo-url (Gepur, 2026-12-04): saved on every start as a URL, replacing a picture stored by an
+     * earlier run, so the brand already imported gets it without a new import; the tile background
+     * is the configured colour.
+     */
+    @Test
+    void aConfiguredLogoUrlReplacesTheStoredLogoAndKeepsTheConfiguredBackground() throws Exception {
+        ImportProperties.Source gepur = devSources().stream().filter(s -> s.code().equals("gepur"))
+            .findFirst().orElseThrow();
+        String code = "gepur-" + UUID.randomUUID().toString().substring(0, 8);
+        String name = "Gepur " + code;
+        UUID sourceId = sync.registerSource(code, "https://gepur.com");
+        importedCard(sourceId, name);
+        sync.saveLogoBackground(code, gepur.logoBackground());
+        byte[] heart = opaquePng(0xF3D3CF);
+        sync.saveLogo(code, new SiteLogo.Logo("https://gepur.com/icon.png", heart, SiteLogo.background(heart), null));
+        assertThat((String) brand(name).get("logoUrl")).startsWith("/api/images/");
+
+        sync.saveConfiguredLogo(code, gepur.logoUrl());
+
+        assertThat(brand(name)).containsEntry("logoUrl", "https://img.gepur.com/logo.png")
+            .containsEntry("logoBackground", "#ffcfd6");
+        assertThat(bindLogoUrl("  https://img.gepur.com/logo.png ").logoUrl()).isEqualTo("https://img.gepur.com/logo.png");
+        assertThat(bindLogoUrl(" ").logoUrl()).isNull();
+    }
+
+    @Test
     void theDatabaseRefusesAnythingButLightDarkOrAColour() {
         String code = "t-" + UUID.randomUUID().toString().substring(0, 8);
         sync.registerSource(code, "https://" + code + ".example.com");
@@ -192,6 +236,16 @@ class LogoBackgroundTest {
                 "fulla.import.sources[0].url", "https://guniaproject.com.ua",
                 "fulla.import.sources[0].brand-name", "Gunia Project",
                 "fulla.import.sources[0].logo-background", logoBackground)))
+            .bindOrCreate("fulla.import", ImportProperties.class).sources().get(0);
+    }
+
+    /** One source with this {@code logo-url}, bound the way Spring does at start. */
+    private static ImportProperties.Source bindLogoUrl(String logoUrl) {
+        return new Binder(new MapConfigurationPropertySource(Map.of(
+                "fulla.import.sources[0].code", "gepur",
+                "fulla.import.sources[0].url", "https://gepur.com",
+                "fulla.import.sources[0].brand-name", "Gepur",
+                "fulla.import.sources[0].logo-url", logoUrl)))
             .bindOrCreate("fulla.import", ImportProperties.class).sources().get(0);
     }
 

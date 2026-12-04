@@ -57,7 +57,6 @@ import catalogStyles from "../catalog/CatalogPage.module.css";
 import { demoPictureNumber, withDemoFallback } from "./demoFeed";
 import { HintDialog } from "./HintDialog";
 import { SectionOffer, SectionStep } from "./SectionStep";
-import stepStyles from "./SectionStep.module.css";
 import { offerStepFirst, stepParams } from "./sectionChoice";
 import {
   saveSectionChoice,
@@ -65,7 +64,6 @@ import {
   type SectionChoice,
 } from "../../shared/genders";
 import { useSection } from "../../shared/useSection";
-import { genderTexts as gt } from "../../shared/messages.uk";
 import { feedCommandForKey, openBrandSite } from "./keyboard";
 import {
   affinityKey,
@@ -746,15 +744,6 @@ export function FeedPage() {
         <h1 id="feed-title" className={styles.visuallyHidden}>
           {t.title}
         </h1>
-        {!stepOpen && !offerOpen && (
-          <button
-            type="button"
-            className={stepStyles.sectionButton}
-            onClick={() => setStep({ startAt: null })}
-          >
-            {section === null ? gt.feedSectionAll : gt.feedSection(gt[section])}
-          </button>
-        )}
         <span className={styles.hintWrap}>
           <button
             type="button"

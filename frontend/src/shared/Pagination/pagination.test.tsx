@@ -213,7 +213,7 @@ describe("the catalogue in pages", () => {
       new URL("../../features/search/SearchPage.tsx", import.meta.url),
       "utf8",
     );
-    expect(search).toMatch(/withoutPage\(withSort\(params, next\)\)/);
+    expect(search).toMatch(/withoutPage\(withChosenSort\(params, next\)\)/);
   });
 });
 
