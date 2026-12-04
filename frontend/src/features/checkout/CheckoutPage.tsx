@@ -8,6 +8,7 @@ import { useBuyerSession } from "../../shared/buyerSession";
 import { cartQueryKey, useCart } from "../../shared/cart/cartApi";
 import { sizeName } from "../../shared/cart/cartView";
 import styles from "../../shared/cart/shop.module.css";
+import css from "./CheckoutPage.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import {
   cartTexts,
@@ -52,8 +53,8 @@ export function CheckoutPage() {
   if (config.data?.checkoutEnabled !== true) return <NotFoundPage />;
   if (cart.data === undefined || !cart.data.readyForCheckout) {
     return (
-      <section className={`${styles.page} ${styles.narrow}`}>
-        <h1 className={styles.title}>{t.title}</h1>
+      <section className={css.page}>
+        <h1 className={css.title}>{t.title}</h1>
         <p>{t.emptyCart}</p>
         <Link to="/cart" className={styles.secondary}>
           {t.backToCart}
@@ -141,12 +142,12 @@ function CheckoutForm({ cart }: { cart: Cart }) {
   };
 
   return (
-    <section className={styles.page} aria-labelledby="checkout-title">
-      <h1 id="checkout-title" className={styles.title}>
+    <section className={css.page} aria-labelledby="checkout-title">
+      <h1 id="checkout-title" className={css.title}>
         {t.title}
       </h1>
-      <div className={styles.layout}>
-        <div className={styles.list}>
+      <div className={css.layout}>
+        <div className={css.steps}>
           <Step
             index={0}
             current={step}
@@ -156,7 +157,7 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             <ContactsStep values={values} errors={errors} update={update} />
             <button
               type="button"
-              className={styles.primary}
+              className={`${styles.primary} ${css.stepButton}`}
               onClick={() => next(contactErrors(values))}
             >
               {t.next}
@@ -171,7 +172,7 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             <DeliveryStep values={values} errors={errors} update={update} />
             <button
               type="button"
-              className={styles.primary}
+              className={`${styles.primary} ${css.stepButton}`}
               onClick={() => next(deliveryErrors(values))}
             >
               {t.next}
@@ -186,7 +187,7 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             <PaymentStep values={values} update={update} />
             <button
               type="button"
-              className={styles.primary}
+              className={`${styles.primary} ${css.stepButton}`}
               onClick={() => next({})}
             >
               {t.next}
@@ -220,7 +221,7 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             )}
             <button
               type="button"
-              className={`${styles.primary} ${styles.wide}`}
+              className={`${styles.primary} ${css.stepButton}`}
               disabled={submitting}
               onClick={() => void submit()}
             >
@@ -255,7 +256,7 @@ function Step({
   const done = index < current;
   return (
     <section
-      className={`${styles.panel} ${styles.step}`}
+      className={`${styles.panel} ${styles.step} ${css.card}`}
       aria-labelledby={titleId}
     >
       <div className={styles.panelHead}>
@@ -289,7 +290,7 @@ type StepProps = {
 
 function ContactsStep({ values, errors, update }: StepProps) {
   return (
-    <div className={`${styles.fields} ${styles.fieldsTwo}`}>
+    <div className={`${css.fields} ${css.fieldsTwo}`}>
       <TextField
         label={t.firstName}
         value={values.firstName}
@@ -354,7 +355,7 @@ function DeliveryStep({ values, errors, update }: StepProps) {
   });
 
   return (
-    <div className={styles.fields}>
+    <div className={css.fields}>
       <fieldset className={styles.choices}>
         {METHODS.map((method) => (
           <label key={method.value} className={styles.choice}>
@@ -485,31 +486,75 @@ function PaymentStep({ values, update }: Pick<StepProps, "values" | "update">) {
   );
 }
 
+/**
+ * «Ваше замовлення»: from --bp-desktop an open sticky column beside the steps; on a phone and a
+ * tablet one row above them («Ваше замовлення … сума ▾») that unfolds the items.
+ */
 function OrderSummary({ cart }: { cart: Cart }) {
+  const [expanded, setExpanded] = useState(false);
+  const bodyId = useId();
   return (
     <aside
-      className={`${styles.panel} ${styles.sticky}`}
+      className={`${styles.panel} ${css.card} ${css.summary}`}
       aria-label={t.summary}
     >
-      <h2 className={styles.subtitle}>{t.summary}</h2>
-      {cart.groups.map((group) => (
-        <div key={group.brandName} className={styles.lineBody}>
-          <p className={styles.lineName}>{group.brandName}</p>
-          {group.items.map((item) => (
-            <p key={item.variantId} className={styles.row}>
-              <span className={styles.muted}>
-                {item.name}, {sizeName(item.size)} × {item.quantity}
-              </span>
-              <span>{formatPrice(item.lineTotalUah)}</span>
-            </p>
-          ))}
-        </div>
-      ))}
-      <p className={`${styles.row} ${styles.total}`}>
-        <span>{cartTexts.total}</span>
-        <span>{formatPrice(cart.totalUah)}</span>
-      </p>
-      <p className={styles.muted}>{cartTexts.delivery}</p>
+      <button
+        type="button"
+        className={css.summaryToggle}
+        aria-expanded={expanded}
+        aria-controls={bodyId}
+        aria-label={expanded ? t.summaryHide : t.summaryShow}
+        onClick={() => setExpanded((open) => !open)}
+      >
+        <span className={css.summaryTitle}>{t.summary}</span>
+        <span className={css.toggleTotal}>
+          {formatPrice(cart.totalUah)}
+          <span className={css.chevron} aria-hidden="true">
+            ▾
+          </span>
+        </span>
+      </button>
+      <h2 className={`${css.summaryTitle} ${css.summaryHeading}`}>
+        {t.summary}
+      </h2>
+      <div id={bodyId} className={css.summaryBody} data-expanded={expanded}>
+        {cart.groups.map((group) => (
+          <div key={group.brandName} className={css.brand}>
+            <p className={css.brandName}>{group.brandName}</p>
+            <ul className={css.items}>
+              {group.items.map((item) => (
+                <li key={item.variantId} className={css.item}>
+                  {item.photoUrl ? (
+                    <img
+                      className={css.photo}
+                      src={item.photoUrl}
+                      alt=""
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <span className={css.photo} aria-hidden="true" />
+                  )}
+                  <div className={css.itemBody}>
+                    <p className={css.itemName}>{item.name}</p>
+                    <p className={css.itemMeta}>
+                      {sizeName(item.size)} × {item.quantity}
+                    </p>
+                  </div>
+                  <p className={css.itemPrice}>
+                    {formatPrice(item.lineTotalUah)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        <p className={css.totalRow}>
+          <span>{cartTexts.total}</span>
+          <span>{formatPrice(cart.totalUah)}</span>
+        </p>
+        <p className={css.note}>{cartTexts.delivery}</p>
+      </div>
     </aside>
   );
 }
@@ -541,7 +586,7 @@ function TextField({
       </label>
       <input
         id={id}
-        className={styles.input}
+        className={`${styles.input} ${css.input}`}
         type={type}
         inputMode={inputMode}
         autoComplete={autoComplete}
