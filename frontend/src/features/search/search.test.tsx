@@ -9,7 +9,11 @@ import type {
   SearchPageResponse,
   SearchSuggestions,
 } from "../../api/types";
-import { paginationTexts, searchTexts as t } from "../../shared/messages.uk";
+import {
+  headerTexts,
+  paginationTexts,
+  searchTexts as t,
+} from "../../shared/messages.uk";
 import { pageInUrl, PAGE_SIZE } from "../../shared/pagination";
 import { brokenStorage, memoryStorage } from "../../shared/testStorage";
 import { BuyerHeaderView } from "../../shared/BuyerHeader";
@@ -21,6 +25,7 @@ import {
   RECENT_MAX,
 } from "./recentSearches";
 import { SearchBoxView } from "./SearchBox";
+import { headerSearchTarget, shownQuery } from "./HeaderSearch";
 import {
   CLOSED,
   enterTarget,
@@ -203,41 +208,96 @@ describe("the search box: open, close, keys", () => {
     expect(html).not.toContain(`aria-label="${t.clear}"`);
   });
 
-  it("the header has the magnifier next to «Вподобане»", () => {
-    const html = renderToString(
-      <MemoryRouter>
-        <BuyerHeaderView
-          mode="full"
-          enter={null}
-          content={{
-            pathname: "/",
-            city: { kind: "all" },
-            onCity: vi.fn(),
-            language: "UA",
-            onLanguage: vi.fn(),
-            newFavorites: 0,
-          }}
-          reveal={false}
-          panelId="header-panel"
-          fullHeight={128}
-          barHeight={48}
-          animating={false}
-          reduceMotion
-          onToggle={vi.fn()}
-          onLogo={vi.fn()}
-        />
-      </MemoryRouter>,
-    );
+  it("the header has a search field left of the logo and no magnifier next to «Вподобане»", () => {
+    const html = renderHeader("/");
+    // A real field on the header: <form role="search"> with <input type="search">.
+    expect(html).toMatch(/<form[^>]*role="search"/);
     expect(html).toMatch(
       new RegExp(
-        `aria-label="${t.open}"[^>]*aria-haspopup="dialog"|aria-haspopup="dialog"[^>]*aria-label="${t.open}"`,
+        `<input[^>]*type="search"[^>]*aria-label="${t.fieldLabel}"[^>]*placeholder="${t.fieldPlaceholder}"`,
       ),
     );
-    expect(html.indexOf(`aria-label="${t.open}"`)).toBeLessThan(
-      html.indexOf('href="/favorites"'),
+    expect(t.fieldLabel).toBe("Пошук");
+    expect(t.fieldPlaceholder).toBe("Пошук одягу і брендів");
+    // Before the logo and «Категорії» in the markup (left column, above them).
+    const field = html.indexOf('role="search"');
+    expect(field).toBeLessThan(
+      html.indexOf(`aria-label="${headerTexts.logoLabel}"`),
+    );
+    expect(field).toBeLessThan(html.indexOf("_cats"));
+    // The old magnifier button that opened the search box is gone.
+    expect(html).not.toContain('aria-haspopup="dialog"');
+    const nav = html.slice(
+      html.indexOf(`aria-label="${headerTexts.navLabel}"`),
+    );
+    expect(nav).not.toContain(`aria-label="${t.open}"`);
+    expect(nav).not.toContain(`aria-label="${t.submit}"`);
+  });
+
+  it("on /search the field shows the current query; elsewhere it is empty", () => {
+    expect(renderHeader("/search?q=%D1%85%D1%83%D0%B4%D1%96")).toMatch(
+      /<input[^>]*type="search"[^>]*value="худі"/,
+    );
+    expect(renderHeader("/")).toMatch(/<input[^>]*type="search"[^>]*value=""/);
+    expect(renderHeader("/")).not.toContain(`aria-label="${t.clear}"`);
+    expect(renderHeader("/search?q=sukni")).toContain(
+      `aria-label="${t.clear}"`,
+    );
+    expect(shownQuery("/search", "?q=сукня&sort=new")).toBe("сукня");
+    expect(shownQuery("/catalog", "?q=сукня")).toBe("");
+  });
+
+  it("Enter goes to /search?q=…; an empty query goes nowhere", () => {
+    expect(headerSearchTarget("  лляна   сукня ")).toBe(
+      "/search?q=%D0%BB%D0%BB%D1%8F%D0%BD%D0%B0+%D1%81%D1%83%D0%BA%D0%BD%D1%8F",
+    );
+    expect(headerSearchTarget("gunia")).toBe("/search?q=gunia");
+    expect(headerSearchTarget("")).toBeNull();
+    expect(headerSearchTarget("   ")).toBeNull();
+  });
+
+  it("the field: gold underline like «Категорії», a visible focus, full width on a phone", () => {
+    const fieldCss = readFileSync(
+      "src/features/search/HeaderSearch.module.css",
+      "utf8",
+    );
+    expect(fieldCss).toMatch(
+      /border-bottom: var\(--border-width\) solid\s+color-mix\(in srgb, var\(--color-gold\) 45%, transparent\)/,
+    );
+    expect(fieldCss).toMatch(/\.input:focus-visible \{[^}]*outline:/);
+    const headerCss = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+    expect(headerCss).toMatch(
+      /"cats logo menu"\s+"search search search"\s+"nav nav nav"/,
     );
   });
 });
+
+function renderHeader(url: string): string {
+  return renderToString(
+    <MemoryRouter initialEntries={[url]}>
+      <BuyerHeaderView
+        mode="full"
+        enter={null}
+        content={{
+          pathname: url.split("?")[0] ?? url,
+          city: { kind: "all" },
+          onCity: vi.fn(),
+          language: "UA",
+          onLanguage: vi.fn(),
+          newFavorites: 0,
+        }}
+        reveal={false}
+        panelId="header-panel"
+        fullHeight={128}
+        barHeight={48}
+        animating={false}
+        reduceMotion
+        onToggle={vi.fn()}
+        onLogo={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+}
 
 describe("debounce: one request for a burst of keys", () => {
   afterEach(() => vi.useRealTimers());

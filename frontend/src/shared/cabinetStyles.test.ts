@@ -29,6 +29,8 @@ const ALLOWED = new Set([
   "shared/ConfirmDialog.module.css",
   // «Фільтри» in the header: the same gold as the header's «Категорії».
   "shared/HeaderFiltersButton.module.css",
+  // The search field in the header: the same gold underline and magnifier as «Категорії».
+  "features/search/HeaderSearch.module.css",
   // «Повернути» of the «Повернути фільтри» toast (/ and /feed): the gold button on the dark plate.
   "features/catalog/RestoreFiltersToast.module.css",
   // The gold active dot / arrow of the hero carousel on the home page.

@@ -1,0 +1,105 @@
+/* The search field on the black header (HeaderSearch.tsx), in the header's own style: no frame,
+   no fill; a gold magnifier on the left and the same thin half-transparent gold underline as
+   «Категорії» / «Фільтри» (shared/CategoryMenu, HeaderFiltersButton), fully gold on hover and
+   while typing. Light-gray placeholder, light text, the header's body font.
+   Selectors are doubled so they win over the global input / button styles in index.css. */
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 36px;
+  border-bottom: var(--border-width) solid
+    color-mix(in srgb, var(--color-gold) 45%, transparent);
+  transition: border-color var(--transition-fast);
+}
+
+.search:hover,
+.search:focus-within {
+  border-bottom-color: var(--color-gold);
+}
+
+.search .input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--color-header-highlight);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  appearance: none;
+}
+
+.search .input::placeholder {
+  color: var(--color-on-header);
+  opacity: 0.75;
+}
+
+.search .input:hover,
+.search .input:focus {
+  border: none;
+  box-shadow: none;
+}
+
+/* The keyboard ring in the gold (8.0:1 on the black header), like «Категорії». */
+.search .input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* The browser's own ✕ of type="search": ours is the button below. */
+.search .input::-webkit-search-cancel-button,
+.search .input::-webkit-search-decoration {
+  appearance: none;
+}
+
+.search .submit,
+.search .clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-gold);
+}
+
+.search .submit:hover:not(:disabled),
+.search .clear:hover:not(:disabled) {
+  border: none;
+  background-color: transparent;
+  color: color-mix(in srgb, var(--color-gold) 80%, var(--color-white));
+}
+
+.search .submit:focus-visible,
+.search .clear:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold);
+  outline-offset: 0;
+}
+
+.search .clear {
+  color: var(--color-on-header);
+}
+
+.icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.clearIcon {
+  width: 14px;
+  height: 14px;
+}

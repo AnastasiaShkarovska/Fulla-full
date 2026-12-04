@@ -279,6 +279,10 @@ export const favoritesLimitTexts = {
 export const searchTexts = {
   /** The header's magnifier button. */
   open: "Пошук",
+  /** The search field on the black header (features/search/HeaderSearch). */
+  fieldLabel: "Пошук",
+  fieldPlaceholder: "Пошук одягу і брендів",
+  submit: "Шукати",
   close: "Закрити пошук",
   dialogLabel: "Пошук товарів",
   placeholder: "Пошук: бренд, річ, колір…",
