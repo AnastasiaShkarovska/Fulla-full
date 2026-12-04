@@ -31,6 +31,10 @@ const ALLOWED = new Set([
   "shared/HeaderFiltersButton.module.css",
   // «Повернути» of the «Повернути фільтри» toast (/ and /feed): the gold button on the dark plate.
   "features/catalog/RestoreFiltersToast.module.css",
+  // The gold active dot / arrow of the hero carousel on the home page.
+  "features/catalog/HeroCarousel.module.css",
+  // The gold frame of one element on the feed page.
+  "features/feed/FeedPage.module.css",
 ]);
 const CABINET_TOKEN = /--color-cream|--color-gold|goldButton\.module\.css/;
 
