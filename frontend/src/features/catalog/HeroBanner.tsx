@@ -59,30 +59,30 @@ function HedgehogSlide() {
 
   return (
     <Link to={withFilterParams("/feed", search)} className={styles.banner}>
-        <div className={styles.bannerCard} aria-hidden="true">
-          <div className={styles.bannerPhotoSway}>
-            <picture>
-              <source srcSet={mainWebp} type="image/webp" />
-              <img
-                className={styles.bannerCardImage}
-                src={mainPng}
-                alt=""
-                decoding="async"
-              />
-            </picture>
-          </div>
+      <div className={styles.bannerCard} aria-hidden="true">
+        <div className={styles.bannerPhotoSway}>
+          <picture>
+            <source srcSet={mainWebp} type="image/webp" />
+            <img
+              className={styles.bannerCardImage}
+              src={mainPng}
+              alt=""
+              decoding="async"
+            />
+          </picture>
         </div>
-        <div className={styles.bannerContent}>
-          <h1 className={styles.bannerTitle}>
-            <span className={styles.bannerTitleLine}>
-              {t.bannerTitleLines[0]}
-            </span>{" "}
-            <span className={styles.bannerTitleLine}>
-              {t.bannerTitleLines[1]}
-            </span>
-          </h1>
-          <span className={styles.bannerButton}>{t.bannerCta}</span>
-        </div>
+      </div>
+      <div className={styles.bannerContent}>
+        <h1 className={styles.bannerTitle}>
+          <span className={styles.bannerTitleLine}>
+            {t.bannerTitleLines[0]}
+          </span>{" "}
+          <span className={styles.bannerTitleLine}>
+            {t.bannerTitleLines[1]}
+          </span>
+        </h1>
+        <span className={styles.bannerButton}>{t.bannerCta}</span>
+      </div>
     </Link>
   );
 }

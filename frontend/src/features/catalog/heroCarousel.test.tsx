@@ -124,8 +124,8 @@ function renderCarousel(): string {
 describe("hero carousel: the slides", () => {
   it("7 slides: the hedgehog, then 6 brands; only the first is shown", () => {
     const html = renderCarousel();
-    const slides = [...html.matchAll(/data-hero-slide="(\d+)"/g)].map(
-      (match) => Number(match[1]),
+    const slides = [...html.matchAll(/data-hero-slide="(\d+)"/g)].map((match) =>
+      Number(match[1]),
     );
     expect(slides).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(html.match(/data-active="true"/g)?.length).toBe(2); // slide 1 + its dot
@@ -183,7 +183,10 @@ describe("hero carousel: switching", () => {
     const advance = vi.fn();
     scheduleAutoplay({ paused: true, reducedMotion: false, count: 7 }, advance);
     scheduleAutoplay({ paused: false, reducedMotion: true, count: 7 }, advance);
-    scheduleAutoplay({ paused: false, reducedMotion: false, count: 1 }, advance);
+    scheduleAutoplay(
+      { paused: false, reducedMotion: false, count: 1 },
+      advance,
+    );
     vi.advanceTimersByTime(10 * HERO_AUTOPLAY_MS);
     expect(advance).not.toHaveBeenCalled();
   });
@@ -197,7 +200,10 @@ describe("hero carousel: switching", () => {
     );
     vi.advanceTimersByTime(4000);
     stop();
-    scheduleAutoplay({ paused: false, reducedMotion: false, count: 7 }, advance);
+    scheduleAutoplay(
+      { paused: false, reducedMotion: false, count: 7 },
+      advance,
+    );
     vi.advanceTimersByTime(4000);
     expect(advance).not.toHaveBeenCalled();
     vi.advanceTimersByTime(2000);
