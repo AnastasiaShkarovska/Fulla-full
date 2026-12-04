@@ -14,7 +14,12 @@ import {
 import { FlipButton } from "./FlipButton";
 import styles from "./ProductCard.module.css";
 import { SizeRow } from "./SizeRow";
-import { AddToCart } from "../cart/AddToCart";
+import {
+  CartAddButton,
+  CartChoiceProvider,
+  CartSizeChoice,
+  CartStatus,
+} from "../cart/AddToCart";
 import type { CardLayout } from "./ProductCardFront";
 
 export interface ProductCardBackProps {
@@ -31,9 +36,11 @@ export interface ProductCardBackProps {
 /**
  * The back of the ONE product card (NFR-17), the same on every page: the name with its colours,
  * brand (and collection), price, the sizes in the same style as the front (sold-out ones grey
- * and struck through, one availability line under them), material, description, and the
- * buttons ♥ (tiles only) and «Перейти на сайт бренду»; on the open card «НАЗАД» under them, in the
- * place of the front's «ПЕРЕВЕРНУТИ». A field without data is left out.
+ * and struck through, one availability line under them), material, description. At the bottom
+ * one row: «НАЗАД» (open card) or ♥ (tiles), and in the centre «Додати в кошик» (ADR-0029) with
+ * the size chosen in «РОЗМІРИ»; while checkout is off, or for a card that can't be bought on
+ * FULLA, «Перейти на сайт бренду» in its place. A field without data is left out. Hook-free: the
+ * cart's state lives in CartChoiceProvider.
  */
 export function ProductCardBack({
   card,
@@ -56,7 +63,7 @@ export function ProductCardBack({
     (card.colors ?? []).length > 0;
 
   return (
-    <>
+    <CartChoiceProvider productId={card.id}>
       <div className={styles.backScroll}>
         <p className={styles.backKicker}>{t.detailsTitle}</p>
         <h2 className={styles.backName}>{card.name}</h2>
@@ -82,10 +89,22 @@ export function ProductCardBack({
             {showStockNote && (
               <p className={styles.stockNote}>{t.stockMayChange}</p>
             )}
+            {/* ADR-0029: the size «Додати в кошик» adds (checkout on, card buyable). */}
+            <CartSizeChoice
+              wrap={(chips) => <div className={styles.cartSizes}>{chips}</div>}
+            />
           </section>
         )}
-        {/* ADR-0029: «В кошик» with the size, only while checkout is on and the card can be bought. */}
-        <AddToCart productId={card.id} />
+        {!hasSizes && (
+          <CartSizeChoice
+            wrap={(chips) => (
+              <section className={styles.section}>
+                <h3 className={styles.sectionTitle}>{t.sizes}</h3>
+                {chips}
+              </section>
+            )}
+          />
+        )}
         {card.material && (
           <section className={styles.section}>
             <h3 className={styles.sectionTitle}>{t.material}</h3>
@@ -103,13 +122,17 @@ export function ProductCardBack({
         {!hasDetails && <p className={styles.noDetails}>{t.noDetails}</p>}
       </div>
 
-      <div className={styles.actions}>
+      {/* «НАЗАД» (or ♥) and, in the centre, «Додати в кошик» / «Перейти на сайт бренду». */}
+      <div className={styles.backBar}>
+        {onFlipBack !== undefined && (
+          <FlipButton side="back" onFlip={onFlipBack} />
+        )}
         {heart !== undefined && <HeartButton heart={heart} placement="row" />}
-        <BrandSiteLink card={card} />
+        <div className={styles.backMain}>
+          <CartAddButton fallback={<BrandSiteLink card={card} />} />
+        </div>
+        <CartStatus className={styles.backStatus} />
       </div>
-      {onFlipBack !== undefined && (
-        <FlipButton side="back" onFlip={onFlipBack} />
-      )}
-    </>
+    </CartChoiceProvider>
   );
 }

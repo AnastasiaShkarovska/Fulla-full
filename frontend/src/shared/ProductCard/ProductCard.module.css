@@ -44,18 +44,6 @@
   gap: var(--space-2);
 }
 
-/* The open card (feed, modal): room at the bottom for «НАЗАД» (FlipButton, positioned in the face
-   where «ПЕРЕВЕРНУТИ» is on the front): its 52px, its offset and a gap. */
-.back[data-flip-button] {
-  padding-bottom: calc(52px + 2 * var(--space-2));
-}
-
-@container (min-width: 520px) {
-  .back[data-flip-button] {
-    padding-bottom: calc(52px + var(--space-3) + var(--space-2));
-  }
-}
-
 /* ---------- Front ---------- */
 .photoBox {
   position: relative;
@@ -148,16 +136,6 @@
   gap: var(--space-half);
   padding: var(--space-2);
   min-width: 0;
-}
-
-/* The back's ♥, «Перейти на сайт бренду» and «НАЗАД» (FlipButton) in one row; they wrap when
-   the card is narrow. */
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
 }
 
 /* Product names are content, not section titles: body font, as written by the brand. */
@@ -276,10 +254,6 @@
     padding: var(--space-3) var(--space-2);
     overflow-y: auto;
   }
-
-  .info > .actions {
-    margin-top: auto;
-  }
 }
 
 /* Very small phones: keep the photo as large as possible. */
@@ -381,6 +355,57 @@
 .availability[data-kind="none"] {
   color: var(--color-gray-text);
   font-weight: var(--font-weight-regular);
+}
+
+/* The bottom of the back, under its scrolling text: «НАЗАД» (FlipButton; ♥ on a tile) and, in
+   the centre, «Додати в кошик» (or «Перейти на сайт бренду» while it can't be bought on FULLA)
+   about half the card wide; the confirmation under it. Narrow card: «НАЗАД» over the button,
+   as wide as before; wide card: one row, «НАЗАД» on the left, nothing overlaps. */
+.backBar {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.backMain {
+  display: flex;
+  justify-content: center;
+  min-width: 50%;
+  max-width: 100%;
+}
+
+.backStatus {
+  text-align: center;
+}
+
+@container (min-width: 600px) {
+  .backBar {
+    grid-template-columns: minmax(0, 1fr) minmax(50%, auto) minmax(0, 1fr);
+  }
+
+  .backBar > :first-child:not(.backMain) {
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .backMain {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+  }
+
+  .backStatus {
+    grid-column: 2;
+  }
+}
+
+/* The size chips of «Додати в кошик», under the size circles in «РОЗМІРИ». */
+.cartSizes {
+  margin-top: var(--space-1);
 }
 
 .noDetails {

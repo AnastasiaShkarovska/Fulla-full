@@ -1,12 +1,17 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { readFileSync } from "node:fs";
+import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
-import type { FeedCard } from "../../api/types";
+import { describe, expect, it, vi } from "vitest";
+import type { AppConfig, FeedCard, PublicVariants } from "../../api/types";
 import { CatalogTileView } from "../../features/catalog/CatalogTile";
 import { SwipeCard } from "../../features/feed/SwipeCard";
 import { ProductModalView } from "../SavedProducts/ProductModal";
 import { SavedProductsView } from "../SavedProducts/SavedProducts";
 import { initialSavedProductsState } from "../SavedProducts/savedProductsState";
+import { appConfigQueryKey } from "../appConfig";
+import { createCardTap, NO_FLIP_SELECTOR } from "./cardTap";
 
 // The ONE open product card (CLAUDE.md «Картка товару — один спільний компонент»): the swipe
 // feed and the product modal of the catalogue, brands, categories, search and «Вподобане»
@@ -153,5 +158,150 @@ describe("the grid tile is the same in the catalogue and «Вподобане»"
     expect(heartLabels(favorites)).toBe(heartLabels(catalogue));
     expect(catalogue).toContain('data-layout="tile"');
     expect(catalogue).not.toContain("data-flip-button");
+  });
+});
+
+// ADR-0029: the back of the open card puts «Додати в кошик» in the centre of its bottom row,
+// with «НАЗАД» in the same row; «Перейти на сайт бренду» only while the card can't be bought.
+describe("the back of the open card: «Додати в кошик»", () => {
+  const variants = (purchasable: boolean): PublicVariants => ({
+    productId: card.id,
+    purchasable,
+    variants: [
+      { id: "v-s", size: "S", color: "", available: true },
+      { id: "v-m", size: "M", color: "", available: true },
+      { id: "v-l", size: "L", color: "", available: false },
+    ],
+  });
+
+  /** The page as the app renders it, /api/config and the card's sizes already answered. */
+  function inApp(
+    node: ReactNode,
+    checkoutEnabled: boolean,
+    purchasable = true,
+  ): string {
+    const client = new QueryClient();
+    const config: AppConfig = { checkoutEnabled };
+    client.setQueryData(appConfigQueryKey, config);
+    client.setQueryData(["variants", card.id], variants(purchasable));
+    return renderToString(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>{node}</MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+
+  const swipe = () => (
+    <SwipeCard
+      card={card}
+      exit={null}
+      onSwipe={() => true}
+      onExited={() => {}}
+      flipped
+      onFlippedChange={() => {}}
+    />
+  );
+  const modal = () => (
+    <ProductModalView
+      product={card}
+      onClose={() => {}}
+      titleId="modal-title"
+      reduceMotion
+    />
+  );
+  const backOf = (html: string) => {
+    const article = articleOf(html);
+    return article.slice(article.indexOf("_back_"));
+  };
+
+  for (const [where, page] of [
+    ["the swipe feed", swipe],
+    ["the modal", modal],
+  ] as const) {
+    it(`${where}: «Додати в кошик» in the centre, no «Перейти на сайт бренду»`, () => {
+      const back = backOf(inApp(page(), true));
+      expect(back).not.toContain("Перейти на сайт бренду");
+      expect(back).not.toMatch(/_brandSite_/);
+      // In the centre slot of the bottom row, right after «НАЗАД».
+      expect(back).toMatch(
+        /_backBar_[^"]*"><button[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/button><div class="[^"]*_backMain_[^"]*"><button[^>]*_cardAdd_[^>]*>Додати в кошик<\/button><\/div>/,
+      );
+      // The size chips sit in «РОЗМІРИ»; a sold-out size can't be chosen.
+      const sizes = back.slice(
+        back.indexOf("Розміри"),
+        back.indexOf("_backBar_"),
+      );
+      expect(sizes).toMatch(/role="group" aria-label="Розмір"/);
+      expect(sizes).toMatch(/<button[^>]*disabled=""[^>]*><span>L<\/span>/);
+      // Nothing under the modal's card: the card is the only place of the button.
+      expect(
+        inApp(page(), true).match(/Додати в кошик|>В кошик</g),
+      ).toHaveLength(1);
+    });
+
+    it(`${where}: «Перейти на сайт бренду» in its place while checkout is off`, () => {
+      const back = backOf(inApp(page(), false));
+      expect(back).not.toContain("Додати в кошик");
+      expect(back).toMatch(
+        /_backMain_[^"]*"><a[^>]*_brandSite_[^>]*>Перейти на сайт бренду/,
+      );
+    });
+
+    it(`${where}: «Перейти на сайт бренду» for a card not sold on FULLA`, () => {
+      const back = backOf(inApp(page(), true, false));
+      expect(back).not.toContain("Додати в кошик");
+      expect(back).toMatch(
+        /_backMain_[^"]*"><a[^>]*_brandSite_[^>]*>Перейти на сайт бренду/,
+      );
+    });
+  }
+
+  it("a click on «Додати в кошик» neither flips nor swipes the card", () => {
+    const back = backOf(inApp(swipe(), true));
+    const button = /<button[^>]*_cardAdd_[^>]*>/.exec(back)?.[0] ?? "";
+    expect(button).toContain('data-no-flip=""');
+    expect(button).toContain('data-no-swipe=""');
+    expect(NO_FLIP_SELECTOR).toContain("[data-no-flip]");
+
+    // The card's tap: a click whose target lies inside the button is the button's own.
+    const tap = createCardTap();
+    const onFlip = vi.fn();
+    tap.pointerDown({ clientX: 10, clientY: 10, timeStamp: 0 });
+    const flipped = tap.click(
+      {
+        clientX: 10,
+        clientY: 10,
+        timeStamp: 50,
+        target: {
+          closest: (selector: string) =>
+            selector.split(",").some((part) => part.trim() === "[data-no-flip]")
+              ? {}
+              : null,
+        },
+      },
+      { active: true, onFlip },
+    );
+    expect(flipped).toBe(false);
+    expect(onFlip).not.toHaveBeenCalled();
+  });
+
+  it("the look: black, white capitals with letter spacing, about half the card wide", () => {
+    const cart = readFileSync("src/shared/cart/AddToCart.module.css", "utf8");
+    const rule = /\.cardAdd \{([^}]*)\}/.exec(cart)?.[1] ?? "";
+    for (const part of [
+      "background-color: var(--color-black);",
+      "color: var(--color-white);",
+      "text-transform: uppercase;",
+      "letter-spacing: 0.06em;",
+    ]) {
+      expect(rule).toContain(part);
+    }
+    const css = readFileSync(
+      "src/shared/ProductCard/ProductCard.module.css",
+      "utf8",
+    );
+    expect(css).toMatch(
+      /\.backMain \{[^}]*justify-content: center;[^}]*min-width: 50%;/,
+    );
   });
 });

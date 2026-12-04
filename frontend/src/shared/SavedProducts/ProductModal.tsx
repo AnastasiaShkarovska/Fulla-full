@@ -6,7 +6,6 @@ import { handleCancelEvent, lockPageScroll } from "../modalControl";
 import { OpenProductCard } from "../ProductCard/ProductCard";
 import type { DetailedProduct } from "../productLists";
 import styles from "./ProductModal.module.css";
-import { AddToCart } from "../cart/AddToCart";
 
 interface ProductModalProps {
   /** The product to show; null keeps the modal closed. */
@@ -85,12 +84,10 @@ export function ProductModalView({
             {closeButton}
             <div className={styles.cardBox}>
               {/* The same open card as in the swipe feed: «ПЕРЕВЕРНУТИ», no ♥, the details and
-                  «Перейти на сайт бренду» on the back. Only the dimmed page and «×» are the
-                  modal's own. */}
+                  «Додати в кошик» (or «Перейти на сайт бренду») on the back. Only the dimmed
+                  page and «×» are the modal's own. */}
               <OpenProductCard card={product} titleId={titleId} />
             </div>
-            {/* ADR-0029: «В кошик» under the card; nothing while checkout is off. */}
-            <AddToCart productId={product.id} tone="onDark" />
           </motion.div>
         )}
       </AnimatePresence>

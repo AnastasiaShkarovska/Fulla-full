@@ -119,7 +119,8 @@ const hasSelection = () =>
  * and ProductCardBack show the same fields everywhere. Two sizes only, each with its own
  * wrapper — never a page-specific variant:
  * - OpenProductCard (layout `full`): the swipe feed and the product modal. Photo left, info
- *   right, «ПЕРЕВЕРНУТИ» / «НАЗАД», no ♥; the back has the details and the brand-site link.
+ *   right, «ПЕРЕВЕРНУТИ» / «НАЗАД», no ♥; the back has the details and «Додати в кошик» (the
+ *   brand-site link while checkout is off or the card can't be bought on FULLA).
  * - ProductTile (layout `tile`): every grid. ♥ on the photo; a click opens the OpenProductCard.
  */
 export function ProductCard(props: ProductCardProps) {
@@ -247,8 +248,8 @@ type OpenProductCardProps = Omit<
  * (with «Не сьогодні» / «Сподобалось» around it) and the product modal of the catalogue, the
  * brand page, categories, search, «Вподобане» and the account (dimmed page and «×» around it).
  * Front: photo left; name, colours, brand, price, sizes, the stock hint; «ПЕРЕВЕРНУТИ» at the
- * bottom right. No ♥. Back: «ДЕТАЛІ ТОВАРУ», sizes, material, description, «Перейти на сайт
- * бренду», «НАЗАД». Pages change only what is around it, never the card.
+ * bottom right. No ♥. Back: «ДЕТАЛІ ТОВАРУ», sizes, material, description, «НАЗАД» and «Додати в
+ * кошик» (or «Перейти на сайт бренду»). Pages change only what is around it, never the card.
  */
 export function OpenProductCard({
   flipOnClick = true,

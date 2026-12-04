@@ -48,33 +48,18 @@
   font-size: 1.125rem;
 }
 
-/* «НАЗАД» lies on the back exactly where «ПЕРЕВЕРНУТИ» is on the front: positioned in the back
-   face (the card's own box, so the feed's % info width means the same), with the offsets of the
-   front's info column — --space-2 at the sides and at the bottom on a narrow card (--space-1
-   below 360px), the info column's width with --space-2 inside and --space-3 at the bottom on a
-   wide one. The back keeps room for it (ProductCard.module.css, data-flip-button). */
+/* «НАЗАД» on the back: the same pill, in the bottom row of the back (ProductCard.module.css,
+   .backBar): as wide as the row over «Додати в кошик» on a narrow card, as wide as its text left
+   of it on a wide one. */
 .flip[data-side="back"] {
-  position: absolute;
-  right: var(--space-2);
-  bottom: var(--space-2);
-  left: var(--space-2);
-  z-index: 1;
-  width: auto;
+  justify-self: stretch;
+  width: 100%;
   margin: 0;
 }
 
-@container (max-width: 359px) {
+@container (min-width: 600px) {
   .flip[data-side="back"] {
-    bottom: var(--space-1);
-  }
-}
-
-@container (min-width: 520px) {
-  .flip[data-side="back"] {
-    bottom: var(--space-3);
-    left: auto;
-    width: calc(
-      var(--card-info-width, clamp(180px, 34%, 260px)) - 2 * var(--space-2)
-    );
+    width: auto;
+    padding: 0 var(--space-3);
   }
 }

@@ -1323,6 +1323,8 @@ export const csvInstructionTexts = {
 
 export const cartTexts = {
   addToCart: "В кошик",
+  /** The button at the bottom of the card's back. */
+  addToCartLong: "Додати в кошик",
   adding: "Додаємо…",
   added: "Додано в кошик",
   goToCart: "Перейти до кошика",
