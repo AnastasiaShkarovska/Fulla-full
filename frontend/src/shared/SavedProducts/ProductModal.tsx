@@ -6,7 +6,6 @@ import { handleCancelEvent, lockPageScroll } from "../modalControl";
 import { OpenProductCard } from "../ProductCard/ProductCard";
 import type { DetailedProduct } from "../productLists";
 import styles from "./ProductModal.module.css";
-import { PurchaseNote } from "../PurchaseNote/PurchaseNote";
 import { AddToCart } from "../cart/AddToCart";
 
 interface ProductModalProps {
@@ -92,9 +91,6 @@ export function ProductModalView({
             </div>
             {/* ADR-0029: «В кошик» under the card; nothing while checkout is off. */}
             <AddToCart productId={product.id} tone="onDark" />
-            {product.productUrl && (
-              <PurchaseNote variant="short" tone="onDark" />
-            )}
           </motion.div>
         )}
       </AnimatePresence>
