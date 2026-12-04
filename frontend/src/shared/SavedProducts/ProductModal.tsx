@@ -91,10 +91,10 @@ export function ProductModalView({
               <OpenProductCard card={product} titleId={titleId} />
             </div>
             {/* ADR-0029: «В кошик» under the card; nothing while checkout is off. */}
-            {product !== null && (
-              <AddToCart productId={product.id} tone="onDark" />
+            <AddToCart productId={product.id} tone="onDark" />
+            {product.productUrl && (
+              <PurchaseNote variant="short" tone="onDark" />
             )}
-            {product.productUrl && <PurchaseNote variant="short" tone="onDark" />}
           </motion.div>
         )}
       </AnimatePresence>
