@@ -23,7 +23,7 @@ import {
   slideForKey,
   slideForSwipe,
   type HeroBrandSlide,
-} from "./heroCarousel";
+} from "./heroSlides";
 import bannerStyles from "./CatalogPage.module.css";
 import styles from "./HeroCarousel.module.css";
 

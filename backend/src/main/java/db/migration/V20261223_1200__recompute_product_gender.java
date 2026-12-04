@@ -12,7 +12,7 @@ import ua.fulla.products.GenderBackfill;
  * import refines the rest with the source's own category texts; a one-gender source's
  * default-gender (application-dev.yml) is applied by the import job on every start.
  */
-public class V20261222_1200__recompute_product_gender extends BaseJavaMigration {
+public class V20261223_1200__recompute_product_gender extends BaseJavaMigration {
 
     @Override
     public void migrate(Context context) throws Exception {

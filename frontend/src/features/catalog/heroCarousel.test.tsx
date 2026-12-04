@@ -17,7 +17,7 @@ import {
   scheduleAutoplay,
   slideForKey,
   slideForSwipe,
-} from "./heroCarousel";
+} from "./heroSlides";
 
 function brand(name: string, productCount: number): BrandSummary {
   return {
