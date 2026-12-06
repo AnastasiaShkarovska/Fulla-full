@@ -1,3 +1,10 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import { Link } from "react-router";
 import type { Cart, CartLine } from "../../api/types";
 import { ApiError } from "../../api/client";
@@ -139,15 +146,50 @@ export function CartView({ cart }: { cart: Cart }) {
   );
 }
 
-function CartLineView({ line }: { line: CartLine }) {
-  const setQuantity = useSetCartQuantity();
-  const remove = useRemoveCartItem();
+/** Which button asked «Видалити …?»: «Видалити» or «−» at quantity 1. Null = not asking. */
+export type RemoveAsker = "remove" | "decrease" | null;
+
+interface CartLineMarkupProps {
+  line: CartLine;
+  /** A change or the removal is on its way: every button of the line is disabled. */
+  busy: boolean;
+  error: unknown;
+  asking: RemoveAsker;
+  /** «Видалити» or «−» at 1: opens the question, never removes by itself. */
+  onAskRemove: (from: "remove" | "decrease") => void;
+  /** «−» at 2 and more, «+»: no question. */
+  onChangeQuantity: (quantity: number) => void;
+  /** «Видалити» in the question: the only way to remove the line. */
+  onConfirmRemove: () => void;
+  /** «Скасувати» or Esc. */
+  onCancelRemove: () => void;
+  removeRef?: RefObject<HTMLButtonElement | null>;
+  decreaseRef?: RefObject<HTMLButtonElement | null>;
+  cancelRef?: RefObject<HTMLButtonElement | null>;
+  confirmRef?: RefObject<HTMLDivElement | null>;
+}
+
+/** The id of the question's text (the dialog's aria-labelledby). */
+export const removeQuestionId = (variantId: string) =>
+  `cart-remove-${variantId}`;
+
+/** Hook-free markup of one line (the tests read its element tree in node). */
+export function CartLineMarkup({
+  line,
+  busy,
+  error,
+  asking,
+  onAskRemove,
+  onChangeQuantity,
+  onConfirmRemove,
+  onCancelRemove,
+  removeRef,
+  decreaseRef,
+  cancelRef,
+  confirmRef,
+}: CartLineMarkupProps) {
   const max = maxQuantity(line);
-  const busy = setQuantity.isPending || remove.isPending;
-  const error = setQuantity.error ?? remove.error;
-  const change = (quantity: number) =>
-    setQuantity.mutate({ variantId: line.variantId, quantity });
-  // «−» at 1 removes the line, like «Видалити»; it is never disabled for the quantity.
+  // «−» at 1 asks to remove the line, like «Видалити»; it is never disabled for the quantity.
   const removesLine = line.quantity <= 1;
   const limitNote = stockLimitNote(line);
   // Can't be bought on FULLA now: no quantity to change, a link to the brand's page instead.
@@ -155,6 +197,13 @@ function CartLineView({ line }: { line: CartLine }) {
   // Not in the sums (the brand's and «Разом»): the line total is gray and struck through.
   const excluded = line.problem !== undefined;
   const brandHref = unavailable ? withUtm(line.productUrl) : null;
+  const questionId = removeQuestionId(line.variantId);
+  const onConfirmKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    onCancelRemove();
+  };
 
   return (
     <li className={css.line}>
@@ -201,15 +250,18 @@ function CartLineView({ line }: { line: CartLine }) {
           <div className={css.quantity}>
             <div className={css.stepper} role="group" aria-label={t.quantity}>
               <button
+                ref={removesLine ? decreaseRef : undefined}
                 type="button"
                 className={css.step}
                 aria-label={removesLine ? t.removeFromCart : t.decrease}
                 title={removesLine ? t.removeFromCart : t.decrease}
+                aria-haspopup={removesLine ? "dialog" : undefined}
+                aria-expanded={removesLine ? asking === "decrease" : undefined}
                 disabled={busy}
                 onClick={() =>
                   removesLine
-                    ? remove.mutate(line.variantId)
-                    : change(line.quantity - 1)
+                    ? onAskRemove("decrease")
+                    : onChangeQuantity(line.quantity - 1)
                 }
               >
                 −
@@ -223,7 +275,7 @@ function CartLineView({ line }: { line: CartLine }) {
                 aria-label={t.increase}
                 title={t.increase}
                 disabled={busy || line.quantity >= max}
-                onClick={() => change(line.quantity + 1)}
+                onClick={() => onChangeQuantity(line.quantity + 1)}
               >
                 +
               </button>
@@ -245,15 +297,121 @@ function CartLineView({ line }: { line: CartLine }) {
           </span>
         )}
         <button
+          ref={removeRef}
           type="button"
           className={css.remove}
           aria-label={t.removeLabel(line.name)}
+          aria-haspopup="dialog"
+          aria-expanded={asking === "remove"}
           disabled={busy}
-          onClick={() => remove.mutate(line.variantId)}
+          onClick={() => onAskRemove("remove")}
         >
           {t.remove}
         </button>
       </div>
+      {asking !== null && (
+        <div
+          ref={confirmRef}
+          className={css.confirm}
+          role="alertdialog"
+          aria-labelledby={questionId}
+          onKeyDown={onConfirmKeyDown}
+        >
+          <p id={questionId} className={css.confirmQuestion}>
+            {t.removeConfirmQuestion(line.name)}
+          </p>
+          <div className={css.confirmButtons}>
+            <button
+              ref={cancelRef}
+              type="button"
+              className={css.confirmButton}
+              disabled={busy}
+              onClick={onCancelRemove}
+            >
+              {t.removeConfirmCancel}
+            </button>
+            <button
+              type="button"
+              className={css.confirmButton}
+              data-danger=""
+              disabled={busy}
+              onClick={onConfirmRemove}
+            >
+              {t.removeConfirmYes}
+            </button>
+          </div>
+        </div>
+      )}
     </li>
+  );
+}
+
+/**
+ * One line with its state: removing it («Видалити», or «−» at quantity 1) first asks
+ * «Видалити «…» з кошика?». The focus goes to «Скасувати»; «Скасувати», Esc or a click outside
+ * the question closes it, and the focus comes back to the button that asked (not after a click
+ * elsewhere: that click keeps its own target). The request goes only after «Видалити».
+ */
+function CartLineView({ line }: { line: CartLine }) {
+  const setQuantity = useSetCartQuantity();
+  const remove = useRemoveCartItem();
+  const [asking, setAsking] = useState<RemoveAsker>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const decreaseRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLDivElement>(null);
+  /** The button to focus after the question closes, once the update is on the screen. */
+  const focusBack = useRef<HTMLButtonElement | null>(null);
+
+  // The question opened: the focus goes to «Скасувати».
+  useEffect(() => {
+    if (asking !== null) cancelRef.current?.focus();
+  }, [asking]);
+
+  // After every render: give the focus back to the button that asked, if one is waiting.
+  useEffect(() => {
+    if (asking !== null || focusBack.current === null) return;
+    focusBack.current.focus();
+    focusBack.current = null;
+  });
+
+  // A press outside the question closes it (the focus stays where that press put it).
+  useEffect(() => {
+    if (asking === null) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const box = confirmRef.current;
+      if (box !== null && !box.contains(event.target as Node)) setAsking(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [asking]);
+
+  const cancel = () => {
+    focusBack.current =
+      asking === "decrease" ? decreaseRef.current : removeRef.current;
+    setAsking(null);
+  };
+
+  return (
+    <CartLineMarkup
+      line={line}
+      busy={setQuantity.isPending || remove.isPending}
+      error={setQuantity.error ?? remove.error}
+      asking={asking}
+      onAskRemove={setAsking}
+      onChangeQuantity={(quantity) =>
+        setQuantity.mutate({ variantId: line.variantId, quantity })
+      }
+      // On success the line leaves the cart (the answer replaces it); on an error the
+      // question closes and the error shows under the line.
+      onConfirmRemove={() =>
+        remove.mutate(line.variantId, { onError: () => setAsking(null) })
+      }
+      onCancelRemove={cancel}
+      removeRef={removeRef}
+      decreaseRef={decreaseRef}
+      cancelRef={cancelRef}
+      confirmRef={confirmRef}
+    />
   );
 }

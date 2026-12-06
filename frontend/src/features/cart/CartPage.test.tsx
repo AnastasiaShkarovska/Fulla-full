@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -10,7 +11,12 @@ import {
   errorText,
   savedProductsTexts,
 } from "../../shared/messages.uk";
-import { CartView } from "./CartPage";
+import {
+  CartLineMarkup,
+  CartView,
+  removeQuestionId,
+  type RemoveAsker,
+} from "./CartPage";
 
 const css = readFileSync("src/features/cart/CartPage.module.css", "utf8");
 
@@ -101,7 +107,7 @@ describe("/cart: responsive layout", () => {
     );
   });
 
-  it("«−» at 1 is not disabled and removes the line; at 2 it lowers the quantity", () => {
+  it("«−» at 1 is not disabled and asks to remove the line; at 2 it lowers the quantity", () => {
     const html = render(cart);
     const minus = [
       ...html.matchAll(/<button[^>]*_step_[^>]*>−<\/button>/g),
@@ -274,5 +280,223 @@ describe("/cart: a line that can't be bought now (PRODUCT_UNAVAILABLE)", () => {
     expect(html).toContain("_stepper_");
     expect(html).not.toContain(savedProductsTexts.goToBrandSite);
     expect(html).toContain("_excluded_");
+  });
+});
+
+type AnyProps = Record<string, unknown> & { children?: ReactNode };
+
+/** All elements of a tree, depth first. */
+function elements(node: ReactNode): ReactElement<AnyProps>[] {
+  if (Array.isArray(node)) return node.flatMap(elements);
+  if (!isValidElement<AnyProps>(node)) return [];
+  return [node, ...elements(node.props.children)];
+}
+
+/** The text inside an element (its string children, deep). */
+function textOf(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (!isValidElement<AnyProps>(node)) return "";
+  return textOf(node.props.children);
+}
+
+/**
+ * A cart with real state behind the line's callbacks: «remove» is the request (it takes the
+ * line out of the cart), `asking` is the line's question. Each `view()` draws the current state.
+ */
+function cartLines(initial: CartLine[]) {
+  let lines = initial;
+  const asking = new Map<string, RemoveAsker>();
+  let busy = false;
+  const removeRequest = vi.fn((variantId: string) => {
+    lines = lines.filter((l) => l.variantId !== variantId);
+    asking.delete(variantId);
+  });
+  const quantityRequest =
+    vi.fn<(variantId: string, quantity: number) => void>();
+
+  const view = (variantId: string) => {
+    const current = lines.find((l) => l.variantId === variantId);
+    if (current === undefined) return null;
+    const all = elements(
+      CartLineMarkup({
+        line: current,
+        busy,
+        error: null,
+        asking: asking.get(variantId) ?? null,
+        onAskRemove: (from) => asking.set(variantId, from),
+        onChangeQuantity: (q) => quantityRequest(variantId, q),
+        onConfirmRemove: () => removeRequest(variantId),
+        onCancelRemove: () => asking.set(variantId, null),
+      }),
+    );
+    const buttons = all.filter((e) => e.type === "button");
+    const byLabel = (label: string) =>
+      buttons.find((b) => b.props["aria-label"] === label);
+    const dialog = all.find((e) => e.props.role === "alertdialog");
+    const inDialog = (text: string) =>
+      dialog === undefined
+        ? undefined
+        : elements(dialog.props.children).find(
+            (e) => e.type === "button" && textOf(e) === text,
+          );
+    return { all, buttons, byLabel, dialog, inDialog, line: current };
+  };
+  const press = (button: ReactElement<AnyProps> | undefined) => {
+    if (button === undefined) throw new Error("no such button");
+    (button.props.onClick as () => void)();
+  };
+  return {
+    view,
+    press,
+    removeRequest,
+    quantityRequest,
+    ids: () => lines.map((l) => l.variantId),
+    setBusy: (value: boolean) => {
+      busy = value;
+    },
+  };
+}
+
+describe("/cart: removing a line asks first", () => {
+  const blouse = { ...line("v1", 1), name: "Блуза з високою стійкою" };
+  const dress = { ...line("v2", 2), name: "Сукня льняна" };
+
+  it("«Видалити» → «Видалити «…» з кошика?» → «Видалити»: the line is gone", () => {
+    const cart = cartLines([blouse, dress]);
+    cart.press(cart.view("v1")?.byLabel(t.removeLabel(blouse.name)));
+    expect(cart.removeRequest).not.toHaveBeenCalled();
+
+    const asking = cart.view("v1");
+    expect(asking?.dialog).toBeDefined();
+    expect(textOf(asking?.dialog)).toContain(
+      "Видалити «Блуза з високою стійкою» з кошика?",
+    );
+    cart.press(asking?.inDialog(t.removeConfirmYes));
+
+    expect(cart.removeRequest).toHaveBeenCalledExactlyOnceWith("v1");
+    expect(cart.view("v1")).toBeNull();
+    expect(cart.ids()).toEqual(["v2"]);
+  });
+
+  it("«Видалити» → «Скасувати»: the line stays and no request is sent", () => {
+    const cart = cartLines([blouse, dress]);
+    cart.press(cart.view("v1")?.byLabel(t.removeLabel(blouse.name)));
+    cart.press(cart.view("v1")?.inDialog(t.removeConfirmCancel));
+
+    expect(cart.removeRequest).not.toHaveBeenCalled();
+    expect(cart.view("v1")?.dialog).toBeUndefined();
+    expect(cart.ids()).toEqual(["v1", "v2"]);
+  });
+
+  it("«−» at quantity 1 asks too; «Видалити» in the question removes", () => {
+    const cart = cartLines([blouse]);
+    cart.press(cart.view("v1")?.byLabel(t.removeFromCart));
+    expect(cart.removeRequest).not.toHaveBeenCalled();
+    expect(cart.quantityRequest).not.toHaveBeenCalled();
+    expect(cart.view("v1")?.dialog).toBeDefined();
+    cart.press(cart.view("v1")?.inDialog(t.removeConfirmYes));
+    expect(cart.removeRequest).toHaveBeenCalledExactlyOnceWith("v1");
+  });
+
+  it("Esc in the question cancels; another key does nothing", () => {
+    const cart = cartLines([blouse]);
+    cart.press(cart.view("v1")?.byLabel(t.removeLabel(blouse.name)));
+    const onKeyDown = cart.view("v1")?.dialog?.props.onKeyDown as (e: {
+      key: string;
+      preventDefault: () => void;
+      stopPropagation: () => void;
+    }) => void;
+
+    const other = {
+      key: "a",
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    };
+    onKeyDown(other);
+    expect(cart.view("v1")?.dialog).toBeDefined();
+    expect(other.preventDefault).not.toHaveBeenCalled();
+
+    const esc = {
+      key: "Escape",
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    };
+    onKeyDown(esc);
+    expect(esc.preventDefault).toHaveBeenCalledOnce();
+    expect(cart.view("v1")?.dialog).toBeUndefined();
+    expect(cart.removeRequest).not.toHaveBeenCalled();
+    expect(cart.ids()).toEqual(["v1"]);
+  });
+
+  it("«−» from 2 to 1 and «+» change the quantity without asking", () => {
+    const cart = cartLines([dress]);
+    cart.press(cart.view("v2")?.byLabel(t.decrease));
+    cart.press(cart.view("v2")?.byLabel(t.increase));
+    expect(cart.quantityRequest.mock.calls).toEqual([
+      ["v2", 1],
+      ["v2", 3],
+    ]);
+    expect(cart.view("v2")?.dialog).toBeUndefined();
+    expect(cart.removeRequest).not.toHaveBeenCalled();
+  });
+
+  it("while the removal is on its way every button is disabled, the question's too", () => {
+    const cart = cartLines([blouse]);
+    cart.press(cart.view("v1")?.byLabel(t.removeLabel(blouse.name)));
+    cart.setBusy(true);
+    const buttons = cart.view("v1")?.buttons ?? [];
+    expect(buttons.length).toBe(5);
+    for (const button of buttons) expect(button.props.disabled).toBe(true);
+  });
+
+  it("the question is an alertdialog labelled by its text; the asking button says so", () => {
+    const html = renderToString(
+      <CartLineMarkup
+        line={blouse}
+        busy={false}
+        error={null}
+        asking="remove"
+        onAskRemove={() => {}}
+        onChangeQuantity={() => {}}
+        onConfirmRemove={() => {}}
+        onCancelRemove={() => {}}
+      />,
+    );
+    const id = removeQuestionId("v1");
+    expect(html).toMatch(
+      new RegExp(
+        `<div class="_confirm_\\w+" role="alertdialog" aria-labelledby="${id}"`,
+      ),
+    );
+    expect(html).toContain(`<p id="${id}" class="_confirmQuestion_`);
+    // «Скасувати» first, then the red «Видалити»; the texts come from cartTexts.
+    expect(html).toMatch(
+      new RegExp(
+        `>${t.removeConfirmCancel}</button><button[^>]*data-danger=""[^>]*>${t.removeConfirmYes}<`,
+      ),
+    );
+    expect(html).toMatch(
+      new RegExp(
+        `<button[^>]*aria-label="${t.removeLabel(blouse.name)}"[^>]*aria-haspopup="dialog"[^>]*aria-expanded="true"`,
+      ),
+    );
+    expect(t.removeConfirmQuestion("X")).toBe("Видалити «X» з кошика?");
+    expect(t.removeConfirmCancel).toBe("Скасувати");
+    expect(t.removeConfirmYes).toBe("Видалити");
+  });
+
+  it("the question's buttons look like «Очистити все»: 14px uppercase text, the danger one red", () => {
+    expect(rule(".page .confirmButton")).toMatch(/font-size: 14px;/);
+    expect(rule(".page .confirmButton")).toMatch(/text-transform: uppercase;/);
+    expect(rule(".page .confirmButton")).toMatch(/min-height: 44px;/);
+    expect(css).toMatch(
+      /\.page \.confirmButton\[data-danger\],[^{]*\{\s*color: var\(--color-clear-all-confirm\);/,
+    );
+  });
+
+  it("never window.confirm", () => {
+    const source = readFileSync("src/features/cart/CartPage.tsx", "utf8");
+    expect(source).not.toMatch(/window\.confirm|\bconfirm\(/);
   });
 });
