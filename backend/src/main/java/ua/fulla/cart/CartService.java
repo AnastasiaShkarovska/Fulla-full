@@ -38,6 +38,8 @@ public class CartService {
             String name,
             String brandName,
             String photoUrl,
+            /** The brand's product page, exactly as stored (the frontend adds the UTM). */
+            String productUrl,
             String size,
             String color,
             int priceUah,
@@ -179,7 +181,7 @@ public class CartService {
             }
             byBrand.computeIfAbsent(offer.brandName(), k -> new ArrayList<>()).add(new CartLine(
                 offer.variantId(), offer.productId(), offer.productName(), offer.brandName(), offer.photoUrl(),
-                offer.size(), offer.color(), offer.priceUah(), line.quantity(), lineTotal, offer.stock(), problem));
+                offer.productUrl(), offer.size(), offer.color(), offer.priceUah(), line.quantity(), lineTotal, offer.stock(), problem));
         }
         List<BrandGroup> groups = byBrand.entrySet().stream()
             .map(e -> new BrandGroup(e.getKey(), e.getValue(), e.getValue().stream()

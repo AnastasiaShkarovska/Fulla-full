@@ -62,6 +62,7 @@ class CartTest {
             .andExpect(jsonPath("$.groups[0].brandName").value("Lileya"))
             .andExpect(jsonPath("$.groups[0].items[0].size").value("S"))
             .andExpect(jsonPath("$.groups[0].items[0].priceUah").value(2400))
+            .andExpect(jsonPath("$.groups[0].items[0].productUrl").value("https://example.com/p"))
             .andExpect(jsonPath("$.totalUah").value(2400))
             .andExpect(jsonPath("$.itemCount").value(1)));
 
@@ -134,6 +135,30 @@ class CartTest {
         add(post("/api/cart/items"), dressM, 1)
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value("PRODUCT_UNAVAILABLE"));
+    }
+
+    @Test
+    void aCardHiddenWhileInTheCartIsFlaggedAndLeftOutOfTheSums() throws Exception {
+        Cookie guest = guestCookie(add(post("/api/cart/items"), dressM, 2).andExpect(status().isOk()));
+        // e.g. the demo import's cap of 300 per source sends the card back to Draft
+        jdbc.sql("UPDATE products SET status = 'draft', published_at = NULL WHERE id = :p").param("p", dress).update();
+        mvc.perform(get("/api/cart").cookie(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.groups[0].items[0].problem").value("PRODUCT_UNAVAILABLE"))
+            .andExpect(jsonPath("$.groups[0].items[0].productUrl").value("https://example.com/p"))
+            .andExpect(jsonPath("$.groups[0].items[0].lineTotalUah").value(2 * 2400))
+            .andExpect(jsonPath("$.groups[0].subtotalUah").value(0))
+            .andExpect(jsonPath("$.totalUah").value(0))
+            .andExpect(jsonPath("$.itemCount").value(0))
+            .andExpect(jsonPath("$.readyForCheckout").value(false));
+        // the quantity of an unavailable line can't be changed; removing it works
+        mvc.perform(patch("/api/cart/items/{v}", dressM).cookie(guest).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":1}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("PRODUCT_UNAVAILABLE"));
+        mvc.perform(delete("/api/cart/items/{v}", dressM).cookie(guest).with(csrf()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.groups.length()").value(0));
     }
 
     @Test

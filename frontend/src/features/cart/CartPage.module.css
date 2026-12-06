@@ -158,6 +158,97 @@
   white-space: nowrap;
 }
 
+/* A line that is not in the sums: its total gray and struck through. */
+.excluded {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+  text-decoration: line-through;
+}
+
+/* «Перейти на сайт бренду» under the message of an unavailable line. */
+.brandLink,
+.brandLink:visited {
+  align-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.brandLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* «Видалити «…» з кошика?» under the line: the look of «Очистити все» (SavedProducts.module.css)
+   — text buttons, 14px uppercase, «Видалити» in its red. */
+.confirm {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+  row-gap: var(--space-half);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+}
+
+.confirmQuestion {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.confirmButtons {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.page .confirmButton {
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-clear-all);
+  font-family: var(--font-body);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.page .confirmButton:hover:not(:disabled) {
+  border: none;
+  background: none;
+  color: var(--color-clear-all);
+  text-decoration: underline;
+}
+
+.page .confirmButton[data-danger],
+.page .confirmButton[data-danger]:hover:not(:disabled) {
+  color: var(--color-clear-all-confirm);
+}
+
+.page .confirmButton:disabled {
+  border: none;
+  background: none;
+  color: var(--color-gray-border);
+  cursor: not-allowed;
+}
+
+.page .confirmButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .page .remove {
   min-height: 44px;
   padding: 0 var(--space-1);

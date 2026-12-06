@@ -1356,13 +1356,18 @@ export const cartTexts = {
   removeLabel: (name: string) => `Видалити з кошика: ${name}`,
   /** The photo and the name of a cart line: they open the product card (ProductModal). */
   openCard: (name: string) => `Відкрити картку: ${name}`,
-  /** «−» at quantity 1: it removes the line. */
+  /** «−» at quantity 1: it asks to remove the line. */
   removeFromCart: "Видалити з кошика",
+  /** «Видалити» and «−» at 1 ask first (the line is removed only after «Видалити»). */
+  removeConfirmQuestion: (name: string) => `Видалити «${name}» з кошика?`,
+  removeConfirmYes: "Видалити",
+  removeConfirmCancel: "Скасувати",
   /** Under the quantity when the known stock is reached. */
   noMoreInStock: "Більше немає в наявності",
   leftPieces: (count: number) => `Залишилось ${count} шт.`,
+  /** Under «Разом» while a line can't be ordered; «Оформити замовлення» is disabled then. */
   fixProblems:
-    "Приберіть товари, яких немає в наявності, щоб оформити замовлення",
+    "Приберіть товари, які зараз не можна купити, щоб оформити замовлення",
   itemsCount: (count: number) =>
     `${count} ${pluralUk(count, ["товар", "товари", "товарів"])}`,
   parcelsNote: (count: number) =>

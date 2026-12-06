@@ -25,6 +25,7 @@ const cart: Cart = {
           name: "Сукня льняна міді з довгою назвою, що займає більше одного рядка",
           brandName: "Lileya",
           photoUrl: "https://img.example/p1.jpg",
+          productUrl: "https://brand.example/p",
           size: "M",
           color: "",
           priceUah: 2400,
