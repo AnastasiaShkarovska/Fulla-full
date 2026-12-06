@@ -59,7 +59,7 @@ export function HeroCarousel({ hedgehog }: { hedgehog: ReactNode }) {
  * Auto-advance every 6 seconds round and round, paused under the cursor and while the keyboard
  * focus is inside, the 6 seconds start anew after every switch, none with prefers-reduced-motion.
  * «› ‹» as white squares one over the other at the right edge, dots at the bottom; ← → while the
- * focus is in it; a finger swipe on a phone (the arrows are hidden there).
+ * focus is in it; a finger swipe on a phone (the arrows stay there too, 44px).
  */
 export function HeroCarouselView({
   hedgehog,
@@ -216,6 +216,8 @@ export function HeroCarouselView({
     <div
       ref={rootRef}
       className={styles.carousel}
+      // With arrows the slides keep their text clear of «‹» (--hero-arrow-clearance).
+      data-arrows={count > 1 ? "" : undefined}
       role="region"
       aria-roledescription="карусель"
       aria-label={t.heroCarouselLabel}
@@ -290,22 +292,24 @@ export function HeroCarouselView({
       {count > 1 && (
         <div className={styles.controls}>
           <div className={styles.arrows}>
-            {/* «›» on top, «‹» under it: the same order on screen and for Tab. */}
+            {/* «‹» at the left edge, «›» at the right one: the same order for Tab. */}
             <button
               type="button"
               className={styles.arrow}
-              aria-label={t.heroNext}
-              onClick={() => manualStep(1)}
-            >
-              <ArrowIcon direction="right" />
-            </button>
-            <button
-              type="button"
-              className={styles.arrow}
+              data-side="left"
               aria-label={t.heroPrevious}
               onClick={() => manualStep(-1)}
             >
               <ArrowIcon direction="left" />
+            </button>
+            <button
+              type="button"
+              className={styles.arrow}
+              data-side="right"
+              aria-label={t.heroNext}
+              onClick={() => manualStep(1)}
+            >
+              <ArrowIcon direction="right" />
             </button>
           </div>
           <div className={styles.dots}>

@@ -150,8 +150,8 @@ describe("hero carousel: the slides", () => {
     expect(slides).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(html.match(/data-active="true"/g)?.length).toBe(2); // slide 1 + its dot
     expect(html).toContain("Свайпай і знаходь своє");
-    // 7 dots (the hedgehog + 6 brands), the arrows one over the other at the right edge:
-    // «›» (Наступний) on top, «‹» (Попередній) under it, in that order in the DOM too.
+    // 7 dots (the hedgehog + 6 brands), «‹» (Попередній) at the left edge and «›» (Наступний)
+    // at the right one, in that order in the DOM (and for Tab) too.
     expect(html.match(/Показати слайд \d/g)?.length).toBe(7);
     const arrows = html.slice(html.indexOf("_arrows_"), html.indexOf("_dots_"));
     const buttons = [
@@ -160,12 +160,14 @@ describe("hero carousel: the slides", () => {
       ),
     ];
     expect(buttons.map((match) => match[1])).toEqual([
-      "Наступний слайд",
       "Попередній слайд",
+      "Наступний слайд",
     ]);
-    // Each label on its own chevron: «›» = M9 5l7 7-7 7, «‹» = M15 5l-7 7 7 7.
-    expect(buttons[0]![0]).toContain('d="M9 5l7 7-7 7"');
-    expect(buttons[1]![0]).toContain('d="M15 5l-7 7 7 7"');
+    // Each label on its own chevron and side: «‹» = M15 5l-7 7 7 7, «›» = M9 5l7 7-7 7.
+    expect(buttons[0]![0]).toContain('d="M15 5l-7 7 7 7"');
+    expect(buttons[0]![0]).toContain('data-side="left"');
+    expect(buttons[1]![0]).toContain('d="M9 5l7 7-7 7"');
+    expect(buttons[1]![0]).toContain('data-side="right"');
     // Never disabled, not on the first slide either.
     expect(arrows).not.toContain("disabled");
     expect(html).toContain('aria-label="Попередній слайд"');
@@ -230,7 +232,7 @@ describe("hero carousel: the slides", () => {
     );
   });
 
-  it("the look: a row with a piece of the next slide, a 500ms slide, 56px white square arrows", () => {
+  it("the look: a row with a piece of the next slide, a 500ms slide, white square arrows at both edges", () => {
     const css = readFileSync(
       "src/features/catalog/HeroCarousel.module.css",
       "utf8",
@@ -242,12 +244,55 @@ describe("hero carousel: the slides", () => {
     expect(css).toMatch(
       /min-width: 1024px\) \{\s*\.carousel \{\s*--peek: 180px;/,
     );
+    // The same square as before: white, no rounding, the shadow; in the middle of the height.
     expect(css).toMatch(
-      /\.arrows \.arrow \{[^}]*width: 56px;[^}]*height: 56px;[^}]*border-radius: 0;[^}]*background: var\(--color-white\);/,
+      /\.arrows \.arrow \{[^}]*position: absolute;[^}]*top: 50%;[^}]*width: var\(--arrow-size\);[^}]*height: var\(--arrow-size\);[^}]*border-radius: 0;[^}]*background: var\(--color-white\);[^}]*box-shadow: 0 2px 10px rgba\(0, 0, 0, 0\.12\);[^}]*transform: translateY\(-50%\);/,
     );
-    expect(css).toMatch(/\.arrows \{[^}]*flex-direction: column;/);
+    // «‹» at the left edge, «›» at the right one, the same inset from each.
+    expect(css).toMatch(
+      /\.arrows \.arrow\[data-side="left"\] \{\s*left: var\(--arrow-inset\);/,
+    );
+    expect(css).toMatch(
+      /\.arrows \.arrow\[data-side="right"\] \{\s*right: var\(--arrow-inset\);/,
+    );
+    expect(css).not.toMatch(/flex-direction: column/);
+    // 44px 8px from the edges on a phone (never hidden there), 56px 16px from them from 768px.
+    expect(css).toMatch(
+      /\.carousel \{[^}]*--arrow-size: 44px;\s*--arrow-inset: var\(--space-1\);/,
+    );
+    expect(css).toMatch(
+      /min-width: 768px\) \{\s*\.carousel \{[^}]*--arrow-size: 56px;\s*--arrow-inset: var\(--space-2\);/,
+    );
+    expect(css).not.toMatch(/\.arrows \{[^}]*display: none/);
     // The dots stay.
     expect(css).toMatch(/\.dot\[data-active="true"\]::before/);
+  });
+
+  it("«‹» never covers the slide's text: the slides start it right of the arrow", () => {
+    const read = (name: string) =>
+      readFileSync(`src/features/catalog/${name}`, "utf8");
+    // With arrows the carousel says how much room «‹» takes: its inset + size + 8px.
+    expect(renderCarousel()).toMatch(/<div[^>]*_carousel_[^>]*data-arrows=""/);
+    expect(read("HeroCarousel.module.css")).toMatch(
+      /\.carousel\[data-arrows\] \{\s*--hero-arrow-clearance: calc\(\s*var\(--arrow-inset\) \+ var\(--arrow-size\) \+ var\(--space-1\)\s*\);/,
+    );
+    // A brand slide: the name, the button and «Колекція:» start at least there.
+    const brand = read("BrandBannerSlide.module.css");
+    expect(brand).toMatch(
+      /--text-left: max\(var\(--space-3\), var\(--hero-arrow-clearance, 0px\)\);/,
+    );
+    expect(brand).toMatch(
+      /--text-left: max\(var\(--text-start\), var\(--hero-arrow-clearance, 0px\)\);/,
+    );
+    expect(brand.match(/left: var\(--text-left\);/g)).toHaveLength(2);
+    expect(brand).toMatch(
+      /padding: var\(--space-3\) var\(--space-3\) 0 var\(--text-left\);/,
+    );
+    expect(brand).toMatch(/padding: 0 0 0 var\(--text-left\);/);
+    // The hedgehog banner on a phone (centred text): its left side clears «‹» too.
+    expect(read("CatalogPage.module.css")).toMatch(
+      /--banner-inset-left: max\(\s*var\(--banner-inset\),\s*var\(--hero-arrow-clearance, 0px\)\s*\);/,
+    );
   });
 
   it("without brands yet: the hedgehog alone, no arrows or dots", () => {
@@ -261,6 +306,8 @@ describe("hero carousel: the slides", () => {
     );
     expect(html.match(/data-hero-slide=/g)?.length).toBe(1);
     expect(html).not.toContain("Наступний слайд");
+    // No arrow: the hedgehog's text keeps its own 16px.
+    expect(html).not.toContain("data-arrows");
   });
 });
 

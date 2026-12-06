@@ -22,16 +22,25 @@
 
 /* ---------- The name and «ПЕРЕГЛЯНУТИ БРЕНД» ---------- */
 
+/* In the hero carousel «‹» lies over the slide's left edge: the text and «Колекція:» start right
+   of it (--hero-arrow-clearance of HeroCarousel.module.css; 0 elsewhere), and the name is
+   sized for the width that is left. On .inner: the container query below can set them there
+   (never on the container, .slide, itself). */
+.inner {
+  --text-left: max(var(--space-3), var(--hero-arrow-clearance, 0px));
+  --text-shift: calc(var(--text-left) - var(--space-3));
+}
+
 .text {
   /* The width the name is sized for: the whole slide, or its left part beside the photos. */
-  --text-width: 100cqw;
+  --text-width: calc(100cqw - var(--text-shift));
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   max-width: 100%;
-  padding: var(--space-3) var(--space-3) 0;
+  padding: var(--space-3) var(--space-3) 0 var(--text-left);
 }
 
 /* --name-longest: the longest word, in letters. The size keeps it on one line (~0.85em per letter
@@ -92,7 +101,7 @@
 .collection {
   position: absolute;
   bottom: var(--space-3);
-  left: var(--space-3);
+  left: var(--text-left);
   z-index: 1;
   display: flex;
   flex-direction: column;
@@ -112,7 +121,7 @@
 
 /* Narrow: one photo on the right ~45%, the whole height; the text keeps the left part. */
 .slide[data-photos] .text {
-  --text-width: 55cqw;
+  --text-width: calc(55cqw - var(--text-shift));
   max-width: 55%;
 }
 
@@ -198,15 +207,25 @@
 /* ---------- Wide slide ---------- */
 
 @container (min-width: 560px) {
+  .inner {
+    --text-start: clamp(var(--space-4), 8cqw, 110px);
+    --text-left: max(var(--text-start), var(--hero-arrow-clearance, 0px));
+    --text-shift: calc(var(--text-left) - var(--text-start));
+  }
+
   .text {
     justify-content: center;
     max-width: 58%;
     height: 100%;
-    padding: 0 0 0 clamp(var(--space-4), 8cqw, 110px);
+    padding: 0 0 0 var(--text-left);
   }
 
   .name {
-    font-size: min(150px, 9cqw, calc(54cqw / (var(--name-longest, 8) * 0.85)));
+    font-size: min(
+      150px,
+      9cqw,
+      calc((54cqw - var(--text-shift)) / (var(--name-longest, 8) * 0.85))
+    );
   }
 
   .cta,
@@ -220,7 +239,7 @@
 
   .collection {
     bottom: clamp(var(--space-3), 3cqw, 48px);
-    left: clamp(var(--space-4), 8cqw, 110px);
+    left: var(--text-left);
     font-size: var(--font-size-lg);
   }
 
