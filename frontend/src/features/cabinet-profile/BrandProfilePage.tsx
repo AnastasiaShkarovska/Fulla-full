@@ -7,7 +7,11 @@ import { useBrandProfile } from "../../shared/brandProfile";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { formatConsentDate } from "../../shared/consentDate";
 import { errorCodeOf, errorMessage } from "../../shared/errors";
-import { confirmTexts, messages } from "../../shared/messages.uk";
+import {
+  confirmTexts,
+  heroPhotoTexts,
+  messages,
+} from "../../shared/messages.uk";
 import { cleanWebsiteUrl } from "../../shared/validation";
 import { uploadImage } from "../../api/client";
 import { useSaveBrandProfile } from "./api";
@@ -102,6 +106,9 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
     if (texts.storeCities) {
       setError("storeCities", { message: texts.storeCities });
     }
+    if (texts.heroPhotoUrl) {
+      setError("heroPhotoUrl", { message: texts.heroPhotoUrl });
+    }
     if (texts.consentGiven) {
       setError("consentGiven", { message: texts.consentGiven });
     }
@@ -150,6 +157,30 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
         {errors.websiteUrl && (
           <p id="websiteUrl-error" role="alert">
             {errors.websiteUrl.message}
+          </p>
+        )}
+      </div>
+      <div>
+        <label htmlFor="heroPhotoUrl">{heroPhotoTexts.label}</label>
+        <input
+          id="heroPhotoUrl"
+          type="url"
+          inputMode="url"
+          placeholder={heroPhotoTexts.placeholder}
+          aria-invalid={errors.heroPhotoUrl ? true : undefined}
+          aria-describedby={
+            errors.heroPhotoUrl
+              ? "heroPhotoUrl-hint heroPhotoUrl-error"
+              : "heroPhotoUrl-hint"
+          }
+          {...register("heroPhotoUrl")}
+        />
+        <p id="heroPhotoUrl-hint" className={styles.logoHint}>
+          {heroPhotoTexts.hint}
+        </p>
+        {errors.heroPhotoUrl && (
+          <p id="heroPhotoUrl-error" role="alert">
+            {errors.heroPhotoUrl.message}
           </p>
         )}
       </div>

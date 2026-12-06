@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api/client";
 import type { BrandProfileResponse } from "../../api/types";
 import { toFormErrors } from "../../shared/errors";
-import { messages, websiteUrlInvalidMessage } from "../../shared/messages.uk";
+import {
+  heroPhotoTexts,
+  messages,
+  websiteUrlInvalidMessage,
+} from "../../shared/messages.uk";
 import {
   brandProfileFormSchema,
   CONSENT_TEXT,
@@ -20,6 +24,7 @@ const activeProfile: BrandProfileResponse = {
   logoUrl: null,
   consentGiven: false,
   storeCities: [],
+  heroPhotoUrl: null,
   logoDisplayUrl: null,
   consentGivenAt: null,
   consentText: null,
@@ -59,6 +64,7 @@ describe("toBrandProfileFormValues", () => {
       websiteUrl: "https://lileya.com.ua",
       consentGiven: false,
       storeCities: [],
+      heroPhotoUrl: "",
     });
     // no website saved → an empty field
     expect(
@@ -74,6 +80,7 @@ describe("toBrandProfileFormValues", () => {
       websiteUrl: "https://lileya.com.ua",
       consentGiven: true,
       storeCities: [],
+      heroPhotoUrl: "",
     });
   });
 });
@@ -84,6 +91,7 @@ describe("brandProfileFormSchema", () => {
       name: "Лляна",
       consentGiven: false,
       storeCities: [],
+      heroPhotoUrl: "",
     };
     expect(
       brandProfileFormSchema.safeParse({ ...base, websiteUrl: "" }).success,
@@ -109,6 +117,7 @@ describe("brandProfileFormSchema", () => {
         websiteUrl: "https://lileya.com.ua",
         consentGiven: true,
         storeCities: [],
+        heroPhotoUrl: "",
       }).success,
     ).toBe(true);
     expect(
@@ -117,6 +126,7 @@ describe("brandProfileFormSchema", () => {
         websiteUrl: "https://lileya.com.ua",
         consentGiven: false,
         storeCities: [],
+        heroPhotoUrl: "",
       }).success,
     ).toBe(true);
   });
@@ -144,6 +154,7 @@ describe("toBrandProfileRequest", () => {
           websiteUrl: "",
           consentGiven: false,
           storeCities: [],
+          heroPhotoUrl: "",
         },
         activeProfile,
       ).websiteUrl,
@@ -158,6 +169,7 @@ describe("toBrandProfileRequest", () => {
           websiteUrl: "https://lileya.com.ua",
           consentGiven: true,
           storeCities: [],
+          heroPhotoUrl: "",
         },
         activeProfile,
       ),
@@ -169,6 +181,7 @@ describe("toBrandProfileRequest", () => {
       logoUrl: null,
       consentGiven: true,
       storeCities: [],
+      heroPhotoUrl: "",
     });
   });
 
@@ -180,6 +193,7 @@ describe("toBrandProfileRequest", () => {
           websiteUrl: "https://lileya.com.ua",
           consentGiven: false,
           storeCities: [],
+          heroPhotoUrl: "",
         },
         { ...activeProfile, feedUrl: "https://lileya.com.ua/feed.xml" },
       ).feedUrl,
@@ -194,6 +208,7 @@ describe("toBrandProfileRequest", () => {
           websiteUrl: "https://lileya.com.ua",
           consentGiven: false,
           storeCities: [],
+          heroPhotoUrl: "",
         },
         activeProfile,
       ).consentGiven,
@@ -206,6 +221,7 @@ describe("toBrandProfileRequest", () => {
       websiteUrl: "https://lileya.com.ua",
       consentGiven: false,
       storeCities: [],
+      heroPhotoUrl: "",
     };
     const withLogo = {
       ...activeProfile,
@@ -223,6 +239,7 @@ describe("toBrandProfileRequest", () => {
       websiteUrl: "https://lileya.com.ua",
       consentGiven: false,
       storeCities: [],
+      heroPhotoUrl: "",
     };
     const withLogo = {
       ...activeProfile,
@@ -248,6 +265,7 @@ describe("toBrandProfileRequest", () => {
           websiteUrl: "https://lileya.com.ua",
           consentGiven: false,
           storeCities: [],
+          heroPhotoUrl: "",
         },
         consentedProfile,
       ).consentGiven,
@@ -314,6 +332,7 @@ describe("«Сайт бренду» in the profile form", () => {
       websiteUrl,
       consentGiven: false,
       storeCities: [],
+      heroPhotoUrl: "",
     });
 
   it("accepts a link with srsltid and keeps only the clean address", () => {
@@ -345,10 +364,69 @@ describe("«Контактна особа» is not in the profile form any more 
         websiteUrl: "",
         consentGiven: false,
         storeCities: [],
+        heroPhotoUrl: "",
       }),
       activeProfile,
     );
     expect(request).not.toHaveProperty("contactName");
     expect(profileFields).not.toHaveProperty("contactName");
+  });
+});
+
+describe("«Фото для банера» (heroPhotoUrl): the photo of the brand's hero slide", () => {
+  const parse = (heroPhotoUrl: string) =>
+    brandProfileFormSchema.safeParse({
+      name: "Goldi",
+      websiteUrl: "",
+      consentGiven: false,
+      storeCities: [],
+      heroPhotoUrl,
+    });
+
+  it("optional; otherwise an https:// link of at most 2048 characters", () => {
+    expect(parse("").success).toBe(true);
+    expect(parse("  https://cdn.goldi.ua/banner.jpg ").data?.heroPhotoUrl).toBe(
+      "https://cdn.goldi.ua/banner.jpg",
+    );
+    for (const bad of [
+      "http://cdn.goldi.ua/banner.jpg",
+      "javascript:alert(1)",
+      "data:image/png;base64,AA",
+      "https://",
+      "banner.jpg",
+      `https://cdn.goldi.ua/${"a".repeat(2048)}`,
+    ]) {
+      const result = parse(bad);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.message).toBe(heroPhotoTexts.invalid);
+    }
+  });
+
+  it('shows the stored photo, sends it back, and "" clears it', () => {
+    expect(
+      toBrandProfileFormValues({
+        ...activeProfile,
+        heroPhotoUrl: "https://cdn.goldi.ua/banner.jpg",
+      }).heroPhotoUrl,
+    ).toBe("https://cdn.goldi.ua/banner.jpg");
+    expect(toBrandProfileFormValues(activeProfile).heroPhotoUrl).toBe("");
+    const values = parse("https://cdn.goldi.ua/banner.jpg").data!;
+    expect(toBrandProfileRequest(values, activeProfile).heroPhotoUrl).toBe(
+      "https://cdn.goldi.ua/banner.jpg",
+    );
+    expect(
+      toBrandProfileRequest(parse("").data!, activeProfile).heroPhotoUrl,
+    ).toBe("");
+  });
+
+  it("400 PROFILE_INVALID on heroPhotoUrl → its hint under the field", () => {
+    expect(profileFields.heroPhotoUrl).toBe("heroPhotoUrl");
+    expect(
+      profileSaveErrors(
+        new ApiError(400, "PROFILE_INVALID", {
+          heroPhotoUrl: "PROFILE_INVALID",
+        }),
+      ),
+    ).toEqual({ heroPhotoUrl: heroPhotoTexts.invalid });
   });
 });

@@ -143,7 +143,8 @@
   }
 }
 
-/* Dots at the bottom centre of the current slide; the active one is gold. */
+/* Dots at the bottom centre of the current slide, white so they show on the photos: half
+   see-through, the active one solid; a thin dark ring keeps them visible on a light slide. */
 .dots {
   position: absolute;
   bottom: var(--space-2);
@@ -171,16 +172,16 @@
   left: 50%;
   width: 10px;
   height: 10px;
-  border: 1px solid rgba(20, 20, 20, 0.35);
+  border: 1px solid var(--color-white);
   border-radius: 50%;
-  background: var(--color-white);
+  background: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
   content: "";
   transform: translate(-50%, -50%);
 }
 
 .dot[data-active="true"]::before {
-  border-color: var(--color-gold);
-  background: var(--color-gold);
+  background: var(--color-white);
 }
 
 /* The controls fade with the banner while the page scrolls over it (--hero-progress of .hero);

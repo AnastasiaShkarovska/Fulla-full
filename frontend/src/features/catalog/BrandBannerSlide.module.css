@@ -1,280 +1,195 @@
-/* A brand's slide (BrandBannerSlide.tsx): a solid block in the brand's colour (--banner-bg) with
-   its text and button in --banner-fg (white or black by contrast, brandBanner.ts). It fills its
-   parent (the hero carousel sets the height) and lays itself out by its own width:
-   narrow (a phone): the name and the button on top, the logo / photo half see-through behind;
-   wide (≥ 560px): the name ~110px from the left, the button 52px under it, the photo / logo on
-   the right, «Колекція: …» at the bottom left. */
+/* A brand's slide (BrandBannerSlide.tsx). It fills its parent (the hero carousel sets the
+   height) and lays itself out by its own width:
+   wide (≥ 560px): one photo over the whole slide, a shade from the left, the text white on
+   the left, vertically centred, ~8% from the edge;
+   narrow (a phone): the same photo, the shade from the bottom up, the text at the bottom.
+   Without a photo: the brand's colour (--banner-bg) with the text in --banner-fg (white or
+   black by contrast, brandBanner.ts). */
 
 .slide {
   container-type: inline-size;
+  /* The text and the button's border; the button's text on hover. */
+  --slide-fg: var(--banner-fg);
+  --slide-fg-inverse: var(--banner-bg);
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
   background-color: var(--banner-bg);
-  color: var(--banner-fg);
+  color: var(--slide-fg);
 }
 
-.inner {
-  position: relative;
+.slide[data-photo] {
+  --slide-fg: var(--color-white);
+  --slide-fg-inverse: var(--color-black);
+}
+
+/* ---------- The photo and its shade ---------- */
+
+.photo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: 70% center;
+  user-select: none;
+  pointer-events: none;
 }
 
-/* ---------- The name and «ПЕРЕГЛЯНУТИ БРЕНД» ---------- */
+/* Narrow: from the bottom up, under the text. */
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.55) 0%,
+    rgba(0, 0, 0, 0.25) 45%,
+    transparent 70%
+  );
+  pointer-events: none;
+}
 
-/* In the hero carousel «‹» lies over the slide's left edge: the text and «Колекція:» start right
-   of it (--hero-arrow-clearance of HeroCarousel.module.css; 0 elsewhere), and the name is
-   sized for the width that is left. On .inner: the container query below can set them there
-   (never on the container, .slide, itself). */
+/* ---------- The text ---------- */
+
+/* In the hero carousel «‹» lies over the slide's left edge: the text starts right of it
+   (--hero-arrow-clearance of HeroCarousel.module.css; 0 elsewhere). On .inner: the container
+   query below can set them there (never on the container, .slide, itself). */
 .inner {
   --text-left: max(var(--space-3), var(--hero-arrow-clearance, 0px));
-  --text-shift: calc(var(--text-left) - var(--space-3));
-}
-
-.text {
-  /* The width the name is sized for: the whole slide, or its left part beside the photos. */
-  --text-width: calc(100cqw - var(--text-shift));
+  /* The width the name is sized for. */
+  --text-width: calc(100cqw - var(--text-left) - var(--space-3));
   position: relative;
   z-index: 1;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  max-width: 100%;
-  padding: var(--space-3) var(--space-3) 0 var(--text-left);
+  align-items: flex-end;
+  height: 100%;
 }
 
-/* --name-longest: the longest word, in letters. The size keeps it on one line (~0.85em per letter
-   of this heavy face); a word is split only as a last resort. */
+/* Narrow: at the bottom, clear of the carousel's dots. */
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0 var(--space-3) 56px var(--text-left);
+}
+
+/* --name-longest: the longest word, in letters. The size keeps that word on one line (this
+   heavy face is up to ~1.05em a capital), so a name breaks between words only, never inside
+   one. */
 .name {
   max-width: 100%;
   margin: 0;
-  color: var(--banner-fg);
+  color: var(--slide-fg);
   font-family: var(--font-heading);
   font-size: min(
-    64px,
-    calc(
-      (var(--text-width) - 2 * var(--space-3)) / (var(--name-longest, 8) * 0.85)
-    )
+    56px,
+    calc(var(--text-width) / (var(--name-longest, 8) * 1.05))
   );
   font-weight: 900;
-  line-height: 0.88;
+  line-height: 0.95;
   letter-spacing: normal;
   text-transform: uppercase;
-  overflow-wrap: break-word;
-  hyphens: manual;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
 }
 
-/* The slide's own colours turned round: white button on a dark slide, black on a light one. */
+.slide[data-photo] .name,
+.slide[data-photo] .collection {
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* One line; a long name ends in «…». */
+.collection {
+  max-width: 100%;
+  margin: var(--space-1) 0 0;
+  overflow: hidden;
+  color: var(--slide-fg);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* «ПЕРЕГЛЯНУТИ»: a white frame on the photo; white with black text on hover. */
 .cta,
 .cta:visited {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: min(100%, 280px);
-  height: 52px;
+  min-width: 180px;
+  height: 48px;
   margin-top: var(--space-2);
-  padding: 0 var(--space-2);
-  border-radius: 12px;
-  background-color: var(--banner-fg);
-  color: var(--banner-bg);
+  padding: 0 var(--space-3);
+  border: 2px solid var(--slide-fg);
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--slide-fg);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.12em;
   text-decoration: none;
   text-transform: uppercase;
   white-space: nowrap;
-  transition: opacity 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .cta:hover {
-  color: var(--banner-bg);
-  opacity: 0.88;
+  background-color: var(--slide-fg);
+  color: var(--slide-fg-inverse);
 }
 
 .cta:focus-visible {
-  outline: 2px solid var(--banner-fg);
+  outline: 2px solid var(--slide-fg);
   outline-offset: 4px;
-}
-
-/* ---------- «Колекція:» and its name, at the bottom left ---------- */
-
-.collection {
-  position: absolute;
-  bottom: var(--space-3);
-  left: var(--text-left);
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  max-width: 60%;
-  margin: 0;
-  color: var(--banner-fg);
-  font-size: var(--font-size-sm);
-  line-height: 1.3;
-}
-
-.collectionName {
-  font-weight: var(--font-weight-bold);
-  overflow-wrap: break-word;
-}
-
-/* ---------- The brand's product photos ---------- */
-
-/* Narrow: one photo on the right ~45%, the whole height; the text keeps the left part. */
-.slide[data-photos] .text {
-  --text-width: calc(55cqw - var(--text-shift));
-  max-width: 55%;
-}
-
-.slide[data-photos] .cta {
-  white-space: normal;
-  text-align: center;
-}
-
-.productPhotos {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  gap: var(--space-half);
-  width: 45%;
-  pointer-events: none;
-}
-
-.productPhoto {
-  display: block;
-  flex: 1 1 0;
-  min-width: 0;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-  user-select: none;
-}
-
-.productPhoto:nth-child(n + 2) {
-  display: none;
-}
-
-/* ---------- The campaign photo (or the logo) ---------- */
-
-/* Narrow: behind the text, half see-through, at the bottom of the slide. */
-.media {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  width: 100%;
-  height: 60%;
-  opacity: 0.35;
-  pointer-events: none;
-}
-
-.photo {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: right bottom;
-}
-
-.mediaLogo {
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-3);
-}
-
-.logo {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center;
-}
-
-/* Without a logo: the monogram, quiet, so it never competes with the name. */
-.monogram {
-  color: var(--banner-fg);
-  font-family: var(--font-heading);
-  font-size: 40cqw;
-  font-weight: 900;
-  line-height: 1;
-  text-transform: uppercase;
-  opacity: 0.18;
 }
 
 /* ---------- Wide slide ---------- */
 
 @container (min-width: 560px) {
   .inner {
-    --text-start: clamp(var(--space-4), 8cqw, 110px);
-    --text-left: max(var(--text-start), var(--hero-arrow-clearance, 0px));
-    --text-shift: calc(var(--text-left) - var(--text-start));
+    --text-left: max(8cqw, var(--hero-arrow-clearance, 0px));
+    --text-width: 46cqw;
+    align-items: center;
+  }
+
+  .shade {
+    background: linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.55) 0%,
+      rgba(0, 0, 0, 0.25) 45%,
+      transparent 70%
+    );
   }
 
   .text {
-    justify-content: center;
-    max-width: 58%;
-    height: 100%;
+    width: calc(var(--text-left) + var(--text-width));
     padding: 0 0 0 var(--text-left);
   }
 
   .name {
     font-size: min(
-      150px,
-      9cqw,
-      calc((54cqw - var(--text-shift)) / (var(--name-longest, 8) * 0.85))
+      120px,
+      calc(var(--text-width) / (var(--name-longest, 8) * 1.05))
     );
+  }
+
+  .collection {
+    margin-top: var(--space-2);
+    font-size: clamp(var(--font-size-md), 1.8cqw, 22px);
   }
 
   .cta,
   .cta:visited {
-    width: min(100%, 400px);
-    height: clamp(52px, 6cqw, 76px);
-    margin-top: clamp(var(--space-3), 4cqw, 52px);
-    border-radius: 14px;
-    font-size: clamp(var(--font-size-md), 1.9cqw, 24px);
-  }
-
-  .collection {
-    bottom: clamp(var(--space-3), 3cqw, 48px);
-    left: var(--text-left);
-    font-size: var(--font-size-lg);
-  }
-
-  .media {
-    width: 40%;
-    height: 100%;
-    opacity: 1;
-  }
-
-  /* Wide: 2 photos side by side over the right part, beside the unchanged text column. */
-  .slide[data-photos] .text {
-    max-width: 58%;
-  }
-
-  .slide[data-photos] .cta {
-    white-space: nowrap;
-  }
-
-  .productPhotos {
-    width: 42%;
-  }
-
-  .productPhoto:nth-child(n + 2) {
-    display: block;
-  }
-
-  .photo {
-    object-position: center bottom;
-  }
-
-  .mediaLogo {
-    padding: 8%;
-  }
-
-  .monogram {
-    font-size: 16cqw;
+    min-width: 220px;
+    height: clamp(48px, 5cqw, 60px);
+    margin-top: clamp(var(--space-3), 3cqw, 40px);
+    font-size: clamp(var(--font-size-sm), 1.3cqw, var(--font-size-md));
   }
 }

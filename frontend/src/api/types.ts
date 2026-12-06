@@ -240,6 +240,11 @@ export interface BrandProfileRequest {
    * the server keeps the stored ones (the consent and feed saves don't send them).
    */
   storeCities?: string[];
+  /**
+   * The photo of the brand's slide in the home page's hero carousel: https://, ≤ 2048. Left out
+   * or null, the server keeps the stored one; "" clears it.
+   */
+  heroPhotoUrl?: string | null;
 }
 
 /** GET and PUT /api/brand/profile; `name` is null while the state is INCOMPLETE. */
@@ -264,6 +269,8 @@ export interface BrandProfileResponse {
   verificationToken: string | null;
   /** Store cities in directory order; [] = online only (missing from an older backend). */
   storeCities?: string[];
+  /** The photo of the brand's hero slide, or null (missing from an older backend). */
+  heroPhotoUrl?: string | null;
 }
 
 /**
@@ -468,8 +475,13 @@ export interface BrandSummary {
    * slide shows the brand's logo. Not sent by the server yet (no data source).
    */
   campaignPhotoUrl?: string | null;
-  /** Optional: the name of the collection under «Колекція:» on that slide; missing → no block. */
+  /** Optional: the collection line under the name on that slide; missing → no line. */
   campaignCollection?: string | null;
+  /**
+   * The photo the brand chose for its hero slide (`https://`), only of a consented registered
+   * brand; null otherwise. Missing or null → the photos of its cards.
+   */
+  heroPhotoUrl?: string | null;
 }
 
 /** POST /api/brands/clicks: one click on a brand (its key or name; the server normalises it). */

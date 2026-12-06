@@ -1,6 +1,6 @@
-/* ---------- Slides of the «Бренди» carousel on the home page (BrandTiles.tsx) ----------
-   One slide per brand, from the same data as the old tiles: the brand options of the catalogue,
-   and the logo, its background and the optional campaign of GET /api/brands. */
+/* ---------- The brand slides of the hero carousel on the home page (heroSlides.ts) ----------
+   One slide per brand: one photo over the whole slide (the brand's heroPhotoUrl, else its card
+   photos), else the colour of its tile (logo background of GET /api/brands). */
 
 import type { BrandSummary, LogoBackground } from "../../api/types";
 import {
@@ -9,33 +9,37 @@ import {
   isSafeImageUrl,
   type MonogramColor,
 } from "./brandGrid";
-import { brandKey, type BrandOption } from "./catalog";
+import { brandKey } from "./catalog";
 
 export interface BrandBannerSlide {
   key: string;
   label: string;
   count: number;
-  /** The slide's solid background: `#rrggbb` or a palette token `var(--…)`. */
-  background: string;
-  /** The text and the button: white on a dark background, black on a light one (≥ 4.5:1). */
-  foreground: string;
-  logoUrl: string | null;
-  /** The campaign photo (a model on a transparent PNG); null → the logo. */
-  photoUrl: string | null;
-  /** «Колекція: …»; null → no block. */
-  collection: string | null;
   /**
-   * Product photos of the brand (its Published cards), shown on the right: 2 side by side, 1 on
-   * a narrow slide. Empty → the campaign photo, else the logo.
+   * The slide without a photo: its solid background, `#rrggbb` or a palette token `var(--…)`
+   * (the colour of the brand's tile), with the name and the button in `foreground`.
    */
-  productPhotos: readonly { id: string; name: string; photoUrl: string }[];
-  /** Load the product photos at once (the first brand slide); else lazily. */
-  eagerPhotos: boolean;
+  background: string;
+  /** The text and the button on `background`: white or black by contrast (≥ 4.5:1). */
+  foreground: string;
+  /**
+   * The photo over the whole slide and its stand-ins, in order: the brand's `heroPhotoUrl`, then
+   * the photos of its Published cards. One that fails to load gives way to the next; with none
+   * left the slide shows `background`. Only safe URLs (isSafeImageUrl), no repeats.
+   */
+  photos: readonly string[];
+  /** The line under the name; null → no line. */
+  collection: string | null;
+  /** Load the photo at once (the first brand slide); else lazily. */
+  eagerPhoto: boolean;
 }
 
-export interface BrandCampaign {
-  photoUrl: string | null;
-  collection: string | null;
+/** A brand of the carousel with the photos of its cards (heroSlides.ts). */
+export interface BrandBannerOption {
+  key: string;
+  label: string;
+  count: number;
+  photos: readonly string[];
 }
 
 const WHITE = "#ffffff";
@@ -120,48 +124,65 @@ export function slideColors(
 }
 
 /**
- * The optional campaign of each brand (GET /api/brands), by brand key: only safe photo URLs, only
- * non-empty collection names; brands with neither are left out.
+ * The collection of each brand (GET /api/brands campaignCollection), by brand key: only
+ * non-empty names.
  */
-export function campaignsByKey(
+export function collectionsByKey(
   brands: readonly BrandSummary[] | undefined,
-): ReadonlyMap<string, BrandCampaign> {
-  const campaigns = new Map<string, BrandCampaign>();
+): ReadonlyMap<string, string> {
+  const collections = new Map<string, string>();
   for (const brand of brands ?? []) {
-    const photo = brand.campaignPhotoUrl?.trim() ?? "";
     const collection = brand.campaignCollection?.trim() ?? "";
-    const photoUrl = photo !== "" && isSafeImageUrl(photo) ? photo : null;
-    if (photoUrl === null && collection === "") continue;
+    if (collection === "") continue;
     const key = brandKey(brand.key || brand.name);
-    if (!campaigns.has(key))
-      campaigns.set(key, {
-        photoUrl,
-        collection: collection === "" ? null : collection,
-      });
+    if (!collections.has(key)) collections.set(key, collection);
   }
-  return campaigns;
+  return collections;
 }
 
-/** One slide per brand option, in the given order. */
+/** The banner photo each brand chose in its cabinet (GET /api/brands heroPhotoUrl), by key. */
+export function heroPhotosByKey(
+  brands: readonly BrandSummary[] | undefined,
+): ReadonlyMap<string, string> {
+  const photos = new Map<string, string>();
+  for (const brand of brands ?? []) {
+    const url = brand.heroPhotoUrl?.trim() ?? "";
+    if (url === "" || !isSafeImageUrl(url)) continue;
+    const key = brandKey(brand.key || brand.name);
+    if (!photos.has(key)) photos.set(key, url);
+  }
+  return photos;
+}
+
+/** The brand's banner photo first, then its card photos: safe URLs only, each once. */
+export function photoCandidates(
+  heroPhotoUrl: string | undefined,
+  cardPhotos: readonly string[],
+): string[] {
+  const urls = [heroPhotoUrl ?? "", ...cardPhotos].map((url) => url.trim());
+  return [...new Set(urls.filter((url) => url !== "" && isSafeImageUrl(url)))];
+}
+
+/** One slide per brand, in the given order. */
 export function brandBannerSlides(
-  options: readonly BrandOption[],
+  options: readonly BrandBannerOption[],
   logos: ReadonlyMap<string, string>,
   logoBackgrounds: ReadonlyMap<string, LogoBackground>,
-  campaigns: ReadonlyMap<string, BrandCampaign>,
+  collections: ReadonlyMap<string, string>,
+  heroPhotos: ReadonlyMap<string, string>,
 ): BrandBannerSlide[] {
-  return options.map((option) => {
-    const logoUrl = logos.get(option.key) ?? null;
-    const campaign = campaigns.get(option.key);
-    return {
-      key: option.key,
-      label: option.label,
-      count: option.count,
-      ...slideColors(option.key, logoUrl, logoBackgrounds.get(option.key)),
-      logoUrl,
-      photoUrl: campaign?.photoUrl ?? null,
-      collection: campaign?.collection ?? null,
-      productPhotos: [],
-      eagerPhotos: false,
-    };
-  });
+  return options.map((option) => ({
+    key: option.key,
+    label: option.label,
+    count: option.count,
+    // The logo only picks the colour of a slide without a photo; it is never shown.
+    ...slideColors(
+      option.key,
+      logos.get(option.key) ?? null,
+      logoBackgrounds.get(option.key),
+    ),
+    photos: photoCandidates(heroPhotos.get(option.key), option.photos),
+    collection: collections.get(option.key) ?? null,
+    eagerPhoto: false,
+  }));
 }
