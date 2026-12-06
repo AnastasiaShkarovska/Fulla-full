@@ -392,17 +392,9 @@ describe("/cart: a line that can't be bought now (PRODUCT_UNAVAILABLE)", () => {
     expect(rule(".excluded")).toMatch(/text-decoration: line-through;/);
   });
 
-  it("a brand with only unavailable lines shows no «Разом у бренду»; the other brand does", () => {
+  it("no brand shows «Разом у бренду» (removed from the group head), so no «0 грн» either", () => {
     const html = render(mixed);
-    const subtotals = [
-      ...html.matchAll(
-        new RegExp(
-          `${t.brandSubtotal}(?:<!-- -->)?: (?:<!-- -->)?([^<]*)`,
-          "g",
-        ),
-      ),
-    ].map((m) => m[1]);
-    expect(subtotals).toEqual(["2299 грн"]);
+    expect(html).not.toContain("Разом у бренду");
     expect(html).not.toContain(">0 грн<");
   });
 
@@ -664,5 +656,21 @@ describe("/cart: «−» / «+» change the number at once", () => {
     expect(html).toContain(t.itemsCount(2));
     // Nothing is disabled while the request is on its way.
     expect(html).not.toMatch(/<button[^>]*_step_[^>]*disabled/);
+  });
+});
+
+describe("/cart: a brand group", () => {
+  it("its head is only the brand name: no «Разом у бренду», no extra wrapper; the cart total stays", () => {
+    const html = render(cart);
+    expect(html).not.toContain("Разом у бренду");
+    expect(t).not.toHaveProperty("brandSubtotal");
+    // The name is the section's first child, as before, right above the lines.
+    expect(html).toMatch(
+      /<section[^>]*aria-label="CHER&#x27;17"[^>]*><h2[^>]*>CHER&#x27;17<\/h2><ul/,
+    );
+    expect(html).not.toContain("_panelHead_");
+    // The cart's own total (6897 грн) is still in the summary.
+    const summary = html.slice(html.indexOf("<aside"));
+    expect(summary).toMatch(/6897(<!-- -->)? грн/);
   });
 });

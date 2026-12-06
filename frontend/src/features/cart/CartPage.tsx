@@ -122,15 +122,7 @@ export function CartView({ cart }: { cart: Cart }) {
               className={`${styles.panel} ${css.card}`}
               aria-label={group.brandName}
             >
-              <div className={styles.panelHead}>
-                <h2 className={styles.subtitle}>{group.brandName}</h2>
-                {/* None of the brand's lines can be ordered: no «Разом у бренду: 0 грн». */}
-                {group.items.some((i) => i.problem === undefined) && (
-                  <p className={styles.muted}>
-                    {t.brandSubtotal}: {formatPrice(group.subtotalUah)}
-                  </p>
-                )}
-              </div>
+              <h2 className={styles.subtitle}>{group.brandName}</h2>
               <ul className={css.lines}>
                 {group.items.map((line) => (
                   <CartLineView
