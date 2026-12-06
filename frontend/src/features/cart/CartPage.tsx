@@ -1,5 +1,6 @@
-import { Link } from "react-router";
-import type { Cart, CartLine } from "../../api/types";
+import { useMemo } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import type { Cart, CartLine, FeedCard } from "../../api/types";
 import { ApiError } from "../../api/client";
 import { useAppConfig } from "../../shared/appConfig";
 import {
@@ -18,11 +19,19 @@ import { useDocumentTitle } from "../../shared/documentTitle";
 import { cartTexts as t, errorText } from "../../shared/messages.uk";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
+import { useFeed } from "../../shared/feedQuery";
+import { ProductModal } from "../../shared/SavedProducts/ProductModal";
+import {
+  closeAction,
+  productOfUrl,
+  withProduct,
+  type ProductModalState,
+} from "../catalog/productParam";
 
 /**
  * /cart (ADR-0029): the lines grouped by brand (each brand sends its own parcel), quantity,
- * removal, the subtotal of each brand and the total, «Оформити замовлення». Not found while
- * checkout is off.
+ * removal, the subtotal of each brand and the total, «Оформити замовлення». The photo and the
+ * name of a line open the product card, as in the catalogue. Not found while checkout is off.
  */
 export function CartPage() {
   useDocumentTitle(`${t.title} — FULLA`);
@@ -45,6 +54,29 @@ export function CartPage() {
 
 /** The page for a loaded cart (exported for the tests). */
 export function CartView({ cart }: { cart: Cart }) {
+  // The full card of a line comes from the feed the catalogue loads (GET /api/feed, cached),
+  // and lives in the URL (?product=<id>) as there: a link opens it, «Назад» closes it. A
+  // product the feed does not have (unpublished) has no card: its photo is not a button.
+  const feed = useFeed({ enabled: cart.groups.length > 0 });
+  const cards = useMemo(() => feed.data?.items ?? [], [feed.data]);
+  const cardsById = useMemo(
+    () => new Map(cards.map((card) => [card.id, card])),
+    [cards],
+  );
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const openCard = productOfUrl(params, cards);
+  const openProduct = (id: string) => {
+    const state: ProductModalState = { productModal: true };
+    setParams(withProduct(params, id), { state });
+  };
+  const closeProduct = () => {
+    const action = closeAction(location.state, params);
+    if (action.kind === "back") void navigate(-1);
+    else setParams(action.params, { replace: true });
+  };
+
   if (cart.groups.length === 0) {
     return (
       <section className={css.page} aria-labelledby="cart-title">
@@ -85,7 +117,12 @@ export function CartView({ cart }: { cart: Cart }) {
               </div>
               <ul className={css.lines}>
                 {group.items.map((line) => (
-                  <CartLineView key={line.variantId} line={line} />
+                  <CartLineView
+                    key={line.variantId}
+                    line={line}
+                    card={cardsById.get(line.productId) ?? null}
+                    onOpen={openProduct}
+                  />
                 ))}
               </ul>
             </section>
@@ -122,11 +159,62 @@ export function CartView({ cart }: { cart: Cart }) {
           )}
         </aside>
       </div>
+      <ProductModal product={openCard} onClose={closeProduct} />
     </section>
   );
 }
 
-function CartLineView({ line }: { line: CartLine }) {
+interface LineOpenerProps {
+  line: CartLine;
+  /** The product's full card; null (not in the feed) → nothing to open. */
+  card: FeedCard | null;
+  onOpen: (productId: string) => void;
+}
+
+/** The line's photo: a button that opens the card, or a plain photo when there is none. */
+export function LinePhoto({ line, card, onOpen }: LineOpenerProps) {
+  const photo = line.photoUrl ? (
+    <img
+      className={css.photo}
+      src={line.photoUrl}
+      alt=""
+      loading="lazy"
+      referrerPolicy="no-referrer"
+    />
+  ) : (
+    <div className={css.photo} aria-hidden="true" />
+  );
+  if (card === null) return <div className={css.photoBox}>{photo}</div>;
+  return (
+    <button
+      type="button"
+      className={`${css.photoBox} ${css.photoButton}`}
+      aria-label={t.openCard(line.name)}
+      onClick={() => onOpen(card.id)}
+    >
+      {photo}
+    </button>
+  );
+}
+
+/** The line's name: opens the card too, or plain text when there is none. */
+export function LineName({ line, card, onOpen }: LineOpenerProps) {
+  if (card === null) return <p className={css.lineName}>{line.name}</p>;
+  return (
+    <p className={css.lineName}>
+      <button
+        type="button"
+        className={css.nameButton}
+        aria-label={t.openCard(line.name)}
+        onClick={() => onOpen(card.id)}
+      >
+        {line.name}
+      </button>
+    </p>
+  );
+}
+
+function CartLineView({ line, card, onOpen }: LineOpenerProps) {
   const setQuantity = useSetCartQuantity();
   const remove = useRemoveCartItem();
   const max = maxQuantity(line);
@@ -140,19 +228,9 @@ function CartLineView({ line }: { line: CartLine }) {
 
   return (
     <li className={css.line}>
-      {line.photoUrl ? (
-        <img
-          className={css.photo}
-          src={line.photoUrl}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-        />
-      ) : (
-        <div className={css.photo} aria-hidden="true" />
-      )}
+      <LinePhoto line={line} card={card} onOpen={onOpen} />
       <div className={css.lineBody}>
-        <p className={css.lineName}>{line.name}</p>
+        <LineName line={line} card={card} onOpen={onOpen} />
         <p className={styles.muted}>
           {t.sizeLabel(sizeName(line.size))}
           {line.color ? ` · ${line.color}` : ""}

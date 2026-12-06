@@ -1,12 +1,16 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { Cart, CartLine } from "../../api/types";
+import type { Cart, CartLine, FeedCard } from "../../api/types";
+import { feedQueryKey } from "../../shared/feedQuery";
+import { ProductModalView } from "../../shared/SavedProducts/ProductModal";
+import { closeAction } from "../catalog/productParam";
 import { layoutClassName } from "../../shared/Layout";
 import { cartTexts as t } from "../../shared/messages.uk";
-import { CartView } from "./CartPage";
+import { CartView, LineName, LinePhoto } from "./CartPage";
 
 const css = readFileSync("src/features/cart/CartPage.module.css", "utf8");
 
@@ -46,6 +50,53 @@ function render(value: Cart): string {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+/** The feed card of line `v1` (product `p-v1`), as GET /api/feed gives it. */
+const feedCard: FeedCard = {
+  id: "p-v1",
+  name: "Блуза з високою стійкою",
+  brandName: "CHER'17",
+  priceUah: 2299,
+  photoUrl: "https://cdn.example.com/a.jpg",
+  productUrl: "https://cher17.com/bluza",
+  brandStoreCities: [],
+};
+
+/** /cart at `path` with the feed already loaded (the catalogue's cache). */
+function renderWithFeed(path: string, feed: FeedCard[] = [feedCard]): string {
+  const client = new QueryClient();
+  client.setQueryData(feedQueryKey, {
+    items: feed,
+    total: feed.length,
+    complete: true,
+  });
+  return renderToString(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <CartView cart={cart} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+type AnyProps = Record<string, unknown> & { children?: ReactNode };
+
+/** Every element of a hook-free tree; function components are expanded. */
+function elements(node: ReactNode): ReactElement<AnyProps>[] {
+  if (Array.isArray(node)) return node.flatMap(elements);
+  if (!isValidElement<AnyProps>(node)) return [];
+  const own = [node, ...elements(node.props.children)];
+  if (typeof node.type === "function") {
+    const render = node.type as (props: AnyProps) => ReactNode;
+    return [...own, ...elements(render(node.props))];
+  }
+  return own;
+}
+
+/** The text inside the open product card's <dialog>, or "" when it shows nothing. */
+function dialogOf(html: string): string {
+  return /<dialog[\s\S]*?<\/dialog>/.exec(html)?.[0] ?? "";
 }
 
 /** The rules of one selector in the CSS (the first block, or the one inside `media`). */
@@ -166,5 +217,103 @@ describe("/cart: responsive layout", () => {
       new RegExp(`<p class="[^"]*_note_[^"]*">${t.delivery}`),
     );
     expect(rule(".note")).toMatch(/width: 100%;/);
+  });
+});
+
+describe("/cart: the photo and the name open the product card", () => {
+  const label = `aria-label="${t.openCard("Блуза з високою стійкою")}"`;
+
+  it("a product of the feed: its photo and its name are buttons «Відкрити картку: …»", () => {
+    expect(t.openCard("Блуза")).toBe("Відкрити картку: Блуза");
+    const html = renderWithFeed("/cart");
+    const buttons = [
+      ...html.matchAll(/<button type="button" class="([^"]*)"[^>]*>/g),
+    ].filter((match) => match[0].includes(label));
+    // Line v1 only (product p-v1 is in the feed): the photo, then the name.
+    expect(buttons.map((match) => match[1])).toEqual([
+      expect.stringMatching(/_photoBox_.*_photoButton_/),
+      expect.stringMatching(/_nameButton_/),
+    ]);
+    expect(html).toMatch(
+      /_photoButton_[^>]*><img[^>]*_photo_[^>]*src="https:\/\/cdn.example.com\/a.jpg"/,
+    );
+    // Closed: the dialog is there but shows no card.
+    expect(dialogOf(html)).not.toContain("Блуза");
+  });
+
+  it("a click on the photo or the name opens the card of that product", () => {
+    const line1 = line("v1", 1);
+    for (const Opener of [LinePhoto, LineName]) {
+      const onOpen = vi.fn();
+      const button = elements(
+        <Opener line={line1} card={feedCard} onOpen={onOpen} />,
+      ).find((element) => element.type === "button");
+      expect(button?.props["aria-label"]).toBe(
+        t.openCard("Блуза з високою стійкою"),
+      );
+      (button?.props.onClick as () => void)();
+      expect(onOpen).toHaveBeenCalledWith("p-v1");
+    }
+  });
+
+  it("opened (?product=<id>, as the click pushes it): the modal shows the product's name", () => {
+    const dialog = dialogOf(renderWithFeed("/cart?product=p-v1"));
+    expect(dialog).toContain('aria-modal="true"');
+    expect(dialog).toContain("Блуза з високою стійкою");
+    expect(dialog).toContain("2299 грн");
+    expect(dialog).toContain(`aria-label="Закрити картку"`);
+  });
+
+  it("Esc (the dialog's cancel) closes it: one step back, so «Назад» does not reopen it", () => {
+    const onClose = vi.fn();
+    const preventDefault = vi.fn();
+    // The view's root is the <dialog> (its children are not expanded: they have hooks).
+    const dialog = ProductModalView({
+      product: feedCard,
+      onClose,
+      titleId: "t",
+      reduceMotion: true,
+    });
+    expect(dialog.type).toBe("dialog");
+    (dialog.props as { onCancel: (event: unknown) => void }).onCancel({
+      preventDefault,
+    });
+    expect(preventDefault).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    // Opened by a click (pushed state) → back; from a shared link → ?product= removed.
+    const params = new URLSearchParams("product=p-v1");
+    expect(closeAction({ productModal: true }, params)).toEqual({
+      kind: "back",
+    });
+    const replace = closeAction(null, params);
+    expect(replace.kind === "replace" && replace.params.toString()).toBe("");
+  });
+
+  it("a product the feed does not have (unpublished): a plain photo and name, nothing opens", () => {
+    const html = renderWithFeed("/cart?product=p-v1", []);
+    expect(html).not.toContain("Відкрити картку");
+    expect(html).not.toContain("_photoButton_");
+    expect(html).toMatch(/<div class="[^"]*_photoBox_[^"]*"><img[^>]*_photo_/);
+    expect(html).toMatch(/<p class="[^"]*_lineName_[^"]*">Блуза/);
+    expect(dialogOf(html)).not.toContain("Блуза");
+  });
+
+  it("the look: a pointer and a visible focus ring", () => {
+    expect(rule(".page .photoButton")).toMatch(/cursor: pointer;/);
+    expect(rule(".page .nameButton")).toMatch(/cursor: pointer;/);
+    expect(css).toMatch(
+      /\.page \.photoButton:focus-visible,\s*\.page \.nameButton:focus-visible \{\s*outline: var\(--focus-ring-width\) solid var\(--color-accent\);/,
+    );
+  });
+});
+
+describe("/cart: the prices are a step bigger", () => {
+  it("the unit price and the line total: --font-size-lg (was the inherited --font-size-md)", () => {
+    expect(rule(".price")).toMatch(/font-size: var\(--font-size-lg\);/);
+    expect(rule(".lineTotal")).toMatch(/font-size: var\(--font-size-lg\);/);
+    expect(css).not.toMatch(/font-size: \d+px/);
+    // At 320px «Видалити» may still move under the quantity and the total, never mid-word.
+    expect(rule(".controls")).toMatch(/flex-wrap: wrap;/);
+    expect(rule(".lineTotal")).toMatch(/white-space: nowrap;/);
   });
 });
