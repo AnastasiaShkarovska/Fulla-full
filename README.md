@@ -249,6 +249,7 @@ npm run dev
 - Перевірка API: http://localhost:5173/api/health → `{"status":"UP"}`.
 - Перший запуск завантажує Maven і бінарні файли PostgreSQL, тому може тривати кілька хвилин.
 - Демо на телефоні в тій самій Wi-Fi мережі: `npm run dev -- --host`, далі відкрити `http://<IP-ноутбука>:5173`.
+- **Кошик і покупка на FULLA (checkout) у `dev` увімкнені**: `application-dev.yml` ставить `fulla.checkout.enabled: ${FULLA_CHECKOUT_ENABLED:true}`, тож у шапці є кошик, а оплата — тестова сторінка «Тестова оплата». Перевірка: http://localhost:5173/api/config → `{"checkoutEnabled":true}`. Вимкнути локально: `FULLA_CHECKOUT_ENABLED=false npm run dev`. Поза профілем `dev` (у `application.yml`) checkout за замовчуванням вимкнений — див. розділ «Покупка на FULLA (checkout)» нижче.
 - Скинути базу даних: зупинити застосунок, видалити `backend/.data/` і запустити знову (міграції Flyway і демо-дані застосуються заново).
 - **Демо-бренд «Bevza(demo)»** (ADR-0022, лише профіль `dev`): під час кожного старту бекенд створює його з `backend/src/main/resources/dev-seed/bevza-demo.json` — 51 картка (47 опубліковані, 4 чернетки), фото — посилання на сайт бренду. Якщо бренд з такою назвою чи email уже є в базі, нічого не змінюється. Вхід у кабінет: http://localhost:5173/brand/login, назва бренду `Bevza(demo)`, email `demo-bevza@example.com`, пароль `bevza-demo-2026` (демо-пароль, лише для локальної бази).
 
@@ -332,11 +333,7 @@ Dev-інструмент (профіль `size-check` разом із `dev`): д
 
 Покупка на самій платформі (кошик, замовлення, оплата, Нова Пошта; [ADR-0029](docs/adr/0029-platform-checkout.md)) схована за флагом `fulla.checkout.enabled`. Поки він `false` (за замовчуванням), сайт працює як раніше: «Перейти на сайт бренду», без кошика й замовлень; усі нові адреси API відповідають 404.
 
-**Як увімкнути локально** (жодних ключів не потрібно):
-
-```bash
-FULLA_CHECKOUT_ENABLED=true npm run dev
-```
+**Локально** (`npm run dev`, профіль `dev`) checkout уже увімкнений, жодних ключів не потрібно. Для інших профілів: `FULLA_CHECKOUT_ENABLED=true`.
 
 - **Оплата.** У профілі `dev` за замовчуванням працює `FakePaymentProvider`: замість платіжного сервісу відкривається сторінка «Тестова оплата» з кнопками «Оплата успішна» / «Оплата не пройшла». LiqPay у режимі sandbox: `FULLA_PAYMENTS_PROVIDER=liqpay`, `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY` (тестові ключі з кабінету LiqPay) і `FULLA_PAYMENTS_CALLBACK_BASE_URL` — публічна `https`-адреса бекенда (наприклад, тунель `cloudflared`), бо LiqPay надсилає callback із інтернету.
 - **Нова Пошта.** Без `NOVA_POSHTA_API_KEY` пошук міст і відділень бере тестові дані (Київ, Львів, Одеса, Харків, Дніпро); на сторінці оформлення є примітка «Тестові дані Нової Пошти». З ключем — справжній довідник НП.

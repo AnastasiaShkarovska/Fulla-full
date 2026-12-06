@@ -2,9 +2,13 @@
 
 fulla:
   checkout:
+    # Checkout (ADR-0029) is ON for local development only: the cart in the header, /checkout and
+    # the fake payment. application.yml keeps the default false for every other profile.
+    # FULLA_CHECKOUT_ENABLED=false turns it off here too.
+    enabled: ${FULLA_CHECKOUT_ENABLED:true}
     # Demo: «Додати в кошик» on every card, also the demo import's (brandId = null) with a size in
     # stock: variants from its sizes (stock unknown), orders on the demo account «FULLA демо-імпорт»
-    # and the fake payment. Checkout itself still needs FULLA_CHECKOUT_ENABLED=true.
+    # and the fake payment.
     demo-import-purchasable: true
   payments:
     # Checkout (ADR-0029, off unless FULLA_CHECKOUT_ENABLED=true): the local fake payment page
