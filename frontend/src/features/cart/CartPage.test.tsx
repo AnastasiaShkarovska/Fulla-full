@@ -168,3 +168,19 @@ describe("/cart: responsive layout", () => {
     expect(rule(".note")).toMatch(/width: 100%;/);
   });
 });
+
+describe("/cart: a brand group", () => {
+  it("its head is only the brand name: no «Разом у бренду», no extra wrapper; the cart total stays", () => {
+    const html = render(cart);
+    expect(html).not.toContain("Разом у бренду");
+    expect(t).not.toHaveProperty("brandSubtotal");
+    // The name is the section's first child, as before, right above the lines.
+    expect(html).toMatch(
+      /<section[^>]*aria-label="CHER&#x27;17"[^>]*><h2[^>]*>CHER&#x27;17<\/h2><ul/,
+    );
+    expect(html).not.toContain("_panelHead_");
+    // The cart's own total (6897 грн) is still in the summary.
+    const summary = html.slice(html.indexOf("<aside"));
+    expect(summary).toMatch(/6897(<!-- -->)? грн/);
+  });
+});
