@@ -135,7 +135,8 @@
 /* ---------- Text over the photo: right of the hedgehog's nose, centred vertically ----------
    The hedgehog fills the left part of the photo; the heading and the button start at
    --banner-text-start of the banner's width (41%, 34% up to 1100px) and keep free space on
-   the right. On a phone (≤ 900px) they are centred, 16px from both sides. */
+   the right. On a phone (≤ 900px) they are centred, 16px from both sides (on the left at least
+   clear of the carousel's «‹»). */
 .bannerContent {
   /* A plain number, so the heading's size can use it with cqi (see .bannerTitle). */
   --banner-text-start: 0.41;
@@ -169,7 +170,11 @@
       calc((6.5rem - 13px) * 0.92)
     ),
     calc(
-      (100cqi * (1 - var(--banner-text-start)) - 2 * var(--banner-inset)) / 11
+      (
+          100cqi * (1 - var(--banner-text-start)) - var(--banner-inset) -
+            var(--banner-inset-left, var(--banner-inset))
+        ) /
+        11
     )
   );
   font-weight: var(--font-weight-heading);
@@ -226,8 +231,14 @@
   .bannerContent {
     --banner-text-start: 0;
     --banner-inset: 16px;
+    /* In the hero carousel «‹» lies over the left edge: the text starts right of it
+       (--hero-arrow-clearance of HeroCarousel.module.css; 0 elsewhere). */
+    --banner-inset-left: max(
+      var(--banner-inset),
+      var(--hero-arrow-clearance, 0px)
+    );
     align-items: center;
-    padding-inline: var(--banner-inset);
+    padding-inline: var(--banner-inset-left) var(--banner-inset);
     text-align: center;
   }
 

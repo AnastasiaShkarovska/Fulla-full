@@ -645,11 +645,10 @@ export const catalogTexts = {
   brandTileLabel: (name: string, count: number) =>
     `Бренд ${name}, ${productsCount(count)}`,
   /** A brand's slide of the hero carousel (catalog/BrandBannerSlide). */
-  brandBannerCta: "Переглянути бренд",
+  brandBannerCta: "Переглянути",
   brandBannerCtaLabel: (name: string, count: number) =>
     `Переглянути бренд ${name}, ${productsCount(count)}`,
-  brandBannerCollection: "Колекція:",
-  brandCampaignAlt: (name: string) => `Кампанія ${name}`,
+  brandBannerPhotoAlt: (name: string) => `${name} — фото колекції`,
   backToAll: "Увесь каталог",
   brandPageEmpty: "Товарів цього бренду поки немає",
   brandPageTitle: (name: string) => `${name} — FULLA`,
@@ -761,6 +760,18 @@ export const brandRegisterTexts = {
 } as const;
 
 /** «Міста, де є ваші магазини або шоуруми» in the brand profile (data-model.md §2.7). */
+/**
+ * «Фото для банера» of the brand profile (cabinet-profile): the photo of the brand's slide in
+ * the home page's hero carousel. PROVISIONAL: no story gives these texts.
+ */
+export const heroPhotoTexts = {
+  label: "Фото для банера",
+  hint: "Посилання https:// на горизонтальне фото колекції для банера на головній. Якщо не вказати, візьмемо фото ваших товарів",
+  placeholder: "https://brand.com.ua/banner.jpg",
+  invalid:
+    "Вкажіть посилання на фото, що починається з https://, наприклад https://brand.com.ua/banner.jpg",
+};
+
 export const storeCitiesTexts = {
   label: "Міста, де є ваші магазини або шоуруми",
   placeholder: "Почніть вводити місто, наприклад «Львів»",

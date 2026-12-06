@@ -38,7 +38,9 @@ class BrandProfileController {
             @HttpsUrl(message = "PROFILE_INVALID: logoUrl must be an https:// URL") String logoUrl,
             Boolean consentGiven,
             /** Store cities (data-model.md §2.7): keys of the city directory; null keeps the stored ones. */
-            List<String> storeCities) {}
+            List<String> storeCities,
+            /** The hero slide's photo: https://; null keeps the stored one, "" clears it (the service checks it). */
+            String heroPhotoUrl) {}
 
     record ProfileResponse(
             String contactName,
@@ -56,7 +58,9 @@ class BrandProfileController {
             Instant siteVerifiedAt,
             String verificationToken,
             /** Store cities in directory order; [] = online only. */
-            List<String> storeCities) {
+            List<String> storeCities,
+            /** The photo of the brand's slide in the hero carousel, or null. */
+            String heroPhotoUrl) {
 
         static ProfileResponse of(BrandProfile profile, List<String> storeCities) {
             String logoDisplayUrl = profile.logoImageId() != null
@@ -78,7 +82,8 @@ class BrandProfileController {
                 profile.siteVerified() ? profile.siteDomain() : null,
                 profile.siteVerified() ? profile.siteVerifiedAt() : null,
                 profile.verificationToken(),
-                storeCities);
+                storeCities,
+                profile.heroPhotoUrl());
         }
     }
 
@@ -97,7 +102,7 @@ class BrandProfileController {
     ProfileResponse save(@AuthenticationPrincipal SessionAccount brand, @Valid @RequestBody ProfileRequest request) {
         BrandProfile saved = service.save(brand.accountId(), request.contactName(), request.name(),
             request.websiteUrl(), request.feedUrl(), request.logoImageId(), request.logoUrl(), request.consentGiven(),
-            request.storeCities());
+            request.storeCities(), request.heroPhotoUrl());
         return ProfileResponse.of(saved, service.storeCities(brand.accountId()));
     }
 }

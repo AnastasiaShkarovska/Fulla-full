@@ -3,17 +3,13 @@ import { Link } from "react-router";
 import { recordBrandClick } from "../../shared/brandClicks";
 import { catalogTexts as t } from "../../shared/messages.uk";
 import type { BrandBannerSlide as Slide } from "./brandBanner";
-import { monogram } from "./brandGrid";
 import { brandHref } from "./catalog";
 import styles from "./BrandBannerSlide.module.css";
 
-/** Product photos side by side on a wide slide (CSS shows one on a narrow slide). */
-const PHOTOS_SHOWN = 2;
-
 /**
- * A brand's slide of the hero carousel (HeroCarousel.tsx): a solid block in the brand's colour
- * that fills its parent. A photo that fails to load leaves and the next takes its place; when
- * none is left: the campaign photo → the logo → the monogram.
+ * A brand's slide of the hero carousel (HeroCarousel.tsx), filling its parent: one photo over
+ * the whole slide with the text on it. A photo that fails to load gives way to the next of
+ * `slide.photos`; with none left the slide shows the brand's colour.
  */
 export function BrandBannerSlide({ slide }: { slide: Slide }) {
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -25,32 +21,19 @@ export function BrandBannerSlide({ slide }: { slide: Slide }) {
   );
 }
 
-/**
- * The slide without the images that failed to load: the other product photos close up; with
- * none left the campaign photo or the logo shows, and without them the monogram.
- */
+/** The slide without the photos that failed to load. */
 export function withoutFailed(
   slide: Slide,
   failed: ReadonlySet<string>,
 ): Slide {
-  const usable = (url: string | null) =>
-    url !== null && !failed.has(url) ? url : null;
-  return {
-    ...slide,
-    productPhotos: slide.productPhotos.filter(
-      (photo) => !failed.has(photo.photoUrl),
-    ),
-    photoUrl: usable(slide.photoUrl),
-    logoUrl: usable(slide.logoUrl),
-  };
+  return { ...slide, photos: slide.photos.filter((url) => !failed.has(url)) };
 }
 
 /**
- * Hook-free markup of a slide: the big name and «Переглянути бренд» (→ /?brand=<key>) on the
- * left, «Колекція: …» at the bottom left (only with a collection); on the right the brand's
- * product photos (2 side by side, 1 on a narrow slide, the whole height), else the campaign
- * photo, else the logo (its monogram without one). The text and the button take white or black
- * by contrast with the background (brandBanner.ts).
+ * Hook-free markup of a slide: the first of `slide.photos` covers it under a dark shade, with
+ * the big name, the collection (only when there is one) and «Переглянути» (→ /?brand=<key>) in
+ * white on the left (at the bottom on a narrow slide). Without a photo: the brand's colour,
+ * the text in white or black by contrast with it (brandBanner.ts). No logo.
  */
 export function BrandBannerSlideView({
   slide,
@@ -59,10 +42,11 @@ export function BrandBannerSlideView({
   slide: Slide;
   onImageError?: (url: string) => void;
 }) {
+  const photo = slide.photos[0];
   return (
     <div
       className={styles.slide}
-      data-photos={slide.productPhotos.length > 0 || undefined}
+      data-photo={photo !== undefined ? "" : undefined}
       style={
         {
           "--banner-bg": slide.background,
@@ -70,6 +54,23 @@ export function BrandBannerSlideView({
         } as CSSProperties
       }
     >
+      {photo !== undefined && (
+        <>
+          <img
+            // A new element for the next photo, so the failed one's state never carries over.
+            key={photo}
+            className={styles.photo}
+            src={photo}
+            alt={t.brandBannerPhotoAlt(slide.label)}
+            loading={slide.eagerPhoto ? undefined : "lazy"}
+            decoding="async"
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onError={() => onImageError(photo)}
+          />
+          <div className={styles.shade} aria-hidden="true" />
+        </>
+      )}
       <div className={styles.inner}>
         <div className={styles.text}>
           <h2
@@ -80,6 +81,9 @@ export function BrandBannerSlideView({
           >
             {slide.label}
           </h2>
+          {slide.collection !== null && (
+            <p className={styles.collection}>{slide.collection}</p>
+          )}
           <Link
             to={brandHref(slide.key)}
             className={styles.cta}
@@ -93,79 +97,7 @@ export function BrandBannerSlideView({
             {t.brandBannerCta}
           </Link>
         </div>
-
-        {slide.collection !== null && (
-          <p className={styles.collection}>
-            <span>{t.brandBannerCollection}</span>
-            <strong className={styles.collectionName}>
-              {slide.collection}
-            </strong>
-          </p>
-        )}
-
-        <SlideMedia slide={slide} onImageError={onImageError} />
       </div>
-    </div>
-  );
-}
-
-function SlideMedia({
-  slide,
-  onImageError,
-}: {
-  slide: Slide;
-  onImageError: (url: string) => void;
-}) {
-  const { photoUrl, logoUrl, productPhotos } = slide;
-  if (productPhotos.length > 0)
-    return (
-      <div className={styles.productPhotos}>
-        {productPhotos.slice(0, PHOTOS_SHOWN).map((photo) => (
-          <img
-            key={photo.id}
-            className={styles.productPhoto}
-            src={photo.photoUrl}
-            alt={photo.name}
-            loading={slide.eagerPhotos ? undefined : "lazy"}
-            decoding="async"
-            referrerPolicy="no-referrer"
-            draggable={false}
-            onError={() => onImageError(photo.photoUrl)}
-          />
-        ))}
-      </div>
-    );
-  if (photoUrl !== null)
-    return (
-      <div className={`${styles.media} ${styles.mediaPhoto}`}>
-        <img
-          className={styles.photo}
-          src={photoUrl}
-          alt={t.brandCampaignAlt(slide.label)}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => onImageError(photoUrl)}
-        />
-      </div>
-    );
-  if (logoUrl !== null)
-    return (
-      <div className={`${styles.media} ${styles.mediaLogo}`}>
-        <img
-          className={styles.logo}
-          src={logoUrl}
-          alt={t.brandLogoAlt(slide.label)}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => onImageError(logoUrl)}
-        />
-      </div>
-    );
-  return (
-    <div className={`${styles.media} ${styles.mediaLogo}`} aria-hidden="true">
-      <span className={styles.monogram}>{monogram(slide.label)}</span>
     </div>
   );
 }

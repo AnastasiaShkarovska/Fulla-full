@@ -89,8 +89,11 @@ class BrandListService {
         // A brand of several owners appeared with the first of them.
         java.time.Instant firstSeenAt = rows.stream().map(BrandRow::firstSeenAt)
             .min(Comparator.naturalOrder()).orElseThrow();
+        // The hero photo: a registered brand's own, shown (like its logo) only with consent.
+        String heroPhoto = rows.stream().filter(row -> !row.imported() && row.consented() && row.heroPhotoUrl() != null)
+            .map(BrandRow::heroPhotoUrl).findFirst().orElse(null);
         return new BrandSummary(key, main.name().strip(), logo, count, cities, logoBackground(logoOwner),
-            clicks30d, firstSeenAt);
+            clicks30d, firstSeenAt, heroPhoto);
     }
 
     /**
