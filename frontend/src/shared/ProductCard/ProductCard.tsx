@@ -5,11 +5,11 @@ import { formatPrice } from "../price";
 import { createCardTap, type CardTap, type TapClick } from "./cardTap";
 import { ProductCardBack } from "./ProductCardBack";
 import { ProductCardFront, type CardLayout } from "./ProductCardFront";
-import type { CardHeart } from "./parts";
+import type { CardCornerAction, CardHeart } from "./parts";
 import styles from "./ProductCard.module.css";
 
 export { CollectionLine } from "./parts";
-export type { CardHeart } from "./parts";
+export type { CardCornerAction, CardHeart } from "./parts";
 export type { CardLayout } from "./ProductCardFront";
 
 interface ProductCardProps {
@@ -24,6 +24,11 @@ interface ProductCardProps {
    * never has one: liking is «Сподобалось» / the swipe beside it, or the ♥ of the tile.
    */
   heart?: CardHeart;
+  /**
+   * A TILE only: a button in the photo's corner instead of ♥ («Вподобане»: «✕» removes). With
+   * it the tile shows no ♥ on either side. Omitted: ♥ as before.
+   */
+  cornerAction?: CardCornerAction;
   /** A click on the front (not on its controls) opens the full card. */
   onOpen?: () => void;
   /** Text of a plain grey stub shown instead of the photo (demo data only). */
@@ -162,6 +167,7 @@ export function ProductCardView({
   setFlipped,
   tap,
   heart,
+  cornerAction,
   onOpen,
   photoStub,
   onPhotoError,
@@ -174,7 +180,9 @@ export function ProductCardView({
   // The open card (feed, modal): «ПЕРЕВЕРНУТИ» / «НАЗАД» and no ♥, wherever it is shown.
   const isOpenCard = layout === "full";
   const flipButton = isOpenCard;
-  const cardHeart = isOpenCard ? undefined : heart;
+  const cardCornerAction = isOpenCard ? undefined : cornerAction;
+  const cardHeart =
+    isOpenCard || cardCornerAction !== undefined ? undefined : heart;
   const flipProps = flipOnClick
     ? flipCardProps(tap, () => setFlipped(!flipped))
     : {};
@@ -202,6 +210,7 @@ export function ProductCardView({
             card={card}
             layout={layout}
             heart={cardHeart}
+            cornerAction={cardCornerAction}
             onFlip={flipButton ? () => setFlipped(true) : undefined}
             onOpen={onOpen}
             photoStub={photoStub}
@@ -234,6 +243,7 @@ type OpenProductCardProps = Omit<
   ProductCardProps,
   | "layout"
   | "heart"
+  | "cornerAction"
   | "onOpen"
   | "flipOnClick"
   | "photoBlurred"

@@ -120,7 +120,7 @@ describe("the open card is the same in the swipe feed and in the modal", () => {
 });
 
 describe("the grid tile is the same in the catalogue and «Вподобане»", () => {
-  it("the same tile markup; only the ♥ label and state differ", () => {
+  it("the same tile markup; only the corner button differs (♥ / «✕»)", () => {
     const catalogue = articleOf(
       renderToString(
         <MemoryRouter>
@@ -153,9 +153,15 @@ describe("the grid tile is the same in the catalogue and «Вподобане»"
         </MemoryRouter>,
       ),
     );
-    const heartLabels = (html: string) =>
-      html.replace(/(aria-label|title)="[^"]*вподоба[^"]*"/gi, '$1=""');
-    expect(heartLabels(favorites)).toBe(heartLabels(catalogue));
+    // The button in the photo's corner: ♥ in the catalogue, «✕» on «Вподобане» (which has no
+    // ♥ on the back either).
+    const cornerButton = /<button[^>]*class="_heart_[^"]*"[^>]*>.*?<\/button>/g;
+    expect(catalogue).toMatch(cornerButton);
+    expect(favorites).toMatch(cornerButton);
+    const withoutCorner = (html: string) => html.replace(cornerButton, "");
+    expect(withoutCorner(favorites)).toBe(withoutCorner(catalogue));
+    expect(favorites).toContain("data-corner-action");
+    expect(favorites).not.toContain("aria-pressed");
     expect(catalogue).toContain('data-layout="tile"');
     expect(catalogue).not.toContain("data-flip-button");
   });

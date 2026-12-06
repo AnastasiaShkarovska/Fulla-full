@@ -216,6 +216,9 @@ export const savedProductsTexts = {
   /** A compact card in the list opens the full card over the page. */
   openCardLabel: (name: string) => `Відкрити картку: ${name}`,
   closeCard: "Закрити картку",
+  /** «✕» on a tile: «Прибрати з вподобаного «Сукня льняна»» (the page's removeLabel + name). */
+  removeItemLabel: (removeLabel: string, name: string) =>
+    `${removeLabel} «${name}»`,
 } as const;
 
 /**
