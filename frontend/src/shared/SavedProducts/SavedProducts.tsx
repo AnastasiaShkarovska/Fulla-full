@@ -36,9 +36,9 @@ interface SavedProductsProps {
   emptyLinks: readonly { to: string; text: string }[];
   /** Accessible name of the list. */
   listLabel: string;
-  /** aria-label of the pressed ♥ on each tile, which removes the product. */
+  /** Start of the aria-label of «✕» on each tile (+ «назва товару»), which removes the product. */
   removeLabel: string;
-  /** Called by the ♥ of a tile: the product leaves the list at once. */
+  /** Called by «✕» of a tile: the product leaves the list at once, no confirmation. */
   onRemove: (id: string) => void;
   /** «Вподобане»: the limit, shown as «18 з 25» instead of the product count. */
   limit?: number;
@@ -177,13 +177,12 @@ export function SavedProductsView({
                   }
                   transition={{ duration: reduceMotion ? 0 : 0.25 }}
                 >
-                  {/* The same tile as in the catalogue; its ♥ (pressed) removes. */}
+                  {/* The same tile as in the catalogue; «✕» instead of ♥ removes at once. */}
                   <ProductTile
                     card={item}
-                    heart={{
-                      pressed: true,
-                      label: removeLabel,
-                      onToggle: () => remove(item.id),
+                    cornerAction={{
+                      label: t.removeItemLabel(removeLabel, item.name),
+                      onClick: () => remove(item.id),
                     }}
                     onOpen={open}
                   />
@@ -210,9 +209,9 @@ export function SavedProductsView({
 }
 
 /**
- * A page with a grid of saved products: the shared ProductTile of the catalogue (photo with ♥,
- * name, colours, brand, price, sizes). A click on the tile opens the OpenProductCard over the
- * page; the pressed ♥ removes the product. Phone: 2 in a row; tablet: 3; laptop: 4 — as in the
+ * A page with a grid of saved products: the shared ProductTile of the catalogue (photo with «✕»
+ * instead of ♥, name, colours, brand, price, sizes). A click on the tile opens the
+ * OpenProductCard over the page; «✕» removes the product at once, without asking. Phone: 2 in a row; tablet: 3; laptop: 4 — as in the
  * catalogue.
  */
 export function SavedProducts(props: SavedProductsProps) {

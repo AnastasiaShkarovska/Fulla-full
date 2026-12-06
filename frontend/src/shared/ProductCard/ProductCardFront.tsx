@@ -10,6 +10,7 @@ import {
   CardPhoto,
   CollectionLine,
   ColorList,
+  type CardCornerAction,
   type CardHeart,
 } from "./parts";
 import styles from "./ProductCard.module.css";
@@ -28,6 +29,8 @@ export interface ProductCardFrontProps {
   layout: CardLayout;
   /** ♥ in the photo's corner (tiles only); the page decides what it does. */
   heart?: CardHeart;
+  /** A button in the same corner instead of ♥ (tiles only; «Вподобане»: «✕»). */
+  cornerAction?: CardCornerAction;
   /**
    * «ПЕРЕВЕРНУТИ» at the bottom of the info (the open card, layout `full`): shows the back.
    * Omitted on tiles: no button.
@@ -64,6 +67,7 @@ export function ProductCardFront({
   card,
   layout,
   heart,
+  cornerAction,
   onFlip,
   onOpen,
   photoStub,
@@ -90,6 +94,7 @@ export function ProductCardFront({
         photoBlurred={photoBlurred}
         overlay={photoOverlay}
         heart={heart}
+        cornerAction={cornerAction}
         onPhotoError={onPhotoError}
       />
 
