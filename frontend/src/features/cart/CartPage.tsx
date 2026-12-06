@@ -354,6 +354,14 @@ function CartLineView({ line }: { line: CartLine }) {
   const setQuantity = useSetCartQuantity();
   const remove = useRemoveCartItem();
   const error = useCartLineError(line.variantId);
+  // The number shown: changed by a click at once (no wait for any render of the cache), and
+  // brought back in line whenever the cart's quantity changes (the server's answer, a rollback).
+  const [quantity, setLocalQuantity] = useState(line.quantity);
+  const [cartQuantity, setCartQuantity] = useState(line.quantity);
+  if (line.quantity !== cartQuantity) {
+    setCartQuantity(line.quantity);
+    setLocalQuantity(line.quantity);
+  }
   const [asking, setAsking] = useState<RemoveAsker>(null);
   const removeRef = useRef<HTMLButtonElement>(null);
   const decreaseRef = useRef<HTMLButtonElement>(null);
@@ -393,11 +401,19 @@ function CartLineView({ line }: { line: CartLine }) {
 
   return (
     <CartLineMarkup
-      line={line}
+      line={
+        quantity === line.quantity
+          ? line
+          : { ...line, quantity, lineTotalUah: line.priceUah * quantity }
+      }
       error={error}
       asking={asking}
       onAskRemove={setAsking}
-      onChangeQuantity={(quantity) => setQuantity(line.variantId, quantity)}
+      onChangeQuantity={(next) => {
+        setLocalQuantity(next);
+        // The cache too (cartSync.ts): the sums, the header badge and the debounced request.
+        setQuantity(line.variantId, next);
+      }}
       // The line leaves at once; if the server refuses, it comes back with the error.
       onConfirmRemove={() => {
         setAsking(null);

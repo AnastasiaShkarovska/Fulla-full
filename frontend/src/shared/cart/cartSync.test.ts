@@ -154,6 +154,34 @@ describe("cart quantity: optimistic", () => {
     expect(quantityOf(cart(), "a1")).toBe(1);
   });
 
+  it("10 «+», a pause, 10 «−», a pause: each click shows at once, one request per pause", async () => {
+    const { sync, cart, server } = setup([{ ...line("a1", 1), stock: 20 }]);
+    for (let q = 2; q <= 11; q += 1) {
+      sync.setQuantity("a1", q);
+      expect(quantityOf(cart(), "a1")).toBe(q);
+      await vi.advanceTimersByTimeAsync(50);
+    }
+    await vi.advanceTimersByTimeAsync(QUANTITY_DEBOUNCE_MS);
+    expect(server.calls).toEqual(["PATCH a1 11"]);
+
+    for (let q = 10; q >= 1; q -= 1) {
+      sync.setQuantity("a1", q);
+      expect(quantityOf(cart(), "a1")).toBe(q);
+      await vi.advanceTimersByTimeAsync(50);
+    }
+    await vi.advanceTimersByTimeAsync(QUANTITY_DEBOUNCE_MS);
+    expect(server.calls).toEqual(["PATCH a1 11", "PATCH a1 1"]);
+    expect(server.quantity("a1")).toBe(1);
+  });
+
+  it("10 «+» and 10 «−» without a pause: back where the server is, so nothing is sent", async () => {
+    const { sync, server } = setup([{ ...line("a1", 1), stock: 20 }]);
+    for (let q = 2; q <= 11; q += 1) sync.setQuantity("a1", q);
+    for (let q = 10; q >= 1; q -= 1) sync.setQuantity("a1", q);
+    await vi.advanceTimersByTimeAsync(QUANTITY_DEBOUNCE_MS);
+    expect(server.calls).toEqual([]);
+  });
+
   it("a refused change goes back to the previous quantity and keeps the error", async () => {
     const { sync, cart, server } = setup([line("a1", 2)]);
     const refused = new ApiError(409, "OUT_OF_STOCK");
