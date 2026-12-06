@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Cart, CartLine } from "../../api/types";
 import { layoutClassName } from "../../shared/Layout";
+import { cartQueryKey, createCartSync } from "../../shared/cart/cartSync";
 import {
   cartTexts as t,
   errorText,
@@ -307,7 +308,6 @@ function textOf(node: ReactNode): string {
 function cartLines(initial: CartLine[]) {
   let lines = initial;
   const asking = new Map<string, RemoveAsker>();
-  let busy = false;
   const removeRequest = vi.fn((variantId: string) => {
     lines = lines.filter((l) => l.variantId !== variantId);
     asking.delete(variantId);
@@ -321,7 +321,6 @@ function cartLines(initial: CartLine[]) {
     const all = elements(
       CartLineMarkup({
         line: current,
-        busy,
         error: null,
         asking: asking.get(variantId) ?? null,
         onAskRemove: (from) => asking.set(variantId, from),
@@ -352,9 +351,6 @@ function cartLines(initial: CartLine[]) {
     removeRequest,
     quantityRequest,
     ids: () => lines.map((l) => l.variantId),
-    setBusy: (value: boolean) => {
-      busy = value;
-    },
   };
 }
 
@@ -441,20 +437,21 @@ describe("/cart: removing a line asks first", () => {
     expect(cart.removeRequest).not.toHaveBeenCalled();
   });
 
-  it("while the removal is on its way every button is disabled, the question's too", () => {
-    const cart = cartLines([blouse]);
+  it("no button is ever disabled by a request: only «+» at the known stock", () => {
+    const cart = cartLines([{ ...blouse, quantity: 2, stock: 2 }]);
     cart.press(cart.view("v1")?.byLabel(t.removeLabel(blouse.name)));
-    cart.setBusy(true);
     const buttons = cart.view("v1")?.buttons ?? [];
     expect(buttons.length).toBe(5);
-    for (const button of buttons) expect(button.props.disabled).toBe(true);
+    const disabled = buttons
+      .filter((b) => b.props.disabled === true)
+      .map((b) => b.props["aria-label"]);
+    expect(disabled).toEqual([t.increase]);
   });
 
   it("the question is an alertdialog labelled by its text; the asking button says so", () => {
     const html = renderToString(
       <CartLineMarkup
         line={blouse}
-        busy={false}
         error={null}
         asking="remove"
         onAskRemove={() => {}}
@@ -498,5 +495,32 @@ describe("/cart: removing a line asks first", () => {
   it("never window.confirm", () => {
     const source = readFileSync("src/features/cart/CartPage.tsx", "utf8");
     expect(source).not.toMatch(/window\.confirm|\bconfirm\(/);
+  });
+});
+
+describe("/cart: «−» / «+» change the number at once", () => {
+  it("the page drawn right after the click shows the new quantity (aria-live) and sums", () => {
+    const client = new QueryClient();
+    client.setQueryData(cartQueryKey, cart);
+    // A server that never answers: the page must not wait for it.
+    const never = () => new Promise<Cart>(() => {});
+    const sync = createCartSync(client, { setQuantity: never, remove: never });
+
+    sync.setQuantity("v2", 1);
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <CartView cart={client.getQueryData<Cart>(cartQueryKey)!} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const counts = [
+      ...html.matchAll(/<output[^>]*aria-live="polite"[^>]*>(\d+)<\/output>/g),
+    ].map((m) => m[1]);
+    expect(counts).toEqual(["1", "1"]);
+    expect(html).toContain(`${2299 * 2} грн`);
+    expect(html).toContain(t.itemsCount(2));
+    // Nothing is disabled while the request is on its way.
+    expect(html).not.toMatch(/<button[^>]*_step_[^>]*disabled/);
   });
 });

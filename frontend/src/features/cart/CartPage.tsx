@@ -11,6 +11,7 @@ import { ApiError } from "../../api/client";
 import { useAppConfig } from "../../shared/appConfig";
 import {
   useCart,
+  useCartLineError,
   useRemoveCartItem,
   useSetCartQuantity,
 } from "../../shared/cart/cartApi";
@@ -151,8 +152,7 @@ export type RemoveAsker = "remove" | "decrease" | null;
 
 interface CartLineMarkupProps {
   line: CartLine;
-  /** A change or the removal is on its way: every button of the line is disabled. */
-  busy: boolean;
+  /** The last refused change of the line (the quantity is already back). */
   error: unknown;
   asking: RemoveAsker;
   /** «Видалити» or «−» at 1: opens the question, never removes by itself. */
@@ -176,7 +176,6 @@ export const removeQuestionId = (variantId: string) =>
 /** Hook-free markup of one line (the tests read its element tree in node). */
 export function CartLineMarkup({
   line,
-  busy,
   error,
   asking,
   onAskRemove,
@@ -257,7 +256,6 @@ export function CartLineMarkup({
                 title={removesLine ? t.removeFromCart : t.decrease}
                 aria-haspopup={removesLine ? "dialog" : undefined}
                 aria-expanded={removesLine ? asking === "decrease" : undefined}
-                disabled={busy}
                 onClick={() =>
                   removesLine
                     ? onAskRemove("decrease")
@@ -274,7 +272,8 @@ export function CartLineMarkup({
                 className={css.step}
                 aria-label={t.increase}
                 title={t.increase}
-                disabled={busy || line.quantity >= max}
+                // The limit is checked here at once: the shown quantity is the cart's.
+                disabled={line.quantity >= max}
                 onClick={() => onChangeQuantity(line.quantity + 1)}
               >
                 +
@@ -303,7 +302,6 @@ export function CartLineMarkup({
           aria-label={t.removeLabel(line.name)}
           aria-haspopup="dialog"
           aria-expanded={asking === "remove"}
-          disabled={busy}
           onClick={() => onAskRemove("remove")}
         >
           {t.remove}
@@ -325,7 +323,6 @@ export function CartLineMarkup({
               ref={cancelRef}
               type="button"
               className={css.confirmButton}
-              disabled={busy}
               onClick={onCancelRemove}
             >
               {t.removeConfirmCancel}
@@ -334,7 +331,6 @@ export function CartLineMarkup({
               type="button"
               className={css.confirmButton}
               data-danger=""
-              disabled={busy}
               onClick={onConfirmRemove}
             >
               {t.removeConfirmYes}
@@ -353,8 +349,11 @@ export function CartLineMarkup({
  * elsewhere: that click keeps its own target). The request goes only after «Видалити».
  */
 function CartLineView({ line }: { line: CartLine }) {
+  // Optimistic (cartSync.ts): the quantity and the sums change at once, nothing is disabled
+  // while a request is on its way; a refused change comes back with its error.
   const setQuantity = useSetCartQuantity();
   const remove = useRemoveCartItem();
+  const error = useCartLineError(line.variantId);
   const [asking, setAsking] = useState<RemoveAsker>(null);
   const removeRef = useRef<HTMLButtonElement>(null);
   const decreaseRef = useRef<HTMLButtonElement>(null);
@@ -395,18 +394,15 @@ function CartLineView({ line }: { line: CartLine }) {
   return (
     <CartLineMarkup
       line={line}
-      busy={setQuantity.isPending || remove.isPending}
-      error={setQuantity.error ?? remove.error}
+      error={error}
       asking={asking}
       onAskRemove={setAsking}
-      onChangeQuantity={(quantity) =>
-        setQuantity.mutate({ variantId: line.variantId, quantity })
-      }
-      // On success the line leaves the cart (the answer replaces it); on an error the
-      // question closes and the error shows under the line.
-      onConfirmRemove={() =>
-        remove.mutate(line.variantId, { onError: () => setAsking(null) })
-      }
+      onChangeQuantity={(quantity) => setQuantity(line.variantId, quantity)}
+      // The line leaves at once; if the server refuses, it comes back with the error.
+      onConfirmRemove={() => {
+        setAsking(null);
+        remove(line.variantId);
+      }}
       onCancelRemove={cancel}
       removeRef={removeRef}
       decreaseRef={decreaseRef}
