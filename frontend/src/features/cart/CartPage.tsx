@@ -15,9 +15,14 @@ import {
 import styles from "../../shared/cart/shop.module.css";
 import css from "./CartPage.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
-import { cartTexts as t, errorText } from "../../shared/messages.uk";
+import {
+  cartTexts as t,
+  errorText,
+  savedProductsTexts,
+} from "../../shared/messages.uk";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
+import { withUtm } from "../../shared/links";
 
 /**
  * /cart (ADR-0029): the lines grouped by brand (each brand sends its own parcel), quantity,
@@ -79,9 +84,12 @@ export function CartView({ cart }: { cart: Cart }) {
             >
               <div className={styles.panelHead}>
                 <h2 className={styles.subtitle}>{group.brandName}</h2>
-                <p className={styles.muted}>
-                  {t.brandSubtotal}: {formatPrice(group.subtotalUah)}
-                </p>
+                {/* None of the brand's lines can be ordered: no «Разом у бренду: 0 грн». */}
+                {group.items.some((i) => i.problem === undefined) && (
+                  <p className={styles.muted}>
+                    {t.brandSubtotal}: {formatPrice(group.subtotalUah)}
+                  </p>
+                )}
               </div>
               <ul className={css.lines}>
                 {group.items.map((line) => (
@@ -103,7 +111,11 @@ export function CartView({ cart }: { cart: Cart }) {
           {cart.groups.length > 1 && (
             <p className={css.note}>{t.parcelsNote(cart.groups.length)}</p>
           )}
-          {hasProblems && <p className={styles.problem}>{t.fixProblems}</p>}
+          {hasProblems && (
+            <p id="cart-fix-problems" className={styles.problem}>
+              {t.fixProblems}
+            </p>
+          )}
           {cart.readyForCheckout ? (
             <Link
               to="/checkout"
@@ -116,6 +128,7 @@ export function CartView({ cart }: { cart: Cart }) {
               type="button"
               className={`${styles.primary} ${css.checkout}`}
               disabled
+              aria-describedby={hasProblems ? "cart-fix-problems" : undefined}
             >
               {t.checkout}
             </button>
@@ -137,6 +150,11 @@ function CartLineView({ line }: { line: CartLine }) {
   // «−» at 1 removes the line, like «Видалити»; it is never disabled for the quantity.
   const removesLine = line.quantity <= 1;
   const limitNote = stockLimitNote(line);
+  // Can't be bought on FULLA now: no quantity to change, a link to the brand's page instead.
+  const unavailable = line.problem === "PRODUCT_UNAVAILABLE";
+  // Not in the sums (the brand's and «Разом»): the line total is gray and struck through.
+  const excluded = line.problem !== undefined;
+  const brandHref = unavailable ? withUtm(line.productUrl) : null;
 
   return (
     <li className={css.line}>
@@ -161,6 +179,17 @@ function CartLineView({ line }: { line: CartLine }) {
         {line.problem !== undefined && (
           <p className={styles.problem}>{errorText(line.problem)}</p>
         )}
+        {brandHref !== null && (
+          <a
+            className={css.brandLink}
+            href={brandHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={savedProductsTexts.goToBrandSiteLabel(line.name)}
+          >
+            {savedProductsTexts.goToBrandSite}
+          </a>
+        )}
         {error instanceof ApiError && (
           <p className={styles.problem} role="alert">
             {errorText(error.code)}
@@ -168,43 +197,53 @@ function CartLineView({ line }: { line: CartLine }) {
         )}
       </div>
       <div className={css.controls}>
-        <div className={css.quantity}>
-          <div className={css.stepper} role="group" aria-label={t.quantity}>
-            <button
-              type="button"
-              className={css.step}
-              aria-label={removesLine ? t.removeFromCart : t.decrease}
-              title={removesLine ? t.removeFromCart : t.decrease}
-              disabled={busy}
-              onClick={() =>
-                removesLine
-                  ? remove.mutate(line.variantId)
-                  : change(line.quantity - 1)
-              }
-            >
-              −
-            </button>
-            <output className={css.count} aria-live="polite">
-              {line.quantity}
-            </output>
-            <button
-              type="button"
-              className={css.step}
-              aria-label={t.increase}
-              title={t.increase}
-              disabled={busy || line.quantity >= max}
-              onClick={() => change(line.quantity + 1)}
-            >
-              +
-            </button>
+        {!unavailable && (
+          <div className={css.quantity}>
+            <div className={css.stepper} role="group" aria-label={t.quantity}>
+              <button
+                type="button"
+                className={css.step}
+                aria-label={removesLine ? t.removeFromCart : t.decrease}
+                title={removesLine ? t.removeFromCart : t.decrease}
+                disabled={busy}
+                onClick={() =>
+                  removesLine
+                    ? remove.mutate(line.variantId)
+                    : change(line.quantity - 1)
+                }
+              >
+                −
+              </button>
+              <output className={css.count} aria-live="polite">
+                {line.quantity}
+              </output>
+              <button
+                type="button"
+                className={css.step}
+                aria-label={t.increase}
+                title={t.increase}
+                disabled={busy || line.quantity >= max}
+                onClick={() => change(line.quantity + 1)}
+              >
+                +
+              </button>
+            </div>
+            {limitNote !== null && (
+              <p className={css.limit} role="status">
+                {limitNote}
+              </p>
+            )}
           </div>
-          {limitNote !== null && (
-            <p className={css.limit} role="status">
-              {limitNote}
-            </p>
-          )}
-        </div>
-        <span className={css.lineTotal}>{formatPrice(line.lineTotalUah)}</span>
+        )}
+        {excluded ? (
+          <s className={`${css.lineTotal} ${css.excluded}`}>
+            {formatPrice(line.lineTotalUah)}
+          </s>
+        ) : (
+          <span className={css.lineTotal}>
+            {formatPrice(line.lineTotalUah)}
+          </span>
+        )}
         <button
           type="button"
           className={css.remove}

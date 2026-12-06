@@ -1359,8 +1359,9 @@ export const cartTexts = {
   /** Under the quantity when the known stock is reached. */
   noMoreInStock: "Більше немає в наявності",
   leftPieces: (count: number) => `Залишилось ${count} шт.`,
+  /** Under «Разом» while a line can't be ordered; «Оформити замовлення» is disabled then. */
   fixProblems:
-    "Приберіть товари, яких немає в наявності, щоб оформити замовлення",
+    "Приберіть товари, які зараз не можна купити, щоб оформити замовлення",
   itemsCount: (count: number) =>
     `${count} ${pluralUk(count, ["товар", "товари", "товарів"])}`,
   parcelsNote: (count: number) =>

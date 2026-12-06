@@ -684,6 +684,8 @@ export interface CartLine {
   name: string;
   brandName: string;
   photoUrl: string | null;
+  /** The brand's product page, exactly as stored: links go through withUtm(). */
+  productUrl: string;
   size: string;
   color: string;
   priceUah: number;

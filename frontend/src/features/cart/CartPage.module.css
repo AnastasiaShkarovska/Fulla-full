@@ -121,6 +121,32 @@
   white-space: nowrap;
 }
 
+/* A line that is not in the sums: its total gray and struck through. */
+.excluded {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+  text-decoration: line-through;
+}
+
+/* «Перейти на сайт бренду» under the message of an unavailable line. */
+.brandLink,
+.brandLink:visited {
+  align-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.brandLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .page .remove {
   min-height: 44px;
   padding: 0 var(--space-1);

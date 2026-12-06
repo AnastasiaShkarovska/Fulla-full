@@ -5,7 +5,11 @@ import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Cart, CartLine } from "../../api/types";
 import { layoutClassName } from "../../shared/Layout";
-import { cartTexts as t } from "../../shared/messages.uk";
+import {
+  cartTexts as t,
+  errorText,
+  savedProductsTexts,
+} from "../../shared/messages.uk";
 import { CartView } from "./CartPage";
 
 const css = readFileSync("src/features/cart/CartPage.module.css", "utf8");
@@ -17,6 +21,7 @@ function line(id: string, quantity: number): CartLine {
     name: "Блуза з високою стійкою",
     brandName: "CHER'17",
     photoUrl: "https://cdn.example.com/a.jpg",
+    productUrl: "https://cher17.example/blouse",
     size: "M",
     color: "сірий",
     priceUah: 2299,
@@ -166,5 +171,108 @@ describe("/cart: responsive layout", () => {
       new RegExp(`<p class="[^"]*_note_[^"]*">${t.delivery}`),
     );
     expect(rule(".note")).toMatch(/width: 100%;/);
+  });
+});
+
+describe("/cart: a line that can't be bought now (PRODUCT_UNAVAILABLE)", () => {
+  const blouse: CartLine = {
+    ...line("v9", 1),
+    name: "Блуза блакитного кольору зі шлейфом",
+    brandName: "One By One",
+    productUrl: "https://onebyone.example/blouse?ref=1#top",
+    priceUah: 3200,
+    lineTotalUah: 3200,
+    problem: "PRODUCT_UNAVAILABLE",
+  };
+  /** One brand with only the unavailable line, one with a normal line. */
+  const mixed: Cart = {
+    groups: [
+      { brandName: "One By One", items: [blouse], subtotalUah: 0 },
+      { brandName: "CHER'17", items: [line("v1", 1)], subtotalUah: 2299 },
+    ],
+    totalUah: 2299,
+    itemCount: 1,
+    readyForCheckout: false,
+  };
+  /** The markup of one line (its <li>). */
+  const lineOf = (html: string, name: string) =>
+    new RegExp(`<li[^>]*>(?:(?!</li>).)*${name}(?:(?!</li>).)*</li>`, "s").exec(
+      html,
+    )?.[0] ?? "";
+
+  it("no quantity, the message, «Перейти на сайт бренду» (UTM, new tab) and «Видалити»", () => {
+    const item = lineOf(render(mixed), blouse.name);
+    expect(item).not.toContain("_stepper_");
+    expect(item).not.toContain(`aria-label="${t.increase}"`);
+    expect(item).toContain(errorText("PRODUCT_UNAVAILABLE"));
+    const link = /<a [^>]*>([^<]*)<\/a>/.exec(item);
+    expect(link?.[1]).toBe(savedProductsTexts.goToBrandSite);
+    expect(link?.[0]).toContain(
+      'href="https://onebyone.example/blouse?ref=1&amp;utm_source=fulla#top"',
+    );
+    expect(link?.[0]).toContain('target="_blank"');
+    expect(link?.[0]).toContain('rel="noopener noreferrer"');
+    // The link comes under the message.
+    expect(item.indexOf(errorText("PRODUCT_UNAVAILABLE"))).toBeLessThan(
+      item.indexOf(savedProductsTexts.goToBrandSite),
+    );
+    expect(item).toMatch(
+      new RegExp(`<button[^>]*aria-label="${t.removeLabel(blouse.name)}"`),
+    );
+    expect(item).not.toMatch(/<button[^>]*_remove_[^>]*disabled/);
+  });
+
+  it("its line total is gray and struck through; a normal line's is not", () => {
+    const html = render(mixed);
+    expect(lineOf(html, blouse.name)).toMatch(
+      /<s class="[^"]*_lineTotal_[^"]*_excluded_[^"]*">3200 грн<\/s>/,
+    );
+    const normal = lineOf(html, "Блуза з високою стійкою");
+    expect(normal).toMatch(/<span class="_lineTotal_\w+">2299 грн<\/span>/);
+    expect(normal).not.toContain("_excluded_");
+    expect(rule(".excluded")).toMatch(/color: var\(--color-text-muted\);/);
+    expect(rule(".excluded")).toMatch(/text-decoration: line-through;/);
+  });
+
+  it("a brand with only unavailable lines shows no «Разом у бренду»; the other brand does", () => {
+    const html = render(mixed);
+    const subtotals = [
+      ...html.matchAll(
+        new RegExp(
+          `${t.brandSubtotal}(?:<!-- -->)?: (?:<!-- -->)?([^<]*)`,
+          "g",
+        ),
+      ),
+    ].map((m) => m[1]);
+    expect(subtotals).toEqual(["2299 грн"]);
+    expect(html).not.toContain(">0 грн<");
+  });
+
+  it("«Оформити замовлення» is disabled and explained", () => {
+    const html = render(mixed);
+    expect(html).not.toContain('href="/checkout"');
+    const button = /<button[^>]*_checkout_[^>]*>/.exec(html)?.[0] ?? "";
+    expect(button).toContain("disabled");
+    expect(button).toContain('aria-describedby="cart-fix-problems"');
+    expect(html).toMatch(
+      new RegExp(`<p id="cart-fix-problems"[^>]*>${t.fixProblems}</p>`),
+    );
+  });
+
+  it("an OUT_OF_STOCK line keeps its quantity (to lower it) and gets no brand link", () => {
+    const short: Cart = {
+      ...mixed,
+      groups: [
+        {
+          brandName: "CHER'17",
+          items: [{ ...line("v1", 3), stock: 1, problem: "OUT_OF_STOCK" }],
+          subtotalUah: 0,
+        },
+      ],
+    };
+    const html = render(short);
+    expect(html).toContain("_stepper_");
+    expect(html).not.toContain(savedProductsTexts.goToBrandSite);
+    expect(html).toContain("_excluded_");
   });
 });
