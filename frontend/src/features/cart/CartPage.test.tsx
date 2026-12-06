@@ -121,6 +121,33 @@ function rule(selector: string, media?: string): string {
   );
 }
 
+describe("/cart: the title «Кошик»", () => {
+  it("centred, a little higher (8px above, 32px below the page), 24px above the list", () => {
+    expect(rule(".title")).toMatch(/text-align: center;/);
+    expect(rule(".page")).toMatch(
+      /padding-block: var\(--space-1\) var\(--space-4\);/,
+    );
+    expect(rule(".page")).toMatch(/gap: var\(--space-3\);/);
+    // No breakpoint moves it back: one rule for the phone and the desktop.
+    expect(css.match(/\.title \{/g)).toHaveLength(1);
+    expect(css.match(/padding-block:/g)).toHaveLength(1);
+  });
+
+  it("the same h1 in both states: with items and an empty cart", () => {
+    const empty: Cart = {
+      groups: [],
+      totalUah: 0,
+      itemCount: 0,
+      readyForCheckout: false,
+    };
+    for (const html of [render(cart), render(empty)]) {
+      expect(html).toMatch(
+        /<section class="[^"]*_page_[^"]*" aria-labelledby="cart-title"><h1 id="cart-title" class="[^"]*_title_[^"]*">/,
+      );
+    }
+  });
+});
+
 describe("/cart: responsive layout", () => {
   it("has the catalogue's wide container", () => {
     expect(layoutClassName("/cart", true)).toBe("layout layout--wide");
