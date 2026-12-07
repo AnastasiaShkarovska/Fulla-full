@@ -110,15 +110,16 @@
   list-style: none;
 }
 
-/* Photo on the left; name, size and price on the right; the controls in one row under them —
+/* Photo on the left; name, size and price on the right, the ✕ in the top right corner (its own
+   44px cell: the text is never under it); the controls in one row under them —
    on a phone under the photo too (the whole width of the line), from --bp-tablet in the text
    column. */
 .line {
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-columns: 88px minmax(0, 1fr) 44px;
   grid-template-areas:
-    "photo body"
-    "controls controls";
+    "photo body remove"
+    "controls controls controls";
   column-gap: var(--space-2);
   row-gap: var(--space-1);
   align-items: start;
@@ -176,9 +177,7 @@
   background-color: var(--color-offwhite);
 }
 
-/* The ✕ (.remove) is placed in its top right corner. */
 .lineBody {
-  position: relative;
   grid-area: body;
   display: flex;
   flex-direction: column;
@@ -186,10 +185,8 @@
   min-width: 0;
 }
 
-/* Clear of the ✕ on its right (its 20px icon and a gap; the 44px target reaches past). */
 .lineName {
   margin: 0;
-  padding-right: calc(20px + var(--space-2));
   font-weight: var(--font-weight-semibold);
   /* A long name wraps between words; a single endless word still breaks inside the column. */
   overflow-wrap: break-word;
@@ -246,88 +243,21 @@
   outline-offset: 2px;
 }
 
-/* «Видалити «…» з кошика?» under the line: the look of «Очистити все» (SavedProducts.module.css)
-   — text buttons, 14px uppercase, «Видалити» in its red. */
-.confirm {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  column-gap: var(--space-2);
-  row-gap: var(--space-half);
-  padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-surface);
-}
-
-.confirmQuestion {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  overflow-wrap: anywhere;
-}
-
-.confirmButtons {
-  display: flex;
-  gap: var(--space-2);
-  margin-left: auto;
-}
-
-.page .confirmButton {
-  min-height: 44px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--color-clear-all);
-  font-family: var(--font-body);
-  font-size: 14px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.page .confirmButton:hover:not(:disabled) {
-  border: none;
-  background: none;
-  color: var(--color-clear-all);
-  text-decoration: underline;
-}
-
-.page .confirmButton[data-danger],
-.page .confirmButton[data-danger]:hover:not(:disabled) {
-  color: var(--color-clear-all-confirm);
-}
-
-.page .confirmButton:disabled {
-  border: none;
-  background: none;
-  color: var(--color-gray-border);
-  cursor: not-allowed;
-}
-
-.page .confirmButton:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-/* ✕: a thin cross (20px, the text colour, no frame) in the line's top right corner, level with
-   the name's first line; a 44×44 target. Hover: a light gray circle behind it. */
+/* The line's top right corner (.line puts it in its own grid cell, the first row, right of
+   the text): ✕ — a thin 20px cross, the text colour, no frame, pressed into the corner of its
+   44×44 target; hover: a light gray circle behind it. */
 .page .remove {
-  position: absolute;
-  top: calc((1lh - 44px) / 2);
-  right: calc(-1 * (44px - 20px) / 2);
+  grid-area: remove;
+  justify-self: end;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-start;
+  justify-content: flex-end;
   width: 44px;
   height: 44px;
   min-height: 44px;
   padding: 0;
   border: none;
   border-radius: 50%;
-  /* The name's font, so 1lh is the name's line. */
-  font: inherit;
   background: none;
   color: var(--color-text);
   cursor: pointer;
@@ -342,12 +272,40 @@
 
 .page .remove:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
 .removeIcon {
   width: 20px;
   height: 20px;
+}
+
+/* «Точно видалити?» in the same corner: the look of «Точно очистити?» of «Вподобане»
+   (.clearAll[data-confirming], SavedProducts.module.css) — 14px uppercase body font in its
+   red. As wide as its text, still 44px high: for its 4 s it reaches left out of the 44px cell
+   over the end of the name, on the card's white with a soft edge (the name does not reflow —
+   on a phone it could not narrow enough for it). */
+.page .remove[data-confirming],
+.page .remove[data-confirming]:hover:not(:disabled) {
+  position: relative;
+  z-index: 1;
+  width: max-content;
+  padding-left: var(--space-1);
+  border-radius: 0;
+  background: none;
+  background-color: var(--color-surface);
+  box-shadow: calc(-1 * var(--space-2)) 0 var(--space-1) var(--color-surface);
+  color: var(--color-clear-all-confirm);
+  font-family: var(--font-body);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.page .remove[data-confirming]:hover:not(:disabled) {
+  text-decoration: underline;
 }
 
 /* ---------- the quantity: one pill, «−» | number | «+», all 44px high ---------- */
@@ -570,11 +528,11 @@
   }
 
   .line {
-    grid-template-columns: 120px minmax(0, 1fr);
+    grid-template-columns: 120px minmax(0, 1fr) 44px;
     grid-template-rows: auto 1fr;
     grid-template-areas:
-      "photo body"
-      "photo controls";
+      "photo body remove"
+      "photo controls controls";
     column-gap: var(--space-3);
   }
 

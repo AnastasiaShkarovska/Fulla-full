@@ -32,6 +32,7 @@ import {
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
 import { ChevronLeftIcon, CloseIcon } from "../../shared/icons";
+import { createTwoStepConfirm } from "../../shared/twoStepConfirm";
 import { RESULTS_SCROLL_STATE } from "../../shared/resultsScroll";
 import { useFeed } from "../../shared/feedQuery";
 import { withUtm } from "../../shared/links";
@@ -266,9 +267,6 @@ export function LineName({ line, card, onOpen }: LineOpenerProps) {
   );
 }
 
-/** Which button asked «Видалити …?»: ✕ or «−» at quantity 1. Null = not asking. */
-export type RemoveAsker = "remove" | "decrease" | null;
-
 interface CartLineMarkupProps {
   line: CartLine;
   /** The product's full card (from the feed); null or left out → photo and name open nothing. */
@@ -276,24 +274,18 @@ interface CartLineMarkupProps {
   onOpen?: (productId: string) => void;
   /** The last refused change of the line (the quantity is already back). */
   error: unknown;
-  asking: RemoveAsker;
-  /** ✕ or «−» at 1: opens the question, never removes by itself. */
-  onAskRemove: (from: "remove" | "decrease") => void;
-  /** «−» at 2 and more, «+»: no question. */
-  onChangeQuantity: (quantity: number) => void;
-  /** «Видалити» in the question: the only way to remove the line. */
-  onConfirmRemove: () => void;
-  /** «Скасувати» or Esc. */
+  /** «Точно видалити?» is up in the corner instead of the ✕ (shared/twoStepConfirm.ts). */
+  confirming: boolean;
+  /** The corner button: ✕ asks, «Точно видалити?» removes. */
+  onRemovePress: () => void;
+  /** «−» at quantity 1: only asks (brings up «Точно видалити?»), never removes by itself. */
+  onAskRemove: () => void;
+  /** Esc on «Точно видалити?»: the ✕ comes back at once. */
   onCancelRemove: () => void;
+  /** «−» at 2 and more, «+». */
+  onChangeQuantity: (quantity: number) => void;
   removeRef?: RefObject<HTMLButtonElement | null>;
-  decreaseRef?: RefObject<HTMLButtonElement | null>;
-  cancelRef?: RefObject<HTMLButtonElement | null>;
-  confirmRef?: RefObject<HTMLDivElement | null>;
 }
-
-/** The id of the question's text (the dialog's aria-labelledby). */
-export const removeQuestionId = (variantId: string) =>
-  `cart-remove-${variantId}`;
 
 /** Hook-free markup of one line (the tests read its element tree in node). */
 export function CartLineMarkup({
@@ -301,15 +293,12 @@ export function CartLineMarkup({
   card = null,
   onOpen = () => {},
   error,
-  asking,
+  confirming,
+  onRemovePress,
   onAskRemove,
-  onChangeQuantity,
-  onConfirmRemove,
   onCancelRemove,
+  onChangeQuantity,
   removeRef,
-  decreaseRef,
-  cancelRef,
-  confirmRef,
 }: CartLineMarkupProps) {
   const max = maxQuantity(line);
   // «−» at 1 asks to remove the line, like ✕; it is never disabled for the quantity.
@@ -320,9 +309,8 @@ export function CartLineMarkup({
   // Not in the sums (the brand's and «Разом»): the line total is gray and struck through.
   const excluded = line.problem !== undefined;
   const brandHref = unavailable ? withUtm(line.productUrl) : null;
-  const questionId = removeQuestionId(line.variantId);
-  const onConfirmKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
+  const onRemoveKeyDown = (event: KeyboardEvent) => {
+    if (!confirming || event.key !== "Escape") return;
     event.preventDefault();
     event.stopPropagation();
     onCancelRemove();
@@ -331,22 +319,27 @@ export function CartLineMarkup({
   return (
     <li className={css.line}>
       <LinePhoto line={line} card={card} onOpen={onOpen} />
+      {/* The line's top right corner (its own grid cell, so the text keeps clear of it): ✕,
+          and after a first press «Точно видалити?» for 4 s — a second press removes. */}
+      <button
+        ref={removeRef}
+        type="button"
+        className={css.remove}
+        data-cart-remove={line.variantId}
+        data-confirming={confirming || undefined}
+        aria-label={confirming ? undefined : t.removeLabel(line.name)}
+        aria-live="polite"
+        onClick={onRemovePress}
+        onKeyDown={onRemoveKeyDown}
+      >
+        {confirming ? (
+          t.removeConfirm
+        ) : (
+          <CloseIcon className={css.removeIcon} />
+        )}
+      </button>
       <div className={css.lineBody}>
         <LineName line={line} card={card} onOpen={onOpen} />
-        {/* ✕ in the line's top right corner, level with the name (which keeps clear of it):
-            asks «Видалити «…» з кошика?» first, like «−» at quantity 1. */}
-        <button
-          ref={removeRef}
-          type="button"
-          className={css.remove}
-          data-cart-remove={line.variantId}
-          aria-label={t.removeLabel(line.name)}
-          aria-haspopup="dialog"
-          aria-expanded={asking === "remove"}
-          onClick={() => onAskRemove("remove")}
-        >
-          <CloseIcon className={css.removeIcon} />
-        </button>
         <p className={styles.muted}>
           {t.sizeLabel(sizeName(line.size))}
           {line.color ? ` · ${line.color}` : ""}
@@ -377,16 +370,13 @@ export function CartLineMarkup({
           <div className={css.quantity}>
             <div className={css.stepper} role="group" aria-label={t.quantity}>
               <button
-                ref={removesLine ? decreaseRef : undefined}
                 type="button"
                 className={css.step}
                 aria-label={removesLine ? t.removeFromCart : t.decrease}
                 title={removesLine ? t.removeFromCart : t.decrease}
-                aria-haspopup={removesLine ? "dialog" : undefined}
-                aria-expanded={removesLine ? asking === "decrease" : undefined}
                 onClick={() =>
                   removesLine
-                    ? onAskRemove("decrease")
+                    ? onAskRemove()
                     : onChangeQuantity(line.quantity - 1)
                 }
               >
@@ -424,47 +414,16 @@ export function CartLineMarkup({
           </span>
         )}
       </div>
-      {asking !== null && (
-        <div
-          ref={confirmRef}
-          className={css.confirm}
-          role="alertdialog"
-          aria-labelledby={questionId}
-          onKeyDown={onConfirmKeyDown}
-        >
-          <p id={questionId} className={css.confirmQuestion}>
-            {t.removeConfirmQuestion(line.name)}
-          </p>
-          <div className={css.confirmButtons}>
-            <button
-              ref={cancelRef}
-              type="button"
-              className={css.confirmButton}
-              onClick={onCancelRemove}
-            >
-              {t.removeConfirmCancel}
-            </button>
-            <button
-              type="button"
-              className={css.confirmButton}
-              data-danger=""
-              onClick={onConfirmRemove}
-            >
-              {t.removeConfirmYes}
-            </button>
-          </div>
-        </div>
-      )}
     </li>
   );
 }
 
 /**
- * One line with its state: removing it (✕, or «−» at quantity 1) first asks
- * «Видалити «…» з кошика?». The focus goes to «Скасувати»; «Скасувати», Esc or a click outside
- * the question closes it, and the focus comes back to the button that asked (not after a click
- * elsewhere: that click keeps its own target). The request goes only after «Видалити»; the
- * focus then moves to the next line's ✕ (the previous one's after the last line) or the title.
+ * One line with its state. Removing it takes two presses (shared/twoStepConfirm.ts, as
+ * «Очистити все» of «Вподобане»): ✕ — or «−» at quantity 1 — brings up «Точно видалити?» in
+ * the corner (the focus on it), a second press on it within 4 s removes the line; without it,
+ * or on Esc, the ✕ comes back. After the removal the focus goes to the next line's ✕ (the
+ * previous one's after the last line), or to the title once no line is left.
  */
 function CartLineView({ line, card, onOpen }: LineOpenerProps) {
   // Optimistic (cartSync.ts): the quantity and the sums change at once, nothing is disabled
@@ -480,41 +439,25 @@ function CartLineView({ line, card, onOpen }: LineOpenerProps) {
     setCartQuantity(line.quantity);
     setLocalQuantity(line.quantity);
   }
-  const [asking, setAsking] = useState<RemoveAsker>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [confirm] = useState(() => createTwoStepConfirm(setConfirming));
+  useEffect(() => () => confirm.dispose(), [confirm]);
   const removeRef = useRef<HTMLButtonElement>(null);
-  const decreaseRef = useRef<HTMLButtonElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const confirmRef = useRef<HTMLDivElement>(null);
-  /** The button to focus after the question closes, once the update is on the screen. */
-  const focusBack = useRef<HTMLButtonElement | null>(null);
-
-  // The question opened: the focus goes to «Скасувати».
+  // «−» at 1 asked: the focus moves to «Точно видалити?» once it is on the screen (the render
+  // that brings it up runs this effect).
+  const focusRemove = useRef(false);
   useEffect(() => {
-    if (asking !== null) cancelRef.current?.focus();
-  }, [asking]);
-
-  // After every render: give the focus back to the button that asked, if one is waiting.
-  useEffect(() => {
-    if (asking !== null || focusBack.current === null) return;
-    focusBack.current.focus();
-    focusBack.current = null;
+    if (!focusRemove.current) return;
+    focusRemove.current = false;
+    removeRef.current?.focus();
   });
 
-  // A press outside the question closes it (the focus stays where that press put it).
-  useEffect(() => {
-    if (asking === null) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const box = confirmRef.current;
-      if (box !== null && !box.contains(event.target as Node)) setAsking(null);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [asking]);
-
-  const cancel = () => {
-    focusBack.current =
-      asking === "decrease" ? decreaseRef.current : removeRef.current;
-    setAsking(null);
+  const removeLine = () => {
+    const next = focusAfterRemoving(line.variantId);
+    // The line leaves at once; if the server refuses, it comes back with the error.
+    remove(line.variantId);
+    // Once the line is off the screen: the next line's ✕, or the page's title.
+    requestAnimationFrame(() => focusCartTarget(next));
   };
 
   return (
@@ -527,26 +470,21 @@ function CartLineView({ line, card, onOpen }: LineOpenerProps) {
       card={card}
       onOpen={onOpen}
       error={error}
-      asking={asking}
-      onAskRemove={setAsking}
+      confirming={confirming}
+      onRemovePress={() => confirm.press(removeLine)}
+      onAskRemove={() => {
+        // Already up: no new render to wait for (and none to leave the flag for).
+        if (confirming) removeRef.current?.focus();
+        else focusRemove.current = true;
+        confirm.ask();
+      }}
+      onCancelRemove={() => confirm.cancel()}
       onChangeQuantity={(next) => {
         setLocalQuantity(next);
         // The cache too (cartSync.ts): the sums, the header badge and the debounced request.
         setQuantity(line.variantId, next);
       }}
-      // The line leaves at once; if the server refuses, it comes back with the error.
-      onConfirmRemove={() => {
-        setAsking(null);
-        const next = focusAfterRemoving(line.variantId);
-        remove(line.variantId);
-        // Once the line is off the screen: the next line's ✕, or the page's title.
-        requestAnimationFrame(() => focusCartTarget(next));
-      }}
-      onCancelRemove={cancel}
       removeRef={removeRef}
-      decreaseRef={decreaseRef}
-      cancelRef={cancelRef}
-      confirmRef={confirmRef}
     />
   );
 }

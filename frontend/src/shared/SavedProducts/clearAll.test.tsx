@@ -11,11 +11,8 @@ import {
 import type { KeyValueStorage } from "../storage";
 import { initialSavedProductsState } from "./savedProductsState";
 import { SavedProductsView } from "./SavedProducts";
-import {
-  ClearAllButtonView,
-  CLEAR_CONFIRM_MS,
-  createTwoStepConfirm,
-} from "./ClearAllButton";
+import { CLEAR_CONFIRM_MS, createTwoStepConfirm } from "../twoStepConfirm";
+import { ClearAllButtonView } from "./ClearAllButton";
 
 /**
  * «Очистити все» on «Вподобане»: the first press asks «Точно очистити?», a second one within

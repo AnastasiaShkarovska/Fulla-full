@@ -1370,10 +1370,8 @@ export const cartTexts = {
   openCard: (name: string) => `Відкрити картку: ${name}`,
   /** «−» at quantity 1: it asks to remove the line. */
   removeFromCart: "Видалити з кошика",
-  /** «Видалити» and «−» at 1 ask first (the line is removed only after «Видалити»). */
-  removeConfirmQuestion: (name: string) => `Видалити «${name}» з кошика?`,
-  removeConfirmYes: "Видалити",
-  removeConfirmCancel: "Скасувати",
+  /** ✕ or «−» at 1, first press: in the line's corner; a second press within 4 s removes. */
+  removeConfirm: "Точно видалити?",
   /** Under the quantity when the known stock is reached. */
   noMoreInStock: "Більше немає в наявності",
   leftPieces: (count: number) => `Залишилось ${count} шт.`,

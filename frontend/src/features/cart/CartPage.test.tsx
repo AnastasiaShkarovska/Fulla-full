@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,6 +13,10 @@ import {
   wantsResultsScroll,
 } from "../../shared/resultsScroll";
 import { layoutClassName } from "../../shared/Layout";
+import {
+  CLEAR_CONFIRM_MS,
+  createTwoStepConfirm,
+} from "../../shared/twoStepConfirm";
 import { cartQueryKey, createCartSync } from "../../shared/cart/cartSync";
 import {
   cartTexts as t,
@@ -26,8 +30,6 @@ import {
   CartView,
   LineName,
   LinePhoto,
-  removeQuestionId,
-  type RemoveAsker,
 } from "./CartPage";
 
 const css = readFileSync("src/features/cart/CartPage.module.css", "utf8");
@@ -650,10 +652,22 @@ function textOf(node: ReactNode): string {
  */
 function cartLines(initial: CartLine[]) {
   let lines = initial;
-  const asking = new Map<string, RemoveAsker>();
+  // Each line's two presses, as CartLineView keeps them (shared/twoStepConfirm.ts).
+  const confirming = new Map<string, boolean>();
+  const confirms = new Map<string, ReturnType<typeof createTwoStepConfirm>>();
+  const confirmOf = (variantId: string) => {
+    let confirm = confirms.get(variantId);
+    if (confirm === undefined) {
+      confirm = createTwoStepConfirm((value) =>
+        confirming.set(variantId, value),
+      );
+      confirms.set(variantId, confirm);
+    }
+    return confirm;
+  };
   const removeRequest = vi.fn((variantId: string) => {
     lines = lines.filter((l) => l.variantId !== variantId);
-    asking.delete(variantId);
+    confirms.get(variantId)?.dispose();
   });
   const quantityRequest =
     vi.fn<(variantId: string, quantity: number) => void>();
@@ -661,28 +675,26 @@ function cartLines(initial: CartLine[]) {
   const view = (variantId: string) => {
     const current = lines.find((l) => l.variantId === variantId);
     if (current === undefined) return null;
+    const confirm = confirmOf(variantId);
     const all = elements(
       CartLineMarkup({
         line: current,
         error: null,
-        asking: asking.get(variantId) ?? null,
-        onAskRemove: (from) => asking.set(variantId, from),
+        confirming: confirming.get(variantId) ?? false,
+        onRemovePress: () => confirm.press(() => removeRequest(variantId)),
+        onAskRemove: () => confirm.ask(),
+        onCancelRemove: () => confirm.cancel(),
         onChangeQuantity: (q) => quantityRequest(variantId, q),
-        onConfirmRemove: () => removeRequest(variantId),
-        onCancelRemove: () => asking.set(variantId, null),
       }),
     );
     const buttons = all.filter((e) => e.type === "button");
     const byLabel = (label: string) =>
       buttons.find((b) => b.props["aria-label"] === label);
-    const dialog = all.find((e) => e.props.role === "alertdialog");
-    const inDialog = (text: string) =>
-      dialog === undefined
-        ? undefined
-        : elements(dialog.props.children).find(
-            (e) => e.type === "button" && textOf(e) === text,
-          );
-    return { all, buttons, byLabel, dialog, inDialog, line: current };
+    /** The corner button: ✕ or «Точно видалити?». */
+    const corner = buttons.find(
+      (b) => b.props["data-cart-remove"] === variantId,
+    );
+    return { all, buttons, byLabel, corner, line: current };
   };
   const press = (button: ReactElement<AnyProps> | undefined) => {
     if (button === undefined) throw new Error("no such button");
@@ -708,30 +720,42 @@ describe("/cart: ✕ instead of the text «Видалити»", () => {
     for (const [item] of lines) {
       expect(item.replace(/<[^>]+>/g, "")).not.toContain("Видалити");
       expect(item).toMatch(
-        /<button type="button" class="[^"]*_remove_[^"]*" data-cart-remove="[^"]+" aria-label="Видалити з кошика: [^"]+" aria-haspopup="dialog" aria-expanded="false"><svg [^>]*stroke-width="1.5"[^>]*aria-hidden="true"[^>]*class="[^"]*_removeIcon_[^"]*"/,
+        /<button type="button" class="[^"]*_remove_[^"]*" data-cart-remove="[^"]+" aria-label="Видалити з кошика: [^"]+" aria-live="polite"><svg [^>]*stroke-width="1.5"[^>]*aria-hidden="true"[^>]*class="[^"]*_removeIcon_[^"]*"/,
       );
       expect(item).not.toMatch(/_remove_[^>]*title=/);
     }
   });
 
-  it("the ✕ is in the text column right after the name, not in the row with the sum", () => {
+  it("the ✕ is the line's own cell right after the photo, not in the text or the row with the sum", () => {
     const html = render(cart);
     const item = /<li class="[^"]*_line_[^"]*">[\s\S]*?<\/li>/.exec(html)![0];
+    expect(item).toMatch(
+      /^<li class="[^"]*_line_[^"]*">(<button[^>]*_photoBox_[\s\S]*?<\/button>|<div class="[^"]*_photoBox_[\s\S]*?<\/div>)<button[^>]*_remove_/,
+    );
     const body = item.slice(
       item.indexOf("_lineBody_"),
       item.indexOf("_controls_"),
     );
-    expect(body).toMatch(/_lineName_[\s\S]*?<\/p><button[^>]*_remove_/);
+    expect(body).not.toContain("_remove_");
     const controls = item.slice(item.indexOf("_controls_"));
     expect(controls).not.toContain("_remove_");
     expect(controls).toContain("_lineTotal_");
   });
 
-  it("CSS: top right of the line, level with the name, 44×44, a 20px thin cross, the name clear of it", () => {
-    expect(rule(".lineBody")).toMatch(/position: relative;/);
+  it("CSS: the line's top right corner (first grid row, right edge), 44×44, the cross pressed into it", () => {
+    // Its own grid column: the top of the photo, the right edge of the line, on a phone too.
+    expect(rule(".line")).toMatch(
+      /grid-template-columns: 88px minmax\(0, 1fr\) 44px;\s*grid-template-areas:\s*"photo body remove"\s*"controls controls controls";/,
+    );
+    expect(rule(".line", "@media (min-width: 768px)")).toMatch(
+      /grid-template-columns: 120px minmax\(0, 1fr\) 44px;[\s\S]*"photo body remove"\s*"photo controls controls";/,
+    );
     const remove = rule(".page .remove");
-    expect(remove).toMatch(/position: absolute;/);
-    expect(remove).toMatch(/top: calc\(\(1lh - 44px\) \/ 2\);/);
+    expect(remove).toMatch(/grid-area: remove;/);
+    expect(remove).toMatch(/justify-self: end;/);
+    expect(remove).toMatch(
+      /align-items: flex-start;\s*justify-content: flex-end;/,
+    );
     expect(remove).toMatch(/width: 44px;\s*height: 44px;/);
     expect(remove).toMatch(/border: none;/);
     expect(remove).toMatch(/background: none;/);
@@ -741,14 +765,10 @@ describe("/cart: ✕ instead of the text «Видалити»", () => {
     );
     expect(rule(".page .remove:focus-visible")).toMatch(/outline: /);
     expect(rule(".removeIcon")).toMatch(/width: 20px;\s*height: 20px;/);
-    expect(rule(".lineName")).toMatch(
-      /padding-right: calc\(20px \+ var\(--space-2\)\);/,
-    );
-    // No breakpoint moves it: the same corner on a phone.
     expect(css.match(/\.page \.remove \{/g)).toHaveLength(1);
   });
 
-  it("after «Видалити» the focus goes to the next line's ✕, the previous one's after the last, else the title", () => {
+  it("after the removal the focus goes to the next line's ✕, the previous one's after the last, else the title", () => {
     expect(nextRemoveTarget(["a", "b", "c"], "a")).toBe("b");
     expect(nextRemoveTarget(["a", "b", "c"], "b")).toBe("c");
     expect(nextRemoveTarget(["a", "b", "c"], "c")).toBe("b");
@@ -757,63 +777,86 @@ describe("/cart: ✕ instead of the text «Видалити»", () => {
   });
 });
 
-describe("/cart: removing a line asks first", () => {
+describe("/cart: removing a line takes two presses, like «Очистити все»", () => {
   const blouse = { ...line("v1", 1), name: "Блуза з високою стійкою" };
   const dress = { ...line("v2", 2), name: "Сукня льняна" };
 
-  it("✕ → «Видалити «…» з кошика?» → «Видалити»: the line is gone", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** What the corner says: «✕» (the icon) or its text. */
+  const cornerText = (
+    view: ReturnType<ReturnType<typeof cartLines>["view"]>,
+  ) => {
+    const corner = view?.corner;
+    if (corner === undefined) return null;
+    return corner.props["data-confirming"] === true ? textOf(corner) : "✕";
+  };
+
+  it("✕ → «Точно видалити?» → again: the line is gone", () => {
     const cart = cartLines([blouse, dress]);
-    cart.press(cart.view("v1")?.byLabel(t.removeLabel(blouse.name)));
+    expect(cornerText(cart.view("v1"))).toBe("✕");
+    cart.press(cart.view("v1")?.corner);
     expect(cart.removeRequest).not.toHaveBeenCalled();
+    expect(cornerText(cart.view("v1"))).toBe("Точно видалити?");
+    // Read out by a screen reader; the name is its text now (no aria-label over it).
+    expect(cart.view("v1")?.corner?.props["aria-live"]).toBe("polite");
+    expect(cart.view("v1")?.corner?.props["aria-label"]).toBeUndefined();
 
-    const asking = cart.view("v1");
-    expect(asking?.dialog).toBeDefined();
-    expect(textOf(asking?.dialog)).toContain(
-      "Видалити «Блуза з високою стійкою» з кошика?",
-    );
-    cart.press(asking?.inDialog(t.removeConfirmYes));
-
+    cart.press(cart.view("v1")?.corner);
     expect(cart.removeRequest).toHaveBeenCalledExactlyOnceWith("v1");
     expect(cart.view("v1")).toBeNull();
     expect(cart.ids()).toEqual(["v2"]);
   });
 
-  it("✕ → «Скасувати»: the line stays and no request is sent", () => {
+  it("✕ → 4 s without a second press: the ✕ again, the line stays", () => {
+    vi.useFakeTimers();
     const cart = cartLines([blouse, dress]);
-    cart.press(cart.view("v1")?.byLabel(t.removeLabel(blouse.name)));
-    cart.press(cart.view("v1")?.inDialog(t.removeConfirmCancel));
-
+    cart.press(cart.view("v1")?.corner);
+    vi.advanceTimersByTime(CLEAR_CONFIRM_MS - 1);
+    expect(cornerText(cart.view("v1"))).toBe("Точно видалити?");
+    vi.advanceTimersByTime(1);
+    expect(cornerText(cart.view("v1"))).toBe("✕");
+    expect(cart.view("v1")?.corner?.props["aria-label"]).toBe(
+      t.removeLabel(blouse.name),
+    );
     expect(cart.removeRequest).not.toHaveBeenCalled();
-    expect(cart.view("v1")?.dialog).toBeUndefined();
     expect(cart.ids()).toEqual(["v1", "v2"]);
+    // The next press asks again, it does not remove.
+    cart.press(cart.view("v1")?.corner);
+    expect(cart.removeRequest).not.toHaveBeenCalled();
   });
 
-  it("«−» at quantity 1 asks too; «Видалити» in the question removes", () => {
-    const cart = cartLines([blouse]);
+  it("«−» at quantity 1: «Точно видалити?» in this line's corner; the press on it removes", () => {
+    const cart = cartLines([blouse, dress]);
     cart.press(cart.view("v1")?.byLabel(t.removeFromCart));
     expect(cart.removeRequest).not.toHaveBeenCalled();
     expect(cart.quantityRequest).not.toHaveBeenCalled();
-    expect(cart.view("v1")?.dialog).toBeDefined();
-    cart.press(cart.view("v1")?.inDialog(t.removeConfirmYes));
+    expect(cornerText(cart.view("v1"))).toBe("Точно видалити?");
+    expect(cornerText(cart.view("v2"))).toBe("✕");
+    // «−» again only asks again: never a removal without «Точно видалити?».
+    cart.press(cart.view("v1")?.byLabel(t.removeFromCart));
+    expect(cart.removeRequest).not.toHaveBeenCalled();
+    cart.press(cart.view("v1")?.corner);
     expect(cart.removeRequest).toHaveBeenCalledExactlyOnceWith("v1");
   });
 
-  it("Esc in the question cancels; another key does nothing", () => {
+  it("Esc on «Точно видалити?» brings the ✕ back at once; another key does nothing", () => {
     const cart = cartLines([blouse]);
-    cart.press(cart.view("v1")?.byLabel(t.removeLabel(blouse.name)));
-    const onKeyDown = cart.view("v1")?.dialog?.props.onKeyDown as (e: {
+    cart.press(cart.view("v1")?.corner);
+    const onKeyDown = cart.view("v1")?.corner?.props.onKeyDown as (e: {
       key: string;
       preventDefault: () => void;
       stopPropagation: () => void;
     }) => void;
-
     const other = {
       key: "a",
       preventDefault: vi.fn(),
       stopPropagation: vi.fn(),
     };
     onKeyDown(other);
-    expect(cart.view("v1")?.dialog).toBeDefined();
+    expect(cornerText(cart.view("v1"))).toBe("Точно видалити?");
     expect(other.preventDefault).not.toHaveBeenCalled();
 
     const esc = {
@@ -823,9 +866,8 @@ describe("/cart: removing a line asks first", () => {
     };
     onKeyDown(esc);
     expect(esc.preventDefault).toHaveBeenCalledOnce();
-    expect(cart.view("v1")?.dialog).toBeUndefined();
+    expect(cornerText(cart.view("v1"))).toBe("✕");
     expect(cart.removeRequest).not.toHaveBeenCalled();
-    expect(cart.ids()).toEqual(["v1"]);
   });
 
   it("«−» from 2 to 1 and «+» change the quantity without asking", () => {
@@ -836,63 +878,61 @@ describe("/cart: removing a line asks first", () => {
       ["v2", 1],
       ["v2", 3],
     ]);
-    expect(cart.view("v2")?.dialog).toBeUndefined();
+    expect(cornerText(cart.view("v2"))).toBe("✕");
     expect(cart.removeRequest).not.toHaveBeenCalled();
   });
 
   it("no button is ever disabled by a request: only «+» at the known stock", () => {
     const cart = cartLines([{ ...blouse, quantity: 2, stock: 2 }]);
-    cart.press(cart.view("v1")?.byLabel(t.removeLabel(blouse.name)));
+    cart.press(cart.view("v1")?.corner);
     const buttons = cart.view("v1")?.buttons ?? [];
-    expect(buttons.length).toBe(5);
+    // The corner, «−», «+».
+    expect(buttons.length).toBe(3);
     const disabled = buttons
       .filter((b) => b.props.disabled === true)
       .map((b) => b.props["aria-label"]);
     expect(disabled).toEqual([t.increase]);
   });
 
-  it("the question is an alertdialog labelled by its text; the asking button says so", () => {
+  it("no separate question box any more; the texts", () => {
     const html = renderToString(
       <CartLineMarkup
         line={blouse}
         error={null}
-        asking="remove"
+        confirming
+        onRemovePress={() => {}}
         onAskRemove={() => {}}
-        onChangeQuantity={() => {}}
-        onConfirmRemove={() => {}}
         onCancelRemove={() => {}}
+        onChangeQuantity={() => {}}
       />,
     );
-    const id = removeQuestionId("v1");
+    expect(html).not.toContain("alertdialog");
+    expect(html).not.toContain("_confirm");
     expect(html).toMatch(
-      new RegExp(
-        `<div class="_confirm_\\w+" role="alertdialog" aria-labelledby="${id}"`,
-      ),
+      /<button type="button" class="[^"]*_remove_[^"]*" data-cart-remove="v1" data-confirming="true" aria-live="polite">Точно видалити\?<\/button>/,
     );
-    expect(html).toContain(`<p id="${id}" class="_confirmQuestion_`);
-    // «Скасувати» first, then the red «Видалити»; the texts come from cartTexts.
-    expect(html).toMatch(
-      new RegExp(
-        `>${t.removeConfirmCancel}</button><button[^>]*data-danger=""[^>]*>${t.removeConfirmYes}<`,
-      ),
-    );
-    expect(html).toMatch(
-      new RegExp(
-        `<button[^>]*aria-label="${t.removeLabel(blouse.name)}"[^>]*aria-haspopup="dialog"[^>]*aria-expanded="true"`,
-      ),
-    );
-    expect(t.removeConfirmQuestion("X")).toBe("Видалити «X» з кошика?");
-    expect(t.removeConfirmCancel).toBe("Скасувати");
-    expect(t.removeConfirmYes).toBe("Видалити");
+    expect(t.removeConfirm).toBe("Точно видалити?");
+    for (const gone of [
+      "removeConfirmQuestion",
+      "removeConfirmYes",
+      "removeConfirmCancel",
+      "remove",
+    ])
+      expect(t).not.toHaveProperty(gone);
   });
 
-  it("the question's buttons look like «Очистити все»: 14px uppercase text, the danger one red", () => {
-    expect(rule(".page .confirmButton")).toMatch(/font-size: 14px;/);
-    expect(rule(".page .confirmButton")).toMatch(/text-transform: uppercase;/);
-    expect(rule(".page .confirmButton")).toMatch(/min-height: 44px;/);
-    expect(css).toMatch(
-      /\.page \.confirmButton\[data-danger\],[^{]*\{\s*color: var\(--color-clear-all-confirm\);/,
+  it("«Точно видалити?» looks like «Точно очистити?»: 14px uppercase body font in its red", () => {
+    const confirmingRule = rule(
+      ".page .remove[data-confirming],\n.page .remove[data-confirming]:hover:not(:disabled)",
     );
+    expect(confirmingRule).toMatch(/color: var\(--color-clear-all-confirm\);/);
+    expect(confirmingRule).toMatch(/font-family: var\(--font-body\);/);
+    expect(confirmingRule).toMatch(/font-size: 14px;/);
+    expect(confirmingRule).toMatch(/letter-spacing: 0.06em;/);
+    expect(confirmingRule).toMatch(/text-transform: uppercase;/);
+    // Over the end of the name for its 4 s, on the card's white (the name never reflows).
+    expect(confirmingRule).toMatch(/width: max-content;/);
+    expect(confirmingRule).toMatch(/background-color: var\(--color-surface\);/);
   });
 
   it("never window.confirm", () => {
