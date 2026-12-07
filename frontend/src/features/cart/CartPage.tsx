@@ -134,20 +134,39 @@ export function CartView({ cart }: { cart: Cart }) {
             </section>
           ))}
         </div>
-        <aside className={`${styles.panel} ${css.card} ${css.summary}`}>
-          <p className={css.summaryRow}>
-            <span>{t.itemsCount(cart.itemCount)}</span>
-          </p>
-          <p className={`${css.summaryRow} ${css.total}`}>
-            <span>{t.total}</span>
-            <span>{formatPrice(cart.totalUah)}</span>
-          </p>
-          <p className={css.note}>{t.delivery}</p>
+        {/* The summary: «N товарів», the rows «Товари» and «Доставка», an empty stretch, a
+            line, the big total (read out as «Разом: …»), «Оформити замовлення». */}
+        <aside
+          className={`${styles.panel} ${css.card} ${css.summary}`}
+          aria-labelledby="cart-summary-title"
+        >
+          <h2 id="cart-summary-title" className={css.summaryTitle}>
+            {t.itemsCount(cart.itemCount)}
+          </h2>
+          <dl className={css.summaryRows}>
+            <div className={css.summaryRow}>
+              <dt>{t.itemsLabel}</dt>
+              <dd>{formatPrice(cart.totalUah)}</dd>
+            </div>
+            <div className={css.summaryRow}>
+              <dt>{t.deliveryLabel}</dt>
+              <dd>{t.deliveryValue}</dd>
+            </div>
+          </dl>
+          <p className={css.note}>{t.deliveryPayer}</p>
           {cart.groups.length > 1 && (
             <p className={css.note}>{t.parcelsNote(cart.groups.length)}</p>
           )}
+          <div className={css.summarySpacer} />
+          <p className={css.total}>
+            <span className={css.visuallyHidden}>{`${t.total}: `}</span>
+            {formatPrice(cart.totalUah)}
+          </p>
           {hasProblems && (
-            <p id="cart-fix-problems" className={styles.problem}>
+            <p
+              id="cart-fix-problems"
+              className={`${styles.problem} ${css.summaryProblem}`}
+            >
               {t.fixProblems}
             </p>
           )}

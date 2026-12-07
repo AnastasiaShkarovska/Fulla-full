@@ -1354,7 +1354,13 @@ export const cartTexts = {
   /** Above the cart, left of «Кошик»: back to the catalogue on the home page. */
   continueShopping: "Продовжити покупки",
   total: "Разом",
+  /** /checkout: the delivery in one line. */
   delivery: "Доставка — за тарифами перевізника, оплачує отримувач",
+  /** The cart's summary: the same as `delivery`, in two rows and a note. */
+  itemsLabel: "Товари",
+  deliveryLabel: "Доставка",
+  deliveryValue: "за тарифами перевізника",
+  deliveryPayer: "Доставку оплачує отримувач",
   checkout: "Оформити замовлення",
   quantity: "Кількість",
   decrease: "Менше",

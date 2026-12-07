@@ -348,10 +348,96 @@ describe("/cart: responsive layout", () => {
     expect(button?.[1]).toBe(t.checkout);
     expect(rule(".page .checkout")).toMatch(/width: 100%;/);
     expect(rule(".page .checkout")).toMatch(/white-space: nowrap;/);
-    expect(html).toMatch(
-      new RegExp(`<p class="[^"]*_note_[^"]*">${t.delivery}`),
-    );
     expect(rule(".note")).toMatch(/width: 100%;/);
+  });
+});
+
+describe("/cart: the summary card", () => {
+  const summaryOf = (html: string) => html.slice(html.indexOf("<aside"));
+
+  it("top to bottom: «N товарів», «Товари … сума», «Доставка … за тарифами перевізника», the payer note", () => {
+    const summary = summaryOf(render(cart));
+    expect(summary).toMatch(
+      new RegExp(`<h2 id="cart-summary-title"[^>]*>${t.itemsCount(3)}</h2>`),
+    );
+    expect(summary).toContain('aria-labelledby="cart-summary-title"');
+    expect(summary).toMatch(
+      new RegExp(`<dt>${t.itemsLabel}</dt><dd>6897(<!-- -->)? грн</dd>`),
+    );
+    expect(summary).toContain(
+      `<dt>${t.deliveryLabel}</dt><dd>${t.deliveryValue}</dd>`,
+    );
+    expect(summary).toMatch(
+      new RegExp(`<p class="[^"]*_note_[^"]*">${t.deliveryPayer}</p>`),
+    );
+    // The same content as /checkout's one-line note, only split.
+    expect(t.delivery).toBe(
+      "Доставка — за тарифами перевізника, оплачує отримувач",
+    );
+    const order = [
+      t.itemsCount(3),
+      t.itemsLabel,
+      t.deliveryLabel,
+      t.deliveryPayer,
+      "_summarySpacer_",
+      "_total_",
+      t.checkout,
+    ].map((part) => summary.indexOf(part));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
+  });
+
+  it("the big total is visible and reads «Разом: 6897 грн»; no visible «Разом»", () => {
+    const summary = summaryOf(render(cart));
+    const total = /<p class="[^"]*_total_[^"]*">(.*?)<\/p>/.exec(summary);
+    expect(total).not.toBeNull();
+    const text = total![1]!.replace(/<!-- -->/g, "");
+    expect(text).toMatch(
+      new RegExp(
+        `^<span class="[^"]*_visuallyHidden_[^"]*">${t.total}: </span>6897 грн$`,
+      ),
+    );
+    expect(text.replace(/<[^>]+>/g, "")).toBe(`${t.total}: 6897 грн`);
+    expect(rule(".visuallyHidden")).toMatch(/clip: rect\(0 0 0 0\);/);
+    // «Разом» appears nowhere else in the card.
+    expect(summary.split(t.total).length - 1).toBe(1);
+  });
+
+  it("«Оформити замовлення» is there: a link to /checkout, a ~68px black pill over the whole width", () => {
+    const summary = summaryOf(render(cart));
+    expect(summary).toMatch(
+      new RegExp(`<a[^>]*href="/checkout"[^>]*>${t.checkout}</a>`),
+    );
+    const button = rule(".page .checkout");
+    expect(button).toMatch(/width: 100%;/);
+    expect(button).toMatch(/min-height: 68px;/);
+    expect(button).toMatch(/border-radius: var\(--radius-pill\);/);
+    expect(button).toMatch(/font-size: var\(--font-size-lg\);/);
+    expect(button).toMatch(/margin-top: var\(--space-4\);/);
+  });
+
+  it("the card: a flex column with a growing stretch and a 1px line over the total", () => {
+    expect(rule(".summarySpacer")).toMatch(/flex: 1 1 auto;/);
+    expect(rule(".total")).toMatch(
+      /border-top: var\(--border-width\) solid var\(--color-border\);/,
+    );
+    expect(rule(".total")).toMatch(/text-align: right;/);
+    expect(rule(".total")).toMatch(/font-size: 2.25rem;/);
+    expect(rule(".total", "@media (min-width: 1024px)")).toMatch(
+      /font-size: 3rem;/,
+    );
+    expect(rule(".page .card.summary", "@media (min-width: 768px)")).toMatch(
+      /padding: calc\(2 \* var\(--space-3\)\);/,
+    );
+  });
+
+  it("desktop only: tall but never past the window under the bar, sticky", () => {
+    const desktop = rule(".summary", "@media (min-width: 1024px)");
+    expect(desktop).toMatch(/position: sticky;/);
+    expect(desktop).toMatch(
+      /min-height: min\(\s*760px,\s*calc\(\s*100vh - var\(--header-compact-offset\) - var\(--space-4\) - var\(--space-2\) -\s*var\(--icon-button-size\) - var\(--space-3\) - var\(--space-4\)\s*\)\s*\);/,
+    );
+    expect(rule(".page .card.summary")).not.toMatch(/min-height/);
   });
 });
 
