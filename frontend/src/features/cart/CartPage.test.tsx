@@ -742,18 +742,26 @@ describe("/cart: ✕ instead of the text «Видалити»", () => {
     expect(controls).toContain("_lineTotal_");
   });
 
-  it("CSS: the line's very top right corner — absolute, 44×44, the 18px cross pressed into it", () => {
+  it("CSS: the cross in the line's very top right corner, centred in its round 44×44 button", () => {
     expect(rule(".line")).toMatch(/position: relative;/);
     // Its top is the photo's top: the space above the photo, none on the first line.
     expect(rule(".line")).toMatch(/--line-top: var\(--space-2\);/);
     expect(rule(".line")).toMatch(/padding-top: var\(--line-top\);/);
     expect(rule(".line:first-child")).toMatch(/--line-top: 0px;/);
     const remove = rule(".page .remove");
+    // Out of the corner by half of 44 − 18: the cross itself is in the corner.
+    expect(remove).toMatch(/--remove-out: calc\(\(44px - 18px\) \/ 2\);/);
     expect(remove).toMatch(
-      /position: absolute;\s*top: var\(--line-top\);\s*right: 0;/,
+      /position: absolute;\s*top: calc\(var\(--line-top\) - var\(--remove-out\)\);\s*right: calc\(-1 \* var\(--remove-out\)\);/,
     );
+    // The cross in the centre of the round button (the hover / focus circle).
     expect(remove).toMatch(
-      /display: flex;\s*align-items: flex-start;\s*justify-content: flex-end;/,
+      /display: flex;\s*align-items: center;\s*justify-content: center;/,
+    );
+    expect(remove).toMatch(/border-radius: 50%;/);
+    expect(css).not.toMatch(/\.remove::(before|after)/);
+    expect(rule(".page .remove:focus-visible")).toMatch(
+      /background-color: var\(--color-offwhite\);/,
     );
     expect(remove).toMatch(/width: 44px;\s*height: 44px;/);
     expect(remove).toMatch(/padding: 0;/);
@@ -936,6 +944,9 @@ describe("/cart: removing a line takes two presses, like «Очистити вс
     expect(confirmingRule).toMatch(/text-transform: uppercase;/);
     // Over the end of the name for its 4 s, on the card's white (the name never reflows).
     expect(confirmingRule).toMatch(/width: max-content;/);
+    // Right-aligned at the end of the line between the products.
+    expect(confirmingRule).toMatch(/right: 0;/);
+    expect(confirmingRule).toMatch(/justify-content: flex-end;/);
     expect(confirmingRule).toMatch(/background-color: var\(--color-surface\);/);
   });
 

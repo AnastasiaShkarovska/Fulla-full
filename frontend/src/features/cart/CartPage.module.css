@@ -249,16 +249,19 @@
   outline-offset: 2px;
 }
 
-/* The line's very top right corner: ✕ — a thin 18px cross, the text colour, no frame, pressed
-   into the top right corner of its 44×44 target, so its top is the photo's top and its right
-   edge the end of the line between the products; hover: a light gray circle behind it. */
+/* The line's very top right corner: ✕ — a thin 18px cross, the text colour, no frame, in the
+   centre of its round 44×44 button. The button reaches out of the corner by half of 44 − 18
+   (13px), so the cross itself has its top at the photo's top and its right edge at the end of
+   the line between the products. Hover and :focus-visible: the button itself is the gray
+   circle, even around the cross. */
 .page .remove {
+  --remove-out: calc((44px - 18px) / 2);
   position: absolute;
-  top: var(--line-top);
-  right: 0;
+  top: calc(var(--line-top) - var(--remove-out));
+  right: calc(-1 * var(--remove-out));
   display: flex;
-  align-items: flex-start;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: center;
   width: 44px;
   height: 44px;
   min-height: 44px;
@@ -278,8 +281,9 @@
 }
 
 .page .remove:focus-visible {
+  background-color: var(--color-offwhite);
   outline: var(--focus-ring-width) solid var(--color-accent);
-  outline-offset: 2px;
+  outline-offset: 0;
 }
 
 .removeIcon {
@@ -289,12 +293,15 @@
 
 /* «Точно видалити?» in the same corner: the look of «Точно очистити?» of «Вподобане»
    (.clearAll[data-confirming], SavedProducts.module.css) — 14px uppercase body font in its
-   red. As wide as its text, still 44px high, from the same corner: for its 4 s it reaches left
+   red. Right-aligned at the end of the line between the products, its middle level with the
+   cross's; as wide as its text, still 44px high: for its 4 s it reaches left
    over the end of the name, on the card's white with a soft edge (the name does not reflow —
    on a phone it could not narrow enough for it). */
 .page .remove[data-confirming],
 .page .remove[data-confirming]:hover:not(:disabled) {
+  right: 0;
   z-index: 1;
+  justify-content: flex-end;
   width: max-content;
   padding-left: var(--space-1);
   border-radius: 0;
