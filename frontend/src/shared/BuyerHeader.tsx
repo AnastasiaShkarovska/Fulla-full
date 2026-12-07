@@ -595,7 +595,11 @@ export function BuyerHeaderView({
     shown: { opacity: 1 },
   };
   return (
-    <header ref={headerRef} className={styles.header}>
+    <header
+      ref={headerRef}
+      className={styles.header}
+      data-pinned={pinned || undefined}
+    >
       {/* The full header's place in the page: never changes with the state. */}
       <div
         className={styles.spacer}

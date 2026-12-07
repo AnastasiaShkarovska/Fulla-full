@@ -130,12 +130,16 @@ function rule(selector: string, media?: string): string {
 }
 
 describe("/cart: the title «Кошик»", () => {
-  it("centred, ~24px under the header's bar (16px + the h1's own top), 24px above the list", () => {
-    // The header is the bar on /cart and its spacer the bar's height (BuyerHeader, pinned):
-    // the page's own 16px plus the space above the capitals ≈ 24px from the bar to the letters.
+  it("centred, ~14px under the header's bar (8px + the room above the capitals), 24px above the list", () => {
+    // The header is the bar on /cart, its spacer the bar's height and no margin under it
+    // (BuyerHeader, pinned): the page's own 8px is the whole distance to the title row.
     expect(rule(".title")).toMatch(/text-align: center;/);
     expect(rule(".page")).toMatch(
-      /padding-block: var\(--space-2\) var\(--space-4\);/,
+      /padding-block: var\(--space-1\) var\(--space-4\);/,
+    );
+    const header = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+    expect(header).toMatch(
+      /\.header\[data-pinned\] \{\s*margin-bottom: 0;\s*\}/,
     );
     expect(rule(".page")).toMatch(/gap: var\(--space-3\);/);
     // No breakpoint changes its alignment or the page's padding.

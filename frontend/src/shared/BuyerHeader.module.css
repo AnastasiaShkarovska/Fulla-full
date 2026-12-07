@@ -310,6 +310,12 @@
   height: var(--header-compact-offset);
 }
 
+/* …and no margin under it there (24px, 32px from --bp-tablet elsewhere): the page's own top
+   padding is the whole distance from the bar to its title row. */
+.header[data-pinned] {
+  margin-bottom: 0;
+}
+
 /* The one header in every state (data-mode): always fixed at the top of the window, over the
    spacer. Transparent itself; the dark colour is .shellBg. Positioned: the phone burger menu
    (.prefsOpen) hangs under it. */

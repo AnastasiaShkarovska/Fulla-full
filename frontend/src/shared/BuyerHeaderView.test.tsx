@@ -125,6 +125,15 @@ describe("buyer header: expanded from the thin bar", () => {
     expect(render("compact")).not.toContain("data-pinned");
   });
 
+  it("pinned: no margin under the header, only there (elsewhere 24px, 32px from the tablet)", () => {
+    const css = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+    expect(css).toMatch(/\.header\[data-pinned\] \{\s*margin-bottom: 0;\s*\}/);
+    expect(render("compact", { pinned: true })).toMatch(
+      /<header class="[^"]*_header_[^"]*" data-pinned="true">/,
+    );
+    expect(render("compact")).toMatch(/<header class="[^"]*_header_[^"]*">/);
+  });
+
   it("pinned before the full header was ever measured: the dark layer is the bar, not 136px", () => {
     const bg = (html: string) =>
       html.match(/<div class="[^"]*_shellBg[^"]*" style="([^"]*)"/)?.[1] ?? "";
