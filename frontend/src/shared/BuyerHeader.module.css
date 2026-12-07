@@ -304,6 +304,12 @@
   height: var(--header-full-height);
 }
 
+/* /cart and /checkout (headerState isPinnedPath): the bar from the top, so the page's place
+   under it is the bar's height, not the full header's — the title sits right under the bar. */
+.spacer[data-pinned] {
+  height: var(--header-compact-offset);
+}
+
 /* The one header in every state (data-mode): always fixed at the top of the window, over the
    spacer. Transparent itself; the dark colour is .shellBg. Positioned: the phone burger menu
    (.prefsOpen) hangs under it. */

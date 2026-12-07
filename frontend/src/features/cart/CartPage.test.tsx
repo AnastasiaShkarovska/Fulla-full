@@ -122,10 +122,12 @@ function rule(selector: string, media?: string): string {
 }
 
 describe("/cart: the title «Кошик»", () => {
-  it("centred, high up (4px above, 32px below the page), 24px above the list", () => {
+  it("centred, ~24px under the header's bar (16px + the h1's own top), 24px above the list", () => {
+    // The header is the bar on /cart and its spacer the bar's height (BuyerHeader, pinned):
+    // the page's own 16px plus the space above the capitals ≈ 24px from the bar to the letters.
     expect(rule(".title")).toMatch(/text-align: center;/);
     expect(rule(".page")).toMatch(
-      /padding-block: var\(--space-half\) var\(--space-4\);/,
+      /padding-block: var\(--space-2\) var\(--space-4\);/,
     );
     expect(rule(".page")).toMatch(/gap: var\(--space-3\);/);
     // No breakpoint moves it back: one rule for the phone and the desktop.

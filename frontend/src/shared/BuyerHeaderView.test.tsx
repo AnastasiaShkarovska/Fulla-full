@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -104,6 +105,37 @@ describe("buyer header: expanded from the thin bar", () => {
           '" style="height:128px" aria-hidden="true">',
       ]);
     }
+  });
+
+  it("/cart and /checkout (pinned): the spacer is the bar's height in every state", () => {
+    const css = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+    expect(css).toMatch(
+      /\.spacer\[data-pinned\] \{\s*height: var\(--header-compact-offset\);/,
+    );
+    for (const mode of ["compact", "expanded"] as const) {
+      const spacer =
+        render(mode, { pinned: true }).match(
+          /<div class="[^"]*_spacer[^"]*"[^>]*>/,
+        )?.[0] ?? "";
+      // No inline full height: the CSS gives the bar's height.
+      expect(spacer).toContain('data-pinned="true"');
+      expect(spacer).not.toContain("style=");
+    }
+    // Other pages: unchanged, the full header's height.
+    expect(render("compact")).not.toContain("data-pinned");
+  });
+
+  it("pinned before the full header was ever measured: the dark layer is the bar, not 136px", () => {
+    const bg = (html: string) =>
+      html.match(/<div class="[^"]*_shellBg[^"]*" style="([^"]*)"/)?.[1] ?? "";
+    expect(
+      bg(render("compact", { pinned: true, fullHeight: null, barHeight: 48 })),
+    ).toBe("height:48px;transform:scaleY(1)");
+    expect(
+      bg(
+        render("compact", { pinned: true, fullHeight: null, barHeight: null }),
+      ),
+    ).toBe("height:var(--header-compact-offset);transform:scaleY(1)");
   });
 
   it("changes the background by scaleY only: full height, shrunk for the bar", () => {

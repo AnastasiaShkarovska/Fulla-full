@@ -10,7 +10,7 @@
   gap: var(--space-3);
   width: 100%;
   min-width: 0;
-  padding-block: var(--space-half) var(--space-4);
+  padding-block: var(--space-2) var(--space-4);
   color: var(--color-text);
 }
 
