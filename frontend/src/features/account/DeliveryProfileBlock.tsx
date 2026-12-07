@@ -1,0 +1,234 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+import { ApiError } from "../../api/client";
+import type { DeliveryProfile } from "../../api/types";
+import { SubmitButton } from "../../shared/auth/FormMessage";
+import auth from "../../shared/auth/AuthForm.module.css";
+import {
+  DeliveryFields,
+  FieldGrid,
+  RecipientFields,
+} from "../../shared/delivery/DeliveryFields";
+import {
+  deliveryProfileBody,
+  deliveryProfileErrors,
+  deliveryText,
+  deliveryValuesOf,
+  EMPTY_DELIVERY,
+  formatPhone,
+  type DeliveryFieldErrors,
+  type DeliveryValues,
+} from "../../shared/delivery/deliveryForm";
+import {
+  useDeliveryProfile,
+  useSaveDeliveryProfile,
+} from "../../shared/delivery/deliveryProfileApi";
+import { PencilIcon } from "../../shared/icons";
+import { deliveryProfileTexts as t } from "../../shared/messages.uk";
+import styles from "./AccountPage.module.css";
+import profileStyles from "./BuyerProfilePage.module.css";
+
+/**
+ * «Дані для доставки» on /account (GET / PUT /api/me/delivery-profile): filled once, put into
+ * /checkout. Edited right in the block, with the fields of /checkout.
+ */
+export function DeliveryProfileBlock({
+  initialBuyerName = "",
+}: {
+  /** The account's name: «Імʼя Прізвище» to start an empty form with. */
+  initialBuyerName?: string;
+}) {
+  const profile = useDeliveryProfile();
+  const save = useSaveDeliveryProfile();
+  const [values, setValues] = useState<DeliveryValues | null>(null);
+  const [errors, setErrors] = useState<DeliveryFieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const startEditing = () => {
+    setErrors({});
+    setFormError(null);
+    setValues(
+      profile.data
+        ? deliveryValuesOf(profile.data)
+        : startValues(initialBuyerName),
+    );
+  };
+
+  const update = (patch: Partial<DeliveryValues>) => {
+    setValues((current) =>
+      current === null ? current : { ...current, ...patch },
+    );
+    setErrors((current) => {
+      const next = { ...current };
+      for (const key of Object.keys(patch)) {
+        delete next[key as keyof DeliveryValues];
+      }
+      return next;
+    });
+  };
+
+  const submit = async () => {
+    if (values === null) return;
+    const found = deliveryProfileErrors(values);
+    setErrors(found);
+    setFormError(null);
+    if (Object.keys(found).length > 0) return;
+    try {
+      await save.mutateAsync(deliveryProfileBody(values));
+      setValues(null);
+    } catch (error) {
+      // The typed data stays in the form.
+      const fields =
+        error instanceof ApiError ? (error.fields as DeliveryFieldErrors) : {};
+      if (Object.keys(fields).length > 0) setErrors(fields);
+      else setFormError(t.saveFailed);
+    }
+  };
+
+  return (
+    <DeliveryProfileSection
+      profile={profile.data}
+      loadFailed={profile.isError}
+      onEdit={startEditing}
+      editor={
+        values === null ? null : (
+          <DeliveryProfileEditor
+            values={values}
+            errors={errors}
+            formError={formError}
+            saving={save.isPending}
+            update={update}
+            onSave={() => void submit()}
+            onCancel={() => setValues(null)}
+          />
+        )
+      }
+    />
+  );
+}
+
+/** An empty form: the account's name split into Імʼя and Прізвище, the rest blank. */
+function startValues(buyerName: string): DeliveryValues {
+  const [first = "", ...rest] = buyerName.trim().split(/\s+/);
+  return { ...EMPTY_DELIVERY, firstName: first, lastName: rest.join(" ") };
+}
+
+/**
+ * Hook-free markup of the block (rendered by the tests without a DOM): the editor when one is
+ * given; else the saved data like «Особисті дані» (a muted label, the value under it) with
+ * «Редагувати»; else the empty text with «Заповнити». Nothing while loading.
+ */
+export function DeliveryProfileSection({
+  profile,
+  loadFailed = false,
+  onEdit,
+  editor = null,
+}: {
+  /** undefined = loading, null = nothing saved yet. */
+  profile: DeliveryProfile | null | undefined;
+  loadFailed?: boolean;
+  onEdit: () => void;
+  editor?: ReactNode;
+}) {
+  if (profile === undefined && !loadFailed) return null;
+  return (
+    <section
+      className={`${styles.favorites} ${styles.personalBlock}`}
+      aria-labelledby="account-delivery"
+    >
+      <h2 id="account-delivery" className={styles.favoritesTitle}>
+        {t.title}
+      </h2>
+      {editor ??
+        (loadFailed ? (
+          <p className={styles.count} role="alert">
+            {t.loadFailed}
+          </p>
+        ) : profile ? (
+          <div className={styles.personalBody}>
+            <dl className={styles.personal}>
+              <div>
+                <dt>{t.recipientLabel}</dt>
+                <dd>{`${profile.firstName} ${profile.lastName}`}</dd>
+              </div>
+              <div>
+                <dt>{t.phoneLabel}</dt>
+                <dd>{formatPhone(profile.phone)}</dd>
+              </div>
+              <div>
+                <dt>{t.deliveryLabel}</dt>
+                <dd>{deliveryText(profile)}</dd>
+              </div>
+            </dl>
+            <button
+              type="button"
+              className={styles.edit}
+              title={t.edit}
+              onClick={onEdit}
+            >
+              <PencilIcon className={styles.editIcon} />
+              <span>{t.edit}</span>
+            </button>
+          </div>
+        ) : (
+          <div className={styles.personalBody}>
+            <p className={styles.count}>{t.empty}</p>
+            <button type="button" className={styles.edit} onClick={onEdit}>
+              {t.fill}
+            </button>
+          </div>
+        ))}
+    </section>
+  );
+}
+
+/** The form inside the block: the recipient and delivery fields of /checkout, «Зберегти» / «Скасувати». */
+export function DeliveryProfileEditor({
+  values,
+  errors,
+  formError,
+  saving,
+  update,
+  onSave,
+  onCancel,
+}: {
+  values: DeliveryValues;
+  errors: DeliveryFieldErrors;
+  formError: string | null;
+  saving: boolean;
+  update: (patch: Partial<DeliveryValues>) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    onSave();
+  };
+  return (
+    <form className={styles.deliveryForm} noValidate onSubmit={onSubmit}>
+      <FieldGrid two>
+        <RecipientFields values={values} errors={errors} update={update} />
+      </FieldGrid>
+      <DeliveryFields values={values} errors={errors} update={update} />
+      {formError !== null && (
+        <p className={auth.error} role="alert">
+          {formError}
+        </p>
+      )}
+      <div className={profileStyles.buttons}>
+        <SubmitButton
+          busy={saving}
+          label={t.save}
+          busyLabel={t.saving}
+          tone="gold"
+        />
+        <button
+          type="button"
+          className={profileStyles.cancel}
+          onClick={onCancel}
+        >
+          {t.cancel}
+        </button>
+      </div>
+    </form>
+  );
+}

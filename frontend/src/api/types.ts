@@ -764,6 +764,29 @@ export interface PlaceOrderRequest {
   acceptTerms: boolean;
 }
 
+/**
+ * PUT /api/me/delivery-profile: «Дані для доставки» of a logged-in buyer, the recipient and
+ * delivery fields of PlaceOrderRequest (the same rules). No email: it is the account's.
+ */
+export interface DeliveryProfileRequest {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  deliveryMethod: DeliveryMethod;
+  cityRef: string;
+  cityName: string;
+  warehouseRef: string | null;
+  warehouseName: string | null;
+  address: string | null;
+}
+
+/** GET (200; 204 = none yet) and PUT /api/me/delivery-profile: the saved, normalized profile. */
+export interface DeliveryProfile extends DeliveryProfileRequest {
+  /** "+380XXXXXXXXX". */
+  phone: string;
+  updatedAt: string;
+}
+
 /** Where to pay: a GET of `url`, or a form POST of `fields` to `url`. */
 export interface PaymentRedirect {
   url: string;

@@ -59,6 +59,11 @@ const css = readFileSync(
   "utf8",
 );
 const layout = readFileSync("src/shared/Layout.tsx", "utf8");
+// The fields are shared with «Дані для доставки» on /account.
+const fieldsCss = readFileSync(
+  "src/shared/delivery/DeliveryFields.module.css",
+  "utf8",
+);
 
 /** The body of the first rule `selector {…}` inside `block` (or the whole file). */
 const rule = (selector: string, block = css) =>
@@ -133,12 +138,17 @@ describe("/checkout: the layout of /cart", () => {
   it("fields: one under another; Ім'я/Прізвище and Телефон/Email two in a row from 768px", () => {
     const html = renderCheckout();
     expect(html).toMatch(/class="[^"]*_fields_[^"]*_fieldsTwo_/);
-    expect(rule(".fields")).toContain("grid-template-columns: minmax(0, 1fr);");
-    expect(rule(".fieldsTwo", media("min-width: 768px"))).toContain(
-      "grid-template-columns: repeat(2, minmax(0, 1fr));",
+    expect(rule(".fields", fieldsCss)).toContain(
+      "grid-template-columns: minmax(0, 1fr);",
     );
+    expect(
+      rule(
+        ".fieldsTwo",
+        fieldsCss.slice(fieldsCss.indexOf("@media (min-width: 768px)")),
+      ),
+    ).toContain("grid-template-columns: repeat(2, minmax(0, 1fr));");
     // A long email scrolls inside the field, the frame stays.
-    expect(rule(".page .input")).toContain("min-width: 0;");
+    expect(rule(".fields .input", fieldsCss)).toContain("min-width: 0;");
   });
 
   it("«Далі» is the site's black button across the step card", () => {

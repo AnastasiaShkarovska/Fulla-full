@@ -66,8 +66,18 @@ record CheckoutForm(
         return null;
     }
 
-    Valid validate() {
-        Map<String, ErrorCode> fields = new LinkedHashMap<>();
+    /** The recipient as checked: trimmed names and the phone as +380XXXXXXXXX (null if invalid). */
+    record Recipient(String firstName, String lastName, String phone) {}
+
+    /** The delivery as checked: only the fields of the chosen method stay, the others are null. */
+    record Delivery(DeliveryMethod method, String cityRef, String cityName, String warehouseRef,
+            String warehouseName, String address) {}
+
+    /**
+     * Name, surname and phone: failing fields go into {@code fields} in form order. Shared with
+     * «Дані для доставки» ({@link DeliveryProfileForm}).
+     */
+    static Recipient checkRecipient(String firstName, String lastName, String phone, Map<String, ErrorCode> fields) {
         String first = trim(firstName);
         String last = trim(lastName);
         if (first == null || !first.matches(NAME)) {
@@ -80,10 +90,15 @@ record CheckoutForm(
         if (normalizedPhone == null) {
             fields.put("phone", ErrorCode.CHECKOUT_PHONE_INVALID);
         }
-        String mail = trim(email) == null ? null : trim(email).toLowerCase(Locale.ROOT);
-        if (mail == null || mail.length() > 254 || !mail.matches(EMAIL)) {
-            fields.put("email", ErrorCode.CHECKOUT_EMAIL_INVALID);
-        }
+        return new Recipient(first, last, normalizedPhone);
+    }
+
+    /**
+     * The method, the city and a warehouse / postomat, or an address for the courier. Shared with
+     * «Дані для доставки» ({@link DeliveryProfileForm}).
+     */
+    static Delivery checkDelivery(String deliveryMethod, String cityRef, String cityName, String warehouseRef,
+            String warehouseName, String address, Map<String, ErrorCode> fields) {
         DeliveryMethod method = parse(DeliveryMethod.class, deliveryMethod);
         if (method == null) {
             fields.put("deliveryMethod", ErrorCode.DELIVERY_INVALID);
@@ -107,6 +122,27 @@ record CheckoutForm(
             }
             addr = null;
         }
+        return new Delivery(method, trim(cityRef), city, wRef, wName, addr);
+    }
+
+    /** 400 with every failing field and the first one as the code; nothing when all are fine. */
+    static void throwIfAny(Map<String, ErrorCode> fields) {
+        if (!fields.isEmpty()) {
+            Map.Entry<String, ErrorCode> firstError = fields.entrySet().iterator().next();
+            throw new ApiException(HttpStatus.BAD_REQUEST, firstError.getValue(),
+                firstError.getKey() + " is invalid", fields);
+        }
+    }
+
+    Valid validate() {
+        Map<String, ErrorCode> fields = new LinkedHashMap<>();
+        Recipient recipient = checkRecipient(firstName, lastName, phone, fields);
+        String mail = trim(email) == null ? null : trim(email).toLowerCase(Locale.ROOT);
+        if (mail == null || mail.length() > 254 || !mail.matches(EMAIL)) {
+            fields.put("email", ErrorCode.CHECKOUT_EMAIL_INVALID);
+        }
+        Delivery delivery = checkDelivery(deliveryMethod, cityRef, cityName, warehouseRef, warehouseName, address,
+            fields);
         PaymentMethod payment = parse(PaymentMethod.class, paymentMethod);
         if (payment == null) {
             fields.put("paymentMethod", ErrorCode.VALIDATION_FAILED);
@@ -117,13 +153,10 @@ record CheckoutForm(
         if (!Boolean.TRUE.equals(acceptTerms)) {
             fields.put("acceptTerms", ErrorCode.TERMS_NOT_ACCEPTED);
         }
-        if (!fields.isEmpty()) {
-            Map.Entry<String, ErrorCode> firstError = fields.entrySet().iterator().next();
-            throw new ApiException(HttpStatus.BAD_REQUEST, firstError.getValue(),
-                firstError.getKey() + " is invalid", fields);
-        }
-        return new Valid(first, last, normalizedPhone, mail, method, trim(cityRef), city, wRef, wName, addr,
-            payment, expectedTotalUah);
+        throwIfAny(fields);
+        return new Valid(recipient.firstName(), recipient.lastName(), recipient.phone(), mail, delivery.method(),
+            delivery.cityRef(), delivery.cityName(), delivery.warehouseRef(), delivery.warehouseName(),
+            delivery.address(), payment, expectedTotalUah);
     }
 
     private static String trim(String value) {

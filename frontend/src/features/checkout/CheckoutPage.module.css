@@ -44,19 +44,7 @@
   padding: var(--space-2);
 }
 
-/* Each step's fields: one under another, the whole width of the step card. */
-.fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-/* A long email scrolls inside the field; the frame is never cut. */
-.page .input {
-  min-width: 0;
-  text-overflow: clip;
-}
+/* Each step's fields: shared/delivery/DeliveryFields.module.css (also «Дані для доставки»). */
 
 /* «Далі» and «Оплатити · …»: the site's black button, the whole width of the step card. */
 .page .stepButton {
@@ -242,14 +230,10 @@
   line-height: var(--line-height-base);
 }
 
-/* --bp-tablet: roomier cards; Ім'я/Прізвище and Телефон/Email two in a row. */
+/* --bp-tablet: roomier cards (Ім'я/Прізвище and Телефон/Email two in a row: DeliveryFields). */
 @media (min-width: 768px) {
   .page .card {
     padding: var(--space-3);
-  }
-
-  .fieldsTwo {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

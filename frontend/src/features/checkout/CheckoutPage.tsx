@@ -1,8 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useId, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
-import type { Cart, DeliveryMethod } from "../../api/types";
+import type { Cart } from "../../api/types";
 import { useAppConfig } from "../../shared/appConfig";
 import { useBuyerSession } from "../../shared/buyerSession";
 import { cartQueryKey, useCart } from "../../shared/cart/cartApi";
@@ -11,20 +11,33 @@ import styles from "../../shared/cart/shop.module.css";
 import css from "./CheckoutPage.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import {
+  DELIVERY_METHODS,
+  DeliveryFields,
+  FieldError,
+  FieldGrid,
+  RecipientFields,
+  TextField,
+} from "../../shared/delivery/DeliveryFields";
+import { prefillFromProfile } from "../../shared/delivery/deliveryForm";
+import {
+  deliveryProfileQueryKey,
+  useDeliveryProfile,
+} from "../../shared/delivery/deliveryProfileApi";
+import {
   cartTexts,
   checkoutTexts as t,
   errorText,
 } from "../../shared/messages.uk";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
-import { goToPayment, placeOrder, searchCities, searchWarehouses } from "./api";
+import { goToPayment, placeOrder, saveDeliveryAfterOrder } from "./api";
 import {
   confirmErrors,
   contactErrors,
   deliveryErrors,
   EMPTY_CHECKOUT,
-  formatPhone,
   prefillFromBuyer,
+  shouldSaveProfile,
   stepOf,
   toRequest,
   type CheckoutValues,
@@ -75,14 +88,36 @@ function CheckoutForm({ cart }: { cart: Cart }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [prefilled, setPrefilled] = useState(false);
+  const deliveryProfile = useDeliveryProfile();
+  const savedProfile = buyer !== null ? deliveryProfile.data : undefined;
+  const [profilePrefilled, setProfilePrefilled] = useState(false);
+  // The fields the buyer has typed in: a profile that arrives later never overwrites them.
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  // «Зберегти ці дані для наступних замовлень»: on by default while nothing is saved yet.
+  const [saveChoice, setSaveChoice] = useState<boolean | null>(null);
+  const saveProfile = shouldSaveProfile(
+    buyer !== null,
+    saveChoice,
+    savedProfile,
+  );
 
-  // The profile arrives after the first render: fill in what the buyer has not typed.
+  // The account arrives after the first render: fill in what the buyer has not typed.
   if (!prefilled && buyer !== null) {
     setPrefilled(true);
     setValues((current) => prefillFromBuyer(current, buyer));
   }
+  // Then «Дані для доставки» on top of the account's name and phone, again never over typing.
+  if (!profilePrefilled && savedProfile !== undefined) {
+    setProfilePrefilled(true);
+    if (savedProfile !== null) {
+      setValues((current) =>
+        prefillFromProfile(current, savedProfile, touched),
+      );
+    }
+  }
 
   const update = (patch: Partial<CheckoutValues>) => {
+    setTouched((current) => new Set([...current, ...Object.keys(patch)]));
     setValues((current) => ({ ...current, ...patch }));
     setErrors((current) => {
       const next = { ...current };
@@ -107,6 +142,10 @@ function CheckoutForm({ cart }: { cart: Cart }) {
     try {
       const placed = await placeOrder(toRequest(values, cart.totalUah));
       queryClient.removeQueries({ queryKey: cartQueryKey });
+      const saved = await saveDeliveryAfterOrder(values, saveProfile);
+      if (saved !== null && buyer !== null) {
+        queryClient.setQueryData(deliveryProfileQueryKey(buyer.id), saved);
+      }
       if (placed.payment !== undefined) {
         goToPayment(placed.payment, (path) => void navigate(path));
       } else {
@@ -154,7 +193,21 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             onEdit={setStep}
             summary={contactSummary(values)}
           >
-            <ContactsStep values={values} errors={errors} update={update} />
+            <FieldGrid two>
+              <RecipientFields
+                values={values}
+                errors={errors}
+                update={update}
+              />
+              <TextField
+                label={t.email}
+                value={values.email}
+                error={errors.email}
+                type="email"
+                autoComplete="email"
+                onChange={(email) => update({ email })}
+              />
+            </FieldGrid>
             <button
               type="button"
               className={`${styles.primary} ${css.stepButton}`}
@@ -169,7 +222,25 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             onEdit={setStep}
             summary={deliverySummary(values)}
           >
-            <DeliveryStep values={values} errors={errors} update={update} />
+            {/* A new key once the saved profile is in: the city field starts from its city. */}
+            <DeliveryFields
+              key={savedProfile ? "profile" : "typed"}
+              values={values}
+              errors={errors}
+              update={update}
+            >
+              <p className={styles.notice}>{t.deliveryCost}</p>
+              {buyer !== null && (
+                <label className={styles.choice}>
+                  <input
+                    type="checkbox"
+                    checked={saveProfile}
+                    onChange={(event) => setSaveChoice(event.target.checked)}
+                  />
+                  <span>{t.saveDeliveryProfile}</span>
+                </label>
+              )}
+            </DeliveryFields>
             <button
               type="button"
               className={`${styles.primary} ${css.stepButton}`}
@@ -282,184 +353,13 @@ function Step({
   );
 }
 
-type StepProps = {
+function PaymentStep({
+  values,
+  update,
+}: {
   values: CheckoutValues;
-  errors: FieldErrors;
   update: (patch: Partial<CheckoutValues>) => void;
-};
-
-function ContactsStep({ values, errors, update }: StepProps) {
-  return (
-    <div className={`${css.fields} ${css.fieldsTwo}`}>
-      <TextField
-        label={t.firstName}
-        value={values.firstName}
-        error={errors.firstName}
-        autoComplete="given-name"
-        onChange={(firstName) => update({ firstName })}
-      />
-      <TextField
-        label={t.lastName}
-        value={values.lastName}
-        error={errors.lastName}
-        autoComplete="family-name"
-        onChange={(lastName) => update({ lastName })}
-      />
-      <TextField
-        label={t.phone}
-        value={values.phone}
-        error={errors.phone}
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        onChange={(phone) => update({ phone: formatPhone(phone) })}
-      />
-      <TextField
-        label={t.email}
-        value={values.email}
-        error={errors.email}
-        type="email"
-        autoComplete="email"
-        onChange={(email) => update({ email })}
-      />
-    </div>
-  );
-}
-
-const METHODS: { value: DeliveryMethod; label: string }[] = [
-  { value: "NP_WAREHOUSE", label: t.npWarehouse },
-  { value: "NP_POSTOMAT", label: t.npPostomat },
-  { value: "NP_COURIER", label: t.npCourier },
-];
-
-function DeliveryStep({ values, errors, update }: StepProps) {
-  const [cityQuery, setCityQuery] = useState(values.cityName);
-  const [placeQuery, setPlaceQuery] = useState("");
-  const city = useDebounced(cityQuery.trim(), 300);
-  const place = useDebounced(placeQuery.trim(), 300);
-  const type =
-    values.deliveryMethod === "NP_POSTOMAT" ? "POSTOMAT" : "WAREHOUSE";
-  const cityChosen = values.cityRef !== "" && cityQuery === values.cityName;
-
-  const cities = useQuery({
-    queryKey: ["np-cities", city],
-    queryFn: () => searchCities(city),
-    enabled: city.length >= 2 && !cityChosen,
-    staleTime: 60_000,
-  });
-  const places = useQuery({
-    queryKey: ["np-warehouses", values.cityRef, type, place],
-    queryFn: () => searchWarehouses(values.cityRef, type, place),
-    enabled: values.cityRef !== "" && values.deliveryMethod !== "NP_COURIER",
-    staleTime: 60_000,
-  });
-
-  return (
-    <div className={css.fields}>
-      <fieldset className={styles.choices}>
-        {METHODS.map((method) => (
-          <label key={method.value} className={styles.choice}>
-            <input
-              type="radio"
-              name="deliveryMethod"
-              checked={values.deliveryMethod === method.value}
-              onChange={() =>
-                update({
-                  deliveryMethod: method.value,
-                  warehouseRef: "",
-                  warehouseName: "",
-                })
-              }
-            />
-            <span>{method.label}</span>
-          </label>
-        ))}
-      </fieldset>
-
-      <TextField
-        label={t.city}
-        value={cityQuery}
-        placeholder={t.cityPlaceholder}
-        error={errors.cityRef}
-        autoComplete="address-level2"
-        onChange={(value) => {
-          setCityQuery(value);
-          update({
-            cityRef: "",
-            cityName: "",
-            warehouseRef: "",
-            warehouseName: "",
-          });
-        }}
-      />
-      {!cityChosen && cities.data !== undefined && (
-        <Suggestions
-          items={cities.data.items.map((c) => ({
-            key: c.ref,
-            label: c.area ? `${c.name} (${c.area} обл.)` : c.name,
-            pick: () => {
-              setCityQuery(c.name);
-              update({ cityRef: c.ref, cityName: c.name });
-            },
-          }))}
-          mock={cities.data.mock}
-        />
-      )}
-      {cities.isError && <FieldError code="SERVICE_UNAVAILABLE" />}
-
-      {values.cityRef !== "" && values.deliveryMethod !== "NP_COURIER" && (
-        <>
-          {values.warehouseRef !== "" ? (
-            <p className={styles.notice}>
-              {values.warehouseName}{" "}
-              <button
-                type="button"
-                className={styles.textButton}
-                onClick={() => update({ warehouseRef: "", warehouseName: "" })}
-              >
-                {t.edit}
-              </button>
-            </p>
-          ) : (
-            <>
-              <TextField
-                label={type === "POSTOMAT" ? t.postomat : t.warehouse}
-                value={placeQuery}
-                placeholder={t.warehousePlaceholder}
-                error={errors.warehouseRef}
-                onChange={setPlaceQuery}
-              />
-              {places.data !== undefined && (
-                <Suggestions
-                  items={places.data.items.map((w) => ({
-                    key: w.ref,
-                    label: w.name,
-                    pick: () =>
-                      update({ warehouseRef: w.ref, warehouseName: w.name }),
-                  }))}
-                  mock={places.data.mock}
-                />
-              )}
-              {places.isError && <FieldError code="SERVICE_UNAVAILABLE" />}
-            </>
-          )}
-        </>
-      )}
-      {values.deliveryMethod === "NP_COURIER" && (
-        <TextField
-          label={t.address}
-          value={values.address}
-          error={errors.address}
-          autoComplete="street-address"
-          onChange={(address) => update({ address })}
-        />
-      )}
-      <p className={styles.notice}>{t.deliveryCost}</p>
-    </div>
-  );
-}
-
-function PaymentStep({ values, update }: Pick<StepProps, "values" | "update">) {
+}) {
   return (
     <fieldset className={styles.choices}>
       {(
@@ -559,99 +459,14 @@ function OrderSummary({ cart }: { cart: Cart }) {
   );
 }
 
-function TextField({
-  label,
-  value,
-  error,
-  onChange,
-  type = "text",
-  inputMode,
-  autoComplete,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  error: string | undefined;
-  onChange: (value: string) => void;
-  type?: string;
-  inputMode?: "tel" | "email" | "text";
-  autoComplete?: string;
-  placeholder?: string;
-}) {
-  const id = useId();
-  return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
-        {label}
-      </label>
-      <input
-        id={id}
-        className={`${styles.input} ${css.input}`}
-        type={type}
-        inputMode={inputMode}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
-        value={value}
-        aria-invalid={error !== undefined}
-        aria-describedby={error !== undefined ? `${id}-error` : undefined}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {error !== undefined && (
-        <p id={`${id}-error`} className={styles.fieldError}>
-          {errorText(error)}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function FieldError({ code }: { code: string | undefined }) {
-  if (code === undefined) return null;
-  return <p className={styles.fieldError}>{errorText(code)}</p>;
-}
-
-function Suggestions({
-  items,
-  mock,
-}: {
-  items: { key: string; label: string; pick: () => void }[];
-  mock: boolean;
-}) {
-  return (
-    <>
-      <ul className={styles.suggestions}>
-        {items.length === 0 && (
-          <li className={styles.muted}>{t.nothingFound}</li>
-        )}
-        {items.map((item) => (
-          <li key={item.key}>
-            <button type="button" onClick={item.pick}>
-              {item.label}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {mock && <p className={styles.muted}>{t.mockData}</p>}
-    </>
-  );
-}
-
-function useDebounced(value: string, delayMs: number): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
-
 function contactSummary(values: CheckoutValues): string {
   return `${values.firstName} ${values.lastName}, ${values.phone}, ${values.email}`;
 }
 
 function deliverySummary(values: CheckoutValues): string {
   const method =
-    METHODS.find((m) => m.value === values.deliveryMethod)?.label ?? "";
+    DELIVERY_METHODS.find((m) => m.value === values.deliveryMethod)?.label ??
+    "";
   const target =
     values.deliveryMethod === "NP_COURIER"
       ? values.address

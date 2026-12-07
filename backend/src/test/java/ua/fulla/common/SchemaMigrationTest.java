@@ -40,6 +40,8 @@ class SchemaMigrationTest {
             "buyer_password_reset_codes",
             // checkout on the platform, behind fulla.checkout.enabled (ADR-0029)
             "product_variants", "carts", "cart_items", "orders", "brand_orders", "order_items",
-            "payments", "payment_events");
+            "payments", "payment_events",
+            // «Дані для доставки» of a logged-in buyer, prefilled on /checkout (not yet in data-model.md)
+            "buyer_delivery_profile");
     }
 }

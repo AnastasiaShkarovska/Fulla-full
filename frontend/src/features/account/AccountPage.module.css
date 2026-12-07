@@ -262,6 +262,14 @@
   font-size: var(--account-edit-font-size);
 }
 
+/* «Дані для доставки» while edited: the fields of /checkout, then «Зберегти» / «Скасувати». */
+.deliveryForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
 .editIcon {
   font-size: var(--icon-size-sm);
 }

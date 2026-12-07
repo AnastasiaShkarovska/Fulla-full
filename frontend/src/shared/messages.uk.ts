@@ -1431,6 +1431,31 @@ export const checkoutTexts = {
   emptyCart: "У кошику немає товарів для оформлення.",
   backToCart: "Повернутися до кошика",
   priceChanged: "Ціни оновлено — перевірте суму й підтвердіть ще раз.",
+  /** A logged-in buyer, under the delivery: saves «Дані для доставки» after the order. */
+  saveDeliveryProfile: "Зберегти ці дані для наступних замовлень",
+} as const;
+
+/**
+ * «Дані для доставки» on /account (GET / PUT /api/me/delivery-profile): filled once, put into
+ * /checkout. The field labels are those of checkoutTexts.
+ */
+export const deliveryProfileTexts = {
+  title: "Дані для доставки",
+  empty:
+    "Заповніть один раз, і вони підставлятимуться при оформленні замовлення",
+  fill: "Заповнити",
+  edit: "Редагувати",
+  recipientLabel: "Отримувач",
+  phoneLabel: "Телефон",
+  deliveryLabel: "Доставка",
+  carrier: "Нова Пошта",
+  /** «курʼєром: вул. Городоцька, 1». */
+  courier: (address: string) => `курʼєром: ${address}`,
+  save: "Зберегти",
+  saving: "Зберігаємо…",
+  cancel: "Скасувати",
+  saveFailed: "Не вдалося зберегти. Спробуйте ще раз",
+  loadFailed: "Не вдалося завантажити дані для доставки",
 } as const;
 
 export const paymentTexts = {
