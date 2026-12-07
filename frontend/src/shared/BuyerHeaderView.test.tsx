@@ -134,6 +134,18 @@ describe("buyer header: expanded from the thin bar", () => {
     expect(spacer(render("compact"))).toContain('style="height:128px"');
   });
 
+  it("/feed (data-feed): only --space-2 under the header, so the swipe card starts close to it", () => {
+    const feed = viewProps("full").content;
+    const header = (html: string) => /<header[^>]*>/.exec(html)?.[0] ?? "";
+    expect(
+      header(render("full", { content: { ...feed, pathname: "/feed" } })),
+    ).toContain('data-feed="true"');
+    expect(header(render("full"))).not.toContain("data-feed");
+    expect(
+      header(render("full", { content: { ...feed, pathname: "/favorites" } })),
+    ).not.toContain("data-feed");
+  });
+
   it("spacerStyle: other pages always the full height; pinned the bar, the full header expanded", () => {
     for (const mode of ["full", "compact", "expanded"] as const)
       expect(spacerStyle(false, mode, 128, 48)).toEqual({ height: 128 });

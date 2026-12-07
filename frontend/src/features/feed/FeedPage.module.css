@@ -1,18 +1,18 @@
 /* Swipe feed (US-08.1, US-09, US-10). Colours: the olive palette tokens from tokens.css.
    Phone and tablet: the card, «Не сьогодні» / «Сподобалось» under it, then «На сайт бренду».
    Laptop (--bp-desktop): «Не сьогодні» left of the card, «Сподобалось» right of it, both
-   centred on the card's height; «Фільтри» and «?» in their own row above, on the right.
+   centred on the card's height; «?» at the top of the «Сподобалось» column, «Повернути
+   попередню» under «Не сьогодні». Nothing stands between the header and the card: the header
+   keeps --space-2 under it on /feed (BuyerHeader .header[data-feed]) and the card starts there.
    The card is as large as the window allows, so the page fits one screen without scrolling:
    its height = 100dvh − --feed-chrome (everything above and below it), clamped by the
    --swipe-card-* tokens. --feed-chrome is the sum of the named parts below; a breakpoint
    changes only the parts that differ. */
 .page {
-  /* The full buyer header (BuyerHeader .spacer) and its margin-bottom. */
-  --feed-header: 136px;
-  --feed-header-gap: var(--space-3);
-  /* «Фільтри» / «?» row above the card and the gap under it: its own block on every size, so
-     the card starts under it and is never covered by it. */
-  --feed-top: calc(40px + var(--space-1));
+  /* The full buyer header (BuyerHeader .spacer) and its margin-bottom on /feed
+     (.header[data-feed]). Phone: logo row + search row, measured 180–185px (320–430px). */
+  --feed-header: 185px;
+  --feed-header-gap: var(--space-2);
   /* «Не сьогодні» / «Сподобалось» under the card: circle + caption + paddings (0 on a laptop). */
   --feed-action-size: var(--swipe-action-size-compact);
   --feed-actions: calc(
@@ -21,8 +21,10 @@
   );
   /* The room left under the page. */
   --feed-bottom: var(--space-1);
+  /* «Що показати?» above the card on a first visit (.page[data-offer]); 0 without it. */
+  --feed-offer: 0px;
   --feed-chrome: calc(
-    var(--feed-header) + var(--feed-header-gap) + var(--feed-top) +
+    var(--feed-header) + var(--feed-header-gap) + var(--feed-offer) +
       var(--feed-actions) + var(--feed-bottom)
   );
   /* Column for a side button with its caption (laptop). */
@@ -38,6 +40,17 @@
   color: var(--color-black);
 }
 
+/* SectionOffer (SectionStep.module.css .offer): rows of --control-height buttons, --space-1
+   between the rows and above and below them, then the page's gap. Two rows on a phone (the
+   question, then the choices), one from --bp-tablet. */
+.page[data-offer] {
+  --feed-offer-rows: 2;
+  --feed-offer: calc(
+    var(--feed-offer-rows) * var(--control-height) +
+      (var(--feed-offer-rows) + 2) * var(--space-1)
+  );
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;
@@ -51,6 +64,8 @@
 }
 
 /* ---------- «?» ---------- */
+/* Its own row only when there is no card (a status, an end state, the step before swiping);
+   with a card it is a cell of .stage, beside the card and never over it. */
 .topBar {
   display: flex;
   align-items: center;
@@ -117,12 +132,12 @@
 /* ---------- Stage: card and side buttons (the brand-site link is on the card) ---------- */
 .stage {
   display: grid;
-  /* The middle column holds only the small «Повернути попередню»; the big buttons sit in the
-     middle of the wide side columns, so there is room between them and it. */
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* The middle columns hold only the small «Повернути попередню» and «?»; the big buttons sit
+     in the middle of the wide side columns, so there is room between them and those. */
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
   grid-template-areas:
-    "deck deck deck"
-    "skip undo like";
+    "deck deck deck deck"
+    "skip undo hint like";
   align-items: center;
   gap: var(--space-1) var(--space-2);
   width: 100%;
@@ -356,6 +371,22 @@
   display: block;
 }
 
+/* «?» in the stage: in its own cell next to «Повернути попередню», its tooltip above it like
+   that button's (the page ends under this row). */
+.stage > .hintWrap {
+  grid-area: hint;
+  justify-self: center;
+  align-self: center;
+}
+
+.stage > .hintWrap .hintTooltip {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + var(--space-half));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
 /* ---------- States ---------- */
 .status,
 .empty {
@@ -573,8 +604,11 @@
 @media (min-width: 768px) {
   .page {
     --feed-header: 112px;
-    --feed-header-gap: var(--space-4);
     --feed-action-size: var(--swipe-action-size);
+  }
+
+  .page[data-offer] {
+    --feed-offer-rows: 1;
   }
 
   .stage {
@@ -584,17 +618,14 @@
 
 /* --bp-desktop: «Не сьогодні» | card | «Сподобалось». The card takes the page width minus the
    two side columns (up to --swipe-card-max-width); its info column is --swipe-card-info-width.
-   The page moves up into the header's margin (only --space-2 stays), so the card gets it. */
+   Under the card only the row of «Повернути попередню» (40px + the row gap). */
 @media (min-width: 1024px) {
   .page {
     --feed-header: 142px;
-    --feed-header-gap: var(--space-2);
-    --feed-actions: 0px;
-    margin-top: calc(var(--space-2) - var(--space-4));
+    --feed-actions: calc(40px + var(--space-1));
   }
 
-  /* Its own row above the stage (not over it): as wide as the stage, the buttons on the right,
-     above «Сподобалось». */
+  /* Without a card: as wide as the stage, «?» on the right. */
   .topBar {
     justify-content: flex-end;
     width: min(
@@ -616,6 +647,22 @@
     justify-content: center;
     column-gap: var(--space-3);
     width: 100%;
+  }
+
+  /* «?» at the top of the «Сподобалось» column (that button stays centred on the card), its
+     tooltip under it. */
+  .stage > .hintWrap {
+    grid-area: like;
+    justify-self: end;
+    align-self: start;
+  }
+
+  .stage > .hintWrap .hintTooltip {
+    top: calc(100% + var(--space-half));
+    right: 0;
+    bottom: auto;
+    left: auto;
+    transform: none;
   }
 
   .deck {

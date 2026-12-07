@@ -571,7 +571,28 @@ export function FeedPage() {
           brandFeed
         ).toLocaleUpperCase("uk");
 
+  // «?»: a small tooltip on hover and keyboard focus, the instruction on click.
+  const hintButton = (
+    <span className={styles.hintWrap}>
+      <button
+        type="button"
+        className={styles.hintButton}
+        aria-label={t.hintOpen}
+        aria-haspopup="dialog"
+        onClick={() => setHintOpen(true)}
+      >
+        <QuestionIcon />
+      </button>
+      {/* Shown on hover and on keyboard focus; the button already has the same aria-label. */}
+      <span className={styles.hintTooltip} aria-hidden="true">
+        {t.hintOpen}
+      </span>
+    </span>
+  );
+
   let content;
+  // The swipe stage is on the page (not a status, an end state or the step before swiping).
+  let cardShown = false;
   // No card to show yet, but more pages of the feed are on their way: wait for them rather than
   // say «all viewed» or «nothing passes the filters» too early (shared/feedQuery.ts).
   if (feed.isPending || (top === null && isFeedLoading(feed.data))) {
@@ -640,6 +661,7 @@ export function FeedPage() {
       </div>
     );
   } else {
+    cardShown = true;
     content = (
       <div className={styles.stage}>
         <div
@@ -701,6 +723,9 @@ export function FeedPage() {
         </button>
         {/* «Повернути попередню»: small, in its own column between the two (ADR-0021). */}
         {undoButton}
+        {/* «?»: next to «Повернути попередню» on a phone and tablet, at the top of the
+            «Сподобалось» column on a laptop; never over the card. */}
+        {hintButton}
         <button
           type="button"
           className={`${styles.actionButton} ${styles.likeButton}`}
@@ -719,6 +744,7 @@ export function FeedPage() {
 
   // The step before swiping takes the card's place (sectionChoice.ts).
   if (step !== false) {
+    cardShown = false;
     content = (
       <SectionStep
         startAt={step.startAt}
@@ -739,27 +765,17 @@ export function FeedPage() {
   }
 
   return (
-    <section className={styles.page} aria-labelledby="feed-title">
-      <div className={styles.topBar}>
-        <h1 id="feed-title" className={styles.visuallyHidden}>
-          {t.title}
-        </h1>
-        <span className={styles.hintWrap}>
-          <button
-            type="button"
-            className={styles.hintButton}
-            aria-label={t.hintOpen}
-            aria-haspopup="dialog"
-            onClick={() => setHintOpen(true)}
-          >
-            <QuestionIcon />
-          </button>
-          {/* Shown on hover and on keyboard focus; the button already has the same aria-label. */}
-          <span className={styles.hintTooltip} aria-hidden="true">
-            {t.hintOpen}
-          </span>
-        </span>
-      </div>
+    <section
+      className={styles.page}
+      aria-labelledby="feed-title"
+      // «Що показати?» above the card: the card's height leaves room for it (FeedPage.module.css).
+      data-offer={(offerOpen && !stepOpen) || undefined}
+    >
+      <h1 id="feed-title" className={styles.visuallyHidden}>
+        {t.title}
+      </h1>
+      {/* With a card, «?» is in the stage beside it (no row of its own above the card). */}
+      {!cardShown && <div className={styles.topBar}>{hintButton}</div>}
 
       {/* The active filters live in the panel («Застосовані фільтри»); the green count on
           «Фільтри» says they are on. Remembered ones are offered back by a short toast. */}

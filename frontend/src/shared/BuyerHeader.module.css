@@ -332,6 +332,12 @@
   margin-bottom: 0;
 }
 
+/* /feed (data-feed): only --space-2 between the header and the swipe card, on every size, so
+   the card gets the rest of the window (FeedPage.module.css --feed-header-gap). */
+.header[data-feed] {
+  margin-bottom: var(--space-2);
+}
+
 /* The one header in every state (data-mode): always fixed at the top of the window, over the
    spacer. Transparent itself; the dark colour is .shellBg. Positioned: the phone burger menu
    (.prefsOpen) hangs under it. */

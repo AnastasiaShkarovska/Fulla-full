@@ -600,6 +600,7 @@ export function BuyerHeaderView({
       ref={headerRef}
       className={styles.header}
       data-pinned={pinned || undefined}
+      data-feed={content.pathname === "/feed" || undefined}
     >
       {/* The full header's place in the page: never changes with the state — except on a
           pinned page, where it follows the fixed header (spacerStyle). */}

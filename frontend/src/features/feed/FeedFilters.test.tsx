@@ -540,14 +540,41 @@ describe("«Застосовані фільтри» at the top of the panel", ()
   });
 });
 
-describe("«Фільтри» and «?» never cover the card", () => {
+describe("«?» never covers the card, and nothing stands between the header and the card", () => {
   const css = readFileSync("src/features/feed/FeedPage.module.css", "utf8");
+  const desktop = css.slice(css.indexOf("@media (min-width: 1024px)"));
+  const rule = (source: string, selector: string) =>
+    new RegExp(
+      `\\n\\s*${selector.replace(/[.>[\]]/g, "\\$&")} \\{([^}]*)\\}`,
+    ).exec(source)?.[1] ?? "";
 
-  it("their row is its own block on every size, and the card's height leaves room for it", () => {
-    const desktop = css.slice(css.indexOf("@media (min-width: 1024px)"));
-    const topBar = /\.topBar \{([^}]*)\}/.exec(desktop)?.[1] ?? "";
-    expect(topBar).not.toMatch(/position:\s*absolute/);
-    expect(desktop).not.toMatch(/--feed-top:\s*0px/);
-    expect(css).toMatch(/--feed-top: calc\(40px \+ var\(--space-1\)\);/);
+  it("with a card, «?» is a cell of the stage: by «Повернути попередню», on a laptop atop the «Сподобалось» column", () => {
+    expect(rule(css, ".stage > .hintWrap")).toContain("grid-area: hint;");
+    expect(css).toContain('"skip undo hint like"');
+    const onLaptop = rule(desktop, ".stage > .hintWrap");
+    expect(onLaptop).toContain("grid-area: like;");
+    expect(onLaptop).toContain("align-self: start;");
+    // Not laid over anything: no absolute «?» or row above the card.
+    expect(rule(css, ".topBar")).not.toMatch(/position:\s*absolute/);
+    expect(rule(desktop, ".topBar")).not.toMatch(/position:\s*absolute/);
+    const page = readFileSync("src/features/feed/FeedPage.tsx", "utf8");
+    expect(page).toContain(
+      "{!cardShown && <div className={styles.topBar}>{hintButton}</div>}",
+    );
+  });
+
+  it("the card starts --space-2 under the header, with no negative margin, and its height counts that", () => {
+    const header = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+    expect(header).toMatch(
+      /\.header\[data-feed\] \{\s*margin-bottom: var\(--space-2\);\s*\}/,
+    );
+    expect(css).toContain("--feed-header-gap: var(--space-2);");
+    expect(css).not.toContain("--feed-top");
+    expect(css).not.toMatch(/margin-top:\s*calc\([^)]*-\s*var/);
+    // Under the card on a laptop: the row of «Повернути попередню».
+    expect(desktop).toContain("--feed-actions: calc(40px + var(--space-1));");
+    // «Що показати?» above the card is counted too while it is there.
+    expect(rule(css, ".page[data-offer]")).toContain("--feed-offer:");
+    expect(css).toMatch(/var\(--feed-header-gap\) \+ var\(--feed-offer\)/);
   });
 });
