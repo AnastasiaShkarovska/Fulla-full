@@ -122,10 +122,10 @@ function rule(selector: string, media?: string): string {
 }
 
 describe("/cart: the title «Кошик»", () => {
-  it("centred, a little higher (8px above, 32px below the page), 24px above the list", () => {
+  it("centred, high up (4px above, 32px below the page), 24px above the list", () => {
     expect(rule(".title")).toMatch(/text-align: center;/);
     expect(rule(".page")).toMatch(
-      /padding-block: var\(--space-1\) var\(--space-4\);/,
+      /padding-block: var\(--space-half\) var\(--space-4\);/,
     );
     expect(rule(".page")).toMatch(/gap: var\(--space-3\);/);
     // No breakpoint moves it back: one rule for the phone and the desktop.
