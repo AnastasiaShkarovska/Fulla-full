@@ -133,7 +133,7 @@ describe("/cart: the title «Кошик»", () => {
   it("centred, ~14px under the header's bar (8px + the room above the capitals), 24px above the list", () => {
     // The header is the bar on /cart, its spacer the bar's height and no margin under it
     // (BuyerHeader, pinned): the page's own 8px is the whole distance to the title row.
-    expect(rule(".title")).toMatch(/text-align: center;/);
+    // The row itself: shared/PageHeading (pageHeading.test.tsx).
     expect(rule(".page")).toMatch(
       /padding-block: var\(--space-1\) var\(--space-4\);/,
     );
@@ -142,12 +142,7 @@ describe("/cart: the title «Кошик»", () => {
       /\.header\[data-pinned\] \{\s*margin-bottom: 0;\s*\}/,
     );
     expect(rule(".page")).toMatch(/gap: var\(--space-3\);/);
-    // No breakpoint changes its alignment or the page's padding.
-    expect(css.match(/(^|\n)\.title \{/g)).toHaveLength(1);
-    expect(rule(".head .title")).not.toMatch(/text-align/);
-    expect(rule(".head .title", "@media (min-width: 768px)")).not.toMatch(
-      /text-align/,
-    );
+    // No breakpoint changes the page's padding.
     expect(css.match(/padding-block:/g)).toHaveLength(1);
   });
 
@@ -173,9 +168,6 @@ describe("/cart: «← Продовжити покупки»", () => {
     itemCount: 0,
     readyForCheckout: false,
   };
-  /** The CSS-module class of the link (the same in the render and in the element tree). */
-  const backClass = () =>
-    /class="([^"]*_back_[^"]*)"/.exec(render(cart))?.[1] ?? "";
   /** The link of the row above the card. */
   const backOf = (html: string) =>
     /<a [^>]*_back_[^>]*>[\s\S]*?<\/a>/.exec(html)?.[0] ?? "";
@@ -199,48 +191,17 @@ describe("/cart: «← Продовжити покупки»", () => {
   });
 
   it("goes straight to «Усі товари»: to / with RESULTS_SCROLL_STATE, as «Всі товари» of the menu", () => {
-    const link = elements(<CartHead />).find(
-      (element) => element.props.className === backClass(),
-    );
-    expect(link?.props.to).toBe("/");
-    expect(link?.props.state).toBe(RESULTS_SCROLL_STATE);
-    expect(wantsResultsScroll(link?.props.state)).toBe(true);
+    // The shared row (shared/PageHeading), with the cart's link and title.
+    const head = CartHead() as ReactElement<AnyProps>;
+    expect(head.props.backTo).toBe("/");
+    expect(head.props.backState).toBe(RESULTS_SCROLL_STATE);
+    expect(wantsResultsScroll(head.props.backState)).toBe(true);
+    expect(head.props.title).toBe(t.title);
+    expect(head.props.focusableTitle).toBe(true);
     // No filters or category in the address: all the products.
-    expect(String(link?.props.to)).not.toMatch(/[?#]/);
-  });
-
-  it("the row: link left, «Кошик» exactly in the middle (1fr auto 1fr); on a phone the link above it", () => {
-    expect(rule(".head")).toMatch(
-      /flex-direction: column;\s*align-items: flex-start;/,
-    );
-    const tablet = "@media (min-width: 768px)";
-    expect(rule(".head", tablet)).toMatch(
-      /display: grid;\s*grid-template-columns: 1fr auto 1fr;/,
-    );
-    expect(rule(".head .title", tablet)).toMatch(/grid-column: 2;/);
-    // From the card's left edge: no padding of its own.
-    expect(rule(".page .back,\n.page .back:visited")).toMatch(/padding: 0;/);
-  });
-
-  it("quiet: no frame or fill, text colour, uppercase, ≥ 44px; hover underlines and moves the arrow 4px", () => {
-    const back = rule(".page .back,\n.page .back:visited");
-    expect(back).toMatch(/min-height: 44px;/);
-    expect(back).toMatch(/color: var\(--color-text\);/);
-    expect(back).toMatch(/text-transform: uppercase;/);
-    expect(back).toMatch(/letter-spacing: var\(--letter-spacing-wide\);/);
-    expect(back).toMatch(/font-size: var\(--font-size-sm\);/);
-    expect(back).not.toMatch(/border:|background/);
-    expect(rule(".page .back:hover")).toMatch(/text-decoration: underline;/);
-    expect(rule(".page .back:hover .backIcon")).toMatch(
-      /transform: translateX\(-4px\);/,
-    );
-    expect(rule(".backIcon")).toMatch(/transition: transform 150ms ease;/);
-    expect(
-      rule(".backIcon", "@media (prefers-reduced-motion: reduce)"),
-    ).toMatch(/transition: none;/);
-    expect(rule(".page .back:focus-visible")).toMatch(
-      /outline: var\(--focus-ring-width\) solid var\(--color-accent\);/,
-    );
+    expect(String(head.props.backTo)).not.toMatch(/[?#]/);
+    // The look and the row are the shared ones.
+    expect(css).not.toMatch(/(^|\n)\.(head|back|title)\b/);
   });
 });
 

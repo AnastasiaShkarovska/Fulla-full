@@ -32,6 +32,7 @@ import {
   errorText,
 } from "../../shared/messages.uk";
 import { NotFoundPage } from "../../shared/NotFoundPage";
+import { PageHeading } from "../../shared/PageHeading/PageHeading";
 import { formatPrice } from "../../shared/price";
 import { goToPayment, placeOrder, saveDeliveryAfterOrder } from "./api";
 import {
@@ -76,16 +77,25 @@ export function CheckoutPage() {
   if (config.data?.checkoutEnabled !== true) return <NotFoundPage />;
   if (cart.data === undefined || !cart.data.readyForCheckout) {
     return (
-      <section className={css.page}>
-        <h1 className={css.title}>{t.title}</h1>
+      <section className={css.page} aria-labelledby="checkout-title">
+        <CheckoutHead />
         <p>{t.emptyCart}</p>
-        <Link to="/cart" className={styles.secondary}>
-          {t.backToCart}
-        </Link>
       </section>
     );
   }
   return <CheckoutForm cart={cart.data} />;
+}
+
+/** «← Повернутися до кошика» on the left, «Оформлення замовлення» in the middle, as on /cart. */
+export function CheckoutHead() {
+  return (
+    <PageHeading
+      backTo="/cart"
+      backLabel={t.backToCart}
+      title={t.title}
+      titleId="checkout-title"
+    />
+  );
 }
 
 function CheckoutForm({ cart }: { cart: Cart }) {
@@ -258,9 +268,7 @@ function CheckoutForm({ cart }: { cart: Cart }) {
 
   return (
     <section className={css.page} aria-labelledby="checkout-title">
-      <h1 id="checkout-title" className={css.title}>
-        {t.title}
-      </h1>
+      <CheckoutHead />
       <div className={css.layout}>
         <div className={css.steps} ref={stepsRef}>
           <Step

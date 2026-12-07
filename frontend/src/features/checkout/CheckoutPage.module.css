@@ -17,13 +17,7 @@
   color: var(--color-text);
 }
 
-/* The size of «КОШИК» (the h1 of the site); on a phone it may wrap between the two words. */
-.title {
-  margin: 0;
-  text-align: left;
-  overflow-wrap: normal;
-  hyphens: manual;
-}
+/* The row above the steps («← Повернутися до кошика», the title): shared/PageHeading, as /cart. */
 
 .layout {
   display: grid;
@@ -330,13 +324,9 @@
   }
 }
 
-/* --bp-desktop: the heading in one line; the steps and a sticky ~360px column, 32px apart;
+/* --bp-desktop: the steps and a sticky ~360px column, 32px apart;
    «Ваше замовлення» always open. */
 @media (min-width: 1024px) {
-  .title {
-    white-space: nowrap;
-  }
-
   .layout {
     grid-template-columns: minmax(0, 1fr) 360px;
     gap: var(--space-4);

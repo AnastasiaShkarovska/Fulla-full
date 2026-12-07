@@ -31,7 +31,8 @@ import {
 } from "../../shared/messages.uk";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
-import { ChevronLeftIcon, CloseIcon } from "../../shared/icons";
+import { CloseIcon } from "../../shared/icons";
+import { PageHeading } from "../../shared/PageHeading/PageHeading";
 import { createTwoStepConfirm } from "../../shared/twoStepConfirm";
 import { RESULTS_SCROLL_STATE } from "../../shared/resultsScroll";
 import { useFeed } from "../../shared/feedQuery";
@@ -202,18 +203,16 @@ export function CartView({ cart }: { cart: Cart }) {
  */
 export function CartHead() {
   return (
-    <div className={css.head}>
-      {/* Straight to «Усі товари» (shared/resultsScroll.ts), like «Всі товари» of the header
-          menu: the catalogue scrolls to its heading once the feed is in; «Назад» returns here. */}
-      <Link to="/" state={RESULTS_SCROLL_STATE} className={css.back}>
-        <ChevronLeftIcon className={css.backIcon} />
-        <span>{t.continueShopping}</span>
-      </Link>
-      {/* Focusable by script: it takes the focus once the last line is removed. */}
-      <h1 id="cart-title" className={css.title} tabIndex={-1}>
-        {t.title}
-      </h1>
-    </div>
+    // «← Продовжити покупки» goes straight to «Усі товари» (shared/resultsScroll.ts), like «Всі
+    // товари» of the header menu; the title takes the focus once the last line is removed.
+    <PageHeading
+      backTo="/"
+      backState={RESULTS_SCROLL_STATE}
+      backLabel={t.continueShopping}
+      title={t.title}
+      titleId="cart-title"
+      focusableTitle
+    />
   );
 }
 
