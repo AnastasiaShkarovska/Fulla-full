@@ -7,6 +7,7 @@ import { FlipButton } from "./FlipButton";
 import {
   AvailabilityLine,
   BrandName,
+  nameRowStyle,
   CardPhoto,
   CollectionLine,
   ColorList,
@@ -120,7 +121,7 @@ function openCardInfo({ card, titleId, storeBadge, onFlip }: InfoProps) {
   const hasSizes = (card.sizes ?? []).length > 0;
   return (
     <div className={styles.info}>
-      <div className={styles.headRow}>
+      <div className={styles.headRow} style={nameRowStyle(card.name)}>
         <h2 id={titleId} className={styles.name} title={card.name}>
           {card.name}
         </h2>

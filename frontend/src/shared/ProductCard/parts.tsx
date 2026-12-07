@@ -405,3 +405,11 @@ export function AvailabilityLine({
     </p>
   );
 }
+
+/**
+ * The name's length for the open card's name row (ProductCard.module.css .headRow /
+ * .backTitle): a long name gets a smaller font there, never cut.
+ */
+export function nameRowStyle(name: string): CSSProperties {
+  return { "--name-chars": Array.from(name).length } as CSSProperties;
+}

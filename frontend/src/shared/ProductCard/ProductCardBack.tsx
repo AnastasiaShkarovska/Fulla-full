@@ -5,6 +5,7 @@ import { lowStockGroups } from "../sizes";
 import {
   AvailabilityLine,
   BrandName,
+  nameRowStyle,
   BrandSiteLink,
   CollectionLine,
   ColorList,
@@ -70,7 +71,7 @@ export function ProductCardBack({
         <div className={styles.backColumns} data-layout={layout}>
           <div className={styles.backLeft}>
             {/* The brand line sits under the end of the name. */}
-            <div className={styles.backTitle}>
+            <div className={styles.backTitle} style={nameRowStyle(card.name)}>
               <h2 className={styles.backName}>{card.name}</h2>
               <div className={styles.backBrand}>
                 <BrandName card={card} />
