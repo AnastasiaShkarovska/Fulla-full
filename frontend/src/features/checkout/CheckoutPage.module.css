@@ -44,6 +44,99 @@
   padding: var(--space-2);
 }
 
+/* «Далі» scrolls the next step to its top: a little air under the bar (scroll-padding-top). */
+.card {
+  scroll-margin-top: var(--space-2);
+}
+
+/* ---------- A step opens and closes by its header ---------- */
+
+/* The whole header row is one button: it keeps the heading's look (font, case, colour), only
+   the chevron is new. 44px tall at least. */
+.stepToggle,
+.stepToggle:hover:not(:disabled) {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+}
+
+.stepToggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: 4px;
+}
+
+.stepName {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ˅ closed, ˄ open: turned in 200ms. */
+.chevronIcon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  transition: transform 200ms ease;
+}
+
+.stepToggle[aria-expanded="true"] .chevronIcon {
+  transform: rotate(180deg);
+}
+
+/* The fields: the height runs 0fr → 1fr in 200ms. The card's gap above them is taken back and
+   given inside, so a closed step is exactly its header (and summary): no empty strip. */
+.stepBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: calc(-1 * var(--space-2));
+  transition: grid-template-rows 200ms ease;
+}
+
+.stepBody[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+/* Clipped while the height runs; the clip margin keeps the fields' focus rings whole (and a
+   closed step shows only the empty top of its padding, which is wider than the margin). */
+.stepInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding-top: var(--space-2);
+  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevronIcon,
+  .stepBody {
+    transition: none;
+  }
+}
+
+/* «, заповнено» after a filled step's name: read out, not seen (the ✓ is seen). */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 /* Each step's fields: shared/delivery/DeliveryFields.module.css (also «Дані для доставки»). */
 
 /* «Далі» and «Оплатити · …»: the site's black button, the whole width of the step card. */

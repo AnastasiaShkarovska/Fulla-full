@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useReducedMotion } from "motion/react";
 import { Link, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
 import type { Cart } from "../../api/types";
@@ -11,14 +12,16 @@ import styles from "../../shared/cart/shop.module.css";
 import css from "./CheckoutPage.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import {
-  DELIVERY_METHODS,
   DeliveryFields,
   FieldError,
   FieldGrid,
   RecipientFields,
   TextField,
 } from "../../shared/delivery/DeliveryFields";
-import { prefillFromProfile } from "../../shared/delivery/deliveryForm";
+import {
+  deliveryText,
+  prefillFromProfile,
+} from "../../shared/delivery/deliveryForm";
 import {
   deliveryProfileQueryKey,
   useDeliveryProfile,
@@ -32,13 +35,20 @@ import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
 import { goToPayment, placeOrder, saveDeliveryAfterOrder } from "./api";
 import {
-  confirmErrors,
+  advanceStep,
+  allErrors,
+  initialSteps,
+  openStepsWithErrors,
+  stepDone,
+  toggleStep,
+  type StepsState,
+} from "./checkoutSteps";
+import {
   contactErrors,
   deliveryErrors,
   EMPTY_CHECKOUT,
   prefillFromBuyer,
   shouldSaveProfile,
-  stepOf,
   toRequest,
   type CheckoutValues,
   type FieldErrors,
@@ -83,7 +93,17 @@ function CheckoutForm({ cart }: { cart: Cart }) {
   const queryClient = useQueryClient();
   const { buyer } = useBuyerSession();
   const [values, setValues] = useState<CheckoutValues>(EMPTY_CHECKOUT);
-  const [step, setStep] = useState(0);
+  const [steps, setSteps] = useState<StepsState>(() =>
+    initialSteps(EMPTY_CHECKOUT),
+  );
+  // Until the buyer opens or closes a step, a prefill may move the start to the first empty one.
+  const [stepsTouched, setStepsTouched] = useState(false);
+  // After «Далі» / a failed submit: what to scroll to and focus once the steps have rendered.
+  const [pendingFocus, setPendingFocus] = useState<
+    { kind: "step"; index: number } | { kind: "error" } | null
+  >(null);
+  const stepsRef = useRef<HTMLDivElement | null>(null);
+  const reducedMotion = useReducedMotion() === true;
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -101,20 +121,64 @@ function CheckoutForm({ cart }: { cart: Cart }) {
     savedProfile,
   );
 
-  // The account arrives after the first render: fill in what the buyer has not typed.
+  // The account arrives after the first render: fill in what the buyer has not typed; then
+  // «Дані для доставки» on top of the account's name and phone, again never over typing.
+  // Both may come in the same render, so one after the other on the same values.
+  let filled = values;
   if (!prefilled && buyer !== null) {
     setPrefilled(true);
-    setValues((current) => prefillFromBuyer(current, buyer));
+    filled = prefillFromBuyer(filled, buyer);
   }
-  // Then «Дані для доставки» on top of the account's name and phone, again never over typing.
   if (!profilePrefilled && savedProfile !== undefined) {
     setProfilePrefilled(true);
     if (savedProfile !== null) {
-      setValues((current) =>
-        prefillFromProfile(current, savedProfile, touched),
-      );
+      filled = prefillFromProfile(filled, savedProfile, touched);
     }
   }
+  if (filled !== values) {
+    setValues(filled);
+    // The start moves to the first step still empty, unless the buyer has moved already.
+    if (!stepsTouched) setSteps(initialSteps(filled));
+  }
+
+  // «Далі»: the next step into view (below the bar) once open, its header focused; a failed
+  // submit: the first field with an error focused. After the 200ms of the height animation.
+  useEffect(() => {
+    if (pendingFocus === null) return;
+    const timer = setTimeout(
+      () => {
+        setPendingFocus(null);
+        const root = stepsRef.current;
+        if (root === null) return;
+        if (pendingFocus.kind === "error") {
+          root
+            .querySelector<HTMLElement>('[aria-invalid="true"]')
+            ?.focus({ preventScroll: false });
+          return;
+        }
+        const card = root.querySelector<HTMLElement>(
+          `[data-step="${pendingFocus.index}"]`,
+        );
+        if (card === null) return;
+        card
+          .querySelector<HTMLElement>("[data-step-toggle]")
+          ?.focus({ preventScroll: true });
+        if (card.getBoundingClientRect().bottom > window.innerHeight) {
+          card.scrollIntoView({
+            block: "start",
+            behavior: reducedMotion ? "auto" : "smooth",
+          });
+        }
+      },
+      pendingFocus.kind === "step" && !reducedMotion ? STEP_ANIMATION_MS : 0,
+    );
+    return () => clearTimeout(timer);
+  }, [pendingFocus, reducedMotion]);
+
+  const toggle = (index: number) => {
+    setStepsTouched(true);
+    setSteps((current) => toggleStep(current, index));
+  };
 
   const update = (patch: Partial<CheckoutValues>) => {
     setTouched((current) => new Set([...current, ...Object.keys(patch)]));
@@ -128,15 +192,30 @@ function CheckoutForm({ cart }: { cart: Cart }) {
     });
   };
 
-  const next = (found: FieldErrors) => {
+  const next = (index: number, found: FieldErrors) => {
     setErrors(found);
-    if (Object.keys(found).length === 0) setStep((s) => s + 1);
+    if (Object.keys(found).length > 0) return;
+    setStepsTouched(true);
+    setSteps((current) => advanceStep(current, index));
+    setPendingFocus({ kind: "step", index: index + 1 });
+  };
+
+  /** Errors after the final button: their steps open, the first field gets the focus. */
+  const showErrors = (found: FieldErrors) => {
+    setErrors(found);
+    setStepsTouched(true);
+    setSteps((current) => openStepsWithErrors(current, found));
+    setPendingFocus({ kind: "error" });
   };
 
   const submit = async () => {
-    const found = confirmErrors(values);
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    // A closed step may be empty: everything is checked here.
+    const found = allErrors(values);
+    if (Object.keys(found).length > 0) {
+      showErrors(found);
+      return;
+    }
+    setErrors({});
     setSubmitting(true);
     setFormError(null);
     try {
@@ -172,10 +251,7 @@ function CheckoutForm({ cart }: { cart: Cart }) {
       }
       const fieldErrors = error.fields as FieldErrors;
       const firstField = Object.keys(fieldErrors)[0];
-      if (firstField !== undefined) {
-        setErrors(fieldErrors);
-        setStep(stepOf(firstField));
-      }
+      if (firstField !== undefined) showErrors(fieldErrors);
       setFormError(errorText(error.code));
     }
   };
@@ -186,11 +262,12 @@ function CheckoutForm({ cart }: { cart: Cart }) {
         {t.title}
       </h1>
       <div className={css.layout}>
-        <div className={css.steps}>
+        <div className={css.steps} ref={stepsRef}>
           <Step
             index={0}
-            current={step}
-            onEdit={setStep}
+            open={steps.open.has(0)}
+            done={stepDone(0, values, steps)}
+            onToggle={toggle}
             summary={contactSummary(values)}
           >
             <FieldGrid two>
@@ -211,16 +288,17 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             <button
               type="button"
               className={`${styles.primary} ${css.stepButton}`}
-              onClick={() => next(contactErrors(values))}
+              onClick={() => next(0, contactErrors(values))}
             >
               {t.next}
             </button>
           </Step>
           <Step
             index={1}
-            current={step}
-            onEdit={setStep}
-            summary={deliverySummary(values)}
+            open={steps.open.has(1)}
+            done={stepDone(1, values, steps)}
+            onToggle={toggle}
+            summary={deliveryText(values)}
           >
             {/* A new key once the saved profile is in: the city field starts from its city. */}
             <DeliveryFields
@@ -244,27 +322,38 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             <button
               type="button"
               className={`${styles.primary} ${css.stepButton}`}
-              onClick={() => next(deliveryErrors(values))}
+              onClick={() => next(1, deliveryErrors(values))}
             >
               {t.next}
             </button>
           </Step>
           <Step
             index={2}
-            current={step}
-            onEdit={setStep}
-            summary={values.paymentMethod === "CARD" ? t.payCard : t.payCod}
+            open={steps.open.has(2)}
+            done={stepDone(2, values, steps)}
+            onToggle={toggle}
+            summary={
+              values.paymentMethod === "CARD"
+                ? t.payCardSummary
+                : t.payCodSummary
+            }
           >
             <PaymentStep values={values} update={update} />
             <button
               type="button"
               className={`${styles.primary} ${css.stepButton}`}
-              onClick={() => next({})}
+              onClick={() => next(2, {})}
             >
               {t.next}
             </button>
           </Step>
-          <Step index={3} current={step} onEdit={setStep} summary={null}>
+          <Step
+            index={3}
+            open={steps.open.has(3)}
+            done={false}
+            onToggle={toggle}
+            summary={null}
+          >
             <label className={styles.choice}>
               <input
                 type="checkbox"
@@ -310,46 +399,87 @@ function CheckoutForm({ cart }: { cart: Cart }) {
   );
 }
 
-function Step({
+/** The height animation of a step opening or closing (CheckoutPage.module.css .stepBody). */
+const STEP_ANIMATION_MS = 200;
+
+/**
+ * One step card. The header is one button across the card (number or ✓, the name, a chevron)
+ * that opens and closes it. Closed: the summary under the header when filled in; the fields stay
+ * mounted (nothing typed is lost) but inert, so neither Tab nor a screen reader reaches them.
+ */
+export function Step({
   index,
-  current,
-  onEdit,
+  open,
+  done,
+  onToggle,
   summary,
   children,
 }: {
   index: number;
-  current: number;
-  onEdit: (step: number) => void;
+  open: boolean;
+  done: boolean;
+  onToggle: (step: number) => void;
   summary: string | null;
   children: ReactNode;
 }) {
   const titleId = useId();
-  const done = index < current;
+  const bodyId = useId();
+  const filled = done && !open;
   return (
     <section
       className={`${styles.panel} ${styles.step} ${css.card}`}
       aria-labelledby={titleId}
+      data-step={index}
     >
-      <div className={styles.panelHead}>
-        <h2 id={titleId} className={styles.stepTitle}>
-          <span className={styles.stepNumber} aria-hidden="true">
-            {index + 1}
-          </span>
-          {STEPS[index]}
-        </h2>
-        {done && (
-          <button
-            type="button"
-            className={styles.textButton}
-            onClick={() => onEdit(index)}
+      <h2 id={titleId} className={styles.stepTitle}>
+        <button
+          type="button"
+          className={css.stepToggle}
+          aria-expanded={open}
+          aria-controls={bodyId}
+          data-step-toggle=""
+          onClick={() => onToggle(index)}
+        >
+          <span
+            className={styles.stepNumber}
+            data-done={filled ? "" : undefined}
+            aria-hidden="true"
           >
-            {t.edit}
-          </button>
-        )}
+            {filled ? "✓" : index + 1}
+          </span>
+          <span className={css.stepName}>
+            {STEPS[index]}
+            {filled && (
+              <span className={css.visuallyHidden}>, {t.stepDone}</span>
+            )}
+          </span>
+          <ChevronIcon />
+        </button>
+      </h2>
+      {filled && summary !== null && <p className={styles.muted}>{summary}</p>}
+      <div id={bodyId} className={css.stepBody} data-open={open} inert={!open}>
+        <div className={css.stepInner}>{children}</div>
       </div>
-      {done && summary !== null && <p className={styles.muted}>{summary}</p>}
-      {index === current && children}
     </section>
+  );
+}
+
+/** ˅ when closed; turned 180° (˄) when open. */
+function ChevronIcon() {
+  return (
+    <svg
+      className={css.chevronIcon}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M6 9l6 6 6-6" />
+    </svg>
   );
 }
 
@@ -459,17 +589,11 @@ function OrderSummary({ cart }: { cart: Cart }) {
   );
 }
 
+/** «Анастасія Шкаровська · +380 67 123 45 67 · name@mail.com». */
 function contactSummary(values: CheckoutValues): string {
-  return `${values.firstName} ${values.lastName}, ${values.phone}, ${values.email}`;
-}
-
-function deliverySummary(values: CheckoutValues): string {
-  const method =
-    DELIVERY_METHODS.find((m) => m.value === values.deliveryMethod)?.label ??
-    "";
-  const target =
-    values.deliveryMethod === "NP_COURIER"
-      ? values.address
-      : values.warehouseName;
-  return `${method}: ${values.cityName}, ${target}`;
+  return [
+    `${values.firstName.trim()} ${values.lastName.trim()}`,
+    values.phone,
+    values.email.trim(),
+  ].join(" · ");
 }

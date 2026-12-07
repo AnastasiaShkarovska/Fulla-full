@@ -89,7 +89,6 @@ describe("«Дані для доставки»: the form model", () => {
       deliveryText({
         ...profile,
         deliveryMethod: "NP_COURIER",
-        warehouseRef: null,
         warehouseName: null,
         address: "вул. Хрещатик, 1",
       }),

@@ -1431,6 +1431,11 @@ export const checkoutTexts = {
   emptyCart: "У кошику немає товарів для оформлення.",
   backToCart: "Повернутися до кошика",
   priceChanged: "Ціни оновлено — перевірте суму й підтвердіть ще раз.",
+  /** A closed, filled «Оплата» step. */
+  payCardSummary: "Оплата карткою онлайн",
+  payCodSummary: "Накладений платіж",
+  /** The header of a step opens and closes it; ✓ = filled in. */
+  stepDone: "заповнено",
   /** A logged-in buyer, under the delivery: saves «Дані для доставки» after the order. */
   saveDeliveryProfile: "Зберегти ці дані для наступних замовлень",
 } as const;

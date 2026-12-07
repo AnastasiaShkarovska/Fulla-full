@@ -189,9 +189,14 @@ function lowerFirst(text: string): string {
 
 /**
  * «Нова Пошта, відділення №12, Київ»; «Нова Пошта, поштомат №5, Львів»;
- * «Нова Пошта, курʼєром: вул. Городоцька, 1, Львів».
+ * «Нова Пошта, курʼєром: вул. Городоцька, 1, Львів». The saved profile or the /checkout form.
  */
-export function deliveryText(profile: DeliveryProfile): string {
+export function deliveryText(
+  profile: Pick<DeliveryProfile, "deliveryMethod" | "cityName"> & {
+    warehouseName: string | null;
+    address: string | null;
+  },
+): string {
   const target =
     profile.deliveryMethod === "NP_COURIER"
       ? t.courier(profile.address ?? "")
