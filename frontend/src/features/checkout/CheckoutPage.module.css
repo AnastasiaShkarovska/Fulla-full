@@ -101,17 +101,21 @@
   grid-template-rows: 1fr;
 }
 
-/* Clipped while the height runs; the clip margin keeps the fields' focus rings whole (and a
-   closed step shows only the empty top of its padding, which is wider than the margin). */
+/* Clipped while the height runs; the clip margin keeps the fields' focus rings whole. No
+   padding here: a closed step's box is 0px, so only the empty top of .stepContent's padding
+   (wider than the margin) could show, i.e. nothing. */
 .stepInner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   min-height: 0;
-  padding-top: var(--space-2);
   overflow: hidden;
   overflow: clip;
   overflow-clip-margin: 6px;
+}
+
+.stepContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
 }
 
 @media (prefers-reduced-motion: reduce) {

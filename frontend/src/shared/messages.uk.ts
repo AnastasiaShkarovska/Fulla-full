@@ -1461,6 +1461,9 @@ export const deliveryProfileTexts = {
   cancel: "Скасувати",
   saveFailed: "Не вдалося зберегти. Спробуйте ще раз",
   loadFailed: "Не вдалося завантажити дані для доставки",
+  /** Asks GET /api/me/delivery-profile again after a network or server error. */
+  retry: "Спробувати ще раз",
+  retrying: "Завантажуємо…",
 } as const;
 
 export const paymentTexts = {

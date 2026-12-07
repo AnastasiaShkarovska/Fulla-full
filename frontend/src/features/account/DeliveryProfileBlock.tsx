@@ -87,7 +87,10 @@ export function DeliveryProfileBlock({
   return (
     <DeliveryProfileSection
       profile={profile.data}
-      loadFailed={profile.isError}
+      // A real error only (network, 5xx): no profile yet is 204 → null, the empty state.
+      loadFailed={profile.isError && profile.data === undefined}
+      retrying={profile.isFetching}
+      onRetry={() => void profile.refetch()}
       onEdit={startEditing}
       editor={
         values === null ? null : (
@@ -120,12 +123,17 @@ function startValues(buyerName: string): DeliveryValues {
 export function DeliveryProfileSection({
   profile,
   loadFailed = false,
+  retrying = false,
+  onRetry = () => {},
   onEdit,
   editor = null,
 }: {
   /** undefined = loading, null = nothing saved yet. */
   profile: DeliveryProfile | null | undefined;
+  /** The load failed (network, server): the message, «Спробувати ще раз» and still «Заповнити». */
   loadFailed?: boolean;
+  retrying?: boolean;
+  onRetry?: () => void;
   onEdit: () => void;
   editor?: ReactNode;
 }) {
@@ -140,9 +148,25 @@ export function DeliveryProfileSection({
       </h2>
       {editor ??
         (loadFailed ? (
-          <p className={styles.count} role="alert">
-            {t.loadFailed}
-          </p>
+          <div className={styles.personalBody}>
+            <p className={styles.error} role="alert">
+              {t.loadFailed}
+            </p>
+            <div className={styles.deliveryActions}>
+              <button
+                type="button"
+                className={styles.edit}
+                disabled={retrying}
+                onClick={onRetry}
+              >
+                {retrying ? t.retrying : t.retry}
+              </button>
+              {/* The data can be typed in even so: the save may well work. */}
+              <button type="button" className={styles.edit} onClick={onEdit}>
+                {t.fill}
+              </button>
+            </div>
+          </div>
         ) : profile ? (
           <div className={styles.personalBody}>
             <dl className={styles.personal}>

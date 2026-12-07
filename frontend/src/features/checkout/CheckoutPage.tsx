@@ -466,7 +466,10 @@ export function Step({
       </h2>
       {filled && summary !== null && <p className={styles.muted}>{summary}</p>}
       <div id={bodyId} className={css.stepBody} data-open={open} inert={!open}>
-        <div className={css.stepInner}>{children}</div>
+        {/* The padding sits on the inner box: the clipped one goes down to 0px. */}
+        <div className={css.stepInner}>
+          <div className={css.stepContent}>{children}</div>
+        </div>
       </div>
     </section>
   );

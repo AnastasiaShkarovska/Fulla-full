@@ -2,7 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api/client";
+import {
+  getDeliveryProfile,
+  putDeliveryProfile,
+} from "../../shared/delivery/deliveryProfileApi";
 import type { BuyerMe, DeliveryProfile } from "../../api/types";
 import { deliveryValuesOf } from "../../shared/delivery/deliveryForm";
 import {
@@ -131,19 +136,52 @@ describe("«Дані для доставки» on /account", () => {
     expect(out).not.toContain(t.empty);
   });
 
-  it("loading: nothing yet; a failed load says so", () => {
+  it("loading: nothing yet", () => {
     expect(
       html(<DeliveryProfileSection profile={undefined} onEdit={() => {}} />),
     ).toBe("");
-    expect(
-      html(
-        <DeliveryProfileSection
-          profile={undefined}
-          loadFailed
-          onEdit={() => {}}
-        />,
+  });
+
+  it("a failed load (network, 500): the message, «Спробувати ще раз», and «Заповнити» still opens the form", () => {
+    const out = html(
+      <DeliveryProfileSection
+        profile={undefined}
+        loadFailed
+        onEdit={() => {}}
+      />,
+    );
+    expect(out).toContain(`role="alert">${t.loadFailed}</p>`);
+    expect(out).toContain(`>${t.retry}</button>`);
+    expect(out).toContain(`>${t.fill}</button>`);
+    expect(out).not.toContain(t.empty);
+
+    const onRetry = vi.fn();
+    const onEdit = vi.fn();
+    const tree = DeliveryProfileSection({
+      profile: undefined,
+      loadFailed: true,
+      onRetry,
+      onEdit,
+    });
+    (findButton(tree, t.retry)?.props.onClick as () => void)();
+    (findButton(tree, t.fill)?.props.onClick as () => void)();
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+
+    // While asking again: the button says so and is not pressed twice.
+    const retrying = html(
+      <DeliveryProfileSection
+        profile={undefined}
+        loadFailed
+        retrying
+        onEdit={() => {}}
+      />,
+    );
+    expect(retrying).toMatch(
+      new RegExp(
+        `<button type="button" class="[^"]*" disabled="">${t.retrying}</button>`,
       ),
-    ).toContain(t.loadFailed);
+    );
   });
 
   it("editing: the fields of /checkout with the saved data, «Зберегти» / «Скасувати», instead of the values", () => {
@@ -216,5 +254,65 @@ describe("«Дані для доставки» on /account", () => {
     expect(personal).toBeGreaterThan(-1);
     expect(delivery).toBeGreaterThan(personal);
     expect(favorites).toBeGreaterThan(delivery);
+  });
+});
+
+describe("GET / PUT /api/me/delivery-profile", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("nothing saved yet (204) is no error: null, the empty state", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 204 })),
+    );
+    await expect(getDeliveryProfile()).resolves.toBeNull();
+    const out = html(
+      <DeliveryProfileSection profile={null} onEdit={() => {}} />,
+    );
+    expect(out).toContain(t.empty);
+    expect(out).not.toContain(t.loadFailed);
+  });
+
+  it("a server error (500) is an error: the block shows the message with «Спробувати ще раз»", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: { code: "SERVICE_UNAVAILABLE", message: "boom" },
+          }),
+          { status: 500 },
+        ),
+      ),
+    );
+    await expect(getDeliveryProfile()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("the saved profile comes back: PUT with the form's data, the answer shown in the block", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify(profile), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const body = {
+      firstName: "Софія",
+      lastName: "Шевченко",
+      phone: "+380671234567",
+      deliveryMethod: "NP_WAREHOUSE" as const,
+      cityRef: "mock-kyiv",
+      cityName: "Київ",
+      warehouseRef: "mock-kyiv-12",
+      warehouseName: "Відділення №12",
+      address: null,
+    };
+    await expect(putDeliveryProfile(body)).resolves.toEqual(profile);
+    const [path, init] = fetch.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe("/api/me/delivery-profile");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(String(init.body))).toEqual(body);
+    expect(
+      html(<DeliveryProfileSection profile={profile} onEdit={() => {}} />),
+    ).toContain("<dd>Софія Шевченко</dd>");
   });
 });

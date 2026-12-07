@@ -280,6 +280,9 @@ describe("/checkout: the step animation", () => {
       "grid-template-rows: 1fr;",
     );
     expect(rule(".stepInner")).toContain("min-height: 0;");
+    // Nothing of a closed step peeks out: the clipped box has no padding of its own.
+    expect(rule(".stepInner")).not.toMatch(/padding/);
+    expect(rule(".stepContent")).toContain("padding-top: var(--space-2);");
     expect(rule('.stepToggle[aria-expanded="true"] .chevronIcon')).toContain(
       "transform: rotate(180deg);",
     );
