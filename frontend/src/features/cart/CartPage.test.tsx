@@ -246,13 +246,19 @@ describe("/cart: responsive layout", () => {
     expect(rule(".page")).not.toMatch(/max-width/);
   });
 
-  it("desktop: the list and a 360px sticky «Разом», 32px apart; tablet and phone: one column", () => {
+  it("desktop: the list and a sticky «Разом» ~60 / 40 (the summary ≥ 360px), 32px apart; tablet and phone: one column", () => {
     expect(rule(".layout")).toMatch(/grid-template-columns: minmax\(0, 1fr\);/);
     const desktop = "@media (min-width: 1024px)";
     expect(rule(".layout", desktop)).toMatch(
-      /grid-template-columns: minmax\(0, 1fr\) 360px;\s*gap: var\(--space-4\);/,
+      /grid-template-columns: minmax\(0, 3fr\) minmax\(360px, 2fr\);\s*gap: var\(--space-4\);/,
     );
     expect(rule(".summary", desktop)).toMatch(/position: sticky;/);
+    // The wider summary is not empty: the button fills it, «Разом» has its sum on the right.
+    expect(rule(".page .card", "@media (min-width: 768px)")).toMatch(
+      /padding: var\(--space-3\);/,
+    );
+    expect(rule(".page .checkout")).toMatch(/width: 100%;/);
+    expect(rule(".summaryRow")).toMatch(/justify-content: space-between;/);
   });
 
   it("the photo: 88px on a phone, 120×160 from the tablet, cover", () => {

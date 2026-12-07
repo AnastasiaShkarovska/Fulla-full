@@ -1,7 +1,7 @@
 /* /cart (ADR-0029): the page's own layout. Its container is the catalogue's (Layout.tsx puts
    /cart in the wide layout, like «Усі товари» on /), so the heading starts at its left edge.
    Phone first: one column; from --bp-tablet the summary still under the list, full width;
-   from --bp-desktop the list and a ~360px sticky summary side by side.
+   from --bp-desktop the list and a sticky summary side by side, ~60 / 40 (the summary ≥ 360px).
    Selectors on buttons are doubled so they win over the global button styles in index.css. */
 
 .page {
@@ -506,7 +506,8 @@
 
 @media (min-width: 1024px) {
   .layout {
-    grid-template-columns: minmax(0, 1fr) 360px;
+    /* ~60 / 40: the list and a summary wide enough not to look squeezed. */
+    grid-template-columns: minmax(0, 3fr) minmax(360px, 2fr);
     gap: var(--space-4);
   }
 
