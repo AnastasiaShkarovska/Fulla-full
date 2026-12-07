@@ -318,101 +318,105 @@ export function CartLineMarkup({
 
   return (
     <li className={css.line}>
-      <LinePhoto line={line} card={card} onOpen={onOpen} />
-      {/* The line's very top right corner (the text keeps clear of it): ✕, and after a first
+      {/* The line's content, from the photo's top: the ✕ is placed against it, so it is in the
+          same place in every line whatever the space above (none on a group's first line). */}
+      <div className={css.lineInner}>
+        <LinePhoto line={line} card={card} onOpen={onOpen} />
+        {/* The line's very top right corner (the text keeps clear of it): ✕, and after a first
           press «Точно видалити?» for 4 s — a second press removes. */}
-      <button
-        ref={removeRef}
-        type="button"
-        className={css.remove}
-        data-cart-remove={line.variantId}
-        data-confirming={confirming || undefined}
-        aria-label={confirming ? undefined : t.removeLabel(line.name)}
-        aria-live="polite"
-        onClick={onRemovePress}
-        onKeyDown={onRemoveKeyDown}
-      >
-        {confirming ? (
-          t.removeConfirm
-        ) : (
-          <CloseIcon className={css.removeIcon} />
-        )}
-      </button>
-      <div className={css.lineBody}>
-        <LineName line={line} card={card} onOpen={onOpen} />
-        <p className={styles.muted}>
-          {t.sizeLabel(sizeName(line.size))}
-          {line.color ? ` · ${line.color}` : ""}
-        </p>
-        <p className={css.price}>{formatPrice(line.priceUah)}</p>
-        {line.problem !== undefined && (
-          <p className={styles.problem}>{errorText(line.problem)}</p>
-        )}
-        {brandHref !== null && (
-          <a
-            className={css.brandLink}
-            href={brandHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={savedProductsTexts.goToBrandSiteLabel(line.name)}
-          >
-            {savedProductsTexts.goToBrandSite}
-          </a>
-        )}
-        {error instanceof ApiError && (
-          <p className={styles.problem} role="alert">
-            {errorText(error.code)}
+        <button
+          ref={removeRef}
+          type="button"
+          className={css.remove}
+          data-cart-remove={line.variantId}
+          data-confirming={confirming || undefined}
+          aria-label={confirming ? undefined : t.removeLabel(line.name)}
+          aria-live="polite"
+          onClick={onRemovePress}
+          onKeyDown={onRemoveKeyDown}
+        >
+          {confirming ? (
+            t.removeConfirm
+          ) : (
+            <CloseIcon className={css.removeIcon} />
+          )}
+        </button>
+        <div className={css.lineBody}>
+          <LineName line={line} card={card} onOpen={onOpen} />
+          <p className={styles.muted}>
+            {t.sizeLabel(sizeName(line.size))}
+            {line.color ? ` · ${line.color}` : ""}
           </p>
-        )}
-      </div>
-      <div className={css.controls}>
-        {!unavailable && (
-          <div className={css.quantity}>
-            <div className={css.stepper} role="group" aria-label={t.quantity}>
-              <button
-                type="button"
-                className={css.step}
-                aria-label={removesLine ? t.removeFromCart : t.decrease}
-                title={removesLine ? t.removeFromCart : t.decrease}
-                onClick={() =>
-                  removesLine
-                    ? onAskRemove()
-                    : onChangeQuantity(line.quantity - 1)
-                }
-              >
-                −
-              </button>
-              <output className={css.count} aria-live="polite">
-                {line.quantity}
-              </output>
-              <button
-                type="button"
-                className={css.step}
-                aria-label={t.increase}
-                title={t.increase}
-                // The limit is checked here at once: the shown quantity is the cart's.
-                disabled={line.quantity >= max}
-                onClick={() => onChangeQuantity(line.quantity + 1)}
-              >
-                +
-              </button>
+          <p className={css.price}>{formatPrice(line.priceUah)}</p>
+          {line.problem !== undefined && (
+            <p className={styles.problem}>{errorText(line.problem)}</p>
+          )}
+          {brandHref !== null && (
+            <a
+              className={css.brandLink}
+              href={brandHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={savedProductsTexts.goToBrandSiteLabel(line.name)}
+            >
+              {savedProductsTexts.goToBrandSite}
+            </a>
+          )}
+          {error instanceof ApiError && (
+            <p className={styles.problem} role="alert">
+              {errorText(error.code)}
+            </p>
+          )}
+        </div>
+        <div className={css.controls}>
+          {!unavailable && (
+            <div className={css.quantity}>
+              <div className={css.stepper} role="group" aria-label={t.quantity}>
+                <button
+                  type="button"
+                  className={css.step}
+                  aria-label={removesLine ? t.removeFromCart : t.decrease}
+                  title={removesLine ? t.removeFromCart : t.decrease}
+                  onClick={() =>
+                    removesLine
+                      ? onAskRemove()
+                      : onChangeQuantity(line.quantity - 1)
+                  }
+                >
+                  −
+                </button>
+                <output className={css.count} aria-live="polite">
+                  {line.quantity}
+                </output>
+                <button
+                  type="button"
+                  className={css.step}
+                  aria-label={t.increase}
+                  title={t.increase}
+                  // The limit is checked here at once: the shown quantity is the cart's.
+                  disabled={line.quantity >= max}
+                  onClick={() => onChangeQuantity(line.quantity + 1)}
+                >
+                  +
+                </button>
+              </div>
+              {limitNote !== null && (
+                <p className={css.limit} role="status">
+                  {limitNote}
+                </p>
+              )}
             </div>
-            {limitNote !== null && (
-              <p className={css.limit} role="status">
-                {limitNote}
-              </p>
-            )}
-          </div>
-        )}
-        {excluded ? (
-          <s className={`${css.lineTotal} ${css.excluded}`}>
-            {formatPrice(line.lineTotalUah)}
-          </s>
-        ) : (
-          <span className={css.lineTotal}>
-            {formatPrice(line.lineTotalUah)}
-          </span>
-        )}
+          )}
+          {excluded ? (
+            <s className={`${css.lineTotal} ${css.excluded}`}>
+              {formatPrice(line.lineTotalUah)}
+            </s>
+          ) : (
+            <span className={css.lineTotal}>
+              {formatPrice(line.lineTotalUah)}
+            </span>
+          )}
+        </div>
       </div>
     </li>
   );

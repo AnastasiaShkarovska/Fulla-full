@@ -730,11 +730,11 @@ describe("/cart: ✕ instead of the text «Видалити»", () => {
     }
   });
 
-  it("the ✕ comes right after the photo in the line, not in the text or the row with the sum", () => {
+  it("the ✕ comes right after the photo in the line's content box, not in the text or the row with the sum", () => {
     const html = render(cart);
     const item = /<li class="[^"]*_line_[^"]*">[\s\S]*?<\/li>/.exec(html)![0];
     expect(item).toMatch(
-      /^<li class="[^"]*_line_[^"]*">(<button[^>]*_photoBox_[\s\S]*?<\/button>|<div class="[^"]*_photoBox_[\s\S]*?<\/div>)<button[^>]*_remove_/,
+      /^<li class="[^"]*_line_[^"]*"><div class="[^"]*_lineInner_[^"]*">(<button[^>]*_photoBox_[\s\S]*?<\/button>|<div class="[^"]*_photoBox_[\s\S]*?<\/div>)<button[^>]*_remove_/,
     );
     const body = item.slice(
       item.indexOf("_lineBody_"),
@@ -747,16 +747,18 @@ describe("/cart: ✕ instead of the text «Видалити»", () => {
   });
 
   it("CSS: the cross in the line's very top right corner, centred in its round 44×44 button", () => {
-    expect(rule(".line")).toMatch(/position: relative;/);
-    // Its top is the photo's top: the space above the photo, none on the first line.
-    expect(rule(".line")).toMatch(/--line-top: var\(--space-2\);/);
-    expect(rule(".line")).toMatch(/padding-top: var\(--line-top\);/);
-    expect(rule(".line:first-child")).toMatch(/--line-top: 0px;/);
+    // Placed against the line's content box, which starts at the photo's top in every line —
+    // the space above a line (none on a group's first one) is outside it.
+    expect(rule(".lineInner")).toMatch(/position: relative;/);
+    expect(rule(".line")).not.toMatch(/position: relative;/);
+    expect(rule(".line")).toMatch(/padding-top: var\(--space-2\);/);
+    expect(rule(".line:first-child")).toMatch(/padding-top: 0;/);
+    expect(css).not.toContain("--line-top");
     const remove = rule(".page .remove");
     // Out of the corner by half of 44 − 18: the cross itself is in the corner.
     expect(remove).toMatch(/--remove-out: calc\(\(44px - 18px\) \/ 2\);/);
     expect(remove).toMatch(
-      /position: absolute;\s*top: calc\(var\(--line-top\) - var\(--remove-out\)\);\s*right: calc\(-1 \* var\(--remove-out\)\);/,
+      /position: absolute;\s*top: calc\(-1 \* var\(--remove-out\)\);\s*right: calc\(-1 \* var\(--remove-out\)\);/,
     );
     // The cross in the centre of the round button (the hover / focus circle).
     expect(remove).toMatch(
