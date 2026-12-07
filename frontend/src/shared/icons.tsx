@@ -95,6 +95,15 @@ export function PinIcon(props: IconProps) {
   );
 }
 
+/** A thin chevron to the left (the hero carousel's «‹»): «Продовжити покупки» in the cart. */
+export function ChevronLeftIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={1.25} {...props}>
+      <path d="M15 5l-7 7 7 7" />
+    </Icon>
+  );
+}
+
 export function ChevronDownIcon(props: IconProps) {
   return (
     <Icon {...props}>

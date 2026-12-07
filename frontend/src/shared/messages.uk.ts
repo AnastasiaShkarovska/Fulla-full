@@ -1351,6 +1351,8 @@ export const cartTexts = {
   emptyTitle: "Кошик порожній",
   emptyText: "Свайпайте, вподобайте й додавайте речі, які хочете купити.",
   startSwiping: "Почати свайпати",
+  /** Above the cart, left of «Кошик»: back to the catalogue on the home page. */
+  continueShopping: "Продовжити покупки",
   total: "Разом",
   delivery: "Доставка — за тарифами перевізника, оплачує отримувач",
   checkout: "Оформити замовлення",

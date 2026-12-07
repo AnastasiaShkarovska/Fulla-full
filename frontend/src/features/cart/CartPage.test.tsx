@@ -130,8 +130,12 @@ describe("/cart: the title «Кошик»", () => {
       /padding-block: var\(--space-2\) var\(--space-4\);/,
     );
     expect(rule(".page")).toMatch(/gap: var\(--space-3\);/);
-    // No breakpoint moves it back: one rule for the phone and the desktop.
-    expect(css.match(/\.title \{/g)).toHaveLength(1);
+    // No breakpoint changes its alignment or the page's padding.
+    expect(css.match(/(^|\n)\.title \{/g)).toHaveLength(1);
+    expect(rule(".head .title")).not.toMatch(/text-align/);
+    expect(rule(".head .title", "@media (min-width: 768px)")).not.toMatch(
+      /text-align/,
+    );
     expect(css.match(/padding-block:/g)).toHaveLength(1);
   });
 
@@ -144,9 +148,73 @@ describe("/cart: the title «Кошик»", () => {
     };
     for (const html of [render(cart), render(empty)]) {
       expect(html).toMatch(
-        /<section class="[^"]*_page_[^"]*" aria-labelledby="cart-title"><h1 id="cart-title" class="[^"]*_title_[^"]*">/,
+        /<section class="[^"]*_page_[^"]*" aria-labelledby="cart-title"><div class="[^"]*_head_[^"]*"><a [^>]*>[\s\S]*?<\/a><h1 id="cart-title" class="[^"]*_title_[^"]*">/,
       );
     }
+  });
+});
+
+describe("/cart: «← Продовжити покупки»", () => {
+  const empty: Cart = {
+    groups: [],
+    totalUah: 0,
+    itemCount: 0,
+    readyForCheckout: false,
+  };
+  /** The link of the row above the card. */
+  const backOf = (html: string) =>
+    /<a [^>]*_back_[^>]*>[\s\S]*?<\/a>/.exec(html)?.[0] ?? "";
+
+  it("a link to the catalogue on /, named by its text, with a thin chevron SVG (no symbol)", () => {
+    expect(t.continueShopping).toBe("Продовжити покупки");
+    for (const html of [render(cart), render(empty)]) {
+      const link = backOf(html);
+      expect(link).toMatch(/^<a [^>]*href="\/"/);
+      // Its accessible name is its text; the chevron is hidden from screen readers.
+      expect(link).toContain(`<span>${t.continueShopping}</span>`);
+      expect(link).toMatch(/<svg[^>]*aria-hidden="true"[^>]*>/);
+      expect(link).toContain('d="M15 5l-7 7 7 7"');
+      expect(link).not.toMatch(/[←‹]/);
+      // A link, not «back» in the history.
+      expect(link).not.toContain("<button");
+    }
+    // Once per page: the empty cart's own button goes to the swipe feed, not to the catalogue.
+    expect(render(empty).match(/href="\/"/g)).toHaveLength(1);
+    expect(render(empty)).toContain('href="/feed"');
+  });
+
+  it("the row: link left, «Кошик» exactly in the middle (1fr auto 1fr); on a phone the link above it", () => {
+    expect(rule(".head")).toMatch(
+      /flex-direction: column;\s*align-items: flex-start;/,
+    );
+    const tablet = "@media (min-width: 768px)";
+    expect(rule(".head", tablet)).toMatch(
+      /display: grid;\s*grid-template-columns: 1fr auto 1fr;/,
+    );
+    expect(rule(".head .title", tablet)).toMatch(/grid-column: 2;/);
+    // From the card's left edge: no padding of its own.
+    expect(rule(".page .back,\n.page .back:visited")).toMatch(/padding: 0;/);
+  });
+
+  it("quiet: no frame or fill, text colour, uppercase, ≥ 44px; hover underlines and moves the arrow 4px", () => {
+    const back = rule(".page .back,\n.page .back:visited");
+    expect(back).toMatch(/min-height: 44px;/);
+    expect(back).toMatch(/color: var\(--color-text\);/);
+    expect(back).toMatch(/text-transform: uppercase;/);
+    expect(back).toMatch(/letter-spacing: var\(--letter-spacing-wide\);/);
+    expect(back).toMatch(/font-size: var\(--font-size-sm\);/);
+    expect(back).not.toMatch(/border:|background/);
+    expect(rule(".page .back:hover")).toMatch(/text-decoration: underline;/);
+    expect(rule(".page .back:hover .backIcon")).toMatch(
+      /transform: translateX\(-4px\);/,
+    );
+    expect(rule(".backIcon")).toMatch(/transition: transform 150ms ease;/);
+    expect(
+      rule(".backIcon", "@media (prefers-reduced-motion: reduce)"),
+    ).toMatch(/transition: none;/);
+    expect(rule(".page .back:focus-visible")).toMatch(
+      /outline: var\(--focus-ring-width\) solid var\(--color-accent\);/,
+    );
   });
 });
 

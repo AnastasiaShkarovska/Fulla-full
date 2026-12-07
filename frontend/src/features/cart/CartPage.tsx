@@ -31,6 +31,7 @@ import {
 } from "../../shared/messages.uk";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
+import { ChevronLeftIcon } from "../../shared/icons";
 import { useFeed } from "../../shared/feedQuery";
 import { withUtm } from "../../shared/links";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
@@ -93,9 +94,7 @@ export function CartView({ cart }: { cart: Cart }) {
   if (cart.groups.length === 0) {
     return (
       <section className={css.page} aria-labelledby="cart-title">
-        <h1 id="cart-title" className={css.title}>
-          {t.title}
-        </h1>
+        <CartHead />
         <div className={styles.empty}>
           <p className={styles.subtitle}>{t.emptyTitle}</p>
           <p className={styles.muted}>{t.emptyText}</p>
@@ -111,9 +110,7 @@ export function CartView({ cart }: { cart: Cart }) {
   );
   return (
     <section className={css.page} aria-labelledby="cart-title">
-      <h1 id="cart-title" className={css.title}>
-        {t.title}
-      </h1>
+      <CartHead />
       <div className={css.layout}>
         <div className={css.groups}>
           {cart.groups.map((group) => (
@@ -174,6 +171,25 @@ export function CartView({ cart }: { cart: Cart }) {
       </div>
       <ProductModal product={openCard} onClose={closeProduct} />
     </section>
+  );
+}
+
+/**
+ * The row above the card: «← Продовжити покупки» (to the catalogue on /) on the left and the
+ * title «Кошик» in the middle of the page; on a phone the link sits above the title. In the
+ * empty cart too: its own button goes to the swipe feed, not to the catalogue.
+ */
+export function CartHead() {
+  return (
+    <div className={css.head}>
+      <Link to="/" className={css.back}>
+        <ChevronLeftIcon className={css.backIcon} />
+        <span>{t.continueShopping}</span>
+      </Link>
+      <h1 id="cart-title" className={css.title}>
+        {t.title}
+      </h1>
+    </div>
   );
 }
 
