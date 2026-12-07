@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useReducer,
-  useRef,
-  type Dispatch,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { useEffect, useReducer, useRef, type Dispatch, type Ref } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Link, useSearchParams } from "react-router";
 import { isNearLimit } from "../favoritesLimit";
@@ -42,8 +35,6 @@ interface SavedProductsProps {
   onRemove: (id: string) => void;
   /** «Вподобане»: the limit, shown as «18 з 25» instead of the product count. */
   limit?: number;
-  /** A small line right under the title (/favorites: «FULLA не продає товари…»). */
-  note?: ReactNode;
   /** «Очистити все» right of the title (/favorites), only while the list has products. */
   onClearAll?: () => void;
 }
@@ -86,7 +77,6 @@ export function SavedProductsView({
   removeLabel,
   onRemove,
   limit,
-  note,
   onClearAll,
   state,
   dispatch,
@@ -143,7 +133,6 @@ export function SavedProductsView({
           />
         )}
       </div>
-      {note}
 
       {items.length === 0 ? (
         <div className={styles.empty}>

@@ -168,7 +168,7 @@ export function UndoIcon(props: IconProps) {
   );
 }
 
-/** ⓘ A small «i» in a circle: the hint that FULLA doesn't sell (shared/PurchaseNote). */
+/** ⓘ A small «i» in a circle: a hint (the site import card of the brand cabinet). */
 export function InfoIcon(props: IconProps) {
   return (
     <Icon {...props}>

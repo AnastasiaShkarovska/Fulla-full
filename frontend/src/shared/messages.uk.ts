@@ -222,14 +222,6 @@ export const savedProductsTexts = {
 } as const;
 
 /**
- * FULLA doesn't sell: a small hint (shared/PurchaseNote) on /account, /favorites and, short,
- * by «Перейти на сайт бренду» in the full product card.
- */
-export const purchaseNoteTexts = {
-  full: "FULLA не продає товари. Щоб купити річ, перейдіть на сайт бренду — кнопка «На сайт бренду» в картці товару.",
-} as const;
-
-/**
  * The product order (shared/productSort.ts): the same labels in the filter panel of the
  * catalogue and the search and in the search's «Сортування» list. «Спочатку дешевші» is the
  * default.

@@ -9,7 +9,6 @@ import { errorMessage } from "../../shared/errors";
 import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { useVocativeName } from "../../shared/vocative";
-import { PurchaseNote } from "../../shared/PurchaseNote/PurchaseNote";
 import { ageFromBirthDate, knownBirthDate } from "../../shared/validation";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
 import { HangerIcon, PencilIcon } from "../../shared/icons";
@@ -187,7 +186,6 @@ export function AccountView({
           <Link to="/favorites" className={styles.goldLink}>
             {t.toFavorites}
           </Link>
-          <PurchaseNote />
         </section>
 
         <button

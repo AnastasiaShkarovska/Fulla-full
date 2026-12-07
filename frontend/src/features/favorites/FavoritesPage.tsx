@@ -10,7 +10,6 @@ import {
 } from "../../shared/productLists";
 import { withDemoFallback } from "../feed/demoFeed";
 import { SavedProducts } from "../../shared/SavedProducts/SavedProducts";
-import { PurchaseNote } from "../../shared/PurchaseNote/PurchaseNote";
 
 /**
  * «Очистити все»: every saved product leaves the list the same way as with its own «✕»
@@ -56,7 +55,6 @@ export function FavoritesPage() {
       onRemove={(id) => favoriteList.remove(id)}
       onClearAll={() => clearFavorites(favoriteList)}
       limit={limit}
-      note={<PurchaseNote />}
     />
   );
 }
