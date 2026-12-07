@@ -72,6 +72,9 @@
   --color-gold-text-deep: #7a5e00;
   --color-error: #a63d2f;
   --color-success: #4f6b3a;
+  /* «✓ Товар додано до кошика» (AddToCart): a clear green, 5.1:1 on white, 4.7:1 on the
+     page's off-white. */
+  --color-cart-added: #2e7d32;
 
   /* ---------- Semantic colours (built from the palette above) ---------- */
   --color-primary: var(--color-black);

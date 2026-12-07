@@ -167,6 +167,30 @@
   font-size: var(--font-size-sm);
 }
 
+/* «✓ Товар додано до кошика · Перейти до кошика»: green, the tick inline. */
+.added {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-half);
+  color: var(--color-cart-added);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* A narrow card (a phone): one line at 12px rather than two at 14px, so the card's details
+   above keep their room; it still wraps on the narrowest cards. */
+@container (max-width: 420px) {
+  .added {
+    font-size: var(--font-size-xs);
+  }
+}
+
+.addedIcon {
+  flex: 0 0 auto;
+  font-size: 1.1em;
+  stroke-width: 2.5;
+}
+
 .link {
   color: inherit;
   font-weight: var(--font-weight-semibold);
@@ -182,6 +206,10 @@
   color: var(--color-on-primary);
 }
 
+.onDark .added {
+  color: var(--color-on-primary);
+}
+
 .onDark .error {
   color: var(--color-on-primary);
   font-weight: var(--font-weight-semibold);
@@ -194,4 +222,203 @@
 
 .onDark .add:hover:not(:disabled) {
   background-color: var(--color-offwhite);
+}
+
+/* ---------- «ОБЕРІТЬ РОЗМІР» (SizePicker) ---------- */
+/* The native <dialog>, centred by the browser in the top layer: a small white card with the
+   cards' frame and shadow. No padding on the element itself: a click that targets the <dialog>
+   is then always a click on the backdrop. */
+.picker {
+  width: min(360px, calc(100vw - 2 * var(--space-2)));
+  max-width: none;
+  padding: 0;
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-white);
+  color: var(--color-black);
+  box-shadow: var(--shadow-card);
+}
+
+.picker::backdrop {
+  background-color: var(--color-backdrop);
+}
+
+.pickerContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.pickerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* The headings' font, in capitals like «ДЕТАЛІ ТОВАРУ». */
+.pickerTitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-heading);
+  line-height: var(--line-height-tight);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.pickerClose,
+.pickerClose:hover:not(:disabled) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-black);
+  font-size: var(--icon-size);
+}
+
+.pickerClose:hover:not(:disabled) {
+  background-color: var(--color-offwhite);
+}
+
+.pickerSizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pickerItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-half);
+}
+
+/* The card's size circles (SizeRow .dot), big enough to tap: a black frame on white; a long
+   label («Єдиний розмір», «XS/S») grows into a pill. */
+.pickerSize,
+.pickerSize:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0 var(--space-1);
+  border: var(--border-width) solid var(--color-black);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-white);
+  color: var(--color-black);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.pickerSize:hover:not(:disabled),
+.pickerSize[aria-busy="true"] {
+  background-color: var(--color-black);
+  color: var(--color-white);
+}
+
+/* Sold out: grey and struck through, like the card's circle (SizeRow .dot). */
+.pickerSize[data-available="false"],
+.pickerSize[data-available="false"]:disabled {
+  border-color: var(--color-gray-border);
+  background-color: var(--color-offwhite);
+  color: var(--color-gray-text);
+  text-decoration: line-through;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+/* The other sizes while one is being added. */
+.pickerSize[data-available="true"]:disabled:not([aria-busy="true"]) {
+  opacity: 0.4;
+  cursor: progress;
+}
+
+.pickerSize:focus-visible,
+.pickerClose:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: 2px;
+}
+
+.pickerLeft {
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
+.pickerError {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--font-size-sm);
+}
+
+/* A small white ring turning on the size being added. */
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2s;
+  }
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Phone: a bottom sheet, the whole width, rounded only at the top. */
+@media (max-width: 767px) {
+  .picker {
+    width: 100%;
+    max-height: 80dvh;
+    margin: auto 0 0;
+    border-bottom: none;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .pickerContent {
+    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  }
 }

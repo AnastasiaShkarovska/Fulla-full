@@ -1336,10 +1336,16 @@ export const cartTexts = {
   /** The button at the bottom of the card's back. */
   addToCartLong: "Додати в кошик",
   adding: "Додаємо…",
-  added: "Додано в кошик",
+  /** Green, under «Додати в кошик», for ADDED_VISIBLE_MS. */
+  added: "Товар додано до кошика",
   goToCart: "Перейти до кошика",
   size: "Розмір",
+  /** The card back's «ОБЕРІТЬ РОЗМІР» and the title of the size window (SizePicker). */
   chooseSize: "Оберіть розмір",
+  /** ✕ of the size window. */
+  closeSizePicker: "Закрити вибір розміру",
+  /** Small, under a size of the size window: a known stock of 3 or less. */
+  leftCount: (count: number) => `Залишилось ${count}`,
   oneSize: "Єдиний розмір",
   onOrder: "під замовлення",
   onOrderHint: "Під замовлення: бренд підтвердить наявність",
