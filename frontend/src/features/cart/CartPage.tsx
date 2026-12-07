@@ -319,8 +319,8 @@ export function CartLineMarkup({
   return (
     <li className={css.line}>
       <LinePhoto line={line} card={card} onOpen={onOpen} />
-      {/* The line's top right corner (its own grid cell, so the text keeps clear of it): ✕,
-          and after a first press «Точно видалити?» for 4 s — a second press removes. */}
+      {/* The line's very top right corner (the text keeps clear of it): ✕, and after a first
+          press «Точно видалити?» for 4 s — a second press removes. */}
       <button
         ref={removeRef}
         type="button"

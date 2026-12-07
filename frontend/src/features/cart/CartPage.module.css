@@ -110,25 +110,29 @@
   list-style: none;
 }
 
-/* Photo on the left; name, size and price on the right, the ✕ in the top right corner (its own
-   44px cell: the text is never under it); the controls in one row under them —
+/* Photo on the left; name, size and price on the right (clear of the ✕ in the top right
+   corner); the controls in one row under them —
    on a phone under the photo too (the whole width of the line), from --bp-tablet in the text
    column. */
 .line {
+  /* The space above the photo (none on the first line): the ✕ sits that far down, so its top
+     is the photo's top. */
+  --line-top: var(--space-2);
+  position: relative;
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr) 44px;
+  grid-template-columns: 88px minmax(0, 1fr);
   grid-template-areas:
-    "photo body remove"
-    "controls controls controls";
+    "photo body"
+    "controls controls";
   column-gap: var(--space-2);
   row-gap: var(--space-1);
   align-items: start;
-  padding-top: var(--space-2);
+  padding-top: var(--line-top);
   border-top: var(--border-width) solid var(--color-border);
 }
 
 .line:first-child {
-  padding-top: 0;
+  --line-top: 0px;
   border-top: none;
 }
 
@@ -177,8 +181,10 @@
   background-color: var(--color-offwhite);
 }
 
+/* Clear of the ✕ in the corner (its 44px). */
 .lineBody {
   grid-area: body;
+  padding-right: 44px;
   display: flex;
   flex-direction: column;
   gap: var(--space-half);
@@ -243,13 +249,14 @@
   outline-offset: 2px;
 }
 
-/* The line's top right corner (.line puts it in its own grid cell, the first row, right of
-   the text): ✕ — a thin 20px cross, the text colour, no frame, pressed into the corner of its
-   44×44 target; hover: a light gray circle behind it. */
+/* The line's very top right corner: ✕ — a thin 18px cross, the text colour, no frame, pressed
+   into the top right corner of its 44×44 target, so its top is the photo's top and its right
+   edge the end of the line between the products; hover: a light gray circle behind it. */
 .page .remove {
-  grid-area: remove;
-  justify-self: end;
-  display: inline-flex;
+  position: absolute;
+  top: var(--line-top);
+  right: 0;
+  display: flex;
   align-items: flex-start;
   justify-content: flex-end;
   width: 44px;
@@ -276,18 +283,17 @@
 }
 
 .removeIcon {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 
 /* «Точно видалити?» in the same corner: the look of «Точно очистити?» of «Вподобане»
    (.clearAll[data-confirming], SavedProducts.module.css) — 14px uppercase body font in its
-   red. As wide as its text, still 44px high: for its 4 s it reaches left out of the 44px cell
+   red. As wide as its text, still 44px high, from the same corner: for its 4 s it reaches left
    over the end of the name, on the card's white with a soft edge (the name does not reflow —
    on a phone it could not narrow enough for it). */
 .page .remove[data-confirming],
 .page .remove[data-confirming]:hover:not(:disabled) {
-  position: relative;
   z-index: 1;
   width: max-content;
   padding-left: var(--space-1);
@@ -528,11 +534,11 @@
   }
 
   .line {
-    grid-template-columns: 120px minmax(0, 1fr) 44px;
+    grid-template-columns: 120px minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     grid-template-areas:
-      "photo body remove"
-      "photo controls controls";
+      "photo body"
+      "photo controls";
     column-gap: var(--space-3);
   }
 

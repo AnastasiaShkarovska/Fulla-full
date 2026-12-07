@@ -726,7 +726,7 @@ describe("/cart: ✕ instead of the text «Видалити»", () => {
     }
   });
 
-  it("the ✕ is the line's own cell right after the photo, not in the text or the row with the sum", () => {
+  it("the ✕ comes right after the photo in the line, not in the text or the row with the sum", () => {
     const html = render(cart);
     const item = /<li class="[^"]*_line_[^"]*">[\s\S]*?<\/li>/.exec(html)![0];
     expect(item).toMatch(
@@ -742,21 +742,21 @@ describe("/cart: ✕ instead of the text «Видалити»", () => {
     expect(controls).toContain("_lineTotal_");
   });
 
-  it("CSS: the line's top right corner (first grid row, right edge), 44×44, the cross pressed into it", () => {
-    // Its own grid column: the top of the photo, the right edge of the line, on a phone too.
-    expect(rule(".line")).toMatch(
-      /grid-template-columns: 88px minmax\(0, 1fr\) 44px;\s*grid-template-areas:\s*"photo body remove"\s*"controls controls controls";/,
-    );
-    expect(rule(".line", "@media (min-width: 768px)")).toMatch(
-      /grid-template-columns: 120px minmax\(0, 1fr\) 44px;[\s\S]*"photo body remove"\s*"photo controls controls";/,
-    );
+  it("CSS: the line's very top right corner — absolute, 44×44, the 18px cross pressed into it", () => {
+    expect(rule(".line")).toMatch(/position: relative;/);
+    // Its top is the photo's top: the space above the photo, none on the first line.
+    expect(rule(".line")).toMatch(/--line-top: var\(--space-2\);/);
+    expect(rule(".line")).toMatch(/padding-top: var\(--line-top\);/);
+    expect(rule(".line:first-child")).toMatch(/--line-top: 0px;/);
     const remove = rule(".page .remove");
-    expect(remove).toMatch(/grid-area: remove;/);
-    expect(remove).toMatch(/justify-self: end;/);
     expect(remove).toMatch(
-      /align-items: flex-start;\s*justify-content: flex-end;/,
+      /position: absolute;\s*top: var\(--line-top\);\s*right: 0;/,
+    );
+    expect(remove).toMatch(
+      /display: flex;\s*align-items: flex-start;\s*justify-content: flex-end;/,
     );
     expect(remove).toMatch(/width: 44px;\s*height: 44px;/);
+    expect(remove).toMatch(/padding: 0;/);
     expect(remove).toMatch(/border: none;/);
     expect(remove).toMatch(/background: none;/);
     expect(remove).toMatch(/color: var\(--color-text\);/);
@@ -764,8 +764,12 @@ describe("/cart: ✕ instead of the text «Видалити»", () => {
       /background-color: var\(--color-offwhite\);/,
     );
     expect(rule(".page .remove:focus-visible")).toMatch(/outline: /);
-    expect(rule(".removeIcon")).toMatch(/width: 20px;\s*height: 20px;/);
+    expect(rule(".removeIcon")).toMatch(/width: 18px;\s*height: 18px;/);
+    // The name keeps clear of it.
+    expect(rule(".lineBody")).toMatch(/padding-right: 44px;/);
+    // The same corner on every screen; no grid cell of its own any more.
     expect(css.match(/\.page \.remove \{/g)).toHaveLength(1);
+    expect(css).not.toContain("grid-area: remove");
   });
 
   it("after the removal the focus goes to the next line's ✕, the previous one's after the last, else the title", () => {
