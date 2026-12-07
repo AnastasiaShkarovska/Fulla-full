@@ -32,6 +32,7 @@ import {
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
 import { ChevronLeftIcon } from "../../shared/icons";
+import { RESULTS_SCROLL_STATE } from "../../shared/resultsScroll";
 import { useFeed } from "../../shared/feedQuery";
 import { withUtm } from "../../shared/links";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
@@ -175,14 +176,16 @@ export function CartView({ cart }: { cart: Cart }) {
 }
 
 /**
- * The row above the card: «← Продовжити покупки» (to the catalogue on /) on the left and the
+ * The row above the card: «← Продовжити покупки» (to «Усі товари» on /) on the left and the
  * title «Кошик» in the middle of the page; on a phone the link sits above the title. In the
  * empty cart too: its own button goes to the swipe feed, not to the catalogue.
  */
 export function CartHead() {
   return (
     <div className={css.head}>
-      <Link to="/" className={css.back}>
+      {/* Straight to «Усі товари» (shared/resultsScroll.ts), like «Всі товари» of the header
+          menu: the catalogue scrolls to its heading once the feed is in; «Назад» returns here. */}
+      <Link to="/" state={RESULTS_SCROLL_STATE} className={css.back}>
         <ChevronLeftIcon className={css.backIcon} />
         <span>{t.continueShopping}</span>
       </Link>

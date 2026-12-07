@@ -8,6 +8,10 @@ import type { Cart, CartLine, FeedCard } from "../../api/types";
 import { feedQueryKey } from "../../shared/feedQuery";
 import { ProductModalView } from "../../shared/SavedProducts/ProductModal";
 import { closeAction } from "../catalog/productParam";
+import {
+  RESULTS_SCROLL_STATE,
+  wantsResultsScroll,
+} from "../../shared/resultsScroll";
 import { layoutClassName } from "../../shared/Layout";
 import { cartQueryKey, createCartSync } from "../../shared/cart/cartSync";
 import {
@@ -16,6 +20,7 @@ import {
   savedProductsTexts,
 } from "../../shared/messages.uk";
 import {
+  CartHead,
   CartLineMarkup,
   CartView,
   LineName,
@@ -161,6 +166,9 @@ describe("/cart: «← Продовжити покупки»", () => {
     itemCount: 0,
     readyForCheckout: false,
   };
+  /** The CSS-module class of the link (the same in the render and in the element tree). */
+  const backClass = () =>
+    /class="([^"]*_back_[^"]*)"/.exec(render(cart))?.[1] ?? "";
   /** The link of the row above the card. */
   const backOf = (html: string) =>
     /<a [^>]*_back_[^>]*>[\s\S]*?<\/a>/.exec(html)?.[0] ?? "";
@@ -181,6 +189,17 @@ describe("/cart: «← Продовжити покупки»", () => {
     // Once per page: the empty cart's own button goes to the swipe feed, not to the catalogue.
     expect(render(empty).match(/href="\/"/g)).toHaveLength(1);
     expect(render(empty)).toContain('href="/feed"');
+  });
+
+  it("goes straight to «Усі товари»: to / with RESULTS_SCROLL_STATE, as «Всі товари» of the menu", () => {
+    const link = elements(<CartHead />).find(
+      (element) => element.props.className === backClass(),
+    );
+    expect(link?.props.to).toBe("/");
+    expect(link?.props.state).toBe(RESULTS_SCROLL_STATE);
+    expect(wantsResultsScroll(link?.props.state)).toBe(true);
+    // No filters or category in the address: all the products.
+    expect(String(link?.props.to)).not.toMatch(/[?#]/);
   });
 
   it("the row: link left, «Кошик» exactly in the middle (1fr auto 1fr); on a phone the link above it", () => {
