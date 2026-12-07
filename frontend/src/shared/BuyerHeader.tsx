@@ -8,6 +8,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent,
   type ReactNode,
   type Ref,
@@ -600,13 +601,12 @@ export function BuyerHeaderView({
       className={styles.header}
       data-pinned={pinned || undefined}
     >
-      {/* The full header's place in the page: never changes with the state. */}
+      {/* The full header's place in the page: never changes with the state — except on a
+          pinned page, where it follows the fixed header (spacerStyle). */}
       <div
         className={styles.spacer}
         data-pinned={pinned || undefined}
-        style={
-          !pinned && fullHeight !== null ? { height: fullHeight } : undefined
-        }
+        style={spacerStyle(pinned, mode, fullHeight, barHeight)}
         aria-hidden="true"
       />
       <div
@@ -669,6 +669,28 @@ export function BuyerHeaderView({
       </div>
     </header>
   );
+}
+
+/**
+ * The spacer's inline height. Other pages: the full header's (measured) in every state. A
+ * pinned page (/cart, /checkout) starts with the bar, so its spacer is the bar's height; the
+ * expanded header is fixed and taller, so there the spacer grows to the full header's height
+ * (CSS animates it with the header, BuyerHeader.module.css) and the page moves down with it,
+ * its title row and cards right under the header; folded, back to the bar's. Before a height
+ * is measured: none (CSS gives the bar's).
+ */
+export function spacerStyle(
+  pinned: boolean,
+  mode: HeaderMode,
+  fullHeight: number | null,
+  barHeight: number | null,
+): CSSProperties | undefined {
+  const height = !pinned
+    ? fullHeight
+    : mode === "expanded"
+      ? (fullHeight ?? barHeight)
+      : barHeight;
+  return height === null ? undefined : { height };
 }
 
 /**
