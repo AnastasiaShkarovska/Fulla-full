@@ -166,7 +166,10 @@ export function BrandTilesView({
       ) : (
         <motion.div
           className={styles.listBox}
-          animate={{ height }}
+          // Not animated until the list is measured: a change from "auto" makes motion measure
+          // the page and put the scroll back where it was, which stops a scroll in progress
+          // (the catalogue's scroll to «Усі товари», shared/resultsScroll.ts).
+          animate={height === "auto" ? undefined : { height }}
           initial={false}
           transition={{ duration: reduceMotion ? 0 : 0.3, ease: "easeOut" }}
         >

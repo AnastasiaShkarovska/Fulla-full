@@ -72,7 +72,7 @@ import { useMediaQuery } from "../../shared/useMediaQuery";
 import {
   prefersReducedMotion,
   RESULTS_SCROLL_STATE,
-  scrollToResults,
+  scrollToResultsWhenReady,
   wantsResultsScroll,
 } from "../../shared/resultsScroll";
 import styles from "./CatalogPage.module.css";
@@ -362,16 +362,18 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
 
   // A choice in the header menu («Новинки», «Всі товари», a category; shared/CategoryMenu),
   // here or from another page: the results heading goes to the top of the window and takes the
-  // focus, once per history entry. Not before the first page of the feed is in, so the banner
-  // and the brand tiles above have their final height.
-  const scrolledEntry = useRef<string | null>(null);
+  // focus, once per history entry (the effect's dependencies change only with the entry). Not
+  // before the first page of the feed is in. No guard ref: its cleanup must stop the scroll's
+  // watch only when the entry is left, and a guard would keep the dev double run (StrictMode)
+  // from starting it again.
   const feedReady = !feed.isPending;
   useEffect(() => {
     if (!wantsResultsScroll(location.state) || !feedReady) return;
-    if (scrolledEntry.current === location.key) return;
-    scrolledEntry.current = location.key;
     const target = titleRef.current ?? catalogRef.current;
-    if (target !== null) scrollToResults(target, prefersReducedMotion());
+    // Once the page is tall enough for it (a page left scrolled, like the cart, would cut the
+    // scroll short), by layout position (the toolbar's entrance animation moves it 40px).
+    if (target !== null)
+      return scrollToResultsWhenReady(target, prefersReducedMotion());
   }, [location.key, location.state, feedReady]);
 
   // «MINT — FULLA» on a brand page; the previous title comes back when it is left.
