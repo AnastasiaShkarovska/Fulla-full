@@ -31,7 +31,7 @@ import {
 } from "../../shared/messages.uk";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
-import { ChevronLeftIcon } from "../../shared/icons";
+import { ChevronLeftIcon, CloseIcon } from "../../shared/icons";
 import { RESULTS_SCROLL_STATE } from "../../shared/resultsScroll";
 import { useFeed } from "../../shared/feedQuery";
 import { withUtm } from "../../shared/links";
@@ -208,7 +208,8 @@ export function CartHead() {
         <ChevronLeftIcon className={css.backIcon} />
         <span>{t.continueShopping}</span>
       </Link>
-      <h1 id="cart-title" className={css.title}>
+      {/* Focusable by script: it takes the focus once the last line is removed. */}
+      <h1 id="cart-title" className={css.title} tabIndex={-1}>
         {t.title}
       </h1>
     </div>
@@ -265,7 +266,7 @@ export function LineName({ line, card, onOpen }: LineOpenerProps) {
   );
 }
 
-/** Which button asked «Видалити …?»: «Видалити» or «−» at quantity 1. Null = not asking. */
+/** Which button asked «Видалити …?»: ✕ or «−» at quantity 1. Null = not asking. */
 export type RemoveAsker = "remove" | "decrease" | null;
 
 interface CartLineMarkupProps {
@@ -276,7 +277,7 @@ interface CartLineMarkupProps {
   /** The last refused change of the line (the quantity is already back). */
   error: unknown;
   asking: RemoveAsker;
-  /** «Видалити» or «−» at 1: opens the question, never removes by itself. */
+  /** ✕ or «−» at 1: opens the question, never removes by itself. */
   onAskRemove: (from: "remove" | "decrease") => void;
   /** «−» at 2 and more, «+»: no question. */
   onChangeQuantity: (quantity: number) => void;
@@ -311,7 +312,7 @@ export function CartLineMarkup({
   confirmRef,
 }: CartLineMarkupProps) {
   const max = maxQuantity(line);
-  // «−» at 1 asks to remove the line, like «Видалити»; it is never disabled for the quantity.
+  // «−» at 1 asks to remove the line, like ✕; it is never disabled for the quantity.
   const removesLine = line.quantity <= 1;
   const limitNote = stockLimitNote(line);
   // Can't be bought on FULLA now: no quantity to change, a link to the brand's page instead.
@@ -332,6 +333,20 @@ export function CartLineMarkup({
       <LinePhoto line={line} card={card} onOpen={onOpen} />
       <div className={css.lineBody}>
         <LineName line={line} card={card} onOpen={onOpen} />
+        {/* ✕ in the line's top right corner, level with the name (which keeps clear of it):
+            asks «Видалити «…» з кошика?» first, like «−» at quantity 1. */}
+        <button
+          ref={removeRef}
+          type="button"
+          className={css.remove}
+          data-cart-remove={line.variantId}
+          aria-label={t.removeLabel(line.name)}
+          aria-haspopup="dialog"
+          aria-expanded={asking === "remove"}
+          onClick={() => onAskRemove("remove")}
+        >
+          <CloseIcon className={css.removeIcon} />
+        </button>
         <p className={styles.muted}>
           {t.sizeLabel(sizeName(line.size))}
           {line.color ? ` · ${line.color}` : ""}
@@ -408,17 +423,6 @@ export function CartLineMarkup({
             {formatPrice(line.lineTotalUah)}
           </span>
         )}
-        <button
-          ref={removeRef}
-          type="button"
-          className={css.remove}
-          aria-label={t.removeLabel(line.name)}
-          aria-haspopup="dialog"
-          aria-expanded={asking === "remove"}
-          onClick={() => onAskRemove("remove")}
-        >
-          {t.remove}
-        </button>
       </div>
       {asking !== null && (
         <div
@@ -456,10 +460,11 @@ export function CartLineMarkup({
 }
 
 /**
- * One line with its state: removing it («Видалити», or «−» at quantity 1) first asks
+ * One line with its state: removing it (✕, or «−» at quantity 1) first asks
  * «Видалити «…» з кошика?». The focus goes to «Скасувати»; «Скасувати», Esc or a click outside
  * the question closes it, and the focus comes back to the button that asked (not after a click
- * elsewhere: that click keeps its own target). The request goes only after «Видалити».
+ * elsewhere: that click keeps its own target). The request goes only after «Видалити»; the
+ * focus then moves to the next line's ✕ (the previous one's after the last line) or the title.
  */
 function CartLineView({ line, card, onOpen }: LineOpenerProps) {
   // Optimistic (cartSync.ts): the quantity and the sums change at once, nothing is disabled
@@ -532,7 +537,10 @@ function CartLineView({ line, card, onOpen }: LineOpenerProps) {
       // The line leaves at once; if the server refuses, it comes back with the error.
       onConfirmRemove={() => {
         setAsking(null);
+        const next = focusAfterRemoving(line.variantId);
         remove(line.variantId);
+        // Once the line is off the screen: the next line's ✕, or the page's title.
+        requestAnimationFrame(() => focusCartTarget(next));
       }}
       onCancelRemove={cancel}
       removeRef={removeRef}
@@ -541,4 +549,35 @@ function CartLineView({ line, card, onOpen }: LineOpenerProps) {
       confirmRef={confirmRef}
     />
   );
+}
+
+/**
+ * Where the focus goes once a line is removed: the next line's ✕ (the previous one's after
+ * the last line), or — no line left — null, the page's title.
+ */
+export function nextRemoveTarget(
+  variantIds: readonly string[],
+  removed: string,
+): string | null {
+  const at = variantIds.indexOf(removed);
+  if (at === -1) return null;
+  return variantIds[at + 1] ?? variantIds[at - 1] ?? null;
+}
+
+/** The lines on the screen, in order, by their ✕ (data-cart-remove). */
+function focusAfterRemoving(removed: string): string | null {
+  const ids = [
+    ...document.querySelectorAll<HTMLElement>("[data-cart-remove]"),
+  ].map((button) => button.dataset.cartRemove ?? "");
+  return nextRemoveTarget(ids, removed);
+}
+
+function focusCartTarget(variantId: string | null) {
+  const button =
+    variantId === null
+      ? null
+      : document.querySelector<HTMLElement>(
+          `[data-cart-remove="${CSS.escape(variantId)}"]`,
+        );
+  (button ?? document.getElementById("cart-title"))?.focus();
 }

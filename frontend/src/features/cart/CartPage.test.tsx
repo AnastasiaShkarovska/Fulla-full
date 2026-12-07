@@ -21,6 +21,7 @@ import {
 } from "../../shared/messages.uk";
 import {
   CartHead,
+  nextRemoveTarget,
   CartLineMarkup,
   CartView,
   LineName,
@@ -153,7 +154,7 @@ describe("/cart: the title «Кошик»", () => {
     };
     for (const html of [render(cart), render(empty)]) {
       expect(html).toMatch(
-        /<section class="[^"]*_page_[^"]*" aria-labelledby="cart-title"><div class="[^"]*_head_[^"]*"><a [^>]*>[\s\S]*?<\/a><h1 id="cart-title" class="[^"]*_title_[^"]*">/,
+        /<section class="[^"]*_page_[^"]*" aria-labelledby="cart-title"><div class="[^"]*_head_[^"]*"><a [^>]*>[\s\S]*?<\/a><h1 id="cart-title" class="[^"]*_title_[^"]*" tabindex="-1">/,
       );
     }
   });
@@ -696,11 +697,71 @@ function cartLines(initial: CartLine[]) {
   };
 }
 
+describe("/cart: ✕ instead of the text «Видалити»", () => {
+  it("no «Видалити» text in a line; the ✕ is an icon button «Видалити з кошика: …»", () => {
+    const html = render(cart);
+    expect(t).not.toHaveProperty("remove");
+    const lines = [
+      ...html.matchAll(/<li class="[^"]*_line_[^"]*">[\s\S]*?<\/li>/g),
+    ];
+    expect(lines.length).toBeGreaterThan(0);
+    for (const [item] of lines) {
+      expect(item.replace(/<[^>]+>/g, "")).not.toContain("Видалити");
+      expect(item).toMatch(
+        /<button type="button" class="[^"]*_remove_[^"]*" data-cart-remove="[^"]+" aria-label="Видалити з кошика: [^"]+" aria-haspopup="dialog" aria-expanded="false"><svg [^>]*stroke-width="1.5"[^>]*aria-hidden="true"[^>]*class="[^"]*_removeIcon_[^"]*"/,
+      );
+      expect(item).not.toMatch(/_remove_[^>]*title=/);
+    }
+  });
+
+  it("the ✕ is in the text column right after the name, not in the row with the sum", () => {
+    const html = render(cart);
+    const item = /<li class="[^"]*_line_[^"]*">[\s\S]*?<\/li>/.exec(html)![0];
+    const body = item.slice(
+      item.indexOf("_lineBody_"),
+      item.indexOf("_controls_"),
+    );
+    expect(body).toMatch(/_lineName_[\s\S]*?<\/p><button[^>]*_remove_/);
+    const controls = item.slice(item.indexOf("_controls_"));
+    expect(controls).not.toContain("_remove_");
+    expect(controls).toContain("_lineTotal_");
+  });
+
+  it("CSS: top right of the line, level with the name, 44×44, a 20px thin cross, the name clear of it", () => {
+    expect(rule(".lineBody")).toMatch(/position: relative;/);
+    const remove = rule(".page .remove");
+    expect(remove).toMatch(/position: absolute;/);
+    expect(remove).toMatch(/top: calc\(\(1lh - 44px\) \/ 2\);/);
+    expect(remove).toMatch(/width: 44px;\s*height: 44px;/);
+    expect(remove).toMatch(/border: none;/);
+    expect(remove).toMatch(/background: none;/);
+    expect(remove).toMatch(/color: var\(--color-text\);/);
+    expect(rule(".page .remove:hover:not(:disabled)")).toMatch(
+      /background-color: var\(--color-offwhite\);/,
+    );
+    expect(rule(".page .remove:focus-visible")).toMatch(/outline: /);
+    expect(rule(".removeIcon")).toMatch(/width: 20px;\s*height: 20px;/);
+    expect(rule(".lineName")).toMatch(
+      /padding-right: calc\(20px \+ var\(--space-2\)\);/,
+    );
+    // No breakpoint moves it: the same corner on a phone.
+    expect(css.match(/\.page \.remove \{/g)).toHaveLength(1);
+  });
+
+  it("after «Видалити» the focus goes to the next line's ✕, the previous one's after the last, else the title", () => {
+    expect(nextRemoveTarget(["a", "b", "c"], "a")).toBe("b");
+    expect(nextRemoveTarget(["a", "b", "c"], "b")).toBe("c");
+    expect(nextRemoveTarget(["a", "b", "c"], "c")).toBe("b");
+    expect(nextRemoveTarget(["a"], "a")).toBeNull();
+    expect(nextRemoveTarget([], "a")).toBeNull();
+  });
+});
+
 describe("/cart: removing a line asks first", () => {
   const blouse = { ...line("v1", 1), name: "Блуза з високою стійкою" };
   const dress = { ...line("v2", 2), name: "Сукня льняна" };
 
-  it("«Видалити» → «Видалити «…» з кошика?» → «Видалити»: the line is gone", () => {
+  it("✕ → «Видалити «…» з кошика?» → «Видалити»: the line is gone", () => {
     const cart = cartLines([blouse, dress]);
     cart.press(cart.view("v1")?.byLabel(t.removeLabel(blouse.name)));
     expect(cart.removeRequest).not.toHaveBeenCalled();
@@ -717,7 +778,7 @@ describe("/cart: removing a line asks first", () => {
     expect(cart.ids()).toEqual(["v2"]);
   });
 
-  it("«Видалити» → «Скасувати»: the line stays and no request is sent", () => {
+  it("✕ → «Скасувати»: the line stays and no request is sent", () => {
     const cart = cartLines([blouse, dress]);
     cart.press(cart.view("v1")?.byLabel(t.removeLabel(blouse.name)));
     cart.press(cart.view("v1")?.inDialog(t.removeConfirmCancel));

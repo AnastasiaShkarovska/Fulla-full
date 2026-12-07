@@ -1365,7 +1365,6 @@ export const cartTexts = {
   quantity: "Кількість",
   decrease: "Менше",
   increase: "Більше",
-  remove: "Видалити",
   removeLabel: (name: string) => `Видалити з кошика: ${name}`,
   /** The photo and the name of a cart line: they open the product card (ProductModal). */
   openCard: (name: string) => `Відкрити картку: ${name}`,
