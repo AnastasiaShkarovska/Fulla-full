@@ -111,6 +111,11 @@
   overflow-clip-margin: 6px;
 }
 
+/* Open and still: nothing clipped, so the city / warehouse list can hang over the cards below. */
+.stepBody[data-settled] .stepInner {
+  overflow: visible;
+}
+
 .stepContent {
   display: flex;
   flex-direction: column;

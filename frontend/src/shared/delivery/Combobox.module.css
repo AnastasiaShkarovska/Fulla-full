@@ -1,0 +1,102 @@
+/* The Nova Poshta comboboxes (Combobox.tsx): the field of shop.module.css with our own list
+   over the content below it: a white card with the fields' border and a shadow, at most 320px
+   tall, scrolled inside. */
+
+/* The field and its list: the list hangs right under the field (an error goes below both). */
+.anchor {
+  position: relative;
+  min-width: 0;
+}
+
+.input {
+  display: block;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.popup {
+  position: absolute;
+  top: calc(100% + var(--space-half));
+  right: 0;
+  left: 0;
+  z-index: 30;
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-half);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.popup[hidden] {
+  display: none;
+}
+
+.heading {
+  margin: 0;
+  padding: var(--space-1) var(--space-1) var(--space-half);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One option: the name, the region in grey under it; ≥ 44px to tap. */
+.option {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.option[aria-selected="true"] {
+  background-color: var(--color-option-active);
+}
+
+.optionLabel {
+  overflow-wrap: anywhere;
+}
+
+.optionLabel strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+.optionMeta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-error);
+}
+
+.footer {
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}

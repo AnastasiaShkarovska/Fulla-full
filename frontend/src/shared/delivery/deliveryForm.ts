@@ -85,6 +85,19 @@ export function formatPhone(input: string): string {
 const NAME = /^[\p{L}][\p{L}'’ -]{0,49}$/u;
 const REF = /^[A-Za-z0-9-]{1,64}$/;
 
+/** A city picked from the list: its ref and name; the warehouse of the old city is gone. */
+export function cityPatch(city: {
+  ref: string;
+  name: string;
+}): Partial<DeliveryValues> {
+  return {
+    cityRef: city.ref,
+    cityName: city.name,
+    warehouseRef: "",
+    warehouseName: "",
+  };
+}
+
 /** Імʼя, прізвище, телефон: the first failing code per field. */
 export function recipientErrors(values: DeliveryValues): DeliveryFieldErrors {
   const errors: DeliveryFieldErrors = {};

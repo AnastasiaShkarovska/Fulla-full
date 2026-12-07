@@ -3,8 +3,11 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import type { DeliveryMethod } from "../../api/types";
 import styles from "../cart/shop.module.css";
 import { checkoutTexts as t, errorText } from "../messages.uk";
-import { searchCities, searchWarehouses } from "./npApi";
+import { Combobox } from "./Combobox";
+import { searchWarehouses } from "./npApi";
+import { npCitiesQuery, usePopularCities } from "./npCities";
 import {
+  cityPatch,
   formatPhone,
   type DeliveryFieldErrors,
   type DeliveryValues,
@@ -88,26 +91,65 @@ export function DeliveryFields({
   update,
   children,
 }: DeliveryFieldsProps & { children?: ReactNode }) {
-  const [cityQuery, setCityQuery] = useState(values.cityName);
-  const [placeQuery, setPlaceQuery] = useState("");
-  const city = useDebounced(cityQuery.trim(), 300);
-  const place = useDebounced(placeQuery.trim(), 300);
+  const courier = values.deliveryMethod === "NP_COURIER";
   const type =
     values.deliveryMethod === "NP_POSTOMAT" ? "POSTOMAT" : "WAREHOUSE";
-  const cityChosen = values.cityRef !== "" && cityQuery === values.cityName;
+  // The texts in the two fields; the chosen city / warehouse is in `values`.
+  const [cityQuery, setCityQuery] = useState(values.cityName);
+  const [placeQuery, setPlaceQuery] = useState(values.warehouseName);
+  // Asked only once a list has been opened.
+  const [cityOpened, setCityOpened] = useState(false);
+  const [placeOpened, setPlaceOpened] = useState(false);
 
+  const cityTyped = cityQuery.trim();
+  const city = useDebounced(cityTyped, 300);
+  const searching = cityTyped.length >= 2;
+  const popular = usePopularCities(cityOpened && !searching);
   const cities = useQuery({
-    queryKey: ["np-cities", city],
-    queryFn: () => searchCities(city),
-    enabled: city.length >= 2 && !cityChosen,
+    ...npCitiesQuery(city),
+    enabled: searching && city.length >= 2,
     staleTime: 60_000,
   });
+
+  // A chosen warehouse in the field: the whole list of the city on focus, not just it.
+  const placeChosen =
+    values.warehouseRef !== "" && placeQuery === values.warehouseName;
+  const placeTyped = placeChosen ? "" : placeQuery.trim();
+  const place = useDebounced(placeTyped, 300);
   const places = useQuery({
     queryKey: ["np-warehouses", values.cityRef, type, place],
     queryFn: () => searchWarehouses(values.cityRef, type, place),
-    enabled: values.cityRef !== "" && values.deliveryMethod !== "NP_COURIER",
+    enabled: placeOpened && values.cityRef !== "" && !courier,
     staleTime: 60_000,
   });
+
+  const cityList = searching
+    ? {
+        items: cities.data?.items.slice(0, CITY_LIMIT) ?? [],
+        status:
+          city !== cityTyped || cities.isPending
+            ? ("loading" as const)
+            : cities.isError
+              ? ("error" as const)
+              : ("ready" as const),
+        mock: cities.data?.mock === true,
+        retry: () => void cities.refetch(),
+      }
+    : {
+        items: popular.cities,
+        status: popular.status,
+        mock: popular.mock,
+        retry: popular.retry,
+      };
+  const placeItems = places.data?.items.slice(0, WAREHOUSE_LIMIT) ?? [];
+
+  const pickCity = (ref: string) => {
+    const chosen = cityList.items.find((c) => c.ref === ref);
+    if (chosen === undefined) return;
+    setCityQuery(chosen.name);
+    setPlaceQuery("");
+    update(cityPatch(chosen));
+  };
 
   return (
     <div className={css.fields}>
@@ -118,27 +160,40 @@ export function DeliveryFields({
               type="radio"
               name="deliveryMethod"
               checked={values.deliveryMethod === method.value}
-              onChange={() =>
+              onChange={() => {
+                setPlaceQuery("");
                 update({
                   deliveryMethod: method.value,
                   warehouseRef: "",
                   warehouseName: "",
-                })
-              }
+                });
+              }}
             />
             <span>{method.label}</span>
           </label>
         ))}
       </fieldset>
 
-      <TextField
+      <Combobox
         label={t.city}
+        name="np-settlement-search"
         value={cityQuery}
         placeholder={t.cityPlaceholder}
-        error={errors.cityRef}
-        autoComplete="address-level2"
-        onChange={(value) => {
-          setCityQuery(value);
+        error={errors.cityRef !== undefined ? t.cityNotChosen : undefined}
+        heading={searching ? undefined : t.popularCities}
+        options={cityList.items.map((c) => ({
+          key: c.ref,
+          label: c.name,
+          meta: c.area ? `${c.area} обл.` : "",
+        }))}
+        status={cityList.status}
+        query={searching ? cityTyped : ""}
+        footer={cityList.mock ? t.mockData : undefined}
+        onOpen={() => setCityOpened(true)}
+        onInputChange={(text) => {
+          setCityQuery(text);
+          setPlaceQuery("");
+          // Typed, not chosen: no city until one is picked from the list.
           update({
             cityRef: "",
             cityName: "",
@@ -146,61 +201,46 @@ export function DeliveryFields({
             warehouseName: "",
           });
         }}
+        onPick={(option) => pickCity(option.key)}
+        onRetry={cityList.retry}
       />
-      {!cityChosen && cities.data !== undefined && (
-        <Suggestions
-          items={cities.data.items.map((c) => ({
-            key: c.ref,
-            label: c.area ? `${c.name} (${c.area} обл.)` : c.name,
-            pick: () => {
-              setCityQuery(c.name);
-              update({ cityRef: c.ref, cityName: c.name });
-            },
-          }))}
-          mock={cities.data.mock}
+
+      {values.cityRef !== "" && !courier && (
+        <Combobox
+          label={type === "POSTOMAT" ? t.postomat : t.warehouse}
+          name="np-branch-search"
+          value={placeQuery}
+          placeholder={t.warehousePlaceholder}
+          error={
+            errors.warehouseRef === undefined
+              ? undefined
+              : type === "POSTOMAT"
+                ? t.postomatNotChosen
+                : t.warehouseNotChosen
+          }
+          options={placeItems.map((w) => ({ key: w.ref, label: w.name }))}
+          status={
+            place !== placeTyped || places.isPending
+              ? "loading"
+              : places.isError
+                ? "error"
+                : "ready"
+          }
+          query={placeTyped}
+          footer={places.data?.mock ? t.mockData : undefined}
+          onOpen={() => setPlaceOpened(true)}
+          onInputChange={(text) => {
+            setPlaceQuery(text);
+            update({ warehouseRef: "", warehouseName: "" });
+          }}
+          onPick={(option) => {
+            setPlaceQuery(option.label);
+            update({ warehouseRef: option.key, warehouseName: option.label });
+          }}
+          onRetry={() => void places.refetch()}
         />
       )}
-      {cities.isError && <FieldError code="SERVICE_UNAVAILABLE" />}
-
-      {values.cityRef !== "" && values.deliveryMethod !== "NP_COURIER" && (
-        <>
-          {values.warehouseRef !== "" ? (
-            <p className={styles.notice}>
-              {values.warehouseName}{" "}
-              <button
-                type="button"
-                className={styles.textButton}
-                onClick={() => update({ warehouseRef: "", warehouseName: "" })}
-              >
-                {t.edit}
-              </button>
-            </p>
-          ) : (
-            <>
-              <TextField
-                label={type === "POSTOMAT" ? t.postomat : t.warehouse}
-                value={placeQuery}
-                placeholder={t.warehousePlaceholder}
-                error={errors.warehouseRef}
-                onChange={setPlaceQuery}
-              />
-              {places.data !== undefined && (
-                <Suggestions
-                  items={places.data.items.map((w) => ({
-                    key: w.ref,
-                    label: w.name,
-                    pick: () =>
-                      update({ warehouseRef: w.ref, warehouseName: w.name }),
-                  }))}
-                  mock={places.data.mock}
-                />
-              )}
-              {places.isError && <FieldError code="SERVICE_UNAVAILABLE" />}
-            </>
-          )}
-        </>
-      )}
-      {values.deliveryMethod === "NP_COURIER" && (
+      {courier && (
         <TextField
           label={t.address}
           value={values.address}
@@ -213,6 +253,10 @@ export function DeliveryFields({
     </div>
   );
 }
+
+/** Up to ~20 cities while typing, the first ~30 warehouses of a city. */
+const CITY_LIMIT = 20;
+const WAREHOUSE_LIMIT = 30;
 
 /** A labelled text field with its error under it (aria-describedby). */
 export function TextField({
@@ -264,32 +308,6 @@ export function TextField({
 export function FieldError({ code }: { code: string | undefined }) {
   if (code === undefined) return null;
   return <p className={styles.fieldError}>{errorText(code)}</p>;
-}
-
-function Suggestions({
-  items,
-  mock,
-}: {
-  items: { key: string; label: string; pick: () => void }[];
-  mock: boolean;
-}) {
-  return (
-    <>
-      <ul className={styles.suggestions}>
-        {items.length === 0 && (
-          <li className={styles.muted}>{t.nothingFound}</li>
-        )}
-        {items.map((item) => (
-          <li key={item.key}>
-            <button type="button" onClick={item.pick}>
-              {item.label}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {mock && <p className={styles.muted}>{t.mockData}</p>}
-    </>
-  );
 }
 
 function useDebounced(value: string, delayMs: number): string {

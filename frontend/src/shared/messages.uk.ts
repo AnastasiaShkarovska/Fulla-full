@@ -1412,6 +1412,14 @@ export const checkoutTexts = {
     "Вартість доставки — за тарифами перевізника, оплачує отримувач при отриманні.",
   mockData: "Тестові дані Нової Пошти (немає ключа API)",
   nothingFound: "Нічого не знайдено",
+  /** The city and warehouse lists (comboboxes). */
+  popularCities: "Популярні міста",
+  searching: "Шукаємо…",
+  listFailed: "Не вдалося завантажити список",
+  retry: "Спробувати ще раз",
+  cityNotChosen: "Оберіть місто зі списку",
+  warehouseNotChosen: "Оберіть відділення зі списку",
+  postomatNotChosen: "Оберіть поштомат зі списку",
   payCard: "Карткою онлайн",
   payCardHint:
     "Оплата на захищеній сторінці платіжного сервісу. Дані картки FULLA не бачить.",

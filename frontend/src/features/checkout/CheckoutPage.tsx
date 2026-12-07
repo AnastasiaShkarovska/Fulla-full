@@ -433,6 +433,15 @@ export function Step({
   const titleId = useId();
   const bodyId = useId();
   const filled = done && !open;
+  const reducedMotion = useReducedMotion() === true;
+  // Open and its height animation over: the content may reach out of the card (the city and
+  // warehouse lists hang over what is below). Closing clips it again at once.
+  const [settled, setSettled] = useState(open);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    setSettled(open && reducedMotion);
+  }
   return (
     <section
       className={`${styles.panel} ${styles.step} ${css.card}`}
@@ -465,7 +474,16 @@ export function Step({
         </button>
       </h2>
       {filled && summary !== null && <p className={styles.muted}>{summary}</p>}
-      <div id={bodyId} className={css.stepBody} data-open={open} inert={!open}>
+      <div
+        id={bodyId}
+        className={css.stepBody}
+        data-open={open}
+        data-settled={settled ? "" : undefined}
+        inert={!open}
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget && open) setSettled(true);
+        }}
+      >
         {/* The padding sits on the inner box: the clipped one goes down to 0px. */}
         <div className={css.stepInner}>
           <div className={css.stepContent}>{children}</div>
