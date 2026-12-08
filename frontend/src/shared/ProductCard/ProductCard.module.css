@@ -299,9 +299,9 @@
    A long name gets smaller: --name-chars (its length, set on the row by the card) takes
    --name-step off --name-max per letter past 32, down to --name-min. A narrow row (the wide
    product modal's info column) gets smaller too: at most 10.8% of the row's width, so a word
-   like «оверсайз» fits the name's column whole. The row is a size container for that (cqi). */
-.headRow,
-.back .backTitle {
+   like «оверсайз» fits the name's column whole. The row is a size container for that (cqi).
+   The back has its own grid with the same name and brand (see «The back's name» below). */
+.headRow {
   --name-max: var(--font-size-lg);
   --name-min: 17px;
   --name-step: 0.06px;
@@ -361,8 +361,7 @@
 
 /* Screens under 360px: no room beside the name, so the brand goes above it, on the right. */
 @media (max-width: 359px) {
-  .headRow,
-  .back .backTitle {
+  .headRow {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "brand"
@@ -512,24 +511,60 @@
   text-transform: uppercase;
 }
 
-.backColumns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
-.backLeft,
-.backRight {
-  min-width: 0;
-}
-
-/* The back's name: 24px, a long one down to 19px (22px on a wide card); its brand is 13px.
-   The row itself: see «The name and the brand» above. */
-.back .backTitle {
+/* The back's name: 24px, a long one down to 19px (22px on a wide card); its brand is 13px,
+   its letters' tops level with the name's (see «The name and the brand» above).
+   A narrow card: the two columns dissolve (display: contents) into one grid — the name and
+   the brand (at most 35% wide) in one row, then the details, then «Матеріал» / «Опис». */
+.back .backColumns {
   --name-max: 24px;
   --name-min: 19px;
   --name-step: 0.08px;
   --brand-size: 13px;
+  --name-size: clamp(
+    var(--name-min),
+    var(--name-max) - max(0px, (var(--name-chars, 0) - 32) * var(--name-step)),
+    var(--name-max)
+  );
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(35%);
+  grid-template-areas:
+    "name brand"
+    "left left"
+    "right right";
+  column-gap: var(--space-3);
+  align-items: start;
+}
+
+.backMainCol,
+.backSideCol {
+  display: contents;
+}
+
+.backLeft {
+  grid-area: left;
+  min-width: 0;
+}
+
+.backRight {
+  grid-area: right;
+  min-width: 0;
+  margin-top: var(--space-3);
+}
+
+/* Screens under 360px: the brand above the name, on the right (as on the front). */
+@media (max-width: 359px) {
+  .back .backColumns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "brand"
+      "name"
+      "left"
+      "right";
+  }
+
+  .back .backBrand {
+    margin-bottom: var(--space-half);
+  }
 }
 
 .back .brand {
@@ -660,18 +695,30 @@
 }
 
 @container (min-width: 520px) {
-  .backColumns {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-4);
-  }
-
-  /* A wide card (laptop): a long name never below 22px. */
-  .back .backTitle {
+  /* A wide card (laptop): two columns. The left one: the name (never below 22px) across
+     its whole width, then the details. The right one, behind the vertical line: the brand in
+     the card's top right corner (at most 35% of the card), «Матеріал» / «Опис» under it. */
+  .back .backColumns {
     --name-min: 22px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: none;
+    column-gap: var(--space-4);
   }
 
-  .back .backRight {
-    padding-top: 22px;
+  .backMainCol,
+  .backSideCol {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .back .backBrand {
+    align-self: flex-end;
+    max-width: 70%;
+  }
+
+  .backColumns[data-has-text="true"] .backSideCol {
+    align-self: stretch;
     padding-left: var(--space-4);
     border-left: var(--border-width) solid var(--color-gray-border);
   }
@@ -967,7 +1014,7 @@
   padding: var(--space-2);
 }
 
-.card[data-layout="tile"] .back .backTitle {
+.card[data-layout="tile"] .back .backColumns {
   --name-max: var(--font-size-md);
   --name-min: var(--font-size-md);
 }

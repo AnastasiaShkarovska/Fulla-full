@@ -29,11 +29,13 @@ const css = readFileSync(
 describe("the open card's name row", () => {
   it("front and back: the name first, then the brand block with the collection, its length on the row", () => {
     const html = renderToString(<ProductCard card={card} layout="full" />);
-    for (const row of ["_headRow_", "_backTitle_"]) {
+    for (const row of ["_headRow_", "_backColumns_"]) {
       const at = html.search(new RegExp(`<div class="[^"]*${row}[^"]*"`));
       expect(at).toBeGreaterThan(-1);
       const part = html.slice(at, at + 1500);
-      expect(part).toMatch(/^<div class="[^"]*" style="--name-chars:93">/);
+      expect(part).toMatch(
+        /^<div class="[^"]*"( data-layout="full" data-has-text="false")? style="--name-chars:93">/,
+      );
       expect(part.indexOf(longName)).toBeLessThan(
         part.indexOf("Gunia Project"),
       );
@@ -47,8 +49,7 @@ describe("the open card's name row", () => {
   });
 
   it("one grid row: the name minmax(0, 1fr), the brand at most 35% on the right, tops aligned", () => {
-    const row =
-      /\n\.headRow,\n\.back \.backTitle \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    const row = /\n\.headRow \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(row).toContain("display: grid;");
     expect(row).toContain(
       "grid-template-columns: minmax(0, 1fr) fit-content(35%);",
@@ -56,6 +57,13 @@ describe("the open card's name row", () => {
     expect(row).toContain("column-gap: var(--space-3);");
     expect(row).toContain("align-items: start;");
     expect(row).toContain("10.8cqi");
+    // The back: the same row in its own grid, the brand in the top right corner.
+    const back = /\n\.back \.backColumns \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(back).toContain(
+      "grid-template-columns: minmax(0, 1fr) fit-content(35%);",
+    );
+    expect(back).toMatch(/grid-template-areas:\s*"name brand"/);
+    expect(back).toContain("column-gap: var(--space-3);");
     const brand =
       /\n\.brandBlock,\n\.back \.backBrand \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(brand).toContain("text-align: right;");
@@ -77,7 +85,16 @@ describe("the open card's name row", () => {
   it("a long name down to 22px on a laptop; under 360px the brand goes above the name, on the right", () => {
     const wide = css.slice(css.indexOf("@container (min-width: 520px)"));
     expect(wide).toMatch(/\.headRow \{[^}]*--name-min: 22px;/);
-    expect(css).toMatch(/\.back \.backTitle \{\s*--name-min: 22px;/);
+    expect(wide).toMatch(/\.back \.backColumns \{\s*--name-min: 22px;/);
+    // The back's brand: the card's top right corner, at most 35% of the card (70% of its
+    // column), «Матеріал» / «Опис» under it behind the vertical line.
+    expect(wide).toMatch(
+      /\.back \.backBrand \{\s*align-self: flex-end;\s*max-width: 70%;/,
+    );
+    expect(wide).toMatch(
+      /\.backColumns\[data-has-text="true"\] \.backSideCol \{[^}]*border-left:/,
+    );
+    expect(css).toMatch(/\n\.backRight \{[^}]*margin-top: var\(--space-3\);/);
     const narrow = css.slice(css.indexOf("@media (max-width: 359px)"));
     expect(narrow).toMatch(/grid-template-areas:\s*"brand"\s*"name";/);
     expect(narrow).toMatch(/justify-self: end;/);
