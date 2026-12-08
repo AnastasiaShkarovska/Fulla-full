@@ -240,6 +240,11 @@ export interface BrandProfileRequest {
    * the server keeps the stored ones (the consent and feed saves don't send them).
    */
   storeCities?: string[];
+  /**
+   * The photo of the brand's slide in the home page's hero carousel: https://, ≤ 2048. Left out
+   * or null, the server keeps the stored one; "" clears it.
+   */
+  heroPhotoUrl?: string | null;
 }
 
 /** GET and PUT /api/brand/profile; `name` is null while the state is INCOMPLETE. */
@@ -264,6 +269,8 @@ export interface BrandProfileResponse {
   verificationToken: string | null;
   /** Store cities in directory order; [] = online only (missing from an older backend). */
   storeCities?: string[];
+  /** The photo of the brand's hero slide, or null (missing from an older backend). */
+  heroPhotoUrl?: string | null;
 }
 
 /**
@@ -468,8 +475,13 @@ export interface BrandSummary {
    * slide shows the brand's logo. Not sent by the server yet (no data source).
    */
   campaignPhotoUrl?: string | null;
-  /** Optional: the name of the collection under «Колекція:» on that slide; missing → no block. */
+  /** Optional: the collection line under the name on that slide; missing → no line. */
   campaignCollection?: string | null;
+  /**
+   * The photo the brand chose for its hero slide (`https://`), only of a consented registered
+   * brand; null otherwise. Missing or null → the photos of its cards.
+   */
+  heroPhotoUrl?: string | null;
 }
 
 /** POST /api/brands/clicks: one click on a brand (its key or name; the server normalises it). */
@@ -684,6 +696,8 @@ export interface CartLine {
   name: string;
   brandName: string;
   photoUrl: string | null;
+  /** The brand's product page, exactly as stored: links go through withUtm(). */
+  productUrl: string;
   size: string;
   color: string;
   priceUah: number;
@@ -748,6 +762,29 @@ export interface PlaceOrderRequest {
   paymentMethod: PaymentMethod;
   expectedTotalUah: number;
   acceptTerms: boolean;
+}
+
+/**
+ * PUT /api/me/delivery-profile: «Дані для доставки» of a logged-in buyer, the recipient and
+ * delivery fields of PlaceOrderRequest (the same rules). No email: it is the account's.
+ */
+export interface DeliveryProfileRequest {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  deliveryMethod: DeliveryMethod;
+  cityRef: string;
+  cityName: string;
+  warehouseRef: string | null;
+  warehouseName: string | null;
+  address: string | null;
+}
+
+/** GET (200; 204 = none yet) and PUT /api/me/delivery-profile: the saved, normalized profile. */
+export interface DeliveryProfile extends DeliveryProfileRequest {
+  /** "+380XXXXXXXXX". */
+  phone: string;
+  updatedAt: string;
 }
 
 /** Where to pay: a GET of `url`, or a form POST of `fields` to `url`. */

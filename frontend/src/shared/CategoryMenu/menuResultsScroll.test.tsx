@@ -1,7 +1,7 @@
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { FeedCard } from "../../api/types";
 import { CatalogPage, catalogTitle } from "../../features/catalog/CatalogPage";
@@ -9,7 +9,9 @@ import { feedQueryKey } from "../feedQuery";
 import { categoryMenuTexts } from "../messages.uk";
 import {
   RESULTS_SCROLL_STATE,
-  scrollToResults,
+  RESULTS_SCROLL_WAIT_MS,
+  resultsScrollTop,
+  scrollToResultsWhenReady,
   wantsResultsScroll,
 } from "../resultsScroll";
 import { CategoryList, CategoryMenuView } from "./CategoryMenu";
@@ -85,27 +87,164 @@ describe("the menu's links ask for the scroll to the results", () => {
 });
 
 describe("the scroll to the results", () => {
-  function target() {
-    return { scrollIntoView: vi.fn(), focus: vi.fn() };
+  it("puts the heading under the bar: its place minus the bar and its own margin", () => {
+    expect(
+      resultsScrollTop({
+        elementTop: 900,
+        scrollPaddingTop: 48,
+        scrollMarginTop: 24,
+      }),
+    ).toBe(828);
+    expect(
+      resultsScrollTop({
+        elementTop: 50,
+        scrollPaddingTop: 48,
+        scrollMarginTop: 24,
+      }),
+    ).toBe(0);
+  });
+
+  /**
+   * A page `height` tall with the heading at `top.value` (by layout, not by its painted box).
+   */
+  function page(height: { value: number }, top = { value: 900 }) {
+    const scrollTo = vi.fn();
+    let onResize: (() => void) | null = null;
+    const disconnect = vi.fn();
+    const listeners = new Map<string, () => void>();
+    vi.stubGlobal("window", {
+      innerHeight: 800,
+      scrollTo,
+      addEventListener: (type: string, listener: () => void) =>
+        listeners.set(type, listener),
+      removeEventListener: (type: string) => listeners.delete(type),
+    });
+    vi.stubGlobal("document", {
+      documentElement: {
+        get scrollHeight() {
+          return height.value;
+        },
+      },
+      body: {},
+    });
+    vi.stubGlobal("getComputedStyle", (element: unknown) =>
+      element === heading
+        ? { scrollMarginTop: "24px" }
+        : { scrollPaddingTop: "48px" },
+    );
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          onResize = callback;
+        }
+        observe() {}
+        // Like the real one: no notification after disconnect().
+        disconnect() {
+          onResize = null;
+          disconnect();
+        }
+      },
+    );
+    const heading = {
+      get offsetTop() {
+        return top.value;
+      },
+      offsetParent: null,
+      focus: vi.fn(),
+    } as unknown as HTMLElement;
+    return {
+      heading,
+      scrollTo,
+      disconnect,
+      listeners,
+      resize: () => onResize?.(),
+    };
   }
 
-  it("scrolls the heading smoothly to the top and focuses it without a second scroll", () => {
-    const heading = target();
-    scrollToResults(heading, false);
-    expect(heading.scrollIntoView).toHaveBeenCalledWith({
-      block: "start",
-      behavior: "smooth",
-    });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("a page tall enough: scrolls smoothly at once and focuses without a second scroll", () => {
+    const { heading, scrollTo } = page({ value: 3000 });
+    scrollToResultsWhenReady(heading, false);
+    expect(scrollTo).toHaveBeenCalledOnce();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 828, behavior: "smooth" });
     expect(heading.focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
   it("prefers-reduced-motion: no animation", () => {
-    const heading = target();
-    scrollToResults(heading, true);
-    expect(heading.scrollIntoView).toHaveBeenCalledWith({
-      block: "start",
-      behavior: "auto",
-    });
+    const { heading, scrollTo } = page({ value: 3000 });
+    scrollToResultsWhenReady(heading, true);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 828, behavior: "auto" });
+  });
+
+  it("a page still too short (left scrolled, like the cart): waits for it, then scrolls once", () => {
+    const height = { value: 1200 };
+    const { heading, scrollTo, resize } = page(height);
+    scrollToResultsWhenReady(heading, false);
+    expect(scrollTo).not.toHaveBeenCalled();
+    resize();
+    expect(scrollTo).not.toHaveBeenCalled();
+    height.value = 3000;
+    resize();
+    resize();
+    expect(scrollTo).toHaveBeenCalledOnce();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 828, behavior: "smooth" });
+  });
+
+  it("the blocks above grow while it scrolls: the same scroll goes on to the new place", () => {
+    const top = { value: 900 };
+    const { heading, scrollTo, resize } = page({ value: 3000 }, top);
+    scrollToResultsWhenReady(heading, false);
+    top.value = 980;
+    resize();
+    resize();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 908, behavior: "smooth" });
+    expect(heading.focus).toHaveBeenCalledOnce();
+  });
+
+  it("the buyer's own wheel, touch or key ends it: no correction after that", () => {
+    const top = { value: 900 };
+    const { heading, scrollTo, listeners, resize, disconnect } = page(
+      { value: 3000 },
+      top,
+    );
+    scrollToResultsWhenReady(heading, false);
+    expect([...listeners.keys()].sort()).toEqual([
+      "keydown",
+      "touchstart",
+      "wheel",
+    ]);
+    listeners.get("wheel")?.();
+    expect(disconnect).toHaveBeenCalled();
+    expect(listeners.size).toBe(0);
+    top.value = 980;
+    resize();
+    expect(scrollTo).toHaveBeenCalledOnce();
+  });
+
+  it("a page that never grows: scrolls anyway after the wait, once", () => {
+    vi.useFakeTimers();
+    const { heading, scrollTo } = page({ value: 1200 });
+    scrollToResultsWhenReady(heading, false);
+    vi.advanceTimersByTime(RESULTS_SCROLL_WAIT_MS);
+    expect(scrollTo).toHaveBeenCalledOnce();
+  });
+
+  it("left before the page is ready: no scroll at all", () => {
+    vi.useFakeTimers();
+    const height = { value: 1200 };
+    const { heading, scrollTo, resize } = page(height);
+    const cleanup = scrollToResultsWhenReady(heading, false);
+    cleanup();
+    height.value = 3000;
+    resize();
+    vi.advanceTimersByTime(RESULTS_SCROLL_WAIT_MS);
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 });
 

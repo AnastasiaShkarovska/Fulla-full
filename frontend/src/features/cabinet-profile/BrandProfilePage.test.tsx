@@ -83,3 +83,19 @@ describe("/brand/profile without «Контактна особа» (2026-12-02)"
     );
   });
 });
+
+describe("/brand/profile «Фото для банера» (heroPhotoUrl)", () => {
+  it("an optional https field with its hint", () => {
+    const empty = render(activeProfile);
+    expect(empty).toContain(
+      '<label for="heroPhotoUrl">Фото для банера</label>',
+    );
+    const input = (html: string) =>
+      html.match(/<input[^>]*id="heroPhotoUrl"[^>]*>/)?.[0] ?? "";
+    expect(input(empty)).toContain('type="url"');
+    expect(input(empty)).toContain('aria-describedby="heroPhotoUrl-hint"');
+    expect(input(empty)).not.toContain("required");
+    // The value is set by react-hook-form after mounting (uncontrolled): the stored photo
+    // comes from toBrandProfileFormValues (profileForm.test.ts).
+  });
+});

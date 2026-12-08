@@ -23,6 +23,7 @@ import ua.fulla.common.CityDirectory;
 import ua.fulla.common.BrandNameValidator;
 import ua.fulla.common.DisplayName;
 import ua.fulla.common.ErrorCode;
+import ua.fulla.common.HttpsUrlValidator;
 import ua.fulla.common.NameMatch;
 import ua.fulla.common.SiteDomain;
 import ua.fulla.common.WebsiteUrlValidator;
@@ -50,7 +51,8 @@ public class BrandProfileService {
         "brand_profiles_logo_url_https", "logo",
         "brand_profiles_one_logo_source", "logo",
         "brand_profiles_logo_image_fk", "logo",
-        "brand_profiles_consent_pair", "consentGiven");
+        "brand_profiles_consent_pair", "consentGiven",
+        "brand_profiles_hero_photo_url_https", "heroPhotoUrl");
     /**
      * Any double-quoted identifier in a server message. PostgreSQL translates the text around the
      * names (lc_messages: «violates check constraint» / «порушує перевірне обмеження»), never the
@@ -118,6 +120,29 @@ public class BrandProfileService {
     @Transactional
     public BrandProfile save(UUID brandId, String rawContactName, String rawName, String websiteUrl, String feedUrl,
             UUID logoImageId, String logoUrl, Boolean consentGiven, List<String> storeCities) {
+        return save(brandId, rawContactName, rawName, websiteUrl, feedUrl, logoImageId, logoUrl, consentGiven,
+            storeCities, null);
+    }
+
+    /** At most this long, like the other URLs of the profile. */
+    static final int HERO_PHOTO_URL_MAX = 2048;
+
+    /**
+     * {@link #save} with the photo of the brand's hero slide: {@code null} keeps the stored one
+     * (the consent and feed saves don't send it), {@code ""} clears it, anything else must be an
+     * {@code https://} URL of at most 2048 characters ({@code 400 PROFILE_INVALID},
+     * {@code fields.heroPhotoUrl}). Stored as it is (ADR-0007), never fetched by the server.
+     */
+    public BrandProfile save(UUID brandId, String rawContactName, String rawName, String websiteUrl, String feedUrl,
+            UUID logoImageId, String logoUrl, Boolean consentGiven, List<String> storeCities,
+            String heroPhotoUrl) {
+        String heroPhoto = heroPhotoUrl == null ? null : heroPhotoUrl.strip();
+        if (heroPhoto != null && !heroPhoto.isEmpty()
+                && (heroPhoto.length() > HERO_PHOTO_URL_MAX || !new HttpsUrlValidator().isValid(heroPhoto, null))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.PROFILE_INVALID,
+                "heroPhotoUrl must be an https:// URL of at most " + HERO_PHOTO_URL_MAX + " characters",
+                Map.of("heroPhotoUrl", ErrorCode.PROFILE_INVALID));
+        }
         // Checked first, so a wrong city saves nothing (data-model.md §2.7).
         List<String> cities = storeCities == null ? null : checkStoreCities(storeCities);
         String contactName = DisplayName.Validator.normalize(rawContactName);
@@ -159,8 +184,9 @@ public class BrandProfileService {
         }
         // The website and the feed are replaced like the name; null clears them (optional in the
         // profile). A website on another domain clears the site verification (ADR-0017).
-        BrandProfile saved = writing(() -> repository.updateNameAndConsent(brandId, contactName, name, website, feed,
-                logoImageId, giveConsent, CONSENT_TEXT))
+        BrandProfile saved = writing(() -> repository.updateProfile(brandId, contactName, name, website, feed,
+                logoImageId, giveConsent, CONSENT_TEXT,
+                heroPhoto != null, heroPhoto == null || heroPhoto.isEmpty() ? null : heroPhoto))
             .orElseThrow(() -> missingProfile(brandId));
         // null keeps the stored cities (the consent and feed saves don't send them); [] = online only.
         if (cities != null) {

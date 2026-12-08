@@ -1,8 +1,12 @@
 import { apiGet, apiPost } from "../../api/client";
+import {
+  deliveryProfileBody,
+  type DeliveryValues,
+} from "../../shared/delivery/deliveryForm";
+import { putDeliveryProfile } from "../../shared/delivery/deliveryProfileApi";
 import type {
-  Found,
-  NpCity,
-  NpWarehouse,
+  DeliveryProfile,
+  DeliveryProfileRequest,
   OrderDetails,
   PaymentRedirect,
   PlaceOrderRequest,
@@ -11,24 +15,28 @@ import type {
 
 /** Checkout endpoints (ADR-0029). */
 
-export function searchCities(q: string): Promise<Found<NpCity>> {
-  return apiGet<Found<NpCity>>(
-    `/api/delivery/cities?${new URLSearchParams({ q }).toString()}`,
-  );
-}
-
-export function searchWarehouses(
-  cityRef: string,
-  type: "WAREHOUSE" | "POSTOMAT",
-  q: string,
-): Promise<Found<NpWarehouse>> {
-  return apiGet<Found<NpWarehouse>>(
-    `/api/delivery/warehouses?${new URLSearchParams({ cityRef, type, q }).toString()}`,
-  );
-}
-
 export function placeOrder(body: PlaceOrderRequest): Promise<PlacedOrder> {
   return apiPost<PlacedOrder>("/api/checkout/orders", body);
+}
+
+/**
+ * After a placed order with «Зберегти ці дані для наступних замовлень» on: the recipient and
+ * delivery become «Дані для доставки». The order is placed already, so a failed save never
+ * stops the way to the payment or the success page: null then (and when `enabled` is off).
+ */
+export async function saveDeliveryAfterOrder(
+  values: DeliveryValues,
+  enabled: boolean,
+  put: (
+    body: DeliveryProfileRequest,
+  ) => Promise<DeliveryProfile> = putDeliveryProfile,
+): Promise<DeliveryProfile | null> {
+  if (!enabled) return null;
+  try {
+    return await put(deliveryProfileBody(values));
+  } catch {
+    return null;
+  }
 }
 
 export function getCheckoutOrder(number: string): Promise<OrderDetails> {

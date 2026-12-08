@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { BuyerMe } from "../../api/types";
 import { BuyerAvatar } from "../../shared/BuyerAvatar/BuyerAvatar";
@@ -9,13 +9,13 @@ import { errorMessage } from "../../shared/errors";
 import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { useVocativeName } from "../../shared/vocative";
-import { PurchaseNote } from "../../shared/PurchaseNote/PurchaseNote";
 import { ageFromBirthDate, knownBirthDate } from "../../shared/validation";
 import { buyerProfileTexts as t } from "../../shared/messages.uk";
 import { HangerIcon, PencilIcon } from "../../shared/icons";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { useBuyerLogout, type AccountLocationState } from "../buyer-auth/api";
 import styles from "./AccountPage.module.css";
+import { DeliveryProfileBlock } from "./DeliveryProfileBlock";
 
 /**
  * /account: the logged-in buyer's profile (US-03). Reached only through RequireBuyer. The big
@@ -50,6 +50,7 @@ export function AccountPage() {
         onLogout={() => setConfirming(true)}
         avatarItems={avatar.items}
         hedgehogName={avatar.hedgehogName}
+        delivery={<DeliveryProfileBlock initialBuyerName={buyer.name} />}
       />
       <ConfirmDialog
         open={confirming}
@@ -83,6 +84,8 @@ interface AccountViewProps {
   avatarItems?: readonly string[];
   /** The hedgehog's name, under the avatar; null = none. */
   hedgehogName?: string | null;
+  /** «Дані для доставки», between «Особисті дані» and «Вподобане». */
+  delivery?: ReactNode;
 }
 
 /** Hook-free markup of /account (rendered by the tests without a DOM). */
@@ -96,6 +99,7 @@ export function AccountView({
   onLogout,
   avatarItems = [],
   hedgehogName = null,
+  delivery = null,
 }: AccountViewProps) {
   return (
     <section
@@ -168,6 +172,8 @@ export function AccountView({
           </div>
         </section>
 
+        {delivery}
+
         {skipped > 0 && (
           <p className={styles.notice} role="status">
             {t.favoritesSkipped(skipped, FAVORITES_LIMIT_ACCOUNT)}
@@ -187,7 +193,6 @@ export function AccountView({
           <Link to="/favorites" className={styles.goldLink}>
             {t.toFavorites}
           </Link>
-          <PurchaseNote />
         </section>
 
         <button

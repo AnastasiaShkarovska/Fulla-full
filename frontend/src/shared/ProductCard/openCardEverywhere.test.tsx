@@ -120,7 +120,7 @@ describe("the open card is the same in the swipe feed and in the modal", () => {
 });
 
 describe("the grid tile is the same in the catalogue and «Вподобане»", () => {
-  it("the same tile markup; only the ♥ label and state differ", () => {
+  it("the same tile markup; only the corner button differs (♥ / «✕»)", () => {
     const catalogue = articleOf(
       renderToString(
         <MemoryRouter>
@@ -153,9 +153,15 @@ describe("the grid tile is the same in the catalogue and «Вподобане»"
         </MemoryRouter>,
       ),
     );
-    const heartLabels = (html: string) =>
-      html.replace(/(aria-label|title)="[^"]*вподоба[^"]*"/gi, '$1=""');
-    expect(heartLabels(favorites)).toBe(heartLabels(catalogue));
+    // The button in the photo's corner: ♥ in the catalogue, «✕» on «Вподобане» (which has no
+    // ♥ on the back either).
+    const cornerButton = /<button[^>]*class="_heart_[^"]*"[^>]*>.*?<\/button>/g;
+    expect(catalogue).toMatch(cornerButton);
+    expect(favorites).toMatch(cornerButton);
+    const withoutCorner = (html: string) => html.replace(cornerButton, "");
+    expect(withoutCorner(favorites)).toBe(withoutCorner(catalogue));
+    expect(favorites).toContain("data-corner-action");
+    expect(favorites).not.toContain("aria-pressed");
     expect(catalogue).toContain('data-layout="tile"');
     expect(catalogue).not.toContain("data-flip-button");
   });
@@ -315,20 +321,23 @@ describe("the back of the open card: «Додати в кошик»", () => {
       "utf8",
     );
     const wide = css.slice(
-      css.indexOf("@container (min-width: 520px) {\n  .backColumns"),
+      css.indexOf(
+        "@container (min-width: 520px) {\n  /* A wide card (laptop): two columns.",
+      ),
     );
-    // Phone first: one column, the buttons one under the other.
+    // Phone first: one column (only the name and the brand share a row), the buttons one
+    // under the other.
     expect(css).toMatch(
-      /\.backColumns \{[^}]*grid-template-columns: minmax\(0, 1fr\);/,
+      /\.back \.backColumns \{[^}]*grid-template-areas:\s*"name brand"\s*"left left"\s*"right right";/,
     );
     expect(css).toMatch(
       /\.card\[data-layout="full"\] \.backBar \{[^}]*flex-direction: column;/,
     );
     expect(wide).toMatch(
-      /\.backColumns \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);[^}]*gap: var\(--space-4\);/,
+      /\.back \.backColumns \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);[^}]*column-gap: var\(--space-4\);/,
     );
     expect(wide).toMatch(
-      /\.back \.backRight \{[^}]*padding-top: 22px;[^}]*padding-left: var\(--space-4\);[^}]*border-left: var\(--border-width\) solid/,
+      /\.backSideCol \{[^}]*padding-left: var\(--space-4\);[^}]*border-left: var\(--border-width\) solid/,
     );
     expect(wide).toMatch(
       /\.card\[data-layout="full"\] \.backBar \{[^}]*flex-direction: row;/,

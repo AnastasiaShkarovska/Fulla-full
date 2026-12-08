@@ -7,6 +7,9 @@
 .carousel {
   --peek: 40px;
   --slide-gap: var(--space-1);
+  /* The arrows: 44px squares 8px from the edges on a phone, 56px 16px from them from the tablet. */
+  --arrow-size: 44px;
+  --arrow-inset: var(--space-1);
   position: relative;
   outline: none;
 }
@@ -49,7 +52,17 @@
   .carousel {
     --peek: 96px;
     --slide-gap: var(--space-2);
+    --arrow-size: 56px;
+    --arrow-inset: var(--space-2);
   }
+}
+
+/* «‹» lies over the slide's left edge: the slides keep their text right of it (the arrow, its
+   inset and 8px; BrandBannerSlide.module.css, .bannerContent of CatalogPage.module.css). */
+.carousel[data-arrows] {
+  --hero-arrow-clearance: calc(
+    var(--arrow-inset) + var(--arrow-size) + var(--space-1)
+  );
 }
 
 @media (min-width: 1024px) {
@@ -66,26 +79,24 @@
   pointer-events: none;
 }
 
-/* White squares 56px with a thin dark chevron, one over the other at the right edge («›» on top,
-   «‹» under it), in the middle of the height. Doubled selectors: they win over the global button styles. */
+/* White squares with a thin dark chevron, in the middle of the slide's height: «‹» at the left
+   edge, «›» at the right one, the same inset from each. Doubled selectors: they win over the
+   global button styles. */
 .arrows {
   position: absolute;
-  top: 50%;
-  right: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  pointer-events: auto;
-  transform: translateY(-50%);
+  inset: 0;
+  pointer-events: none;
 }
 
 .arrows .arrow {
+  position: absolute;
+  top: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  min-height: 56px;
-  height: 56px;
+  width: var(--arrow-size);
+  min-height: var(--arrow-size);
+  height: var(--arrow-size);
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -93,6 +104,16 @@
   color: var(--color-hero-title);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
   cursor: pointer;
+  pointer-events: auto;
+  transform: translateY(-50%);
+}
+
+.arrows .arrow[data-side="left"] {
+  left: var(--arrow-inset);
+}
+
+.arrows .arrow[data-side="right"] {
+  right: var(--arrow-inset);
 }
 
 .arrows .arrow:hover:not(:disabled) {
@@ -122,7 +143,8 @@
   }
 }
 
-/* Dots at the bottom centre of the current slide; the active one is gold. */
+/* Dots at the bottom centre of the current slide, white so they show on the photos: half
+   see-through, the active one solid; a thin dark ring keeps them visible on a light slide. */
 .dots {
   position: absolute;
   bottom: var(--space-2);
@@ -150,23 +172,16 @@
   left: 50%;
   width: 10px;
   height: 10px;
-  border: 1px solid rgba(20, 20, 20, 0.35);
+  border: 1px solid var(--color-white);
   border-radius: 50%;
-  background: var(--color-white);
+  background: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
   content: "";
   transform: translate(-50%, -50%);
 }
 
 .dot[data-active="true"]::before {
-  border-color: var(--color-gold);
-  background: var(--color-gold);
-}
-
-/* A phone: the finger swipes; no arrows. */
-@media (max-width: 767px) {
-  .arrows {
-    display: none;
-  }
+  background: var(--color-white);
 }
 
 /* The controls fade with the banner while the page scrolls over it (--hero-progress of .hero);

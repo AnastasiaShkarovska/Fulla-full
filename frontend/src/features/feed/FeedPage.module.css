@@ -1,28 +1,32 @@
 /* Swipe feed (US-08.1, US-09, US-10). Colours: the olive palette tokens from tokens.css.
    Phone and tablet: the card, «Не сьогодні» / «Сподобалось» under it, then «На сайт бренду».
    Laptop (--bp-desktop): «Не сьогодні» left of the card, «Сподобалось» right of it, both
-   centred on the card's height; «Фільтри» and «?» in their own row above, on the right.
+   centred on the card's height; «?» at the top of the «Сподобалось» column, «Повернути
+   попередню» under «Не сьогодні». Nothing stands between the header and the card: the header
+   keeps --space-2 under it on /feed (BuyerHeader .header[data-feed]) and the card starts there.
    The card is as large as the window allows, so the page fits one screen without scrolling:
    its height = 100dvh − --feed-chrome (everything above and below it), clamped by the
    --swipe-card-* tokens. --feed-chrome is the sum of the named parts below; a breakpoint
    changes only the parts that differ. */
 .page {
-  /* The full buyer header (BuyerHeader .spacer) and its margin-bottom. */
-  --feed-header: 136px;
-  --feed-header-gap: var(--space-3);
-  /* «Фільтри» / «?» row above the card and the gap under it: its own block on every size, so
-     the card starts under it and is never covered by it. */
-  --feed-top: calc(40px + var(--space-1));
+  /* The full buyer header (BuyerHeader .spacer) and its margin-bottom on /feed
+     (.header[data-feed]). Phone: logo row + search row, measured 180–185px (320–430px). */
+  --feed-header: 185px;
+  --feed-header-gap: var(--space-2);
   /* «Не сьогодні» / «Сподобалось» under the card: circle + caption + paddings (0 on a laptop). */
   --feed-action-size: var(--swipe-action-size-compact);
+  /* «Повернути»: 8px smaller than the big buttons. */
+  --feed-undo-size: calc(var(--feed-action-size) - 8px);
   --feed-actions: calc(
     var(--feed-action-size) + 1.2 * var(--font-size-sm) + 3 *
       var(--space-half) + var(--space-1)
   );
   /* The room left under the page. */
   --feed-bottom: var(--space-1);
+  /* «Що показати?» above the card on a first visit (.page[data-offer]); 0 without it. */
+  --feed-offer: 0px;
   --feed-chrome: calc(
-    var(--feed-header) + var(--feed-header-gap) + var(--feed-top) +
+    var(--feed-header) + var(--feed-header-gap) + var(--feed-offer) +
       var(--feed-actions) + var(--feed-bottom)
   );
   /* Column for a side button with its caption (laptop). */
@@ -38,6 +42,17 @@
   color: var(--color-black);
 }
 
+/* SectionOffer (SectionStep.module.css .offer): rows of --control-height buttons, --space-1
+   between the rows and above and below them, then the page's gap. Two rows on a phone (the
+   question, then the choices), one from --bp-tablet. */
+.page[data-offer] {
+  --feed-offer-rows: 2;
+  --feed-offer: calc(
+    var(--feed-offer-rows) * var(--control-height) +
+      (var(--feed-offer-rows) + 2) * var(--space-1)
+  );
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;
@@ -51,6 +66,8 @@
 }
 
 /* ---------- «?» ---------- */
+/* Its own row only when there is no card (a status, an end state, the step before swiping);
+   with a card it is a cell of .stage, beside the card and never over it. */
 .topBar {
   display: flex;
   align-items: center;
@@ -117,8 +134,8 @@
 /* ---------- Stage: card and side buttons (the brand-site link is on the card) ---------- */
 .stage {
   display: grid;
-  /* The middle column holds only the small «Повернути попередню»; the big buttons sit in the
-     middle of the wide side columns, so there is room between them and it. */
+  /* «Повернути» in the middle column, exactly between the big buttons, which sit in the middle
+     of the wide side columns. */
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas:
     "deck deck deck"
@@ -290,70 +307,119 @@
 }
 
 /* ---------- «Повернути попередню» (ADR-0021) ---------- */
-/* Small and quiet next to the big buttons (40 px, like «?»), in its own grid cell. */
-.undoWrap {
+/* The family of «Не сьогодні» / «Сподобалось»: a round button with a thin frame and a caption
+   under it, a little smaller (--feed-undo-size). Between them on a phone and tablet, centred
+   under the card on a laptop. Always in its place. */
+.undoButton {
   grid-area: undo;
-  position: relative;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-self: center;
   align-self: center;
-}
-
-.undoButton {
-  width: 40px;
-  min-height: 40px;
-  height: 40px;
-  padding: 0;
-  border-color: var(--color-gray-border);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-offwhite);
+  gap: var(--space-half);
+  min-height: 0;
+  padding: var(--space-half);
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: transparent;
   color: var(--color-black);
-  font-size: var(--icon-size);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: normal;
   text-transform: none;
   /* A tap here never starts a page zoom or a swipe. */
   touch-action: manipulation;
 }
 
+.undoCircle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--feed-undo-size);
+  height: var(--feed-undo-size);
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-offwhite);
+  transition: background-color var(--transition-fast);
+}
+
+.undoIcon {
+  font-size: var(--icon-size);
+}
+
+.undoText {
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
 .undoButton:hover:not([aria-disabled="true"]) {
-  border-color: var(--color-olive-dark);
-  background-color: var(--color-olive-light);
+  border: none;
+  background-color: transparent;
   color: var(--color-black);
 }
 
-/* Unavailable (nothing to undo, a card in flight, a panel open): faded, but still focusable. */
-.undoButton[aria-disabled="true"] {
-  opacity: 0.4;
+/* Something to return: a light grey under the arrow on hover. */
+.undoButton:hover:not([aria-disabled="true"]) .undoCircle {
+  background-color: var(--color-option-active);
+}
+
+/* Nothing to return (or a card in flight, a panel open): grey, still clearly there and
+   focusable. --color-text-muted is 4.9:1 on the page's off-white (≥ 3:1 for the frame). */
+.undoButton[aria-disabled="true"],
+.undoButton[aria-disabled="true"]:hover {
+  border: none;
+  background-color: transparent;
+  color: var(--color-text-muted);
+  opacity: 1;
   cursor: not-allowed;
 }
 
-.undoButton[aria-disabled="true"]:hover {
-  border-color: var(--color-gray-border);
-  background-color: var(--color-offwhite);
-  color: var(--color-black);
+/* «?» in the stage: at the top of the «Сподобалось» column (that button stays centred in it),
+   so «Повернути» is exactly between the two big buttons; its tooltip under it. */
+.stage > .hintWrap {
+  grid-area: like;
+  justify-self: end;
+  align-self: start;
 }
 
-/* The same small tooltip as «?», above the button. */
-.undoTooltip {
-  position: absolute;
-  bottom: calc(100% + var(--space-half));
-  left: 50%;
-  z-index: 5;
-  display: none;
-  padding: var(--space-half) var(--space-1);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-black);
-  color: var(--color-offwhite);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translateX(-50%);
+.stage > .hintWrap .hintTooltip {
+  top: calc(100% + var(--space-half));
+  right: 0;
 }
 
-.undoButton:hover + .undoTooltip,
-.undoButton:focus-visible + .undoTooltip {
-  display: block;
+/* Phone: 32px, so it stays clear of the ♡ circle centred in the same column (and above its
+   caption). */
+@media (max-width: 767px) {
+  .stage > .hintWrap .hintButton {
+    width: 32px;
+    min-height: 32px;
+    height: 32px;
+    font-size: var(--icon-size-sm);
+  }
+}
+
+/* Under 360px the column is too narrow even for that: «?» gets a row of its own under the
+   buttons, on the right (the card's height counts it: --feed-actions). */
+@media (max-width: 359px) {
+  .page {
+    --feed-actions: calc(
+      var(--feed-action-size) + 1.2 * var(--font-size-sm) + 3 *
+        var(--space-half) + 2 * var(--space-1) + 32px
+    );
+  }
+
+  .stage {
+    grid-template-areas:
+      "deck deck deck"
+      "skip undo like"
+      ". . hint";
+  }
+
+  .stage > .hintWrap {
+    grid-area: hint;
+  }
 }
 
 /* ---------- States ---------- */
@@ -559,7 +625,8 @@
     );
   }
 
-  .actionText {
+  .actionText,
+  .undoText {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -569,12 +636,25 @@
   }
 }
 
+/* A short phone under 360px (e.g. 320×640): no captions, but the row of «?» still counts. */
+@media (max-width: 359px) and (max-height: 700px) {
+  .page {
+    --feed-actions: calc(
+      var(--feed-action-size) + 2 * var(--space-half) + 2 * var(--space-1) +
+        32px
+    );
+  }
+}
+
 /* --bp-tablet: a wider card; the buttons stay under it (no room beside it on a tablet). */
 @media (min-width: 768px) {
   .page {
     --feed-header: 112px;
-    --feed-header-gap: var(--space-4);
     --feed-action-size: var(--swipe-action-size);
+  }
+
+  .page[data-offer] {
+    --feed-offer-rows: 1;
   }
 
   .stage {
@@ -584,17 +664,17 @@
 
 /* --bp-desktop: «Не сьогодні» | card | «Сподобалось». The card takes the page width minus the
    two side columns (up to --swipe-card-max-width); its info column is --swipe-card-info-width.
-   The page moves up into the header's margin (only --space-2 stays), so the card gets it. */
+   Under the card only the row of «Повернути» (circle + caption + the --space-2 row gap). */
 @media (min-width: 1024px) {
   .page {
     --feed-header: 142px;
-    --feed-header-gap: var(--space-2);
-    --feed-actions: 0px;
-    margin-top: calc(var(--space-2) - var(--space-4));
+    --feed-actions: calc(
+      var(--feed-undo-size) + 1.2 * var(--font-size-sm) + 3 *
+        var(--space-half) + var(--space-2)
+    );
   }
 
-  /* Its own row above the stage (not over it): as wide as the stage, the buttons on the right,
-     above «Сподобалось». */
+  /* Without a card: as wide as the stage, «?» on the right. */
   .topBar {
     justify-content: flex-end;
     width: min(
@@ -612,7 +692,8 @@
       var(--feed-side-width);
     grid-template-areas:
       "skip deck like"
-      "undo . .";
+      ". undo .";
+    row-gap: var(--space-2);
     justify-content: center;
     column-gap: var(--space-3);
     width: 100%;

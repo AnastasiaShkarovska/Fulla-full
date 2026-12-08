@@ -11,17 +11,13 @@
   gap: var(--space-3);
   width: 100%;
   min-width: 0;
-  padding-block: var(--space-2) var(--space-4);
+  /* Right under the header's bar (no margin under it on this page, BuyerHeader): 8px plus
+     the room above the title's capitals in its line ≈ 14px from the bar to the title. */
+  padding-block: var(--space-1) var(--space-4);
   color: var(--color-text);
 }
 
-/* The size of «КОШИК» (the h1 of the site); on a phone it may wrap between the two words. */
-.title {
-  margin: 0;
-  text-align: left;
-  overflow-wrap: normal;
-  hyphens: manual;
-}
+/* The row above the steps («← Повернутися до кошика», the title): shared/PageHeading, as /cart. */
 
 .layout {
   display: grid;
@@ -42,19 +38,109 @@
   padding: var(--space-2);
 }
 
-/* Each step's fields: one under another, the whole width of the step card. */
-.fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
+/* «Далі» scrolls the next step to its top: a little air under the bar (scroll-padding-top). */
+.card {
+  scroll-margin-top: var(--space-2);
+}
+
+/* ---------- A step opens and closes by its header ---------- */
+
+/* The whole header row is one button: it keeps the heading's look (font, case, colour), only
+   the chevron is new. 44px tall at least. */
+.stepToggle,
+.stepToggle:hover:not(:disabled) {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+}
+
+.stepToggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: 4px;
+}
+
+.stepName {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
-/* A long email scrolls inside the field; the frame is never cut. */
-.page .input {
-  min-width: 0;
-  text-overflow: clip;
+/* ˅ closed, ˄ open: turned in 200ms. */
+.chevronIcon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  transition: transform 200ms ease;
 }
+
+.stepToggle[aria-expanded="true"] .chevronIcon {
+  transform: rotate(180deg);
+}
+
+/* The fields: the height runs 0fr → 1fr in 200ms. The card's gap above them is taken back and
+   given inside, so a closed step is exactly its header (and summary): no empty strip. */
+.stepBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: calc(-1 * var(--space-2));
+  transition: grid-template-rows 200ms ease;
+}
+
+.stepBody[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+/* Clipped while the height runs; the clip margin keeps the fields' focus rings whole. No
+   padding here: a closed step's box is 0px, so only the empty top of .stepContent's padding
+   (wider than the margin) could show, i.e. nothing. */
+.stepInner {
+  min-height: 0;
+  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+
+/* Open and still: nothing clipped, so the city / warehouse list can hang over the cards below. */
+.stepBody[data-settled] .stepInner {
+  overflow: visible;
+}
+
+.stepContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevronIcon,
+  .stepBody {
+    transition: none;
+  }
+}
+
+/* «, заповнено» after a filled step's name: read out, not seen (the ✓ is seen). */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Each step's fields: shared/delivery/DeliveryFields.module.css (also «Дані для доставки»). */
 
 /* «Далі» and «Оплатити · …»: the site's black button, the whole width of the step card. */
 .page .stepButton {
@@ -240,24 +326,16 @@
   line-height: var(--line-height-base);
 }
 
-/* --bp-tablet: roomier cards; Ім'я/Прізвище and Телефон/Email two in a row. */
+/* --bp-tablet: roomier cards (Ім'я/Прізвище and Телефон/Email two in a row: DeliveryFields). */
 @media (min-width: 768px) {
   .page .card {
     padding: var(--space-3);
   }
-
-  .fieldsTwo {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
-/* --bp-desktop: the heading in one line; the steps and a sticky ~360px column, 32px apart;
+/* --bp-desktop: the steps and a sticky ~360px column, 32px apart;
    «Ваше замовлення» always open. */
 @media (min-width: 1024px) {
-  .title {
-    white-space: nowrap;
-  }
-
   .layout {
     grid-template-columns: minmax(0, 1fr) 360px;
     gap: var(--space-4);

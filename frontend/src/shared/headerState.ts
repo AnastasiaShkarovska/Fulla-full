@@ -9,12 +9,18 @@
  * The header is always fixed at the top; a spacer of the full header's height keeps its place
  * in the page flow in every state, so switching states never moves the page and can never
  * feed back into the scroll position. The state depends on window.scrollY only.
+ *
+ * Pinned pages (/cart, /checkout: isPinnedPath) show the bar from the top and never the full
+ * header on their own: the spacer there is the bar's height, so the page title sits right under
+ * the bar. The arrow still opens the full header over the content.
  */
 
 export type HeaderMode = "full" | "compact" | "expanded";
 
 export type HeaderState = {
   mode: HeaderMode;
+  /** A pinned page (isPinnedPath): the bar instead of the full header, never "full". */
+  pinned: boolean;
   /** Expanded only: the lowest scroll position since opening; scrolling further down than
    * COLLAPSE_SCROLL_PX from it closes the header again. */
   anchorY: number;
@@ -29,7 +35,15 @@ export type HeaderEvent =
   /** The bar's arrow (or the bar itself) was clicked; `y` = window.scrollY. */
   | { type: "toggle"; y: number }
   /** Esc, a click outside, another page. */
-  | { type: "collapse" };
+  | { type: "collapse" }
+  /** Another page: pinned or not (isPinnedPath); `y`, `maxY` as for "scroll". */
+  | { type: "pin"; pinned: boolean; y: number; maxY: number };
+
+/** The pages that keep the thin bar at the top: the cart and checkout (short pages whose title
+ * must sit right under the bar, never ~80px lower under the full header's spacer). */
+export function isPinnedPath(pathname: string): boolean {
+  return pathname === "/cart" || pathname === "/checkout";
+}
 
 /** How far the page may scroll down under the expanded header before it closes. */
 export const COLLAPSE_SCROLL_PX = 40;
@@ -61,9 +75,22 @@ export function compactFromY(maxY: number): number {
   );
 }
 
-export const INITIAL_HEADER_STATE: HeaderState = { mode: "full", anchorY: 0 };
+export const INITIAL_HEADER_STATE: HeaderState = {
+  mode: "full",
+  anchorY: 0,
+  pinned: false,
+};
 
-const COMPACT: HeaderState = { mode: "compact", anchorY: 0 };
+/** The first state on a page: the bar at once on a pinned page. */
+export function initialHeaderState(pathname: string): HeaderState {
+  return isPinnedPath(pathname)
+    ? { mode: "compact", anchorY: 0, pinned: true }
+    : INITIAL_HEADER_STATE;
+}
+
+function compact(state: HeaderState): HeaderState {
+  return { mode: "compact", anchorY: 0, pinned: state.pinned };
+}
 
 /**
  * window.scrollY limited to [0, maxY]: rubber-band overscroll on macOS / iOS reports values
@@ -82,25 +109,43 @@ export function headerReducer(
   switch (event.type) {
     case "toggle":
       if (state.mode === "compact") {
-        return { mode: "expanded", anchorY: event.y };
+        return { mode: "expanded", anchorY: event.y, pinned: state.pinned };
       }
-      return state.mode === "expanded" ? COMPACT : state;
+      return state.mode === "expanded" ? compact(state) : state;
     case "collapse":
-      return state.mode === "expanded" ? COMPACT : state;
+      return state.mode === "expanded" ? compact(state) : state;
+    case "pin": {
+      if (event.pinned === state.pinned) return state;
+      if (event.pinned) return { mode: "compact", anchorY: 0, pinned: true };
+      // Leaving a pinned page: the ordinary rules for where the new page is scrolled to.
+      const y = clampScroll(event.y, event.maxY);
+      const unpinned: HeaderState = {
+        mode: "compact",
+        anchorY: 0,
+        pinned: false,
+      };
+      return y < FULL_BEFORE_PX ? INITIAL_HEADER_STATE : unpinned;
+    }
     case "scroll": {
       const y = clampScroll(event.y, event.maxY);
+      if (state.pinned) {
+        // Only the expanded header reacts: scrolling down closes it, as anywhere.
+        if (state.mode !== "expanded") return state;
+        if (y - state.anchorY > COLLAPSE_SCROLL_PX) return compact(state);
+        return y < state.anchorY ? { ...state, anchorY: y } : state;
+      }
       if (y < FULL_BEFORE_PX) {
         return state.mode === "full" ? state : INITIAL_HEADER_STATE;
       }
       switch (state.mode) {
         case "full":
-          return y >= compactFromY(event.maxY) ? COMPACT : state;
+          return y >= compactFromY(event.maxY) ? compact(state) : state;
         case "compact":
           return state;
         case "expanded":
-          if (y - state.anchorY > COLLAPSE_SCROLL_PX) return COMPACT;
+          if (y - state.anchorY > COLLAPSE_SCROLL_PX) return compact(state);
           // Scrolling up moves the anchor, so "further down" is counted from the lowest point.
-          return y < state.anchorY ? { mode: "expanded", anchorY: y } : state;
+          return y < state.anchorY ? { ...state, anchorY: y } : state;
       }
     }
   }

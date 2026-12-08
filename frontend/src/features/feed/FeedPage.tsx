@@ -548,6 +548,7 @@ export function FeedPage() {
     <UndoButton
       buttonRef={undoRef}
       disabled={!undoAllowed}
+      nothingToUndo={undoable.length === 0}
       onUndo={() => {
         refocusUndo.current = true;
         undo();
@@ -571,7 +572,28 @@ export function FeedPage() {
           brandFeed
         ).toLocaleUpperCase("uk");
 
+  // «?»: a small tooltip on hover and keyboard focus, the instruction on click.
+  const hintButton = (
+    <span className={styles.hintWrap}>
+      <button
+        type="button"
+        className={styles.hintButton}
+        aria-label={t.hintOpen}
+        aria-haspopup="dialog"
+        onClick={() => setHintOpen(true)}
+      >
+        <QuestionIcon />
+      </button>
+      {/* Shown on hover and on keyboard focus; the button already has the same aria-label. */}
+      <span className={styles.hintTooltip} aria-hidden="true">
+        {t.hintOpen}
+      </span>
+    </span>
+  );
+
   let content;
+  // The swipe stage is on the page (not a status, an end state or the step before swiping).
+  let cardShown = false;
   // No card to show yet, but more pages of the feed are on their way: wait for them rather than
   // say «all viewed» or «nothing passes the filters» too early (shared/feedQuery.ts).
   if (feed.isPending || (top === null && isFeedLoading(feed.data))) {
@@ -640,6 +662,7 @@ export function FeedPage() {
       </div>
     );
   } else {
+    cardShown = true;
     content = (
       <div className={styles.stage}>
         <div
@@ -701,6 +724,9 @@ export function FeedPage() {
         </button>
         {/* «Повернути попередню»: small, in its own column between the two (ADR-0021). */}
         {undoButton}
+        {/* «?»: next to «Повернути попередню» on a phone and tablet, at the top of the
+            «Сподобалось» column on a laptop; never over the card. */}
+        {hintButton}
         <button
           type="button"
           className={`${styles.actionButton} ${styles.likeButton}`}
@@ -719,6 +745,7 @@ export function FeedPage() {
 
   // The step before swiping takes the card's place (sectionChoice.ts).
   if (step !== false) {
+    cardShown = false;
     content = (
       <SectionStep
         startAt={step.startAt}
@@ -739,27 +766,17 @@ export function FeedPage() {
   }
 
   return (
-    <section className={styles.page} aria-labelledby="feed-title">
-      <div className={styles.topBar}>
-        <h1 id="feed-title" className={styles.visuallyHidden}>
-          {t.title}
-        </h1>
-        <span className={styles.hintWrap}>
-          <button
-            type="button"
-            className={styles.hintButton}
-            aria-label={t.hintOpen}
-            aria-haspopup="dialog"
-            onClick={() => setHintOpen(true)}
-          >
-            <QuestionIcon />
-          </button>
-          {/* Shown on hover and on keyboard focus; the button already has the same aria-label. */}
-          <span className={styles.hintTooltip} aria-hidden="true">
-            {t.hintOpen}
-          </span>
-        </span>
-      </div>
+    <section
+      className={styles.page}
+      aria-labelledby="feed-title"
+      // «Що показати?» above the card: the card's height leaves room for it (FeedPage.module.css).
+      data-offer={(offerOpen && !stepOpen) || undefined}
+    >
+      <h1 id="feed-title" className={styles.visuallyHidden}>
+        {t.title}
+      </h1>
+      {/* With a card, «?» is in the stage beside it (no row of its own above the card). */}
+      {!cardShown && <div className={styles.topBar}>{hintButton}</div>}
 
       {/* The active filters live in the panel («Застосовані фільтри»); the green count on
           «Фільтри» says they are on. Remembered ones are offered back by a short toast. */}
@@ -840,10 +857,7 @@ export function FeedPage() {
         />
       )}
 
-      {/* «Картку повернуто» after every undo: a new <p> each time. */}
-      <div className={catalogStyles.visuallyHidden} aria-live="polite">
-        {undoCount > 0 && <p key={undoCount}>{t.undone}</p>}
-      </div>
+      <UndoNotice count={undoCount} />
 
       <HintDialog open={hintOpen} onClose={() => setHintOpen(false)} />
     </section>
@@ -882,31 +896,50 @@ interface UndoButtonProps {
   buttonRef?: Ref<HTMLButtonElement>;
   /** Nothing to undo, a card in flight, or a panel / dialog open. */
   disabled: boolean;
+  /** No decision to take back yet (the first card, or all of them returned). */
+  nothingToUndo: boolean;
   onUndo: () => void;
 }
 
 /**
- * «Повернути попередню» (ADR-0021): a small round arrow with a tooltip like «?». Unavailable
- * with aria-disabled rather than `disabled`, so the focus stays on it after the last undo.
+ * «Повернути попередню» (ADR-0021): in the family of «Не сьогодні» / «Сподобалось» — a round
+ * button with a thin frame and its caption «Повернути» under it, a little smaller. Centred
+ * under the card on a laptop, between ✕ and ♡ on a phone. Always there: unavailable it is grey
+ * (aria-disabled rather than `disabled`, so the focus stays on it after the last undo).
  */
-function UndoButton({ buttonRef, disabled, onUndo }: UndoButtonProps) {
+export function UndoButton({
+  buttonRef,
+  disabled,
+  nothingToUndo,
+  onUndo,
+}: UndoButtonProps) {
   return (
-    <span className={styles.undoWrap}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={styles.undoButton}
-        aria-label={t.undo}
-        aria-disabled={disabled}
-        onClick={() => {
-          if (!disabled) onUndo();
-        }}
-      >
-        <UndoIcon />
-      </button>
-      <span className={styles.undoTooltip} aria-hidden="true">
-        {t.undo}
+    <button
+      ref={buttonRef}
+      type="button"
+      className={styles.undoButton}
+      aria-label={t.undo}
+      aria-disabled={disabled}
+      title={nothingToUndo ? t.undoNothing : t.undoTitle}
+      onClick={() => {
+        if (!disabled) onUndo();
+      }}
+    >
+      <span className={styles.undoCircle}>
+        <UndoIcon className={styles.undoIcon} />
       </span>
-    </span>
+      <span className={styles.undoText} aria-hidden="true">
+        {t.undoShort}
+      </span>
+    </button>
+  );
+}
+
+/** «Картку повернуто» (aria-live) after every undo: a new <p> each time, so it is read again. */
+export function UndoNotice({ count }: { count: number }) {
+  return (
+    <div className={catalogStyles.visuallyHidden} aria-live="polite">
+      {count > 0 && <p key={count}>{t.undone}</p>}
+    </div>
   );
 }

@@ -1,11 +1,11 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { paginationTexts as t } from "../messages.uk";
 import { pageItems, PAGE_SIZE, shownRange, withPage } from "../pagination";
 import {
   prefersReducedMotion,
   RESULTS_SCROLL_STATE,
-  scrollToResults,
+  scrollToResultsWhenReady,
   wantsResultsScroll,
 } from "../resultsScroll";
 import styles from "./Pagination.module.css";
@@ -140,13 +140,10 @@ export function usePageScroll(
   ready = true,
 ): void {
   const location = useLocation();
-  const done = useRef<string | null>(null);
+  // Once per history entry: the dependencies change only with it (no guard ref, see CatalogPage).
   useEffect(() => {
     if (!ready || !wantsResultsScroll(location.state)) return;
-    if (done.current === location.key) return;
-    done.current = location.key;
-    if (target.current !== null) {
-      scrollToResults(target.current, prefersReducedMotion());
-    }
+    if (target.current !== null)
+      return scrollToResultsWhenReady(target.current, prefersReducedMotion());
   }, [location.key, location.state, ready, target]);
 }

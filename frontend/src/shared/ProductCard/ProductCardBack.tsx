@@ -5,6 +5,7 @@ import { lowStockGroups } from "../sizes";
 import {
   AvailabilityLine,
   BrandName,
+  nameRowStyle,
   BrandSiteLink,
   CollectionLine,
   ColorList,
@@ -67,53 +68,65 @@ export function ProductCardBack({
     <CartChoiceProvider productId={card.id}>
       <div className={styles.backScroll}>
         <p className={styles.backKicker}>{t.detailsTitle}</p>
-        <div className={styles.backColumns} data-layout={layout}>
-          <div className={styles.backLeft}>
-            {/* The brand line sits under the end of the name. */}
-            <div className={styles.backTitle}>
-              <h2 className={styles.backName}>{card.name}</h2>
-              <div className={styles.backBrand}>
-                <BrandName card={card} />
-                <CollectionLine name={card.collectionName} />
+        {/* ProductCard.module.css .backColumns: on a wide card two columns — the name and the
+            details on the left; the brand in the top right corner, «Матеріал» / «Опис» under
+            it. On a narrow one the columns dissolve into one grid: the name and the brand in
+            one row, then the details, then «Матеріал» / «Опис». */}
+        <div
+          className={styles.backColumns}
+          data-layout={layout}
+          data-has-text={hasText}
+          style={nameRowStyle(card.name)}
+        >
+          <div className={styles.backMainCol}>
+            <h2 className={styles.backName}>{card.name}</h2>
+            <div className={styles.backLeft}>
+              <div className={styles.backColors}>
+                <ColorList colors={card.colors} />
               </div>
-            </div>
-            <div className={styles.backColors}>
-              <ColorList colors={card.colors} />
-            </div>
-            {/* ADR-0029: the size «Додати в кошик» adds (checkout on, card buyable). */}
-            <CartSizeChoice
-              wrap={(chips) => (
-                <section className={styles.sizesChoice}>
-                  <h3 className={styles.sectionTitle}>{t.chooseSize}</h3>
-                  {chips}
-                  <AvailabilityLine sizes={card.sizes} />
-                </section>
+              {/* ADR-0029: the size «Додати в кошик» adds (checkout on, card buyable). */}
+              <CartSizeChoice
+                wrap={(chips) => (
+                  <section className={styles.sizesChoice}>
+                    <h3 className={styles.sectionTitle}>{t.chooseSize}</h3>
+                    {chips}
+                    <AvailabilityLine sizes={card.sizes} />
+                  </section>
+                )}
+                fallback={plainSizes}
+              />
+              {/* «Залишилось мало: XS, S — по 1 шт.» (lowStockGroups). */}
+              {lowStock.length > 0 && (
+                <p className={styles.lowStock}>{t.lowStockSummary(lowStock)}</p>
               )}
-              fallback={plainSizes}
-            />
-            {/* «Залишилось мало: XS, S — по 1 шт.» (lowStockGroups). */}
-            {lowStock.length > 0 && (
-              <p className={styles.lowStock}>{t.lowStockSummary(lowStock)}</p>
+            </div>
+          </div>
+          <div className={styles.backSideCol}>
+            <div className={styles.backBrand}>
+              <BrandName card={card} />
+              <CollectionLine name={card.collectionName} />
+            </div>
+            {hasText && (
+              <div className={styles.backRight}>
+                {card.material && (
+                  <section className={styles.section}>
+                    <h3 className={styles.sectionTitle}>{t.material}</h3>
+                    <p className={styles.sectionText}>{card.material}</p>
+                  </section>
+                )}
+                {card.description && (
+                  <section className={styles.section}>
+                    <h3 className={styles.sectionTitle}>{t.description}</h3>
+                    <p
+                      className={`${styles.sectionText} ${styles.description}`}
+                    >
+                      {card.description}
+                    </p>
+                  </section>
+                )}
+              </div>
             )}
           </div>
-          {hasText && (
-            <div className={styles.backRight}>
-              {card.material && (
-                <section className={styles.section}>
-                  <h3 className={styles.sectionTitle}>{t.material}</h3>
-                  <p className={styles.sectionText}>{card.material}</p>
-                </section>
-              )}
-              {card.description && (
-                <section className={styles.section}>
-                  <h3 className={styles.sectionTitle}>{t.description}</h3>
-                  <p className={`${styles.sectionText} ${styles.description}`}>
-                    {card.description}
-                  </p>
-                </section>
-              )}
-            </div>
-          )}
         </div>
         {!hasDetails && <p className={styles.noDetails}>{t.noDetails}</p>}
       </div>

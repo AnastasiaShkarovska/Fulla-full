@@ -7,7 +7,9 @@ import type { AppConfig, Cart } from "../../api/types";
 import { appConfigQueryKey } from "../../shared/appConfig";
 import { cartQueryKey } from "../../shared/cart/cartApi";
 import { cartTexts, checkoutTexts as t } from "../../shared/messages.uk";
-import { CheckoutPage } from "./CheckoutPage";
+import type { ReactElement } from "react";
+import { PageHeading } from "../../shared/PageHeading/PageHeading";
+import { CheckoutHead, CheckoutPage } from "./CheckoutPage";
 
 // /checkout looks like /cart (ADR-0029): the catalogue's container, the heading at its left
 // edge in one line on a laptop, the steps and a ~360px sticky «Ваше замовлення» side by side
@@ -25,6 +27,7 @@ const cart: Cart = {
           name: "Сукня льняна міді з довгою назвою, що займає більше одного рядка",
           brandName: "Lileya",
           photoUrl: "https://img.example/p1.jpg",
+          productUrl: "https://brand.example/p",
           size: "M",
           color: "",
           priceUah: 2400,
@@ -58,6 +61,11 @@ const css = readFileSync(
   "utf8",
 );
 const layout = readFileSync("src/shared/Layout.tsx", "utf8");
+// The fields are shared with «Дані для доставки» on /account.
+const fieldsCss = readFileSync(
+  "src/shared/delivery/DeliveryFields.module.css",
+  "utf8",
+);
 
 /** The body of the first rule `selector {…}` inside `block` (or the whole file). */
 const rule = (selector: string, block = css) =>
@@ -73,16 +81,46 @@ describe("/checkout: the layout of /cart", () => {
     );
   });
 
-  it("the heading at the left edge, the h1 size (as «КОШИК»), one line from 1024px", () => {
+  it("the row of /cart: «← Повернутися до кошика» to /cart on the left, the h1 «Оформлення замовлення» in the middle", () => {
+    expect(t.backToCart).toBe("Повернутися до кошика");
     const html = renderCheckout();
     expect(html).toMatch(
-      /<h1 id="checkout-title" class="[^"]*_title_[^"]*">Оформлення замовлення<\/h1>/,
+      /<section class="[^"]*_page_[^"]*" aria-labelledby="checkout-title"><div class="[^"]*_head_[^"]*"><a [^>]*href="\/cart"[^>]*>[\s\S]*?<span>Повернутися до кошика<\/span><\/a><h1 id="checkout-title" class="[^"]*_title_[^"]*">Оформлення замовлення<\/h1>/,
     );
-    expect(rule(".title")).toContain("text-align: left;");
-    expect(rule(".title")).not.toContain("font-size");
-    expect(rule(".title", media("min-width: 1024px"))).toContain(
-      "white-space: nowrap;",
+    // The same component as /cart (shared/PageHeading), no title rules of its own.
+    const head = CheckoutHead() as ReactElement<Record<string, unknown>>;
+    expect(head.type).toBe(PageHeading);
+    expect(head.props).toMatchObject({
+      backTo: "/cart",
+      backLabel: t.backToCart,
+      title: t.title,
+      titleId: "checkout-title",
+    });
+    expect(css).not.toMatch(/(^|\n)\s*\.(title|head|back)\b/);
+    // The same distance from the header's bar as /cart.
+    const cartCss = readFileSync(
+      "src/features/cart/CartPage.module.css",
+      "utf8",
     );
+    const padding = /padding-block: [^;]+;/;
+    expect(rule(".page").match(padding)?.[0]).toBe(cartCss.match(padding)?.[0]);
+  });
+
+  it("the empty state: the same row, no second link to the cart", () => {
+    const client = new QueryClient();
+    const config: AppConfig = { checkoutEnabled: true };
+    client.setQueryData(appConfigQueryKey, config);
+    client.setQueryData(cartQueryKey, { ...cart, readyForCheckout: false });
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/checkout"]}>
+          <CheckoutPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(html).toContain(t.emptyCart);
+    expect(html).toContain('<h1 id="checkout-title"');
+    expect(html.match(/href="\/cart"/g)).toHaveLength(1);
   });
 
   it("from 1024px: steps minmax(0, 1fr) and a sticky 360px column, 32px apart", () => {
@@ -132,12 +170,17 @@ describe("/checkout: the layout of /cart", () => {
   it("fields: one under another; Ім'я/Прізвище and Телефон/Email two in a row from 768px", () => {
     const html = renderCheckout();
     expect(html).toMatch(/class="[^"]*_fields_[^"]*_fieldsTwo_/);
-    expect(rule(".fields")).toContain("grid-template-columns: minmax(0, 1fr);");
-    expect(rule(".fieldsTwo", media("min-width: 768px"))).toContain(
-      "grid-template-columns: repeat(2, minmax(0, 1fr));",
+    expect(rule(".fields", fieldsCss)).toContain(
+      "grid-template-columns: minmax(0, 1fr);",
     );
+    expect(
+      rule(
+        ".fieldsTwo",
+        fieldsCss.slice(fieldsCss.indexOf("@media (min-width: 768px)")),
+      ),
+    ).toContain("grid-template-columns: repeat(2, minmax(0, 1fr));");
     // A long email scrolls inside the field, the frame stays.
-    expect(rule(".page .input")).toContain("min-width: 0;");
+    expect(rule(".fields .input", fieldsCss)).toContain("min-width: 0;");
   });
 
   it("«Далі» is the site's black button across the step card", () => {

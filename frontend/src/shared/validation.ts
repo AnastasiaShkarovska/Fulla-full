@@ -8,6 +8,7 @@ import {
   buyerAuthTexts,
   buyerProfileTexts,
   forgotPasswordTexts,
+  heroPhotoTexts,
   loginTexts,
   messages,
   websiteUrlInvalidMessage,
@@ -427,6 +428,19 @@ export const optionalWebsiteUrl = z
   .refine(
     (value) => value === "" || isWebsiteUrl(value),
     websiteUrlInvalidMessage,
+  );
+
+/**
+ * «Фото для банера» in the profile: optional (empty = none), otherwise an https:// image URL
+ * of at most 2048 characters, like the server's check of heroPhotoUrl (@HttpsUrl).
+ */
+export const optionalHeroPhotoUrl = z
+  .string()
+  .transform((value) => value.trim())
+  .refine(
+    (value) =>
+      value === "" || (value.length <= WEBSITE_URL_MAX && isHttpsUrl(value)),
+    heroPhotoTexts.invalid,
   );
 
 export type BrandNameForm = z.infer<typeof brandNameSchema>;

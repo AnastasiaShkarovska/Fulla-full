@@ -10,10 +10,9 @@ import {
 } from "../../shared/productLists";
 import { withDemoFallback } from "../feed/demoFeed";
 import { SavedProducts } from "../../shared/SavedProducts/SavedProducts";
-import { PurchaseNote } from "../../shared/PurchaseNote/PurchaseNote";
 
 /**
- * «Очистити все»: every saved product leaves the list the same way as with its own ♥
+ * «Очистити все»: every saved product leaves the list the same way as with its own «✕»
  * (`remove`): a guest's list changes in this browser, a buyer's removals go to the server too
  * (shared/favoritesSync.ts).
  */
@@ -56,7 +55,6 @@ export function FavoritesPage() {
       onRemove={(id) => favoriteList.remove(id)}
       onClearAll={() => clearFavorites(favoriteList)}
       limit={limit}
-      note={<PurchaseNote />}
     />
   );
 }

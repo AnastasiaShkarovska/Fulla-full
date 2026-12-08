@@ -216,14 +216,9 @@ export const savedProductsTexts = {
   /** A compact card in the list opens the full card over the page. */
   openCardLabel: (name: string) => `Відкрити картку: ${name}`,
   closeCard: "Закрити картку",
-} as const;
-
-/**
- * FULLA doesn't sell: a small hint (shared/PurchaseNote) on /account, /favorites and, short,
- * by «Перейти на сайт бренду» in the full product card.
- */
-export const purchaseNoteTexts = {
-  full: "FULLA не продає товари. Щоб купити річ, перейдіть на сайт бренду — кнопка «На сайт бренду» в картці товару.",
+  /** «✕» on a tile: «Прибрати з вподобаного «Сукня льняна»» (the page's removeLabel + name). */
+  removeItemLabel: (removeLabel: string, name: string) =>
+    `${removeLabel} «${name}»`,
 } as const;
 
 /**
@@ -524,8 +519,14 @@ export const feedTexts = {
   ],
   /** Between two keys of one action: «⌫ або Ctrl/Cmd+Z». */
   hintKeysOr: "або",
-  /** «Повернути попередню» (ADR-0021): the small round button between the two big ones. */
+  /** «Повернути попередню» (ADR-0021): the round button between the two big ones; its label. */
   undo: "Повернути попередню",
+  /** The caption under it. */
+  undoShort: "Повернути",
+  /** Its title while there is something to return: with the keys of keyboard.ts. */
+  undoTitle: "Повернути попередню (⌫ або Ctrl/Cmd+Z)",
+  /** Its title while nothing has been decided yet (or everything is back). */
+  undoNothing: "Ще немає що повертати",
   /** Announced (aria-live) after an undo. */
   undone: "Картку повернуто",
   cardRegion: "Картка товару",
@@ -645,11 +646,10 @@ export const catalogTexts = {
   brandTileLabel: (name: string, count: number) =>
     `Бренд ${name}, ${productsCount(count)}`,
   /** A brand's slide of the hero carousel (catalog/BrandBannerSlide). */
-  brandBannerCta: "Переглянути бренд",
+  brandBannerCta: "Переглянути",
   brandBannerCtaLabel: (name: string, count: number) =>
     `Переглянути бренд ${name}, ${productsCount(count)}`,
-  brandBannerCollection: "Колекція:",
-  brandCampaignAlt: (name: string) => `Кампанія ${name}`,
+  brandBannerPhotoAlt: (name: string) => `${name} — фото колекції`,
   backToAll: "Увесь каталог",
   brandPageEmpty: "Товарів цього бренду поки немає",
   brandPageTitle: (name: string) => `${name} — FULLA`,
@@ -761,6 +761,18 @@ export const brandRegisterTexts = {
 } as const;
 
 /** «Міста, де є ваші магазини або шоуруми» in the brand profile (data-model.md §2.7). */
+/**
+ * «Фото для банера» of the brand profile (cabinet-profile): the photo of the brand's slide in
+ * the home page's hero carousel. PROVISIONAL: no story gives these texts.
+ */
+export const heroPhotoTexts = {
+  label: "Фото для банера",
+  hint: "Посилання https:// на горизонтальне фото колекції для банера на головній. Якщо не вказати, візьмемо фото ваших товарів",
+  placeholder: "https://brand.com.ua/banner.jpg",
+  invalid:
+    "Вкажіть посилання на фото, що починається з https://, наприклад https://brand.com.ua/banner.jpg",
+};
+
 export const storeCitiesTexts = {
   label: "Міста, де є ваші магазини або шоуруми",
   placeholder: "Почніть вводити місто, наприклад «Львів»",
@@ -1330,10 +1342,16 @@ export const cartTexts = {
   /** The button at the bottom of the card's back. */
   addToCartLong: "Додати в кошик",
   adding: "Додаємо…",
-  added: "Додано в кошик",
+  /** Green, under «Додати в кошик», for ADDED_VISIBLE_MS. */
+  added: "Товар додано до кошика",
   goToCart: "Перейти до кошика",
   size: "Розмір",
+  /** The card back's «ОБЕРІТЬ РОЗМІР» and the title of the size window (SizePicker). */
   chooseSize: "Оберіть розмір",
+  /** ✕ of the size window. */
+  closeSizePicker: "Закрити вибір розміру",
+  /** Small, under a size of the size window: a known stock of 3 or less. */
+  leftCount: (count: number) => `Залишилось ${count}`,
   oneSize: "Єдиний розмір",
   onOrder: "під замовлення",
   onOrderHint: "Під замовлення: бренд підтвердить наявність",
@@ -1345,22 +1363,33 @@ export const cartTexts = {
   emptyTitle: "Кошик порожній",
   emptyText: "Свайпайте, вподобайте й додавайте речі, які хочете купити.",
   startSwiping: "Почати свайпати",
-  brandSubtotal: "Разом у бренду",
+  /** Above the cart, left of «Кошик»: back to the catalogue on the home page. */
+  continueShopping: "Продовжити покупки",
   total: "Разом",
+  /** /checkout: the delivery in one line. */
   delivery: "Доставка — за тарифами перевізника, оплачує отримувач",
+  /** The cart's summary: the same as `delivery`, in two rows and a note. */
+  itemsLabel: "Товари",
+  deliveryLabel: "Доставка",
+  deliveryValue: "за тарифами перевізника",
+  deliveryPayer: "Доставку оплачує отримувач",
   checkout: "Оформити замовлення",
   quantity: "Кількість",
   decrease: "Менше",
   increase: "Більше",
-  remove: "Видалити",
   removeLabel: (name: string) => `Видалити з кошика: ${name}`,
-  /** «−» at quantity 1: it removes the line. */
+  /** The photo and the name of a cart line: they open the product card (ProductModal). */
+  openCard: (name: string) => `Відкрити картку: ${name}`,
+  /** «−» at quantity 1: it asks to remove the line. */
   removeFromCart: "Видалити з кошика",
+  /** ✕ or «−» at 1, first press: in the line's corner; a second press within 4 s removes. */
+  removeConfirm: "Точно видалити?",
   /** Under the quantity when the known stock is reached. */
   noMoreInStock: "Більше немає в наявності",
   leftPieces: (count: number) => `Залишилось ${count} шт.`,
+  /** Under «Разом» while a line can't be ordered; «Оформити замовлення» is disabled then. */
   fixProblems:
-    "Приберіть товари, яких немає в наявності, щоб оформити замовлення",
+    "Приберіть товари, які зараз не можна купити, щоб оформити замовлення",
   itemsCount: (count: number) =>
     `${count} ${pluralUk(count, ["товар", "товари", "товарів"])}`,
   parcelsNote: (count: number) =>
@@ -1395,6 +1424,14 @@ export const checkoutTexts = {
     "Вартість доставки — за тарифами перевізника, оплачує отримувач при отриманні.",
   mockData: "Тестові дані Нової Пошти (немає ключа API)",
   nothingFound: "Нічого не знайдено",
+  /** The city and warehouse lists (comboboxes). */
+  popularCities: "Популярні міста",
+  searching: "Шукаємо…",
+  listFailed: "Не вдалося завантажити список",
+  retry: "Спробувати ще раз",
+  cityNotChosen: "Оберіть місто зі списку",
+  warehouseNotChosen: "Оберіть відділення зі списку",
+  postomatNotChosen: "Оберіть поштомат зі списку",
   payCard: "Карткою онлайн",
   payCardHint:
     "Оплата на захищеній сторінці платіжного сервісу. Дані картки FULLA не бачить.",
@@ -1414,6 +1451,39 @@ export const checkoutTexts = {
   emptyCart: "У кошику немає товарів для оформлення.",
   backToCart: "Повернутися до кошика",
   priceChanged: "Ціни оновлено — перевірте суму й підтвердіть ще раз.",
+  /** A closed, filled «Оплата» step. */
+  payCardSummary: "Оплата карткою онлайн",
+  payCodSummary: "Накладений платіж",
+  /** The header of a step opens and closes it; ✓ = filled in. */
+  stepDone: "заповнено",
+  /** A logged-in buyer, under the delivery: saves «Дані для доставки» after the order. */
+  saveDeliveryProfile: "Зберегти ці дані для наступних замовлень",
+} as const;
+
+/**
+ * «Дані для доставки» on /account (GET / PUT /api/me/delivery-profile): filled once, put into
+ * /checkout. The field labels are those of checkoutTexts.
+ */
+export const deliveryProfileTexts = {
+  title: "Дані для доставки",
+  empty:
+    "Заповніть один раз, і вони підставлятимуться при оформленні замовлення",
+  fill: "Заповнити",
+  edit: "Редагувати",
+  recipientLabel: "Отримувач",
+  phoneLabel: "Телефон",
+  deliveryLabel: "Доставка",
+  carrier: "Нова Пошта",
+  /** «курʼєром: вул. Городоцька, 1». */
+  courier: (address: string) => `курʼєром: ${address}`,
+  save: "Зберегти",
+  saving: "Зберігаємо…",
+  cancel: "Скасувати",
+  saveFailed: "Не вдалося зберегти. Спробуйте ще раз",
+  loadFailed: "Не вдалося завантажити дані для доставки",
+  /** Asks GET /api/me/delivery-profile again after a network or server error. */
+  retry: "Спробувати ще раз",
+  retrying: "Завантажуємо…",
 } as const;
 
 export const paymentTexts = {

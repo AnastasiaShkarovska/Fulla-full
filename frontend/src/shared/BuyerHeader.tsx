@@ -8,6 +8,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent,
   type ReactNode,
   type Ref,
@@ -61,7 +62,8 @@ import { revealDelay, useReveal } from "./reveal";
 import {
   closesOnKey,
   headerReducer,
-  INITIAL_HEADER_STATE,
+  isPinnedPath,
+  initialHeaderState,
   type HeaderEvent,
   type HeaderMode,
   type HeaderState,
@@ -448,6 +450,9 @@ export function CompactBarView({
 /* ---------- The arrow: one button for the bar and the expanded header ---------- */
 
 /** The element of the expanded header's top row the arrow lines up with (burger, or city/language). */
+/** The bar's height before it is measured (tokens.css): the dark layer of a pinned page. */
+const BAR_HEIGHT_CSS = "var(--header-compact-offset)";
+
 const TOGGLE_ANCHOR_ATTR = "data-toggle-anchor";
 
 /** Marks the arrow, so Esc does not take its aria-expanded for an open dropdown. */
@@ -513,6 +518,11 @@ type HeaderContentData = Omit<HeaderContentProps, "reveal" | "firstLinkRef">;
 
 export type BuyerHeaderViewProps = {
   mode: HeaderMode;
+  /**
+   * A pinned page (/cart, /checkout: headerState isPinnedPath): the spacer is the bar's height
+   * (--header-compact-offset), so the page starts right under the bar. Default false.
+   */
+  pinned?: boolean;
   enter: HeaderEnter;
   content: HeaderContentData;
   reveal: boolean;
@@ -553,6 +563,7 @@ export type BuyerHeaderViewProps = {
  */
 export function BuyerHeaderView({
   mode,
+  pinned = false,
   enter,
   content,
   reveal,
@@ -575,17 +586,28 @@ export function BuyerHeaderView({
       ? Math.min(1, barHeight / fullHeight)
       : 1;
   const fade = reduceMotion ? 0 : EXPAND_SECONDS;
+  // The dark layer is as tall as the full header and shrunk for the bar. A pinned page may not
+  // have measured the full header yet (it starts with the bar): then the layer is the bar.
+  const bgHeight: number | string | null =
+    fullHeight ?? (mode === "compact" ? (barHeight ?? BAR_HEIGHT_CSS) : null);
   // The leaving contents go a little faster than the new ones arrive.
   const contentVariants: Variants = {
     hidden: { opacity: 0, transition: { duration: fade * 0.6 } },
     shown: { opacity: 1 },
   };
   return (
-    <header ref={headerRef} className={styles.header}>
-      {/* The full header's place in the page: never changes with the state. */}
+    <header
+      ref={headerRef}
+      className={styles.header}
+      data-pinned={pinned || undefined}
+      data-feed={content.pathname === "/feed" || undefined}
+    >
+      {/* The full header's place in the page: never changes with the state — except on a
+          pinned page, where it follows the fixed header (spacerStyle). */}
       <div
         className={styles.spacer}
-        style={fullHeight !== null ? { height: fullHeight } : undefined}
+        data-pinned={pinned || undefined}
+        style={spacerStyle(pinned, mode, fullHeight, barHeight)}
         aria-hidden="true"
       />
       <div
@@ -599,7 +621,7 @@ export function BuyerHeaderView({
         <div
           className={styles.shellBg}
           style={{
-            ...(fullHeight !== null ? { height: fullHeight } : {}),
+            ...(bgHeight !== null ? { height: bgHeight } : {}),
             transform: `scaleY(${scale})`,
           }}
           onTransitionEnd={onBackgroundDone}
@@ -648,6 +670,28 @@ export function BuyerHeaderView({
       </div>
     </header>
   );
+}
+
+/**
+ * The spacer's inline height. Other pages: the full header's (measured) in every state. A
+ * pinned page (/cart, /checkout) starts with the bar, so its spacer is the bar's height; the
+ * expanded header is fixed and taller, so there the spacer grows to the full header's height
+ * (CSS animates it with the header, BuyerHeader.module.css) and the page moves down with it,
+ * its title row and cards right under the header; folded, back to the bar's. Before a height
+ * is measured: none (CSS gives the bar's).
+ */
+export function spacerStyle(
+  pinned: boolean,
+  mode: HeaderMode,
+  fullHeight: number | null,
+  barHeight: number | null,
+): CSSProperties | undefined {
+  const height = !pinned
+    ? fullHeight
+    : mode === "expanded"
+      ? (fullHeight ?? barHeight)
+      : barHeight;
+  return height === null ? undefined : { height };
 }
 
 /**
@@ -786,7 +830,11 @@ function useScrollState(
  */
 export function BuyerHeader() {
   const { pathname, search } = useLocation();
-  const [state, dispatch] = useReducer(headerReducer, INITIAL_HEADER_STATE);
+  const [state, dispatch] = useReducer(
+    headerReducer,
+    pathname,
+    initialHeaderState,
+  );
   const reduceMotion = useReducedMotion() ?? false;
   const [language, setLanguage] = useState<Language>(() => readLanguage());
   const city = useCitySelection();
@@ -842,6 +890,16 @@ export function BuyerHeader() {
   if (shownPath !== pathname) {
     setShownPath(pathname);
     dispatch({ type: "collapse" });
+    // /cart and /checkout keep the bar at the top; leaving them, the ordinary rules apply.
+    dispatch({
+      type: "pin",
+      pinned: isPinnedPath(pathname),
+      y: typeof window === "undefined" ? 0 : window.scrollY,
+      maxY:
+        typeof document === "undefined"
+          ? 0
+          : document.documentElement.scrollHeight - window.innerHeight,
+    });
   }
 
   // The scroll handler reads the latest state through a ref (no re-subscribing).
@@ -898,6 +956,7 @@ export function BuyerHeader() {
   return (
     <BuyerHeaderView
       mode={mode}
+      pinned={state.pinned}
       enter={headerEnter(modes.previous, mode)}
       content={{
         pathname,

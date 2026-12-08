@@ -8,7 +8,9 @@ import {
   COMPACT_AFTER_PX,
   FULL_BEFORE_PX,
   headerReducer,
+  initialHeaderState,
   INITIAL_HEADER_STATE,
+  isPinnedPath,
   type HeaderEvent,
   type HeaderState,
 } from "./headerState";
@@ -117,7 +119,7 @@ describe("headerReducer: the expanded header", () => {
 
   it("counts the scroll from the lowest point after scrolling up", () => {
     const state = run([scroll(500), scroll(530)], expandedAt(600));
-    expect(state).toEqual({ mode: "expanded", anchorY: 500 });
+    expect(state).toEqual({ mode: "expanded", anchorY: 500, pinned: false });
     expect(run([scroll(541)], state).mode).toBe("compact");
   });
 });
@@ -179,5 +181,63 @@ describe("headerReducer: a page shorter than the full header (/account on a lapt
     expect(run([short(10, 10)]).mode).toBe("full");
     // A long page: the threshold is just past 80px.
     expect(compactFromY(5000)).toBe(COMPACT_AFTER_PX + 1);
+  });
+});
+
+describe("headerReducer: /cart and /checkout keep the bar (pinned)", () => {
+  const pin = (pinned: boolean, y = 0, maxY = MAX_Y): HeaderEvent => ({
+    type: "pin",
+    pinned,
+    y,
+    maxY,
+  });
+  const cart = initialHeaderState("/cart");
+
+  it("only the cart and checkout are pinned", () => {
+    expect(isPinnedPath("/cart")).toBe(true);
+    expect(isPinnedPath("/checkout")).toBe(true);
+    for (const path of [
+      "/",
+      "/favorites",
+      "/account",
+      "/checkout/return",
+      "/feed",
+    ])
+      expect(isPinnedPath(path)).toBe(false);
+    expect(initialHeaderState("/")).toBe(INITIAL_HEADER_STATE);
+  });
+
+  it("starts with the bar and stays the bar at the top and anywhere on the page", () => {
+    expect(cart).toEqual({ mode: "compact", anchorY: 0, pinned: true });
+    expect(run([scroll(0)], cart)).toBe(cart);
+    expect(run([scroll(600), scroll(10), scroll(0)], cart)).toBe(cart);
+    expect(run([{ type: "scroll", y: 30, maxY: 30 }], cart)).toBe(cart);
+  });
+
+  it("the arrow opens the full header over the page; Esc or scrolling down closes it to the bar", () => {
+    const open = run([{ type: "toggle", y: 0 }], cart);
+    expect(open).toEqual({ mode: "expanded", anchorY: 0, pinned: true });
+    expect(run([{ type: "collapse" }], open)).toEqual(cart);
+    expect(run([scroll(COLLAPSE_SCROLL_PX + 1)], open)).toEqual(cart);
+    // Scrolled back to the top: still the bar, never the full header in the flow.
+    expect(run([scroll(COLLAPSE_SCROLL_PX + 1), scroll(0)], open).mode).toBe(
+      "compact",
+    );
+  });
+
+  it("another page: going to the cart pins the bar, leaving it follows the new page's scroll", () => {
+    expect(run([pin(true)])).toEqual(cart);
+    expect(run([pin(true, 900)], compact)).toEqual(cart);
+    // Left at the top: the full header; left further down: the bar, by the ordinary rules.
+    expect(run([pin(false, 0)], cart)).toBe(INITIAL_HEADER_STATE);
+    expect(run([pin(false, 900)], cart)).toEqual({
+      mode: "compact",
+      anchorY: 0,
+      pinned: false,
+    });
+    expect(run([pin(false, 900), scroll(0)], cart)).toBe(INITIAL_HEADER_STATE);
+    // Nothing changes on a page of the same kind.
+    expect(run([pin(true)], cart)).toBe(cart);
+    expect(run([pin(false)])).toBe(INITIAL_HEADER_STATE);
   });
 });

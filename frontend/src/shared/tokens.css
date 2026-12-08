@@ -72,6 +72,9 @@
   --color-gold-text-deep: #7a5e00;
   --color-error: #a63d2f;
   --color-success: #4f6b3a;
+  /* «✓ Товар додано до кошика» (AddToCart): a clear green, 5.1:1 on white, 4.7:1 on the
+     page's off-white. */
+  --color-cart-added: #2e7d32;
 
   /* ---------- Semantic colours (built from the palette above) ---------- */
   --color-primary: var(--color-black);
@@ -206,11 +209,6 @@
   /* «Редагувати» in «Особисті дані»: 47px tall, 17px text (~9% larger than 43px / 16px). */
   --account-edit-height: 47px;
   --account-edit-font-size: 1.0625rem;
-  /* «FULLA не продає товари» (shared/PurchaseNote): the «i» beside the 12px text; over the
-     dimmed page of the product modal the text gets a dark halo. */
-  --purchase-note-icon-size: 0.875rem;
-  --shadow-text-on-dark:
-    0 0 3px rgb(13 13 13 / 0.9), 0 0 8px rgb(13 13 13 / 0.6);
   --wardrobe-icon-size: 32px; /* +25% (was 26px) */
   --wardrobe-hit-size: 44px; /* WCAG 2.5.5 */
   --auth-control-height: 52px;

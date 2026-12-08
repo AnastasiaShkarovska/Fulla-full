@@ -16,4 +16,9 @@ record BrandSummary(String key, String name, String logoUrl, int productCount,
         /** Clicks of the last 30 days (tile + «Перейти на сайт бренду»), for the tile order. */
         int clicks30d,
         /** When the brand appeared in FULLA (registration / first import), ISO-8601 UTC. */
-        java.time.Instant firstSeenAt) {}
+        java.time.Instant firstSeenAt,
+        /**
+         * The photo of the brand's slide in the hero carousel: a registered brand's own
+         * ({@code brand_profiles.hero_photo_url}, {@code https://}), only with consent; else null.
+         */
+        String heroPhotoUrl) {}

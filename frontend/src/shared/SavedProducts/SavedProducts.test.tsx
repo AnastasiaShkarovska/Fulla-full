@@ -4,8 +4,9 @@ import { renderToString } from "react-dom/server";
 import { favoritesLimitTexts, favoritesTexts } from "../messages.uk";
 import { lockPageScroll } from "../modalControl";
 import type { SavedProduct } from "../productLists";
-import type { CardHeart } from "../ProductCard/ProductCard";
+import type { CardCornerAction } from "../ProductCard/ProductCard";
 import { ProductTile } from "../ProductCard/ProductTile";
+import { CornerActionButtonView } from "../ProductCard/parts";
 import { ProductModal, ProductModalView } from "./ProductModal";
 import { SavedProductsView, type FocusTarget } from "./SavedProducts";
 import {
@@ -84,15 +85,19 @@ function page(initialItems: SavedProduct[] = [dress, shirt]) {
     /** The shared tile of a product (the same ProductTile as in the catalogue). */
     const cardOf = (id: string) =>
       tiles.find((element) => (element.props.card as SavedProduct).id === id);
-    const hearts = tiles.map((element) => element.props.heart as CardHeart);
-    /** The pressed ♥ of a product's tile: it removes the product. */
-    const removeOf = (id: string) => cardOf(id)?.props.heart as CardHeart;
+    const hearts = tiles.map((element) => element.props.heart);
+    const crosses = tiles.map(
+      (element) => element.props.cornerAction as CardCornerAction,
+    );
+    /** «✕» of a product's tile: it removes the product. */
+    const removeOf = (id: string) =>
+      cardOf(id)?.props.cornerAction as CardCornerAction | undefined;
     const counter = all.find(
       (element) =>
         element.props["aria-label"] ===
         favoritesLimitTexts.counterLabel(items.length, LIMIT),
     );
-    return { all, modal, cardOf, hearts, removeOf, counter };
+    return { all, modal, cardOf, hearts, crosses, removeOf, counter };
   };
 
   const html = () => renderToString(SavedProductsView(props()));
@@ -103,18 +108,18 @@ function page(initialItems: SavedProduct[] = [dress, shirt]) {
     if (!tile) throw new Error("no tile");
     (tile.props.onOpen as () => void)();
   };
-  /** Presses the ♥ of a tile (removes the product). */
+  /** Presses «✕» of a tile (removes the product). */
   const unlike = (id: string) => {
-    const heart = render().removeOf(id);
-    if (!heart) throw new Error("no ♥");
-    heart.onToggle();
+    const cross = render().removeOf(id);
+    if (!cross) throw new Error("no ✕");
+    cross.onClick();
   };
 
   return { render, html, open, unlike, onRemove, requestFocus };
 }
 
 describe("«Вподобане»: the catalogue's tile", () => {
-  it("the shared ProductTile: photo, name, brand, price, ♥ — no «Перевернути» on the front", () => {
+  it("the shared ProductTile: photo, name, brand, price, «✕» — no «Перевернути» on the front", () => {
     const markup = page().html();
     expect(markup).toMatch(
       /<img[^>]*src="https:\/\/example.com\/a.jpg"[^>]*alt="Сукня льняна"/,
@@ -129,29 +134,42 @@ describe("«Вподобане»: the catalogue's tile", () => {
     expect(page().render().cardOf("a")?.type).toBe(ProductTile);
   });
 
-  it("each tile's ♥ is pressed and says «Прибрати з вподобаного»", () => {
+  it("each tile has «✕» «Прибрати з вподобаного «назва»» and no ♥", () => {
     const view = page().render();
-    expect(view.hearts).toHaveLength(2);
-    for (const heart of view.hearts) {
-      expect(heart.pressed).toBe(true);
-      expect(heart.label).toBe(REMOVE);
-    }
+    expect(view.hearts).toEqual([undefined, undefined]);
+    expect(view.crosses.map((cross) => cross.label)).toEqual([
+      `${REMOVE} «Сукня льняна»`,
+      `${REMOVE} «Сорочка»`,
+    ]);
     expect(favoritesTexts.removeLabel).toBe(REMOVE);
   });
 
-  it("a click on the tile opens the full card", () => {
-    const { render, open } = page();
-    open("a");
-    expect(render().modal.props.product).toEqual(dress);
+  it("«✕» is a plain button in the photo's corner: a thin cross, no ♥ anywhere on the page", () => {
     const markup = page().html();
     expect(markup).toMatch(
-      /<button[^>]*aria-label="Відкрити картку: Сукня льняна"[^>]*data-open-product="a"/,
+      /<button type="button" class="_heart_\w+" data-placement="photo" data-corner-action=""[^>]*aria-label="Прибрати з вподобаного «Сукня льняна»"[^>]*title="Прибрати з вподобаного «Сукня льняна»"[^>]*><svg[^>]*><path d="M6 6l12 12M18 6 6 18"/,
     );
+    expect(markup).not.toContain("aria-pressed");
+    // HeartIcon's path.
+    expect(markup).not.toContain("M12 20.5s");
+  });
+
+  it("a click on «✕» stops there: it never reaches the tile (no card opens)", () => {
+    const onClick = vi.fn();
+    const button = CornerActionButtonView({
+      action: { label: `${REMOVE} «Сукня льняна»`, onClick },
+    });
+    const event = { stopPropagation: vi.fn() };
+    (button.props.onClick as (e: typeof event) => void)(event);
+    expect(event.stopPropagation).toHaveBeenCalledOnce();
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(button.props.type).toBe("button");
+    expect(button.props["aria-label"]).toBe(`${REMOVE} «Сукня льняна»`);
   });
 });
 
-describe("«Вподобане»: the ♥ removes the product", () => {
-  it("removes it at once, updates the counter and never opens the card", () => {
+describe("«Вподобане»: «✕» removes the product", () => {
+  it("removes it at once, without asking, updates the counter and never opens the card", () => {
     const { render, unlike, onRemove } = page();
     expect(render().counter?.props.children).toBe(
       favoritesLimitTexts.counter(2, LIMIT),
@@ -163,7 +181,7 @@ describe("«Вподобане»: the ♥ removes the product", () => {
     const after = render();
     expect(after.cardOf("a")).toBeUndefined();
     expect(after.cardOf("b")).toBeDefined();
-    expect(after.hearts).toHaveLength(1);
+    expect(after.crosses).toHaveLength(1);
     expect(after.counter?.props.children).toBe(
       favoritesLimitTexts.counter(1, LIMIT),
     );

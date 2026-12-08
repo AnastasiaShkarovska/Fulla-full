@@ -2,34 +2,67 @@ import {
   createContext,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
+  type Ref,
+  type RefObject,
 } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { Link } from "react-router";
 import type { ProductVariant } from "../../api/types";
 import { ApiError } from "../../api/client";
 import { useCheckoutEnabled } from "../appConfig";
+import { CheckIcon, CloseIcon } from "../icons";
 import { cartTexts as t, errorText } from "../messages.uk";
+import { handleCancelEvent, isBackdropClick, openModal } from "../modalControl";
 import { useNoDragStart } from "../ProductCard/parts";
 import { useAddToCart, useProductVariants } from "./cartApi";
 import { chosenVariant, sizeName, stockNote } from "./cartView";
 import styles from "./AddToCart.module.css";
 
-/** How long «Додано в кошик» stays under the button (ms). */
-const ADDED_VISIBLE_MS = 4000;
+/** How long «Товар додано до кошика» stays under the button (ms). */
+export const ADDED_VISIBLE_MS = 4000;
 
-type CartMessage = { kind: "added" } | { kind: "error"; text: string } | null;
+export type CartMessage =
+  { kind: "added" } | { kind: "error"; text: string } | null;
+
+/** The size window («ОБЕРІТЬ РОЗМІР»): open, the size being added, the last failure. */
+export interface SizePickerState {
+  open: boolean;
+  /** The size whose «add» request is on its way (a spinner on it, the others disabled). */
+  pendingId: string | null;
+  /** Under the sizes, in red; the window stays open so another size can be tried. */
+  error: string | null;
+}
+
+const PICKER_CLOSED: SizePickerState = {
+  open: false,
+  pendingId: null,
+  error: null,
+};
 
 /** A card that can be bought on FULLA: its sizes, the chosen one and «В кошик». */
-interface CartChoice {
+export interface CartChoice {
   variants: readonly ProductVariant[];
   selected: ProductVariant | null;
   choose: (variantId: string) => void;
+  /** «Додати в кошик»: adds the chosen size (or the only one) at once, else opens the window. */
   submit: () => void;
   pending: boolean;
   message: CartMessage;
+  picker: SizePickerState;
+  /** A size in the window: added at once, no confirm button. */
+  pick: (variantId: string) => void;
+  closePicker: () => void;
+}
+
+/** What a failed «add» says to the buyer. */
+function addErrorText(error: unknown): string {
+  return error instanceof ApiError
+    ? errorText(error.code)
+    : errorText("SERVICE_UNAVAILABLE");
 }
 
 /**
@@ -42,6 +75,7 @@ function useCartChoice(productId: string): CartChoice | null {
   const add = useAddToCart();
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [message, setMessage] = useState<CartMessage>(null);
+  const [picker, setPicker] = useState<SizePickerState>(PICKER_CLOSED);
 
   // «Додано в кошик» is a short confirmation; the header counter keeps the result.
   useEffect(() => {
@@ -55,38 +89,104 @@ function useCartChoice(productId: string): CartChoice | null {
   }
   const list = variants.data.variants;
   if (list.length === 0) return null;
-  const selected = chosenVariant(list, chosenId);
-
-  return {
+  return cartChoiceOf({
     variants: list,
-    selected,
-    pending: add.isPending,
+    chosenId,
     message,
+    picker,
+    pending: add.isPending,
+    mutate: add.mutate,
+    setChosenId,
+    setMessage,
+    setPicker,
+  });
+}
+
+/** What cartChoiceOf needs: the hook's state, its setters and the «add» mutation. */
+export interface CartChoiceDeps {
+  variants: readonly ProductVariant[];
+  chosenId: string | null;
+  message: CartMessage;
+  picker: SizePickerState;
+  pending: boolean;
+  mutate: (
+    input: { variantId: string },
+    callbacks: { onSuccess: () => void; onError: (error: unknown) => void },
+  ) => void;
+  setChosenId: (variantId: string) => void;
+  setMessage: (message: CartMessage) => void;
+  setPicker: (picker: SizePickerState) => void;
+}
+
+/**
+ * The rules of «Додати в кошик», without hooks (the tests call it with fakes):
+ * - a size chosen on the card, or the only size: added at once;
+ * - else the size window opens; a size there is added at once (a spinner on it meanwhile);
+ *   success closes the window, a failure keeps it open with the error under the sizes;
+ * - a success shows «✓ Товар додано до кошика · Перейти до кошика» under the button.
+ */
+export function cartChoiceOf({
+  variants,
+  chosenId,
+  message,
+  picker,
+  pending,
+  mutate,
+  setChosenId,
+  setMessage,
+  setPicker,
+}: CartChoiceDeps): CartChoice {
+  const selected = chosenVariant(variants, chosenId);
+  return {
+    variants,
+    selected,
+    pending,
+    message,
+    picker,
     choose: (variantId) => {
       setChosenId(variantId);
       setMessage(null);
     },
     submit: () => {
+      setMessage(null);
+      // No size chosen on the card (and more than one to choose from): the window asks.
       if (selected === null) {
-        setMessage({ kind: "error", text: t.chooseSize });
+        setPicker({ ...PICKER_CLOSED, open: true });
         return;
       }
-      setMessage(null);
-      add.mutate(
+      mutate(
         { variantId: selected.id },
         {
           // The cart in the query cache is replaced: the header counter follows.
           onSuccess: () => setMessage({ kind: "added" }),
           onError: (error) =>
-            setMessage({
-              kind: "error",
-              text:
-                error instanceof ApiError
-                  ? errorText(error.code)
-                  : errorText("SERVICE_UNAVAILABLE"),
+            setMessage({ kind: "error", text: addErrorText(error) }),
+        },
+      );
+    },
+    pick: (variantId) => {
+      if (pending) return;
+      setPicker({ open: true, pendingId: variantId, error: null });
+      mutate(
+        { variantId },
+        {
+          onSuccess: () => {
+            // The card shows the size that went into the cart.
+            setChosenId(variantId);
+            setPicker(PICKER_CLOSED);
+            setMessage({ kind: "added" });
+          },
+          onError: (error) =>
+            setPicker({
+              open: true,
+              pendingId: null,
+              error: addErrorText(error),
             }),
         },
       );
+    },
+    closePicker: () => {
+      if (!pending) setPicker(PICKER_CLOSED);
     },
   };
 }
@@ -187,34 +287,185 @@ export function CartAddButton({ fallback }: { fallback: ReactNode }) {
   useNoDragStart(ref, choice !== null);
   if (choice === null) return <>{fallback}</>;
   return (
-    <button
-      ref={ref}
-      type="button"
-      className={styles.cardAdd}
-      data-cart-add=""
-      data-no-flip=""
-      data-no-swipe=""
-      draggable={false}
-      disabled={choice.pending}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.stopPropagation();
-        choice.submit();
-      }}
-    >
-      {choice.pending ? t.adding : t.addToCartLong}
-    </button>
+    <>
+      <button
+        ref={ref}
+        type="button"
+        className={styles.cardAdd}
+        data-cart-add=""
+        data-no-flip=""
+        data-no-swipe=""
+        draggable={false}
+        aria-haspopup={choice.selected === null ? "dialog" : undefined}
+        disabled={choice.pending && !choice.picker.open}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          choice.submit();
+        }}
+      >
+        {choice.pending && !choice.picker.open ? t.adding : t.addToCartLong}
+      </button>
+      <SizePicker choice={choice} opener={ref} />
+    </>
   );
 }
 
-/** «Додано в кошик · Перейти до кошика» or «Оберіть розмір», under the button. */
+/**
+ * «ОБЕРІТЬ РОЗМІР»: the native modal <dialog> (focus kept inside, Esc, the dimmed backdrop),
+ * in the top layer, so the card's transforms around it don't matter. The focus starts on the
+ * first size in stock and goes back to «Додати в кошик» when it closes. A bottom sheet on a
+ * phone (AddToCart.module.css).
+ */
+function SizePicker({
+  choice,
+  opener,
+}: {
+  choice: CartChoice;
+  opener: RefObject<HTMLButtonElement | null>;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const firstRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const { open } = choice.picker;
+  // A press inside never starts a swipe of the feed's card (the window is inside it in the DOM).
+  useNoDragStart(dialogRef, open);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || dialog === null) return;
+    return openModal(dialog, opener.current, firstRef.current);
+  }, [open, opener]);
+
+  // Only while open: the card's markup stays the same as without the window.
+  if (!open) return null;
+  return (
+    <SizePickerView
+      picker={choice.picker}
+      variants={choice.variants}
+      titleId={titleId}
+      onPick={choice.pick}
+      onClose={choice.closePicker}
+      dialogRef={dialogRef}
+      firstRef={firstRef}
+    />
+  );
+}
+
+/** The size window's markup, without hooks (the tests read its element tree in node). */
+export function SizePickerView({
+  picker,
+  variants,
+  titleId,
+  onPick,
+  onClose,
+  dialogRef,
+  firstRef,
+}: {
+  picker: SizePickerState;
+  variants: readonly ProductVariant[];
+  titleId: string;
+  onPick: (variantId: string) => void;
+  onClose: () => void;
+  dialogRef?: Ref<HTMLDialogElement>;
+  firstRef?: Ref<HTMLButtonElement>;
+}) {
+  const firstAvailable = variants.find((variant) => variant.available);
+  const busy = picker.pendingId !== null;
+  return (
+    <dialog
+      ref={dialogRef}
+      className={styles.picker}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      data-no-flip=""
+      data-no-swipe=""
+      onCancel={(event) => {
+        // React bubbles `cancel` up its tree: Esc here must not also close ProductModal.
+        event.stopPropagation();
+        handleCancelEvent(event, onClose);
+      }}
+      onPointerDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        // Never flips the card or opens the product behind.
+        event.stopPropagation();
+        if (isBackdropClick(event)) onClose();
+      }}
+    >
+      <div className={styles.pickerContent}>
+        <div className={styles.pickerHead}>
+          <h2 id={titleId} className={styles.pickerTitle}>
+            {t.chooseSize}
+          </h2>
+          <button
+            type="button"
+            className={styles.pickerClose}
+            aria-label={t.closeSizePicker}
+            onClick={onClose}
+          >
+            <CloseIcon />
+          </button>
+        </div>
+        <ul className={styles.pickerSizes} aria-label={t.size}>
+          {variants.map((variant) => {
+            const adding = picker.pendingId === variant.id;
+            const left =
+              variant.available &&
+              variant.stock !== undefined &&
+              variant.stock <= 3
+                ? t.leftCount(variant.stock)
+                : null;
+            return (
+              <li key={variant.id} className={styles.pickerItem}>
+                <button
+                  ref={variant === firstAvailable ? firstRef : undefined}
+                  type="button"
+                  className={styles.pickerSize}
+                  data-available={variant.available}
+                  disabled={!variant.available || (busy && !adding)}
+                  aria-busy={adding || undefined}
+                  onClick={() => {
+                    if (!busy) onPick(variant.id);
+                  }}
+                >
+                  {adding ? (
+                    <span className={styles.spinner} aria-hidden="true" />
+                  ) : (
+                    sizeName(variant.size)
+                  )}
+                  {adding && (
+                    <span className={styles.visuallyHidden}>
+                      {sizeName(variant.size)}, {t.adding}
+                    </span>
+                  )}
+                </button>
+                {left !== null && (
+                  <span className={styles.pickerLeft}>{left}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {picker.error !== null && (
+          <p className={styles.pickerError} role="alert">
+            {picker.error}
+          </p>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
+/** «✓ Товар додано до кошика · Перейти до кошика» (green) or an error, under the button. */
 export function CartStatus({ className = "" }: { className?: string }) {
   const choice = useContext(CartChoiceContext);
   if (choice === null) return null;
   return <StatusLine message={choice.message} className={className} />;
 }
 
-function StatusLine({
+export function StatusLine({
   message,
   className = "",
 }: {
@@ -229,7 +480,8 @@ function StatusLine({
       data-no-flip=""
     >
       {message?.kind === "added" && (
-        <>
+        <span className={styles.added}>
+          <CheckIcon className={styles.addedIcon} aria-hidden="true" />
           {t.added} ·{" "}
           <Link
             to="/cart"
@@ -238,7 +490,7 @@ function StatusLine({
           >
             {t.goToCart}
           </Link>
-        </>
+        </span>
       )}
       {message?.kind === "error" && (
         <span className={styles.error}>{message.text}</span>
@@ -267,6 +519,7 @@ export function AddToCart(props: AddToCartProps) {
 
 function AddToCartInner({ productId, tone = "light" }: AddToCartProps) {
   const choice = useCartChoice(productId);
+  const addRef = useRef<HTMLButtonElement>(null);
   if (choice === null) return null;
   const list = choice.variants;
 
@@ -294,16 +547,19 @@ function AddToCartInner({ productId, tone = "light" }: AddToCartProps) {
         </p>
       )}
       <button
+        ref={addRef}
         type="button"
         className={styles.add}
+        aria-haspopup={choice.selected === null ? "dialog" : undefined}
         onClick={(event) => {
           event.stopPropagation();
           choice.submit();
         }}
-        disabled={choice.pending}
+        disabled={choice.pending && !choice.picker.open}
       >
-        {choice.pending ? t.adding : t.addToCart}
+        {choice.pending && !choice.picker.open ? t.adding : t.addToCart}
       </button>
+      <SizePicker choice={choice} opener={addRef} />
       <StatusLine message={choice.message} />
     </div>
   );

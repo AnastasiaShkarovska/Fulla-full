@@ -11,15 +11,12 @@ import {
 import type { KeyValueStorage } from "../storage";
 import { initialSavedProductsState } from "./savedProductsState";
 import { SavedProductsView } from "./SavedProducts";
-import {
-  ClearAllButtonView,
-  CLEAR_CONFIRM_MS,
-  createTwoStepConfirm,
-} from "./ClearAllButton";
+import { CLEAR_CONFIRM_MS, createTwoStepConfirm } from "../twoStepConfirm";
+import { ClearAllButtonView } from "./ClearAllButton";
 
 /**
  * «Очистити все» on «Вподобане»: the first press asks «Точно очистити?», a second one within
- * 4 s removes every product the way its own ♥ does; without it the button comes back.
+ * 4 s removes every product the way its own «✕» does; without it the button comes back.
  */
 
 const product = (id: string): SavedProduct => ({
@@ -55,7 +52,7 @@ afterEach(() => {
 });
 
 describe("«Очистити все»", () => {
-  it("two presses clear the list, through the same removal as each ♥", () => {
+  it("two presses clear the list, through the same removal as each «✕»", () => {
     const { list, changes } = savedList();
     const confirm = createTwoStepConfirm(() => undefined);
     const clear = () => clearFavorites(list);
@@ -63,7 +60,7 @@ describe("«Очистити все»", () => {
     expect(list.read()).toHaveLength(3);
     confirm.press(clear);
     expect(list.read()).toEqual([]);
-    // One «remove» per product: a buyer's removals reach the server like a ♥ would send them.
+    // One «remove» per product: a buyer's removals reach the server like a «✕» would send them.
     expect(changes).toEqual([
       { type: "remove", id: "a" },
       { type: "remove", id: "b" },

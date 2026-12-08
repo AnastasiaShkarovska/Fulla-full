@@ -1,8 +1,9 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useReducedMotion } from "motion/react";
 import { Link, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
-import type { Cart, DeliveryMethod } from "../../api/types";
+import type { Cart } from "../../api/types";
 import { useAppConfig } from "../../shared/appConfig";
 import { useBuyerSession } from "../../shared/buyerSession";
 import { cartQueryKey, useCart } from "../../shared/cart/cartApi";
@@ -11,21 +12,44 @@ import styles from "../../shared/cart/shop.module.css";
 import css from "./CheckoutPage.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import {
+  DeliveryFields,
+  FieldError,
+  FieldGrid,
+  RecipientFields,
+  TextField,
+} from "../../shared/delivery/DeliveryFields";
+import {
+  deliveryText,
+  prefillFromProfile,
+} from "../../shared/delivery/deliveryForm";
+import {
+  deliveryProfileQueryKey,
+  useDeliveryProfile,
+} from "../../shared/delivery/deliveryProfileApi";
+import {
   cartTexts,
   checkoutTexts as t,
   errorText,
 } from "../../shared/messages.uk";
 import { NotFoundPage } from "../../shared/NotFoundPage";
+import { PageHeading } from "../../shared/PageHeading/PageHeading";
 import { formatPrice } from "../../shared/price";
-import { goToPayment, placeOrder, searchCities, searchWarehouses } from "./api";
+import { goToPayment, placeOrder, saveDeliveryAfterOrder } from "./api";
 import {
-  confirmErrors,
+  advanceStep,
+  allErrors,
+  initialSteps,
+  openStepsWithErrors,
+  stepDone,
+  toggleStep,
+  type StepsState,
+} from "./checkoutSteps";
+import {
   contactErrors,
   deliveryErrors,
   EMPTY_CHECKOUT,
-  formatPhone,
   prefillFromBuyer,
-  stepOf,
+  shouldSaveProfile,
   toRequest,
   type CheckoutValues,
   type FieldErrors,
@@ -53,16 +77,25 @@ export function CheckoutPage() {
   if (config.data?.checkoutEnabled !== true) return <NotFoundPage />;
   if (cart.data === undefined || !cart.data.readyForCheckout) {
     return (
-      <section className={css.page}>
-        <h1 className={css.title}>{t.title}</h1>
+      <section className={css.page} aria-labelledby="checkout-title">
+        <CheckoutHead />
         <p>{t.emptyCart}</p>
-        <Link to="/cart" className={styles.secondary}>
-          {t.backToCart}
-        </Link>
       </section>
     );
   }
   return <CheckoutForm cart={cart.data} />;
+}
+
+/** «← Повернутися до кошика» on the left, «Оформлення замовлення» in the middle, as on /cart. */
+export function CheckoutHead() {
+  return (
+    <PageHeading
+      backTo="/cart"
+      backLabel={t.backToCart}
+      title={t.title}
+      titleId="checkout-title"
+    />
+  );
 }
 
 function CheckoutForm({ cart }: { cart: Cart }) {
@@ -70,19 +103,95 @@ function CheckoutForm({ cart }: { cart: Cart }) {
   const queryClient = useQueryClient();
   const { buyer } = useBuyerSession();
   const [values, setValues] = useState<CheckoutValues>(EMPTY_CHECKOUT);
-  const [step, setStep] = useState(0);
+  const [steps, setSteps] = useState<StepsState>(() =>
+    initialSteps(EMPTY_CHECKOUT),
+  );
+  // Until the buyer opens or closes a step, a prefill may move the start to the first empty one.
+  const [stepsTouched, setStepsTouched] = useState(false);
+  // After «Далі» / a failed submit: what to scroll to and focus once the steps have rendered.
+  const [pendingFocus, setPendingFocus] = useState<
+    { kind: "step"; index: number } | { kind: "error" } | null
+  >(null);
+  const stepsRef = useRef<HTMLDivElement | null>(null);
+  const reducedMotion = useReducedMotion() === true;
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [prefilled, setPrefilled] = useState(false);
+  const deliveryProfile = useDeliveryProfile();
+  const savedProfile = buyer !== null ? deliveryProfile.data : undefined;
+  const [profilePrefilled, setProfilePrefilled] = useState(false);
+  // The fields the buyer has typed in: a profile that arrives later never overwrites them.
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  // «Зберегти ці дані для наступних замовлень»: on by default while nothing is saved yet.
+  const [saveChoice, setSaveChoice] = useState<boolean | null>(null);
+  const saveProfile = shouldSaveProfile(
+    buyer !== null,
+    saveChoice,
+    savedProfile,
+  );
 
-  // The profile arrives after the first render: fill in what the buyer has not typed.
+  // The account arrives after the first render: fill in what the buyer has not typed; then
+  // «Дані для доставки» on top of the account's name and phone, again never over typing.
+  // Both may come in the same render, so one after the other on the same values.
+  let filled = values;
   if (!prefilled && buyer !== null) {
     setPrefilled(true);
-    setValues((current) => prefillFromBuyer(current, buyer));
+    filled = prefillFromBuyer(filled, buyer);
+  }
+  if (!profilePrefilled && savedProfile !== undefined) {
+    setProfilePrefilled(true);
+    if (savedProfile !== null) {
+      filled = prefillFromProfile(filled, savedProfile, touched);
+    }
+  }
+  if (filled !== values) {
+    setValues(filled);
+    // The start moves to the first step still empty, unless the buyer has moved already.
+    if (!stepsTouched) setSteps(initialSteps(filled));
   }
 
+  // «Далі»: the next step into view (below the bar) once open, its header focused; a failed
+  // submit: the first field with an error focused. After the 200ms of the height animation.
+  useEffect(() => {
+    if (pendingFocus === null) return;
+    const timer = setTimeout(
+      () => {
+        setPendingFocus(null);
+        const root = stepsRef.current;
+        if (root === null) return;
+        if (pendingFocus.kind === "error") {
+          root
+            .querySelector<HTMLElement>('[aria-invalid="true"]')
+            ?.focus({ preventScroll: false });
+          return;
+        }
+        const card = root.querySelector<HTMLElement>(
+          `[data-step="${pendingFocus.index}"]`,
+        );
+        if (card === null) return;
+        card
+          .querySelector<HTMLElement>("[data-step-toggle]")
+          ?.focus({ preventScroll: true });
+        if (card.getBoundingClientRect().bottom > window.innerHeight) {
+          card.scrollIntoView({
+            block: "start",
+            behavior: reducedMotion ? "auto" : "smooth",
+          });
+        }
+      },
+      pendingFocus.kind === "step" && !reducedMotion ? STEP_ANIMATION_MS : 0,
+    );
+    return () => clearTimeout(timer);
+  }, [pendingFocus, reducedMotion]);
+
+  const toggle = (index: number) => {
+    setStepsTouched(true);
+    setSteps((current) => toggleStep(current, index));
+  };
+
   const update = (patch: Partial<CheckoutValues>) => {
+    setTouched((current) => new Set([...current, ...Object.keys(patch)]));
     setValues((current) => ({ ...current, ...patch }));
     setErrors((current) => {
       const next = { ...current };
@@ -93,20 +202,39 @@ function CheckoutForm({ cart }: { cart: Cart }) {
     });
   };
 
-  const next = (found: FieldErrors) => {
+  const next = (index: number, found: FieldErrors) => {
     setErrors(found);
-    if (Object.keys(found).length === 0) setStep((s) => s + 1);
+    if (Object.keys(found).length > 0) return;
+    setStepsTouched(true);
+    setSteps((current) => advanceStep(current, index));
+    setPendingFocus({ kind: "step", index: index + 1 });
+  };
+
+  /** Errors after the final button: their steps open, the first field gets the focus. */
+  const showErrors = (found: FieldErrors) => {
+    setErrors(found);
+    setStepsTouched(true);
+    setSteps((current) => openStepsWithErrors(current, found));
+    setPendingFocus({ kind: "error" });
   };
 
   const submit = async () => {
-    const found = confirmErrors(values);
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    // A closed step may be empty: everything is checked here.
+    const found = allErrors(values);
+    if (Object.keys(found).length > 0) {
+      showErrors(found);
+      return;
+    }
+    setErrors({});
     setSubmitting(true);
     setFormError(null);
     try {
       const placed = await placeOrder(toRequest(values, cart.totalUah));
       queryClient.removeQueries({ queryKey: cartQueryKey });
+      const saved = await saveDeliveryAfterOrder(values, saveProfile);
+      if (saved !== null && buyer !== null) {
+        queryClient.setQueryData(deliveryProfileQueryKey(buyer.id), saved);
+      }
       if (placed.payment !== undefined) {
         goToPayment(placed.payment, (path) => void navigate(path));
       } else {
@@ -133,67 +261,107 @@ function CheckoutForm({ cart }: { cart: Cart }) {
       }
       const fieldErrors = error.fields as FieldErrors;
       const firstField = Object.keys(fieldErrors)[0];
-      if (firstField !== undefined) {
-        setErrors(fieldErrors);
-        setStep(stepOf(firstField));
-      }
+      if (firstField !== undefined) showErrors(fieldErrors);
       setFormError(errorText(error.code));
     }
   };
 
   return (
     <section className={css.page} aria-labelledby="checkout-title">
-      <h1 id="checkout-title" className={css.title}>
-        {t.title}
-      </h1>
+      <CheckoutHead />
       <div className={css.layout}>
-        <div className={css.steps}>
+        <div className={css.steps} ref={stepsRef}>
           <Step
             index={0}
-            current={step}
-            onEdit={setStep}
+            open={steps.open.has(0)}
+            done={stepDone(0, values, steps)}
+            onToggle={toggle}
             summary={contactSummary(values)}
           >
-            <ContactsStep values={values} errors={errors} update={update} />
+            <FieldGrid two>
+              <RecipientFields
+                values={values}
+                errors={errors}
+                update={update}
+              />
+              <TextField
+                label={t.email}
+                value={values.email}
+                error={errors.email}
+                type="email"
+                autoComplete="email"
+                onChange={(email) => update({ email })}
+              />
+            </FieldGrid>
             <button
               type="button"
               className={`${styles.primary} ${css.stepButton}`}
-              onClick={() => next(contactErrors(values))}
+              onClick={() => next(0, contactErrors(values))}
             >
               {t.next}
             </button>
           </Step>
           <Step
             index={1}
-            current={step}
-            onEdit={setStep}
-            summary={deliverySummary(values)}
+            open={steps.open.has(1)}
+            done={stepDone(1, values, steps)}
+            onToggle={toggle}
+            summary={deliveryText(values)}
           >
-            <DeliveryStep values={values} errors={errors} update={update} />
+            {/* A new key once the saved profile is in: the city field starts from its city. */}
+            <DeliveryFields
+              key={savedProfile ? "profile" : "typed"}
+              values={values}
+              errors={errors}
+              update={update}
+            >
+              <p className={styles.notice}>{t.deliveryCost}</p>
+              {buyer !== null && (
+                <label className={styles.choice}>
+                  <input
+                    type="checkbox"
+                    checked={saveProfile}
+                    onChange={(event) => setSaveChoice(event.target.checked)}
+                  />
+                  <span>{t.saveDeliveryProfile}</span>
+                </label>
+              )}
+            </DeliveryFields>
             <button
               type="button"
               className={`${styles.primary} ${css.stepButton}`}
-              onClick={() => next(deliveryErrors(values))}
+              onClick={() => next(1, deliveryErrors(values))}
             >
               {t.next}
             </button>
           </Step>
           <Step
             index={2}
-            current={step}
-            onEdit={setStep}
-            summary={values.paymentMethod === "CARD" ? t.payCard : t.payCod}
+            open={steps.open.has(2)}
+            done={stepDone(2, values, steps)}
+            onToggle={toggle}
+            summary={
+              values.paymentMethod === "CARD"
+                ? t.payCardSummary
+                : t.payCodSummary
+            }
           >
             <PaymentStep values={values} update={update} />
             <button
               type="button"
               className={`${styles.primary} ${css.stepButton}`}
-              onClick={() => next({})}
+              onClick={() => next(2, {})}
             >
               {t.next}
             </button>
           </Step>
-          <Step index={3} current={step} onEdit={setStep} summary={null}>
+          <Step
+            index={3}
+            open={steps.open.has(3)}
+            done={false}
+            onToggle={toggle}
+            summary={null}
+          >
             <label className={styles.choice}>
               <input
                 type="checkbox"
@@ -239,227 +407,118 @@ function CheckoutForm({ cart }: { cart: Cart }) {
   );
 }
 
-function Step({
+/** The height animation of a step opening or closing (CheckoutPage.module.css .stepBody). */
+const STEP_ANIMATION_MS = 200;
+
+/**
+ * One step card. The header is one button across the card (number or ✓, the name, a chevron)
+ * that opens and closes it. Closed: the summary under the header when filled in; the fields stay
+ * mounted (nothing typed is lost) but inert, so neither Tab nor a screen reader reaches them.
+ */
+export function Step({
   index,
-  current,
-  onEdit,
+  open,
+  done,
+  onToggle,
   summary,
   children,
 }: {
   index: number;
-  current: number;
-  onEdit: (step: number) => void;
+  open: boolean;
+  done: boolean;
+  onToggle: (step: number) => void;
   summary: string | null;
   children: ReactNode;
 }) {
   const titleId = useId();
-  const done = index < current;
+  const bodyId = useId();
+  const filled = done && !open;
+  const reducedMotion = useReducedMotion() === true;
+  // Open and its height animation over: the content may reach out of the card (the city and
+  // warehouse lists hang over what is below). Closing clips it again at once.
+  const [settled, setSettled] = useState(open);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    setSettled(open && reducedMotion);
+  }
   return (
     <section
       className={`${styles.panel} ${styles.step} ${css.card}`}
       aria-labelledby={titleId}
+      data-step={index}
     >
-      <div className={styles.panelHead}>
-        <h2 id={titleId} className={styles.stepTitle}>
-          <span className={styles.stepNumber} aria-hidden="true">
-            {index + 1}
-          </span>
-          {STEPS[index]}
-        </h2>
-        {done && (
-          <button
-            type="button"
-            className={styles.textButton}
-            onClick={() => onEdit(index)}
+      <h2 id={titleId} className={styles.stepTitle}>
+        <button
+          type="button"
+          className={css.stepToggle}
+          aria-expanded={open}
+          aria-controls={bodyId}
+          data-step-toggle=""
+          onClick={() => onToggle(index)}
+        >
+          <span
+            className={styles.stepNumber}
+            data-done={filled ? "" : undefined}
+            aria-hidden="true"
           >
-            {t.edit}
-          </button>
-        )}
+            {filled ? "✓" : index + 1}
+          </span>
+          <span className={css.stepName}>
+            {STEPS[index]}
+            {filled && (
+              <span className={css.visuallyHidden}>, {t.stepDone}</span>
+            )}
+          </span>
+          <ChevronIcon />
+        </button>
+      </h2>
+      {filled && summary !== null && <p className={styles.muted}>{summary}</p>}
+      <div
+        id={bodyId}
+        className={css.stepBody}
+        data-open={open}
+        data-settled={settled ? "" : undefined}
+        inert={!open}
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget && open) setSettled(true);
+        }}
+      >
+        {/* The padding sits on the inner box: the clipped one goes down to 0px. */}
+        <div className={css.stepInner}>
+          <div className={css.stepContent}>{children}</div>
+        </div>
       </div>
-      {done && summary !== null && <p className={styles.muted}>{summary}</p>}
-      {index === current && children}
     </section>
   );
 }
 
-type StepProps = {
+/** ˅ when closed; turned 180° (˄) when open. */
+function ChevronIcon() {
+  return (
+    <svg
+      className={css.chevronIcon}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  );
+}
+
+function PaymentStep({
+  values,
+  update,
+}: {
   values: CheckoutValues;
-  errors: FieldErrors;
   update: (patch: Partial<CheckoutValues>) => void;
-};
-
-function ContactsStep({ values, errors, update }: StepProps) {
-  return (
-    <div className={`${css.fields} ${css.fieldsTwo}`}>
-      <TextField
-        label={t.firstName}
-        value={values.firstName}
-        error={errors.firstName}
-        autoComplete="given-name"
-        onChange={(firstName) => update({ firstName })}
-      />
-      <TextField
-        label={t.lastName}
-        value={values.lastName}
-        error={errors.lastName}
-        autoComplete="family-name"
-        onChange={(lastName) => update({ lastName })}
-      />
-      <TextField
-        label={t.phone}
-        value={values.phone}
-        error={errors.phone}
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        onChange={(phone) => update({ phone: formatPhone(phone) })}
-      />
-      <TextField
-        label={t.email}
-        value={values.email}
-        error={errors.email}
-        type="email"
-        autoComplete="email"
-        onChange={(email) => update({ email })}
-      />
-    </div>
-  );
-}
-
-const METHODS: { value: DeliveryMethod; label: string }[] = [
-  { value: "NP_WAREHOUSE", label: t.npWarehouse },
-  { value: "NP_POSTOMAT", label: t.npPostomat },
-  { value: "NP_COURIER", label: t.npCourier },
-];
-
-function DeliveryStep({ values, errors, update }: StepProps) {
-  const [cityQuery, setCityQuery] = useState(values.cityName);
-  const [placeQuery, setPlaceQuery] = useState("");
-  const city = useDebounced(cityQuery.trim(), 300);
-  const place = useDebounced(placeQuery.trim(), 300);
-  const type =
-    values.deliveryMethod === "NP_POSTOMAT" ? "POSTOMAT" : "WAREHOUSE";
-  const cityChosen = values.cityRef !== "" && cityQuery === values.cityName;
-
-  const cities = useQuery({
-    queryKey: ["np-cities", city],
-    queryFn: () => searchCities(city),
-    enabled: city.length >= 2 && !cityChosen,
-    staleTime: 60_000,
-  });
-  const places = useQuery({
-    queryKey: ["np-warehouses", values.cityRef, type, place],
-    queryFn: () => searchWarehouses(values.cityRef, type, place),
-    enabled: values.cityRef !== "" && values.deliveryMethod !== "NP_COURIER",
-    staleTime: 60_000,
-  });
-
-  return (
-    <div className={css.fields}>
-      <fieldset className={styles.choices}>
-        {METHODS.map((method) => (
-          <label key={method.value} className={styles.choice}>
-            <input
-              type="radio"
-              name="deliveryMethod"
-              checked={values.deliveryMethod === method.value}
-              onChange={() =>
-                update({
-                  deliveryMethod: method.value,
-                  warehouseRef: "",
-                  warehouseName: "",
-                })
-              }
-            />
-            <span>{method.label}</span>
-          </label>
-        ))}
-      </fieldset>
-
-      <TextField
-        label={t.city}
-        value={cityQuery}
-        placeholder={t.cityPlaceholder}
-        error={errors.cityRef}
-        autoComplete="address-level2"
-        onChange={(value) => {
-          setCityQuery(value);
-          update({
-            cityRef: "",
-            cityName: "",
-            warehouseRef: "",
-            warehouseName: "",
-          });
-        }}
-      />
-      {!cityChosen && cities.data !== undefined && (
-        <Suggestions
-          items={cities.data.items.map((c) => ({
-            key: c.ref,
-            label: c.area ? `${c.name} (${c.area} обл.)` : c.name,
-            pick: () => {
-              setCityQuery(c.name);
-              update({ cityRef: c.ref, cityName: c.name });
-            },
-          }))}
-          mock={cities.data.mock}
-        />
-      )}
-      {cities.isError && <FieldError code="SERVICE_UNAVAILABLE" />}
-
-      {values.cityRef !== "" && values.deliveryMethod !== "NP_COURIER" && (
-        <>
-          {values.warehouseRef !== "" ? (
-            <p className={styles.notice}>
-              {values.warehouseName}{" "}
-              <button
-                type="button"
-                className={styles.textButton}
-                onClick={() => update({ warehouseRef: "", warehouseName: "" })}
-              >
-                {t.edit}
-              </button>
-            </p>
-          ) : (
-            <>
-              <TextField
-                label={type === "POSTOMAT" ? t.postomat : t.warehouse}
-                value={placeQuery}
-                placeholder={t.warehousePlaceholder}
-                error={errors.warehouseRef}
-                onChange={setPlaceQuery}
-              />
-              {places.data !== undefined && (
-                <Suggestions
-                  items={places.data.items.map((w) => ({
-                    key: w.ref,
-                    label: w.name,
-                    pick: () =>
-                      update({ warehouseRef: w.ref, warehouseName: w.name }),
-                  }))}
-                  mock={places.data.mock}
-                />
-              )}
-              {places.isError && <FieldError code="SERVICE_UNAVAILABLE" />}
-            </>
-          )}
-        </>
-      )}
-      {values.deliveryMethod === "NP_COURIER" && (
-        <TextField
-          label={t.address}
-          value={values.address}
-          error={errors.address}
-          autoComplete="street-address"
-          onChange={(address) => update({ address })}
-        />
-      )}
-      <p className={styles.notice}>{t.deliveryCost}</p>
-    </div>
-  );
-}
-
-function PaymentStep({ values, update }: Pick<StepProps, "values" | "update">) {
+}) {
   return (
     <fieldset className={styles.choices}>
       {(
@@ -559,102 +618,11 @@ function OrderSummary({ cart }: { cart: Cart }) {
   );
 }
 
-function TextField({
-  label,
-  value,
-  error,
-  onChange,
-  type = "text",
-  inputMode,
-  autoComplete,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  error: string | undefined;
-  onChange: (value: string) => void;
-  type?: string;
-  inputMode?: "tel" | "email" | "text";
-  autoComplete?: string;
-  placeholder?: string;
-}) {
-  const id = useId();
-  return (
-    <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
-        {label}
-      </label>
-      <input
-        id={id}
-        className={`${styles.input} ${css.input}`}
-        type={type}
-        inputMode={inputMode}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
-        value={value}
-        aria-invalid={error !== undefined}
-        aria-describedby={error !== undefined ? `${id}-error` : undefined}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {error !== undefined && (
-        <p id={`${id}-error`} className={styles.fieldError}>
-          {errorText(error)}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function FieldError({ code }: { code: string | undefined }) {
-  if (code === undefined) return null;
-  return <p className={styles.fieldError}>{errorText(code)}</p>;
-}
-
-function Suggestions({
-  items,
-  mock,
-}: {
-  items: { key: string; label: string; pick: () => void }[];
-  mock: boolean;
-}) {
-  return (
-    <>
-      <ul className={styles.suggestions}>
-        {items.length === 0 && (
-          <li className={styles.muted}>{t.nothingFound}</li>
-        )}
-        {items.map((item) => (
-          <li key={item.key}>
-            <button type="button" onClick={item.pick}>
-              {item.label}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {mock && <p className={styles.muted}>{t.mockData}</p>}
-    </>
-  );
-}
-
-function useDebounced(value: string, delayMs: number): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
-
+/** «Анастасія Шкаровська · +380 67 123 45 67 · name@mail.com». */
 function contactSummary(values: CheckoutValues): string {
-  return `${values.firstName} ${values.lastName}, ${values.phone}, ${values.email}`;
-}
-
-function deliverySummary(values: CheckoutValues): string {
-  const method =
-    METHODS.find((m) => m.value === values.deliveryMethod)?.label ?? "";
-  const target =
-    values.deliveryMethod === "NP_COURIER"
-      ? values.address
-      : values.warehouseName;
-  return `${method}: ${values.cityName}, ${target}`;
+  return [
+    `${values.firstName.trim()} ${values.lastName.trim()}`,
+    values.phone,
+    values.email.trim(),
+  ].join(" · ");
 }

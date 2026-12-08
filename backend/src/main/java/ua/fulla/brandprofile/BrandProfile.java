@@ -18,6 +18,8 @@ public record BrandProfile(
         Instant siteVerifiedAt,
         String siteDomain,
         String feedUrl,
+        /** The photo of the brand's slide in the hero carousel ({@code https://}), or null. */
+        String heroPhotoUrl,
         Instant createdAt,
         Instant updatedAt) {
 

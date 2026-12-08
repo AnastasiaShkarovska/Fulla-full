@@ -291,35 +291,90 @@
   padding: var(--space-2) var(--space-2) var(--space-2);
 }
 
-/* The name left; the brand right of it, a little higher. */
+/* ---------- The name and the brand: one row on both sides of the open card ----------
+   The name on the left, wrapping between words, never cut; the brand (and its collection) in
+   the top right corner, at most 35% wide, its long name wrapping inside it. The tops of their
+   letters on one line: both have line-height 1.2, and Inter's capitals start 0.237em below the
+   top of such a line, so the brand moves down by 0.237 × (name size − brand size).
+   A long name gets smaller: --name-chars (its length, set on the row by the card) takes
+   --name-step off --name-max per letter past 32, down to --name-min. A narrow row (the wide
+   product modal's info column) gets smaller too: at most 10.8% of the row's width, so a word
+   like «оверсайз» fits the name's column whole. The row is a size container for that (cqi).
+   The back has its own grid with the same name and brand (see «The back's name» below). */
 .headRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
+  --name-max: var(--font-size-lg);
+  --name-min: 17px;
+  --name-step: 0.06px;
+  --brand-size: var(--font-size-sm);
+  --name-size: clamp(
+    var(--name-min),
+    min(
+      var(--name-max) - max(0px, (var(--name-chars, 0) - 32) * var(--name-step)),
+      10.8cqi
+    ),
+    var(--name-max)
+  );
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(35%);
+  grid-template-areas: "name brand";
+  column-gap: var(--space-3);
+  align-items: start;
   min-width: 0;
 }
 
-.card[data-layout="full"] .front .name {
-  flex: 1 1 auto;
+.card[data-layout="full"] .front .name,
+.back .backName {
+  grid-area: name;
+  display: block;
   min-width: 0;
-  font-size: var(--font-size-lg);
+  overflow: visible;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  font-size: var(--name-size);
   font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
 }
 
-/* The brand stays whole: when the name leaves no room, it moves under the name, on the right. */
-.brandBlock {
+.brandBlock,
+.back .backBrand {
+  grid-area: brand;
   display: flex;
-  flex: 0 0 auto;
-  margin-left: auto;
   flex-direction: column;
-  align-self: flex-start;
   align-items: flex-end;
   gap: 2px;
-  max-width: 100%;
   min-width: 0;
+  margin-top: calc(0.237 * (var(--name-size) - var(--brand-size)));
   text-align: right;
+}
+
+/* The brand wraps between words inside its corner rather than being cut. */
+.headRow .brand,
+.back .backBrand .brand {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  line-height: 1.2;
+}
+
+/* Screens under 360px: no room beside the name, so the brand goes above it, on the right. */
+@media (max-width: 359px) {
+  .headRow {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "brand"
+      "name";
+    row-gap: var(--space-half);
+  }
+
+  .brandBlock,
+  .back .backBrand {
+    justify-self: end;
+    max-width: 100%;
+    margin-top: 0;
+  }
 }
 
 .card[data-layout="full"] .front .brand {
@@ -414,14 +469,11 @@
     padding: 0 var(--space-3) var(--space-3);
   }
 
-  .card[data-layout="full"] .front .name {
+  .headRow {
+    --name-max: 27px;
+    --name-min: 22px;
+    --name-step: 0.12px;
     padding-top: 48px;
-    font-size: 27px;
-  }
-
-  /* 30px higher than the name. */
-  .brandBlock {
-    padding-top: 18px;
   }
 
   .card[data-layout="full"] .front .colors {
@@ -459,42 +511,63 @@
   text-transform: uppercase;
 }
 
-.backColumns {
+/* The back's name: 24px, a long one down to 19px (22px on a wide card); its brand is 13px,
+   its letters' tops level with the name's (see «The name and the brand» above).
+   A narrow card: the two columns dissolve (display: contents) into one grid — the name and
+   the brand (at most 35% wide) in one row, then the details, then «Матеріал» / «Опис». */
+.back .backColumns {
+  --name-max: 24px;
+  --name-min: 19px;
+  --name-step: 0.08px;
+  --brand-size: 13px;
+  --name-size: clamp(
+    var(--name-min),
+    var(--name-max) - max(0px, (var(--name-chars, 0) - 32) * var(--name-step)),
+    var(--name-max)
+  );
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) fit-content(35%);
+  grid-template-areas:
+    "name brand"
+    "left left"
+    "right right";
+  column-gap: var(--space-3);
+  align-items: start;
 }
 
-.backLeft,
+.backMainCol,
+.backSideCol {
+  display: contents;
+}
+
+.backLeft {
+  grid-area: left;
+  min-width: 0;
+}
+
 .backRight {
+  grid-area: right;
   min-width: 0;
+  margin-top: var(--space-3);
 }
 
-/* The name, and the brand line under its end (sticking out ~20px on the right). */
-.back .backTitle {
-  display: inline-flex;
-  flex-direction: column;
-  max-width: calc(100% - 20px);
-}
+/* Screens under 360px: the brand above the name, on the right (as on the front). */
+@media (max-width: 359px) {
+  .back .backColumns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "brand"
+      "name"
+      "left"
+      "right";
+  }
 
-.back .backName {
-  font-size: 24px;
-  font-weight: var(--font-weight-semibold);
-}
-
-.back .backBrand {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  align-self: flex-end;
-  gap: 0 var(--space-1);
-  min-width: 0;
-  max-width: calc(100% + 20px);
-  margin: var(--space-half) -20px 0 0;
+  .back .backBrand {
+    margin-bottom: var(--space-half);
+  }
 }
 
 .back .brand {
-  display: inline;
   color: var(--color-black);
   font-size: 13px;
   font-weight: var(--font-weight-bold);
@@ -622,13 +695,30 @@
 }
 
 @container (min-width: 520px) {
-  .backColumns {
+  /* A wide card (laptop): two columns. The left one: the name (never below 22px) across
+     its whole width, then the details. The right one, behind the vertical line: the brand in
+     the card's top right corner (at most 35% of the card), «Матеріал» / «Опис» under it. */
+  .back .backColumns {
+    --name-min: 22px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-4);
+    grid-template-areas: none;
+    column-gap: var(--space-4);
   }
 
-  .back .backRight {
-    padding-top: 22px;
+  .backMainCol,
+  .backSideCol {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .back .backBrand {
+    align-self: flex-end;
+    max-width: 70%;
+  }
+
+  .backColumns[data-has-text="true"] .backSideCol {
+    align-self: stretch;
     padding-left: var(--space-4);
     border-left: var(--border-width) solid var(--color-gray-border);
   }
@@ -670,6 +760,16 @@
   top: var(--space-1);
   right: var(--space-1);
   z-index: 2;
+}
+
+/* «✕» of «Вподобане» (CornerActionButton): ♥'s 40 px circle, but a touch area of 44 px. */
+.heart[data-corner-action]::after {
+  content: "";
+  position: absolute;
+  inset: calc(
+    (var(--heart-button-size) - max(44px, var(--heart-button-size))) / 2
+  );
+  border-radius: var(--radius-pill);
 }
 
 .heart[data-placement="row"] {
@@ -914,8 +1014,9 @@
   padding: var(--space-2);
 }
 
-.card[data-layout="tile"] .back .backName {
-  font-size: var(--font-size-md);
+.card[data-layout="tile"] .back .backColumns {
+  --name-max: var(--font-size-md);
+  --name-min: var(--font-size-md);
 }
 
 .card[data-layout="tile"] .back .backPrice {

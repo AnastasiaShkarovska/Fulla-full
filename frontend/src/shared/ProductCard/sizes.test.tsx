@@ -358,10 +358,13 @@ describe("the back side", () => {
         description: "Вільний крій",
       }),
     );
-    // The colour under the name and brand (left column); material and description in the
-    // right column, past the line.
+    // The colour under the name (left column); the brand, then material and description in
+    // the right column, past the line.
     expect(full).toMatch(
-      /<h2[^>]*>Сукня льняна<\/h2><div class="[^"]*_backBrand_[\s\S]*?_backColors_[^"]*"><ul[^>]*_colors[^>]*>.*Молочний/,
+      /<h2[^>]*>Сукня льняна<\/h2><div class="[^"]*_backLeft_[^"]*"><div class="[^"]*_backColors_[^"]*"><ul[^>]*_colors[^>]*>.*Молочний/,
+    );
+    expect(full).toMatch(
+      /_backSideCol_[^"]*"><div class="[^"]*_backBrand_[\s\S]*?<\/div><div class="[^"]*_backRight_/,
     );
     expect(full).toMatch(
       /_backRight_[^"]*"><section[^>]*><h3[^>]*>Матеріал<\/h3><p[^>]*>100% льон/,

@@ -16,7 +16,7 @@ class BrandProfileRepository {
 
     private static final String COLUMNS =
         "brand_id, contact_name, name, logo_image_id, logo_url, website_url, consent_given_at, consent_text, verification_token, "
-        + "site_verified_at, site_domain, feed_url, created_at, updated_at";
+        + "site_verified_at, site_domain, feed_url, hero_photo_url, created_at, updated_at";
 
     private final JdbcClient jdbc;
 
@@ -52,6 +52,17 @@ class BrandProfileRepository {
      */
     Optional<BrandProfile> updateNameAndConsent(UUID brandId, String contactName, String name, String websiteUrl,
             String feedUrl, UUID logoImageId, boolean giveConsent, String consentText) {
+        return updateProfile(brandId, contactName, name, websiteUrl, feedUrl, logoImageId, giveConsent, consentText,
+            false, null);
+    }
+
+    /**
+     * {@link #updateNameAndConsent} and, when {@code setHeroPhoto}, the photo of the brand's hero
+     * slide too ({@code heroPhotoUrl} null clears it); without it the stored photo stays.
+     */
+    Optional<BrandProfile> updateProfile(UUID brandId, String contactName, String name, String websiteUrl,
+            String feedUrl, UUID logoImageId, boolean giveConsent, String consentText,
+            boolean setHeroPhoto, String heroPhotoUrl) {
         // ADR-0017: a website on another domain clears the site verification in the same statement.
         return jdbc.sql("""
                 UPDATE brand_profiles SET
@@ -61,6 +72,8 @@ class BrandProfileRepository {
                     feed_url = CAST(:feedUrl AS varchar),
                     logo_image_id = CAST(:logoImageId AS uuid),
                     logo_url = NULL,
+                    hero_photo_url = CASE WHEN :setHero THEN CAST(:heroPhotoUrl AS varchar)
+                                          ELSE hero_photo_url END,
                     site_verified_at = CASE WHEN site_domain IS NOT DISTINCT FROM CAST(:siteDomain AS varchar)
                                             THEN site_verified_at END,
                     site_domain = CASE WHEN site_domain IS NOT DISTINCT FROM CAST(:siteDomain AS varchar)
@@ -81,6 +94,8 @@ class BrandProfileRepository {
             .param("siteDomain", SiteDomain.of(websiteUrl))
             .param("give", giveConsent)
             .param("consentText", consentText)
+            .param("setHero", setHeroPhoto)
+            .param("heroPhotoUrl", heroPhotoUrl)
             .param("brandId", brandId)
             .query(BrandProfileRepository::mapRow)
             .optional();
@@ -152,6 +167,7 @@ class BrandProfileRepository {
             Timestamps.instant(rs, "site_verified_at"),
             rs.getString("site_domain"),
             rs.getString("feed_url"),
+            rs.getString("hero_photo_url"),
             Timestamps.instant(rs, "created_at"),
             Timestamps.instant(rs, "updated_at"));
     }

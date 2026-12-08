@@ -10,7 +10,7 @@ import {
 import { motion, useReducedMotion } from "motion/react";
 import type { FeedCard, ProductColor, ProductSize } from "../../api/types";
 import { recordBrandClick } from "../brandClicks";
-import { ExternalLinkIcon, HeartIcon } from "../icons";
+import { CloseIcon, ExternalLinkIcon, HeartIcon } from "../icons";
 import { brandSiteHref, withUtm } from "../links";
 import { productCardTexts as t, savedProductsTexts } from "../messages.uk";
 import { fewSizesInStock, stockHint } from "../sizes";
@@ -33,6 +33,16 @@ export interface CardHeart {
   pressed: boolean;
   label: string;
   onToggle: () => void;
+}
+
+/**
+ * A button in the photo's corner of a tile INSTEAD of ♥ («Вподобане»: «✕» removes the product
+ * at once). Same place, round white background and size as ♥.
+ */
+export interface CardCornerAction {
+  /** The full aria-label and title, e.g. «Прибрати з вподобаного «Сукня»». */
+  label: string;
+  onClick: () => void;
 }
 
 /** What starts a drag of the swipe card (motion listens natively on the card). */
@@ -117,6 +127,7 @@ export function CardPhoto({
   photoBlurred,
   overlay,
   heart,
+  cornerAction,
   onPhotoError,
 }: {
   card: FeedCard;
@@ -124,6 +135,8 @@ export function CardPhoto({
   photoBlurred?: boolean;
   overlay?: ReactNode;
   heart?: CardHeart;
+  /** Takes the place of ♥ (then no ♥ is shown). */
+  cornerAction?: CardCornerAction;
   /** The photo did not load (the catalogue and the swipe feed then hide the card). */
   onPhotoError?: () => void;
 }) {
@@ -157,7 +170,11 @@ export function CardPhoto({
       {overlay !== undefined && (
         <div className={styles.photoOverlay}>{overlay}</div>
       )}
-      {heart !== undefined && <HeartButton heart={heart} />}
+      {cornerAction !== undefined ? (
+        <CornerActionButton action={cornerAction} />
+      ) : (
+        heart !== undefined && <HeartButton heart={heart} />
+      )}
     </div>
   );
 }
@@ -191,6 +208,46 @@ export function HeartButton({
       }}
     >
       <HeartIcon fill={heart.pressed ? "currentColor" : "none"} />
+    </button>
+  );
+}
+
+/**
+ * «✕» in the photo's corner: the look of ♥ (the same class), a thin cross instead of the heart.
+ * Never opens the product, flips the card or starts a swipe.
+ */
+export function CornerActionButton({ action }: { action: CardCornerAction }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useNoDragStart(ref, action.label);
+  return <CornerActionButtonView action={action} buttonRef={ref} />;
+}
+
+/** Hook-free markup of CornerActionButton (the tests call it in node). */
+export function CornerActionButtonView({
+  action,
+  buttonRef,
+}: {
+  action: CardCornerAction;
+  buttonRef?: RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className={styles.heart}
+      data-placement="photo"
+      data-corner-action=""
+      aria-label={action.label}
+      title={action.label}
+      data-no-swipe=""
+      draggable={false}
+      onPointerDown={stop}
+      onClick={(event) => {
+        stop(event);
+        action.onClick();
+      }}
+    >
+      <CloseIcon />
     </button>
   );
 }
@@ -347,4 +404,12 @@ export function AvailabilityLine({
         : t.fewSizesLeft(few.count)}
     </p>
   );
+}
+
+/**
+ * The name's length for the open card's name row (ProductCard.module.css .headRow /
+ * .back .backColumns): a long name gets a smaller font there, never cut.
+ */
+export function nameRowStyle(name: string): CSSProperties {
+  return { "--name-chars": Array.from(name).length } as CSSProperties;
 }

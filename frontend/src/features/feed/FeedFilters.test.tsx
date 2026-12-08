@@ -26,7 +26,18 @@ import {
   TOAST_FADE_MS,
   TOAST_MS,
 } from "../catalog/RestoreFiltersToast";
-import { FeedPage, feedQueryKey } from "./FeedPage";
+import { FeedPage, feedQueryKey, UndoButton, UndoNotice } from "./FeedPage";
+import { feedTexts } from "../../shared/messages.uk";
+import { NO_SCORES } from "./brandAffinity";
+import { emptyProgress } from "./queue";
+import {
+  canUndo,
+  deckAfterUndo,
+  emptyUndoHistory,
+  pushUndo,
+  undoEntries,
+  undoLast,
+} from "./undo";
 
 vi.mock("../../shared/reveal", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../shared/reveal")>()),
@@ -460,15 +471,88 @@ describe("the next card while the top card is flipped (no see-through flip)", ()
 });
 
 describe("«Повернути попередню» (ADR-0021)", () => {
-  it("is a small button with a label and tooltip, unavailable while nothing was decided", () => {
+  const css = readFileSync("src/features/feed/FeedPage.module.css", "utf8");
+  const desktop = css.slice(css.indexOf("@media (min-width: 1024px)"));
+  const undoEntry = (cardId: string) => ({
+    cardId,
+    direction: "left" as const,
+    addedToFavorites: false,
+    progressBefore: emptyProgress,
+    scoresBefore: NO_SCORES,
+  });
+  const idle = { flying: false, returning: false, panelOpen: false };
+  const button = (props: Partial<Parameters<typeof UndoButton>[0]> = {}) =>
+    UndoButton({
+      disabled: true,
+      nothingToUndo: true,
+      onUndo: () => {},
+      ...props,
+    });
+
+  it("is there at once on the first card: «Повернути» under a round arrow, grey and unavailable", () => {
     const html = render("/feed");
-    const button = html.match(
+    const tag = html.match(
       /<button[^>]*aria-label="Повернути попередню"[^>]*>/,
     )?.[0];
-    expect(button).toBeDefined();
-    expect(button).toContain('aria-disabled="true"');
+    expect(tag).toBeDefined();
+    expect(tag).toContain('aria-disabled="true"');
+    expect(tag).toContain(`title="${feedTexts.undoNothing}"`);
     expect(html).toMatch(
-      /_undoTooltip[^"]*" aria-hidden="true">Повернути попередню</,
+      /aria-label="Повернути попередню"[^>]*><span class="[^"]*_undoCircle_[^"]*"><svg[\s\S]*?<\/svg><\/span><span class="[^"]*_undoText_[^"]*" aria-hidden="true">Повернути<\/span><\/button>/,
+    );
+    // Grey, not faded away: the muted text colour (≥ 3:1), opacity 1, a not-allowed cursor.
+    const off =
+      /\n\.undoButton\[aria-disabled="true"\],[^{]*\{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? "";
+    expect(off).toContain("color: var(--color-text-muted);");
+    expect(off).toContain("opacity: 1;");
+    expect(off).toContain("cursor: not-allowed;");
+  });
+
+  it("after a swipe it works: black, the keys in its title; a click returns the card and says so", () => {
+    const history = pushUndo(emptyUndoHistory("k"), "k", undoEntry("card-1"));
+    const allowed = canUndo(undoEntries(history, "k"), idle);
+    expect(allowed).toBe(true);
+    const onUndo = vi.fn();
+    const active = button({ disabled: !allowed, nothingToUndo: false, onUndo });
+    expect(active.props["aria-disabled"]).toBe(false);
+    expect(active.props.title).toBe(feedTexts.undoTitle);
+    expect(feedTexts.undoTitle).toContain("⌫ або Ctrl/Cmd+Z");
+    (active.props.onClick as () => void)();
+    expect(onUndo).toHaveBeenCalledOnce();
+    // The click: FeedPage.undo — the swiped card back on top of the deck.
+    const result = undoLast(history, "k", {
+      favorites: { remove: () => [] },
+      forgetViewed: () => {},
+    });
+    expect(result?.entry.cardId).toBe("card-1");
+    expect(deckAfterUndo(["card-2", "card-3"], "card-1")).toEqual([
+      "card-1",
+      "card-2",
+      "card-3",
+    ]);
+    // …and «Картку повернуто» in the live region, a new line each time.
+    expect(renderToString(<UndoNotice count={0} />)).not.toContain(
+      feedTexts.undone,
+    );
+    const notice = renderToString(<UndoNotice count={1} />);
+    expect(notice).toContain('aria-live="polite"');
+    expect(notice).toContain(`<p>${feedTexts.undone}</p>`);
+  });
+
+  it("unavailable, a click does nothing", () => {
+    const onUndo = vi.fn();
+    (button({ onUndo }).props.onClick as () => void)();
+    expect(onUndo).not.toHaveBeenCalled();
+  });
+
+  it("centred under the card on a laptop, between ✕ and ♡ on a phone; smaller than they are", () => {
+    expect(css).toContain('"skip undo like"');
+    expect(desktop).toMatch(/"skip deck like"\s*"\. undo \."/);
+    expect(desktop).toContain("row-gap: var(--space-2);");
+    expect(css).toContain(
+      "--feed-undo-size: calc(var(--feed-action-size) - 8px);",
     );
   });
 });
@@ -540,14 +624,42 @@ describe("«Застосовані фільтри» at the top of the panel", ()
   });
 });
 
-describe("«Фільтри» and «?» never cover the card", () => {
+describe("«?» never covers the card, and nothing stands between the header and the card", () => {
   const css = readFileSync("src/features/feed/FeedPage.module.css", "utf8");
+  const desktop = css.slice(css.indexOf("@media (min-width: 1024px)"));
+  const rule = (source: string, selector: string) =>
+    new RegExp(
+      `\\n\\s*${selector.replace(/[.>[\]]/g, "\\$&")} \\{([^}]*)\\}`,
+    ).exec(source)?.[1] ?? "";
 
-  it("their row is its own block on every size, and the card's height leaves room for it", () => {
-    const desktop = css.slice(css.indexOf("@media (min-width: 1024px)"));
-    const topBar = /\.topBar \{([^}]*)\}/.exec(desktop)?.[1] ?? "";
-    expect(topBar).not.toMatch(/position:\s*absolute/);
-    expect(desktop).not.toMatch(/--feed-top:\s*0px/);
-    expect(css).toMatch(/--feed-top: calc\(40px \+ var\(--space-1\)\);/);
+  it("with a card, «?» is in the stage atop the «Сподобалось» column, so «Повернути» stays in the middle", () => {
+    const hint = rule(css, ".stage > .hintWrap");
+    expect(hint).toContain("grid-area: like;");
+    expect(hint).toContain("justify-self: end;");
+    expect(hint).toContain("align-self: start;");
+    // Not laid over anything: no absolute «?» or row above the card.
+    expect(rule(css, ".topBar")).not.toMatch(/position:\s*absolute/);
+    expect(rule(desktop, ".topBar")).not.toMatch(/position:\s*absolute/);
+    const page = readFileSync("src/features/feed/FeedPage.tsx", "utf8");
+    expect(page).toContain(
+      "{!cardShown && <div className={styles.topBar}>{hintButton}</div>}",
+    );
+  });
+
+  it("the card starts --space-2 under the header, with no negative margin, and its height counts that", () => {
+    const header = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+    expect(header).toMatch(
+      /\.header\[data-feed\] \{\s*margin-bottom: var\(--space-2\);\s*\}/,
+    );
+    expect(css).toContain("--feed-header-gap: var(--space-2);");
+    expect(css).not.toContain("--feed-top");
+    expect(css).not.toMatch(/margin-top:\s*calc\([^)]*-\s*var/);
+    // Under the card on a laptop: the row of «Повернути» (circle, caption, the row gap).
+    expect(desktop).toMatch(
+      /--feed-actions: calc\(\s*var\(--feed-undo-size\) \+ 1\.2 \* var\(--font-size-sm\) \+ 3 \*\s*var\(--space-half\) \+ var\(--space-2\)\s*\);/,
+    );
+    // «Що показати?» above the card is counted too while it is there.
+    expect(rule(css, ".page[data-offer]")).toContain("--feed-offer:");
+    expect(css).toMatch(/var\(--feed-header-gap\) \+ var\(--feed-offer\)/);
   });
 });

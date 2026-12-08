@@ -1,41 +1,8 @@
 import { useEffect, useState } from "react";
 import { favoritesTexts as t } from "../messages.uk";
+// The two presses (shared with the cart's ✕).
+import { createTwoStepConfirm } from "../twoStepConfirm";
 import styles from "./SavedProducts.module.css";
-
-/** How long «Точно очистити?» waits for the second press. */
-export const CLEAR_CONFIRM_MS = 4000;
-
-/**
- * Two presses without a dialog: the first asks («Точно очистити?»), a second one within
- * `ms` confirms and calls the `onConfirm` given to it; without it the question goes away by
- * itself. No React, so the tests drive it with fake timers.
- */
-export function createTwoStepConfirm(
-  onChange: (confirming: boolean) => void,
-  ms = CLEAR_CONFIRM_MS,
-) {
-  let confirming = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const set = (value: boolean) => {
-    confirming = value;
-    onChange(value);
-  };
-  return {
-    press(onConfirm: () => void) {
-      clearTimeout(timer);
-      if (confirming) {
-        set(false);
-        onConfirm();
-        return;
-      }
-      set(true);
-      timer = setTimeout(() => set(false), ms);
-    },
-    dispose() {
-      clearTimeout(timer);
-    },
-  };
-}
 
 interface ClearAllButtonViewProps {
   confirming: boolean;

@@ -304,6 +304,40 @@
   height: var(--header-full-height);
 }
 
+/* /cart and /checkout (headerState isPinnedPath): the bar from the top, so the page's place
+   under it is the bar's height, not the full header's — the title sits right under the bar. */
+.spacer[data-pinned] {
+  height: var(--header-compact-offset);
+  /* It grows to the expanded header's height and back with the header itself (BuyerHeader.tsx
+     spacerStyle): the same duration and curve as the header's own animation. */
+  transition: height var(--header-expand-duration) var(--header-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spacer[data-pinned] {
+    transition: none;
+  }
+}
+
+/* No scroll anchoring there: when the spacer grows above a scrolled page the browser would
+   scroll by as much to keep the content still — under the expanded header. The content moves
+   down with the header instead, and the scroll position (which folds the header) stays put. */
+:root:has(.header[data-pinned]) {
+  overflow-anchor: none;
+}
+
+/* …and no margin under it there (24px, 32px from --bp-tablet elsewhere): the page's own top
+   padding is the whole distance from the bar to its title row. */
+.header[data-pinned] {
+  margin-bottom: 0;
+}
+
+/* /feed (data-feed): only --space-2 between the header and the swipe card, on every size, so
+   the card gets the rest of the window (FeedPage.module.css --feed-header-gap). */
+.header[data-feed] {
+  margin-bottom: var(--space-2);
+}
+
 /* The one header in every state (data-mode): always fixed at the top of the window, over the
    spacer. Transparent itself; the dark colour is .shellBg. Positioned: the phone burger menu
    (.prefsOpen) hangs under it. */

@@ -87,7 +87,7 @@ describe("hero carousel: the six brands", () => {
     ]);
   });
 
-  it("each brand is a slide of the «Бренди» design: its colour, logo and count from GET /api/brands", () => {
+  it("each brand is a slide with its colour (for a slide without a photo) and count from GET /api/brands", () => {
     const withLogos = brands.map((summary) =>
       summary.name === "Andre Tan"
         ? {
@@ -111,7 +111,6 @@ describe("hero carousel: the six brands", () => {
       key: "andre tan",
       label: "Andre Tan",
       count: 300,
-      logoUrl: "/api/images/andre",
       background: "var(--brand-logo-dark-bg)",
       foreground: "var(--color-white)",
     });
@@ -121,6 +120,50 @@ describe("hero carousel: the six brands", () => {
     });
     // No logo: the monogram colours, as on its tile.
     expect(slides[1]!.background).toMatch(/^var\(--monogram-/);
+    // The logo itself is never on the slide.
+    expect(JSON.stringify(slides)).not.toContain("/api/images/andre");
+  });
+
+  it("the photo: the brand's heroPhotoUrl, else its card photos; only the first brand slide loads at once", () => {
+    const withHero = brands.map((summary) =>
+      summary.name === "Всі. Свої"
+        ? { ...summary, heroPhotoUrl: "https://vsisvoi.example/hero.jpg" }
+        : summary.name === "Andre Tan"
+          ? { ...summary, heroPhotoUrl: "javascript:alert(1)" }
+          : summary,
+    );
+    const slides = heroBannerSlides(withHero, items);
+    const photosOf = (name: string) =>
+      heroBrandSlides(brands, items)
+        .find((brand) => brand.name === name)!
+        .photos.map((photo) => photo.photoUrl);
+    // Andre Tan: an unsafe heroPhotoUrl is dropped, its 3 card photos stay in feed order.
+    expect(slides[0]!.photos).toEqual(photosOf("Andre Tan"));
+    expect(slides[0]!.photos).toHaveLength(3);
+    // Всі. Свої: its banner photo first, then its card photos as stand-ins.
+    expect(slides[1]!.photos).toEqual([
+      "https://vsisvoi.example/hero.jpg",
+      ...photosOf("Всі. Свої"),
+    ]);
+    expect(slides.map((slide) => slide.eagerPhoto)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("the collection line comes from campaignCollection, else none", () => {
+    const withCollection = brands.map((summary) =>
+      summary.name === "Andre Tan"
+        ? { ...summary, campaignCollection: "Осінь 2026" }
+        : summary,
+    );
+    const slides = heroBannerSlides(withCollection, items);
+    expect(slides[0]!.collection).toBe("Осінь 2026");
+    expect(slides[1]!.collection).toBeNull();
   });
 });
 
@@ -150,8 +193,8 @@ describe("hero carousel: the slides", () => {
     expect(slides).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(html.match(/data-active="true"/g)?.length).toBe(2); // slide 1 + its dot
     expect(html).toContain("Свайпай і знаходь своє");
-    // 7 dots (the hedgehog + 6 brands), the arrows one over the other at the right edge:
-    // «›» (Наступний) on top, «‹» (Попередній) under it, in that order in the DOM too.
+    // 7 dots (the hedgehog + 6 brands), «‹» (Попередній) at the left edge and «›» (Наступний)
+    // at the right one, in that order in the DOM (and for Tab) too.
     expect(html.match(/Показати слайд \d/g)?.length).toBe(7);
     const arrows = html.slice(html.indexOf("_arrows_"), html.indexOf("_dots_"));
     const buttons = [
@@ -160,12 +203,14 @@ describe("hero carousel: the slides", () => {
       ),
     ];
     expect(buttons.map((match) => match[1])).toEqual([
-      "Наступний слайд",
       "Попередній слайд",
+      "Наступний слайд",
     ]);
-    // Each label on its own chevron: «›» = M9 5l7 7-7 7, «‹» = M15 5l-7 7 7 7.
-    expect(buttons[0]![0]).toContain('d="M9 5l7 7-7 7"');
-    expect(buttons[1]![0]).toContain('d="M15 5l-7 7 7 7"');
+    // Each label on its own chevron and side: «‹» = M15 5l-7 7 7 7, «›» = M9 5l7 7-7 7.
+    expect(buttons[0]![0]).toContain('d="M15 5l-7 7 7 7"');
+    expect(buttons[0]![0]).toContain('data-side="left"');
+    expect(buttons[1]![0]).toContain('d="M9 5l7 7-7 7"');
+    expect(buttons[1]![0]).toContain('data-side="right"');
     // Never disabled, not on the first slide either.
     expect(arrows).not.toContain("disabled");
     expect(html).toContain('aria-label="Попередній слайд"');
@@ -205,18 +250,25 @@ describe("hero carousel: the slides", () => {
     expect(track).toMatch(/--index:1/);
   });
 
-  it("a brand slide: the big name and «Переглянути бренд» to its brand page /?brand=", () => {
+  it("a brand slide: one photo, the big name and «Переглянути» to its brand page /?brand=", () => {
     const html = renderCarousel();
     expect(html).toMatch(/<h2[^>]*_name_[^>]*>Andre Tan<\/h2>/);
     // The real slide 2 (the track begins with a copy of the last brand).
     const slide2 = html.slice(html.indexOf('data-hero-slide="2"'));
-    const link =
-      slide2.match(/<a[^>]*_cta_[^>]*>Переглянути бренд<\/a>/)?.[0] ?? "";
+    const link = slide2.match(/<a[^>]*_cta_[^>]*>Переглянути<\/a>/)?.[0] ?? "";
     expect(link).toContain('href="/?brand=andre+tan"');
     expect(link).toContain(
       'aria-label="Переглянути бренд Andre Tan, 300 товарів"',
     );
     expect(html).toContain("--banner-bg:var(--monogram-");
+    // One photo per brand slide, the first of its cards; only slide 2 loads it at once.
+    const ownSlide = slide2.slice(0, slide2.indexOf('data-hero-slide="3"'));
+    const photos = ownSlide.match(/<img[^>]*>/g) ?? [];
+    expect(photos).toHaveLength(1);
+    expect(photos[0]).toContain('alt="Andre Tan — фото колекції"');
+    expect(photos[0]).not.toContain("loading=");
+    const slide3 = html.slice(html.indexOf('data-hero-slide="3"'));
+    expect(slide3.match(/<img[^>]*>/)?.[0]).toContain('loading="lazy"');
     // The old light slides and the gold «Свайпати …» are gone.
     expect(html).not.toContain("Свайпай колекцію бренду");
     expect(html).not.toContain('href="/feed?brand=');
@@ -230,7 +282,7 @@ describe("hero carousel: the slides", () => {
     );
   });
 
-  it("the look: a row with a piece of the next slide, a 500ms slide, 56px white square arrows", () => {
+  it("the look: a row with a piece of the next slide, a 500ms slide, white square arrows at both edges", () => {
     const css = readFileSync(
       "src/features/catalog/HeroCarousel.module.css",
       "utf8",
@@ -242,12 +294,61 @@ describe("hero carousel: the slides", () => {
     expect(css).toMatch(
       /min-width: 1024px\) \{\s*\.carousel \{\s*--peek: 180px;/,
     );
+    // The same square as before: white, no rounding, the shadow; in the middle of the height.
     expect(css).toMatch(
-      /\.arrows \.arrow \{[^}]*width: 56px;[^}]*height: 56px;[^}]*border-radius: 0;[^}]*background: var\(--color-white\);/,
+      /\.arrows \.arrow \{[^}]*position: absolute;[^}]*top: 50%;[^}]*width: var\(--arrow-size\);[^}]*height: var\(--arrow-size\);[^}]*border-radius: 0;[^}]*background: var\(--color-white\);[^}]*box-shadow: 0 2px 10px rgba\(0, 0, 0, 0\.12\);[^}]*transform: translateY\(-50%\);/,
     );
-    expect(css).toMatch(/\.arrows \{[^}]*flex-direction: column;/);
-    // The dots stay.
-    expect(css).toMatch(/\.dot\[data-active="true"\]::before/);
+    // «‹» at the left edge, «›» at the right one, the same inset from each.
+    expect(css).toMatch(
+      /\.arrows \.arrow\[data-side="left"\] \{\s*left: var\(--arrow-inset\);/,
+    );
+    expect(css).toMatch(
+      /\.arrows \.arrow\[data-side="right"\] \{\s*right: var\(--arrow-inset\);/,
+    );
+    expect(css).not.toMatch(/flex-direction: column/);
+    // 44px 8px from the edges on a phone (never hidden there), 56px 16px from them from 768px.
+    expect(css).toMatch(
+      /\.carousel \{[^}]*--arrow-size: 44px;\s*--arrow-inset: var\(--space-1\);/,
+    );
+    expect(css).toMatch(
+      /min-width: 768px\) \{\s*\.carousel \{[^}]*--arrow-size: 56px;\s*--arrow-inset: var\(--space-2\);/,
+    );
+    expect(css).not.toMatch(/\.arrows \{[^}]*display: none/);
+    // The dots stay, white so they show on the photos: half see-through, the active one solid.
+    expect(css).toMatch(
+      /\.dot::before \{[^}]*border: 1px solid var\(--color-white\);[^}]*background: rgba\(255, 255, 255, 0\.45\);/,
+    );
+    expect(css).toMatch(
+      /\.dot\[data-active="true"\]::before \{\s*background: var\(--color-white\);\s*\}/,
+    );
+    expect(css).not.toContain("--color-gold");
+  });
+
+  it("«‹» never covers the slide's text: the slides start it right of the arrow", () => {
+    const read = (name: string) =>
+      readFileSync(`src/features/catalog/${name}`, "utf8");
+    // With arrows the carousel says how much room «‹» takes: its inset + size + 8px.
+    expect(renderCarousel()).toMatch(/<div[^>]*_carousel_[^>]*data-arrows=""/);
+    expect(read("HeroCarousel.module.css")).toMatch(
+      /\.carousel\[data-arrows\] \{\s*--hero-arrow-clearance: calc\(\s*var\(--arrow-inset\) \+ var\(--arrow-size\) \+ var\(--space-1\)\s*\);/,
+    );
+    // A brand slide: the name, the collection and the button start at least there (~8% of a
+    // wide slide, 24px of a narrow one).
+    const brand = read("BrandBannerSlide.module.css");
+    expect(brand).toMatch(
+      /--text-left: max\(var\(--space-3\), var\(--hero-arrow-clearance, 0px\)\);/,
+    );
+    expect(brand).toMatch(
+      /--text-left: max\(8cqw, var\(--hero-arrow-clearance, 0px\)\);/,
+    );
+    expect(brand).toMatch(
+      /padding: 0 var\(--space-3\) 56px var\(--text-left\);/,
+    );
+    expect(brand).toMatch(/padding: 0 0 0 var\(--text-left\);/);
+    // The hedgehog banner on a phone (centred text): its left side clears «‹» too.
+    expect(read("CatalogPage.module.css")).toMatch(
+      /--banner-inset-left: max\(\s*var\(--banner-inset\),\s*var\(--hero-arrow-clearance, 0px\)\s*\);/,
+    );
   });
 
   it("without brands yet: the hedgehog alone, no arrows or dots", () => {
@@ -261,6 +362,8 @@ describe("hero carousel: the slides", () => {
     );
     expect(html.match(/data-hero-slide=/g)?.length).toBe(1);
     expect(html).not.toContain("Наступний слайд");
+    // No arrow: the hedgehog's text keeps its own 16px.
+    expect(html).not.toContain("data-arrows");
   });
 });
 

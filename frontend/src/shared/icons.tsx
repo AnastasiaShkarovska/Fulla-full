@@ -95,6 +95,15 @@ export function PinIcon(props: IconProps) {
   );
 }
 
+/** A thin chevron to the left (the hero carousel's «‹»): «Продовжити покупки» in the cart. */
+export function ChevronLeftIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={1.25} {...props}>
+      <path d="M15 5l-7 7 7 7" />
+    </Icon>
+  );
+}
+
 export function ChevronDownIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -168,7 +177,7 @@ export function UndoIcon(props: IconProps) {
   );
 }
 
-/** ⓘ A small «i» in a circle: the hint that FULLA doesn't sell (shared/PurchaseNote). */
+/** ⓘ A small «i» in a circle: a hint (the site import card of the brand cabinet). */
 export function InfoIcon(props: IconProps) {
   return (
     <Icon {...props}>

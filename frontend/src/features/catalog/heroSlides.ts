@@ -1,7 +1,8 @@
 import type { BrandSummary, FeedCard } from "../../api/types";
 import {
   brandBannerSlides,
-  campaignsByKey,
+  collectionsByKey,
+  heroPhotosByKey,
   type BrandBannerSlide,
 } from "./brandBanner";
 import { logoBackgroundsByKey, logosByKey } from "./brandGrid";
@@ -9,16 +10,16 @@ import { brandKey } from "./catalog";
 
 /**
  * The hero carousel of the home page (HeroCarousel.tsx): slide 1 is the hedgehog banner, slides
- * 2–7 advertise the brands with the most Published cards with a photo, each in the design of
- * BrandBannerSlide (the brand's colour, its big name, «Переглянути бренд», its logo). Pure
- * helpers, tested in heroCarousel.test.tsx.
+ * 2–7 advertise the brands with the most Published cards with a photo, each a BrandBannerSlide:
+ * one photo over the whole slide, the big name, the collection and «Переглянути». Pure helpers,
+ * tested in heroCarousel.test.tsx.
  */
 
 /** How many brand slides follow the hedgehog. */
 export const HERO_BRAND_SLIDES = 6;
 /**
- * Product photos kept per brand slide: 2 are shown side by side (1 on a phone); the third takes
- * the place of one that fails to load.
+ * Card photos kept per brand slide: the first one covers the slide (unless the brand chose a
+ * heroPhotoUrl); the others take its place, in turn, if it fails to load.
  */
 export const HERO_BRAND_PHOTOS = 3;
 /** Auto-advance: the next slide after this long, round and round. */
@@ -87,25 +88,27 @@ export function heroBrandSlides(
 }
 
 /**
- * Slides 2–7 of the carousel: the brands of heroBrandSlides with their colour, logo and optional
- * campaign from the same GET /api/brands (brandBanner.ts), and their product photos from the
- * feed (no other request). Only the first brand slide loads its photos at once.
+ * Slides 2–7 of the carousel: the brands of heroBrandSlides with their photos (the brand's
+ * heroPhotoUrl first, then the photos of its cards from the feed), collection and colour from
+ * the same GET /api/brands (brandBanner.ts); no other request. Only the first brand slide loads
+ * its photo at once.
  */
 export function heroBannerSlides(
   brands: readonly BrandSummary[],
   items: readonly FeedCard[],
 ): BrandBannerSlide[] {
-  const heroBrands = heroBrandSlides(brands, items);
   return brandBannerSlides(
-    heroBrands.map(({ key, name, count }) => ({ key, label: name, count })),
+    heroBrandSlides(brands, items).map(({ key, name, count, photos }) => ({
+      key,
+      label: name,
+      count,
+      photos: photos.map((photo) => photo.photoUrl),
+    })),
     logosByKey(brands),
     logoBackgroundsByKey(brands),
-    campaignsByKey(brands),
-  ).map((slide, index) => ({
-    ...slide,
-    productPhotos: heroBrands[index]!.photos,
-    eagerPhotos: index === 0,
-  }));
+    collectionsByKey(brands),
+    heroPhotosByKey(brands),
+  ).map((slide, index) => ({ ...slide, eagerPhoto: index === 0 }));
 }
 
 /*

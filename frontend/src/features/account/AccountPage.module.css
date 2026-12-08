@@ -262,6 +262,37 @@
   font-size: var(--account-edit-font-size);
 }
 
+/* «Дані для доставки» after a failed load: «Спробувати ще раз» and «Заповнити», like
+   «Редагувати»: full width one under another on a phone, side by side from --bp-tablet. */
+.deliveryActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.deliveryActions > .edit {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .deliveryActions {
+    flex-direction: row;
+    margin-inline-end: var(--space-3);
+  }
+
+  .deliveryActions > .edit {
+    width: auto;
+  }
+}
+
+/* «Дані для доставки» while edited: the fields of /checkout, then «Зберегти» / «Скасувати». */
+.deliveryForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
 .editIcon {
   font-size: var(--icon-size-sm);
 }
