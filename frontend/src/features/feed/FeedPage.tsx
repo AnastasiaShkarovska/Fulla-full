@@ -548,6 +548,7 @@ export function FeedPage() {
     <UndoButton
       buttonRef={undoRef}
       disabled={!undoAllowed}
+      nothingToUndo={undoable.length === 0}
       onUndo={() => {
         refocusUndo.current = true;
         undo();
@@ -856,10 +857,7 @@ export function FeedPage() {
         />
       )}
 
-      {/* «Картку повернуто» after every undo: a new <p> each time. */}
-      <div className={catalogStyles.visuallyHidden} aria-live="polite">
-        {undoCount > 0 && <p key={undoCount}>{t.undone}</p>}
-      </div>
+      <UndoNotice count={undoCount} />
 
       <HintDialog open={hintOpen} onClose={() => setHintOpen(false)} />
     </section>
@@ -898,31 +896,50 @@ interface UndoButtonProps {
   buttonRef?: Ref<HTMLButtonElement>;
   /** Nothing to undo, a card in flight, or a panel / dialog open. */
   disabled: boolean;
+  /** No decision to take back yet (the first card, or all of them returned). */
+  nothingToUndo: boolean;
   onUndo: () => void;
 }
 
 /**
- * «Повернути попередню» (ADR-0021): a small round arrow with a tooltip like «?». Unavailable
- * with aria-disabled rather than `disabled`, so the focus stays on it after the last undo.
+ * «Повернути попередню» (ADR-0021): in the family of «Не сьогодні» / «Сподобалось» — a round
+ * button with a thin frame and its caption «Повернути» under it, a little smaller. Centred
+ * under the card on a laptop, between ✕ and ♡ on a phone. Always there: unavailable it is grey
+ * (aria-disabled rather than `disabled`, so the focus stays on it after the last undo).
  */
-function UndoButton({ buttonRef, disabled, onUndo }: UndoButtonProps) {
+export function UndoButton({
+  buttonRef,
+  disabled,
+  nothingToUndo,
+  onUndo,
+}: UndoButtonProps) {
   return (
-    <span className={styles.undoWrap}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={styles.undoButton}
-        aria-label={t.undo}
-        aria-disabled={disabled}
-        onClick={() => {
-          if (!disabled) onUndo();
-        }}
-      >
-        <UndoIcon />
-      </button>
-      <span className={styles.undoTooltip} aria-hidden="true">
-        {t.undo}
+    <button
+      ref={buttonRef}
+      type="button"
+      className={styles.undoButton}
+      aria-label={t.undo}
+      aria-disabled={disabled}
+      title={nothingToUndo ? t.undoNothing : t.undoTitle}
+      onClick={() => {
+        if (!disabled) onUndo();
+      }}
+    >
+      <span className={styles.undoCircle}>
+        <UndoIcon className={styles.undoIcon} />
       </span>
-    </span>
+      <span className={styles.undoText} aria-hidden="true">
+        {t.undoShort}
+      </span>
+    </button>
+  );
+}
+
+/** «Картку повернуто» (aria-live) after every undo: a new <p> each time, so it is read again. */
+export function UndoNotice({ count }: { count: number }) {
+  return (
+    <div className={catalogStyles.visuallyHidden} aria-live="polite">
+      {count > 0 && <p key={count}>{t.undone}</p>}
+    </div>
   );
 }

@@ -519,8 +519,14 @@ export const feedTexts = {
   ],
   /** Between two keys of one action: «⌫ або Ctrl/Cmd+Z». */
   hintKeysOr: "або",
-  /** «Повернути попередню» (ADR-0021): the small round button between the two big ones. */
+  /** «Повернути попередню» (ADR-0021): the round button between the two big ones; its label. */
   undo: "Повернути попередню",
+  /** The caption under it. */
+  undoShort: "Повернути",
+  /** Its title while there is something to return: with the keys of keyboard.ts. */
+  undoTitle: "Повернути попередню (⌫ або Ctrl/Cmd+Z)",
+  /** Its title while nothing has been decided yet (or everything is back). */
+  undoNothing: "Ще немає що повертати",
   /** Announced (aria-live) after an undo. */
   undone: "Картку повернуто",
   cardRegion: "Картка товару",
