@@ -16,3 +16,6 @@ backend/.data/
 .vscode/
 *.iml
 .DS_Store
+
+# Local laptop screenshots (not committed)
+screenshots/

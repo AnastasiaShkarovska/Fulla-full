@@ -59,6 +59,11 @@ public class ImageService {
         return detectContentType(bytes);
     }
 
+    /** The bytes of a stored image (the demo try-on draws a card's own photo, ADR-0030). */
+    public Optional<byte[]> bytesOf(UUID id) {
+        return store.get(id).map(StoredImage::bytes);
+    }
+
     StoredImage get(UUID id) {
         return store.get(id)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "No such image"));

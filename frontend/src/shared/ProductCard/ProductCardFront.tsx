@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 import type { FeedCard } from "../../api/types";
 import { productCardTexts as t, savedProductsTexts } from "../messages.uk";
+import { modelColorsOf } from "../modelColors";
 import { formatPrice } from "../price";
 import { StoreBadge } from "../StoreBadge";
+import { TryOnButton } from "../plus/TryOn";
 import { FlipButton } from "./FlipButton";
 import {
   AvailabilityLine,
   BrandName,
-  nameRowStyle,
+  nameLength,
   CardPhoto,
   CollectionLine,
   ColorList,
@@ -55,6 +57,8 @@ export interface ProductCardFrontProps {
   storeBadge?: string | null;
   /** The photo did not load: the catalogue and the swipe feed hide the card. */
   onPhotoError?: () => void;
+  /** The open card: a click on another colour of the model shows its card (ProductCard). */
+  onSelectColor?: (productId: string) => void;
 }
 
 /**
@@ -77,6 +81,7 @@ export function ProductCardFront({
   titleId,
   storeBadge,
   onPhotoError,
+  onSelectColor,
 }: ProductCardFrontProps) {
   return (
     <>
@@ -101,7 +106,7 @@ export function ProductCardFront({
 
       {/* Plain calls, not components: the front's whole tree stays one element tree. */}
       {layout === "full"
-        ? openCardInfo({ card, titleId, storeBadge, onFlip })
+        ? openCardInfo({ card, titleId, storeBadge, onFlip, onSelectColor })
         : tileInfo({ card, titleId, storeBadge })}
     </>
   );
@@ -109,30 +114,50 @@ export function ProductCardFront({
 
 type InfoProps = Pick<
   ProductCardFrontProps,
-  "card" | "titleId" | "storeBadge" | "onFlip"
+  "card" | "titleId" | "storeBadge" | "onFlip" | "onSelectColor"
 >;
 
 /**
- * The white info panel of the open card (layout `full`): the name with the brand (and its
- * collection, store badge) right of it, a little higher; the colours; a thin line; «РОЗМІРИ»
- * with the size circles and the availability line; the price pressed down above «ПЕРЕВЕРНУТИ».
+ * The white info panel of the open card (layout `full`): the brand (and its collection, store
+ * badge) in small capitals above the name; the name across the whole panel, its size by its
+ * length (data-name-length), at most 3 lines, the whole name in `title`; the colours; a thin
+ * line; «РОЗМІРИ» with the size circles and the availability line; the price pressed down
+ * above «Приміряти» (FULLA+) and «ПЕРЕВЕРНУТИ».
  */
-function openCardInfo({ card, titleId, storeBadge, onFlip }: InfoProps) {
+function openCardInfo({
+  card,
+  titleId,
+  storeBadge,
+  onFlip,
+  onSelectColor,
+}: InfoProps) {
   const hasSizes = (card.sizes ?? []).length > 0;
+  // Colour switching: the model's colours as buttons; the shown colour may be sold out.
+  const modelColors = modelColorsOf(card);
+  const colorSwitch =
+    onSelectColor !== undefined && modelColors.length > 1
+      ? { colors: modelColors, activeId: card.id, onSelect: onSelectColor }
+      : undefined;
+  const soldOut =
+    modelColors.find((color) => color.productId === card.id)?.available ===
+    false;
   return (
     <div className={styles.info}>
-      <div className={styles.headRow} style={nameRowStyle(card.name)}>
-        <h2 id={titleId} className={styles.name} title={card.name}>
-          {card.name}
-        </h2>
-        <div className={styles.brandBlock}>
-          {/* A link to the brand's site in a new tab (plain text without a product URL). */}
-          <BrandName card={card} />
-          <CollectionLine name={card.collectionName} />
-          <StoreBadge label={storeBadge} />
-        </div>
+      <div className={styles.brandTop}>
+        {/* A link to the brand's site in a new tab (plain text without a product URL). */}
+        <BrandName card={card} />
+        <CollectionLine name={card.collectionName} />
+        <StoreBadge label={storeBadge} />
       </div>
-      <ColorList colors={card.colors} />
+      <h2
+        id={titleId}
+        className={styles.name}
+        title={card.name}
+        data-name-length={nameLength(card.name)}
+      >
+        {card.name}
+      </h2>
+      <ColorList colors={card.colors} model={colorSwitch} />
       <div className={styles.divider} aria-hidden="true" />
       {hasSizes && (
         <div className={styles.sizesBlock}>
@@ -140,10 +165,13 @@ function openCardInfo({ card, titleId, storeBadge, onFlip }: InfoProps) {
             {t.sizes}
           </p>
           <SizeRow sizes={card.sizes} variant="card" />
-          <AvailabilityLine sizes={card.sizes} />
+          <AvailabilityLine sizes={card.sizes} soldOut={soldOut} />
         </div>
       )}
+      {!hasSizes && soldOut && <AvailabilityLine sizes={[]} soldOut />}
       <p className={styles.price}>{formatPrice(card.priceUah)}</p>
+      {/* FULLA+ (ADR-0030): «Приміряти», or the way to /plus; nothing when it can't be used. */}
+      <TryOnButton card={card} />
       {onFlip !== undefined && <FlipButton side="front" onFlip={onFlip} />}
     </div>
   );

@@ -11,17 +11,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.fulla.common.ApiException;
 import ua.fulla.common.ErrorCode;
+import ua.fulla.tryon.PlusService;
 
 /**
  * «Вподобане» of a registered buyer (ADR-0012): merged by set union, at most
- * {@value #FAVORITES_LIMIT_ACCOUNT} products. The browser of a guest keeps at most 25
- * (FAVORITES_LIMIT_GUEST in frontend/src/shared/favoritesLimit.ts).
+ * {@value #FAVORITES_LIMIT_ACCOUNT} products, {@value #FAVORITES_LIMIT_PLUS} with an active
+ * FULLA+ (ADR-0030). The browser of a guest keeps at most 50 (FAVORITES_LIMIT_GUEST in
+ * frontend/src/shared/favoritesLimit.ts). A buyer who cancelled FULLA+ keeps every product
+ * saved; only adding waits until there are fewer than {@value #FAVORITES_LIMIT_ACCOUNT}.
  */
 @Service
 class FavoritesService {
 
-    /** The one place of the account limit on the backend (the frontend repeats it). */
-    static final int FAVORITES_LIMIT_ACCOUNT = 100;
+    /** The limits on the backend (the frontend repeats them in shared/favoritesLimit.ts). */
+    static final int FAVORITES_LIMIT_ACCOUNT = 120;
+    static final int FAVORITES_LIMIT_PLUS = 220;
     /** Request size cap (api.md §2.3, T-11). */
     static final int MAX_IDS_PER_REQUEST = 500;
 
@@ -29,9 +33,16 @@ class FavoritesService {
     record Merge(List<UUID> productIds, List<UUID> skippedIds) {}
 
     private final FavoritesRepository repository;
+    private final PlusService plus;
 
-    FavoritesService(FavoritesRepository repository) {
+    FavoritesService(FavoritesRepository repository, PlusService plus) {
         this.repository = repository;
+        this.plus = plus;
+    }
+
+    /** How many products this buyer may keep: 220 with an active FULLA+, else 120. */
+    int limit(UUID buyerId) {
+        return plus.isActive(buyerId) ? FAVORITES_LIMIT_PLUS : FAVORITES_LIMIT_ACCOUNT;
     }
 
     List<UUID> list(UUID buyerId) {
@@ -50,7 +61,8 @@ class FavoritesService {
     /**
      * The only add (a like, the merge after register/login, a retry). Unknown product IDs and
      * IDs already saved are ignored. New IDs are added in request order until the buyer has
-     * {@value #FAVORITES_LIMIT_ACCOUNT}; the rest come back as {@code skippedIds}. When there was
+     * their {@link #limit}; the rest come back as {@code skippedIds}. Over the limit (FULLA+
+     * cancelled with more saved) nothing is removed and nothing new fits. When there was
      * something new but nothing fitted: {@code 409 FAVORITES_LIMIT_REACHED}, nothing changes.
      * The buyer's row is locked first, so parallel writes cannot pass the limit together.
      */
@@ -67,12 +79,13 @@ class FavoritesService {
                 fresh.add(id);
             }
         }
-        int room = Math.max(0, FAVORITES_LIMIT_ACCOUNT - current.size());
+        int limit = limit(buyerId);
+        int room = Math.max(0, limit - current.size());
         List<UUID> added = fresh.subList(0, Math.min(room, fresh.size()));
         List<UUID> skipped = fresh.subList(added.size(), fresh.size());
         if (!fresh.isEmpty() && added.isEmpty()) {
             throw new ApiException(HttpStatus.CONFLICT, ErrorCode.FAVORITES_LIMIT_REACHED,
-                "favourites are full: at most " + FAVORITES_LIMIT_ACCOUNT + " products");
+                "favourites are full: at most " + limit + " products");
         }
         repository.insert(buyerId, added);
         return new Merge(repository.list(buyerId), List.copyOf(skipped));

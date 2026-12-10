@@ -57,24 +57,31 @@ class BuyerAuthController {
         }
     }
 
-    /** GET /api/buyer/me (and the answer of PATCH /api/me/profile). */
-    record MeResponse(UUID id, String name, String email, String phone, String birthDate, Instant createdAt) {
+    /**
+     * GET /api/buyer/me (and the answer of PATCH /api/me/profile). {@code favoritesLimit}: how
+     * many products «Вподобане» may hold now (ADR-0012: 120, 220 with FULLA+).
+     */
+    record MeResponse(UUID id, String name, String email, String phone, String birthDate, Instant createdAt,
+            int favoritesLimit) {
 
-        static MeResponse of(BuyerAccount buyer) {
+        static MeResponse of(BuyerAccount buyer, int favoritesLimit) {
             return new MeResponse(buyer.id(), buyer.displayName(), buyer.email(), buyer.phone(),
                 buyer.birthDate() == null ? null : buyer.birthDate().toString(),
-                buyer.createdAt());
+                buyer.createdAt(), favoritesLimit);
         }
     }
 
     private final BuyerAuthService service;
     private final SessionLogin sessionLogin;
     private final AttemptLimiter attemptLimiter;
+    private final FavoritesService favorites;
 
-    BuyerAuthController(BuyerAuthService service, SessionLogin sessionLogin, AttemptLimiter attemptLimiter) {
+    BuyerAuthController(BuyerAuthService service, SessionLogin sessionLogin, AttemptLimiter attemptLimiter,
+            FavoritesService favorites) {
         this.service = service;
         this.sessionLogin = sessionLogin;
         this.attemptLimiter = attemptLimiter;
+        this.favorites = favorites;
     }
 
     /** Register = create + log in with ROLE_BUYER (ADR-0006); any earlier login in this browser is replaced. */
@@ -111,6 +118,6 @@ class BuyerAuthController {
     @GetMapping("/api/buyer/me")
     MeResponse me(@AuthenticationPrincipal SessionAccount principal) {
         BuyerAccount buyer = service.me(principal.accountId());
-        return MeResponse.of(buyer);
+        return MeResponse.of(buyer, favorites.limit(buyer.id()));
     }
 }

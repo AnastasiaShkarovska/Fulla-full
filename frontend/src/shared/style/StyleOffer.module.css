@@ -1,0 +1,80 @@
+/* The offer: a light olive-framed note above the page content, the buttons under the text on a
+   phone and beside it from --bp-tablet. */
+.offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: min(100%, 760px);
+  margin: var(--space-2) auto 0;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-olive-light);
+  border-radius: var(--radius-md);
+  background-color: var(--color-offwhite);
+}
+
+@media (min-width: 768px) {
+  .offer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.text {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  color: var(--color-olive-dark);
+  font-weight: var(--font-weight-semibold);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.go,
+.skip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.go {
+  border: none;
+  background-color: var(--color-olive);
+  color: var(--color-on-primary);
+}
+
+.go:hover {
+  background-color: var(--color-olive-hover);
+}
+
+.skip {
+  border: var(--border-width) solid var(--color-border);
+  background: none;
+  color: var(--color-text);
+}
+
+.go:focus-visible,
+.skip:focus-visible {
+  outline: 2px solid var(--color-olive-dark);
+  outline-offset: 2px;
+}

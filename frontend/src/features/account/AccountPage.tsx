@@ -6,7 +6,7 @@ import { useAvatarItems } from "../../shared/avatar/useAvatarItems";
 import { useBuyerSession } from "../../shared/buyerSession";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { errorMessage } from "../../shared/errors";
-import { FAVORITES_LIMIT_ACCOUNT } from "../../shared/favoritesLimit";
+import { favoritesLimitFor } from "../../shared/favoritesLimit";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { useVocativeName } from "../../shared/vocative";
 import { ageFromBirthDate, knownBirthDate } from "../../shared/validation";
@@ -16,6 +16,8 @@ import { favoriteList, useProductList } from "../../shared/productLists";
 import { useBuyerLogout, type AccountLocationState } from "../buyer-auth/api";
 import styles from "./AccountPage.module.css";
 import { DeliveryProfileBlock } from "./DeliveryProfileBlock";
+import { PlusAccountBlock } from "./PlusAccountBlock";
+import { StyleAccountBlock } from "./StyleAccountBlock";
 
 /**
  * /account: the logged-in buyer's profile (US-03). Reached only through RequireBuyer. The big
@@ -51,6 +53,8 @@ export function AccountPage() {
         avatarItems={avatar.items}
         hedgehogName={avatar.hedgehogName}
         delivery={<DeliveryProfileBlock initialBuyerName={buyer.name} />}
+        plus={<PlusAccountBlock />}
+        style={<StyleAccountBlock />}
       />
       <ConfirmDialog
         open={confirming}
@@ -86,6 +90,10 @@ interface AccountViewProps {
   hedgehogName?: string | null;
   /** «Дані для доставки», between «Особисті дані» and «Вподобане». */
   delivery?: ReactNode;
+  /** FULLA+ and «Фото для примірки» (ADR-0030), under «Дані для доставки». */
+  plus?: ReactNode;
+  /** «Твій стиль»: the hint and «Налаштувати» (StyleAccountBlock). */
+  style?: ReactNode;
 }
 
 /** Hook-free markup of /account (rendered by the tests without a DOM). */
@@ -100,7 +108,11 @@ export function AccountView({
   avatarItems = [],
   hedgehogName = null,
   delivery = null,
+  plus = null,
+  style = null,
 }: AccountViewProps) {
+  // 120, or 220 with FULLA+ (GET /api/buyer/me favoritesLimit).
+  const favoritesLimit = favoritesLimitFor(true, buyer.favoritesLimit).limit;
   return (
     <section
       className={`${styles.page} ${styles.accountHome}`}
@@ -174,9 +186,13 @@ export function AccountView({
 
         {delivery}
 
+        {plus}
+
+        {style}
+
         {skipped > 0 && (
           <p className={styles.notice} role="status">
-            {t.favoritesSkipped(skipped, FAVORITES_LIMIT_ACCOUNT)}
+            {t.favoritesSkipped(skipped, favoritesLimit)}
           </p>
         )}
 
@@ -188,7 +204,7 @@ export function AccountView({
             {t.favoritesTitle}
           </h2>
           <p className={styles.count}>
-            {t.favoritesCount(favoritesCount, FAVORITES_LIMIT_ACCOUNT)}
+            {t.favoritesCount(favoritesCount, favoritesLimit)}
           </p>
           <Link to="/favorites" className={styles.goldLink}>
             {t.toFavorites}

@@ -182,6 +182,8 @@ final class MerchantFeed {
         private final Map<String, Integer> quantities = new HashMap<>();
         private final Set<String> sizesSeenTwice = new HashSet<>();
         private final List<ProductColor> colors = new ArrayList<>();
+        /** Each colour's own photo, link, name, price and sizes (colour switching). */
+        private final ColorVariants variants = new ColorVariants();
         private boolean anyAvailable;
 
         Group(String groupId, Map<String, String> first) {
@@ -206,6 +208,11 @@ final class MerchantFeed {
                 }
                 sizes.merge(size, available, Boolean::logicalOr);
             }
+            String rawPrice = firstNonBlank(fields.get("sale_price"), fields.get("price"));
+            variants.add(fields.get("color"), productName(fields.get("title"), groupId, fields.get("brand")),
+                ImportText.isUahPrice(rawPrice) ? ImportText.priceUah(rawPrice) : null,
+                ImportText.clean(fields.get("image_link")), ImportText.clean(fields.get("link")), available, size,
+                available ? quantity(fields) : null);
             for (ProductColor color : ImportText.colors(fields.get("color"))) {
                 boolean known = colors.stream().anyMatch(c -> c.name().equalsIgnoreCase(color.name()));
                 if (!known) {
@@ -263,7 +270,8 @@ final class MerchantFeed {
                 material(first.get("material"), descriptionHtml),
                 ImportText.plainText(descriptionHtml, ImportText.DESCRIPTION_MAX),
                 ImportedItem.categories(ImportText.clean(first.get("product_type")),
-                    ImportText.clean(first.get("google_product_category"))));
+                    ImportText.clean(first.get("google_product_category"))))
+                .withColorVariants(variants.build());
         }
     }
 

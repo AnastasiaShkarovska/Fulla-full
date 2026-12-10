@@ -9,6 +9,7 @@
  * shared/productLists.ts. FeedPage draws the order of the swipe queue by brand (brandAffinity.ts).
  */
 import type { CitySelection } from "../../shared/cities";
+import { oneCardPerModel } from "../../shared/modelColors";
 import { favoriteAddResult } from "../../shared/productLists";
 import {
   brandOptions,
@@ -49,19 +50,36 @@ function isDecided(progress: FeedProgress, id: string): boolean {
 }
 
 /** Cards not yet liked or skipped, in feed order (brands mixed round by round, shuffle.ts). */
-export function pendingCards<T extends { id: string }>(
+export function pendingCards<T extends { id: string; modelKey?: string }>(
   items: readonly T[],
   progress: FeedProgress,
+  /** Every card the decisions may be about (default `items`): their models are decided too. */
+  all: readonly T[] = items,
 ): T[] {
-  return items.filter((item) => !isDecided(progress, item.id));
+  // Colour switching: one card per model (the other colours are on the open card), and none
+  // once any colour of it was liked or skipped.
+  const decidedModels = new Set(
+    all
+      .filter(
+        (item) => item.modelKey !== undefined && isDecided(progress, item.id),
+      )
+      .map((item) => item.modelKey),
+  );
+  return oneCardPerModel(
+    items.filter(
+      (item) =>
+        !isDecided(progress, item.id) &&
+        (item.modelKey === undefined || !decidedModels.has(item.modelKey)),
+    ),
+  );
 }
 
 /** The card to show now, or null when everything is viewed («Ви переглянули всі…»). */
-export function currentCard<T extends { id: string }>(
+export function currentCard<T extends { id: string; modelKey?: string }>(
   items: readonly T[],
   progress: FeedProgress,
 ): T | null {
-  return items.find((item) => !isDecided(progress, item.id)) ?? null;
+  return pendingCards(items, progress)[0] ?? null;
 }
 
 /* ---------- Filters on /feed (the catalogue's, shared through the URL) ---------- */
@@ -71,6 +89,7 @@ type FilterableCard = {
   priceUah: number;
   brandName: string;
   brandStoreCities?: readonly string[];
+  modelKey?: string;
 };
 
 /**

@@ -35,6 +35,7 @@ Short records of decisions that are expensive to reverse. Options and ratings ar
 | [0027](0027-buyer-date-of-birth.md) | Date of birth instead of the birth year (supersedes ADR-0024) | Proposed |
 | [0028](0028-corsets-and-bodysuits-are-clothing.md) | Corsets and bodysuits are clothing, imported into «Футболки й топи» | Proposed |
 | [0029](0029-platform-checkout.md) | Checkout on the platform behind the flag `fulla.checkout.enabled` (cart, orders, LiqPay sandbox / fake, Nova Poshta); off by default | Proposed |
+| [0030](0030-fulla-plus-virtual-try-on.md) | FULLA+: a demo subscription with a private try-on photo and a virtual try-on behind `TryOnProvider` (demo by default) | Proposed |
 
 Status flow: **Proposed** → **Accepted** (the team lead marks it after team review) → **Superseded by ADR-NNNN** (never edit an accepted decision; write a new ADR). While an ADR is Proposed, it is revised in place, with a note in its Status line.
 

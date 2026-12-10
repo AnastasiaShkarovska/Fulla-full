@@ -46,7 +46,9 @@ class BuyerLoginTest {
             .andExpect(jsonPath("$.phone").isEmpty())
             .andExpect(jsonPath("$.createdAt").isString())
             .andExpect(jsonPath("$.birthDate").isEmpty())
-            .andExpect(jsonPath("$.length()").value(6));
+            // ADR-0012: the buyer's «Вподобане» limit (120 without FULLA+).
+            .andExpect(jsonPath("$.favoritesLimit").value(120))
+            .andExpect(jsonPath("$.length()").value(7));
         mvc.perform(get("/api/session").session(session)).andExpect(jsonPath("$.accountType").value("BUYER"));
     }
 

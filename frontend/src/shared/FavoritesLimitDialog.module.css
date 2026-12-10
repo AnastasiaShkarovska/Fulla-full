@@ -27,6 +27,27 @@
   color: var(--color-text);
 }
 
+/* «Увійди — і зберігай до 120 речей» / «З FULLA+ — до 220 речей»: a text link under the text. */
+.upsell,
+.upsell:hover:not(:disabled) {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-olive-dark);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.upsell:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: 2px;
+}
+
 /* ✕ «Закрити»: a 44×44 tap target in the corner, no fill (overrides the global button). */
 .close,
 .close:hover:not(:disabled) {

@@ -26,10 +26,28 @@ class FeedService {
     /** One page: its cards, the cursor of the next one (null = last page) and all Published cards. */
     record FeedPage(List<FeedCard> items, String nextCursor, int total) {}
 
+    /** «Доповни образ»: the cards that go with one card (CompleteTheLook), best first. */
+    record LookPage(List<FeedCard> items) {}
+
     private final FeedRepository repository;
 
     FeedService(FeedRepository repository) {
         this.repository = repository;
+    }
+
+    /**
+     * «Доповни образ» of a Published card: up to six Published, in-stock cards that go with it
+     * (CompleteTheLook); {@code []} when none do. 404 for an unknown or unpublished card.
+     */
+    LookPage completeTheLook(java.util.UUID id) {
+        List<FeedCard> found = repository.publishedByIds(List.of(id));
+        if (found.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "Unknown or unpublished product");
+        }
+        FeedCard base = found.getFirst();
+        List<CompleteTheLook.Item> candidates = repository.lookCandidates(
+            CompleteTheLook.categoriesFor(base.category()), base.gender());
+        return new LookPage(repository.publishedByIds(CompleteTheLook.pick(CompleteTheLook.Item.of(base), candidates)));
     }
 
     /** {@code limit} null = 300; {@code cursor} null = the first page. 400 for anything else invalid. */

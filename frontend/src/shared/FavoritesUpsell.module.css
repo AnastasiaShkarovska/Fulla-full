@@ -1,0 +1,19 @@
+/* «Увійди — і зберігай до 120 речей» / «З FULLA+ — до 220 речей»: a quiet text link. */
+.upsell {
+  color: var(--color-olive-dark);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  letter-spacing: normal;
+  text-decoration: underline;
+  text-transform: none;
+  text-underline-offset: 2px;
+}
+
+.upsell:hover {
+  text-decoration-thickness: 2px;
+}
+
+.upsell:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: 2px;
+}

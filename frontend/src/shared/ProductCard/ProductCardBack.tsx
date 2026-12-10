@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import type { FeedCard } from "../../api/types";
 import { productCardTexts as t } from "../messages.uk";
 import { formatPrice } from "../price";
@@ -117,11 +118,10 @@ export function ProductCardBack({
                 {card.description && (
                   <section className={styles.section}>
                     <h3 className={styles.sectionTitle}>{t.description}</h3>
-                    <p
-                      className={`${styles.sectionText} ${styles.description}`}
-                    >
-                      {card.description}
-                    </p>
+                    <Description
+                      key={card.description}
+                      text={card.description}
+                    />
                   </section>
                 )}
               </div>
@@ -146,5 +146,40 @@ export function ProductCardBack({
       </div>
       <CartStatus className={styles.backStatus} />
     </CartChoiceProvider>
+  );
+}
+
+/**
+ * The description: at its usual size while it fits; only when it would need scrolling (inside
+ * its box or the back's scroll area) is it set smaller and tighter (data-length="long"), so it can be read in one view.
+ */
+function Description({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [long, setLong] = useState(false);
+  // The observer reports the first size at once, then every change (a new window size).
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (element === null) return;
+    // Too long when the text overflows its own box or the back's scroll area (the card's
+    // height ends before the text does).
+    const area = element.closest(`.${styles.backScroll}`);
+    const overflows = (box: Element) => box.scrollHeight > box.clientHeight + 1;
+    const observer = new ResizeObserver(() => {
+      if (overflows(element) || (area !== null && overflows(area))) {
+        setLong(true);
+      }
+    });
+    observer.observe(element);
+    if (area !== null) observer.observe(area);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <p
+      ref={ref}
+      className={`${styles.sectionText} ${styles.description}`}
+      data-length={long ? "long" : "short"}
+    >
+      {text}
+    </p>
   );
 }

@@ -30,6 +30,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/brand/**").hasRole("BRAND")
                 .requestMatchers("/api/me/**").hasRole("BUYER")
                 .requestMatchers("/api/buyer/logout", "/api/buyer/me").hasRole("BUYER")
+                // The virtual try-on (ADR-0030): a registered buyer; FULLA+ is checked by the service.
+                .requestMatchers("/api/try-on").hasRole("BUYER")
                 // Only brands upload images (Q-03); GET /api/images/{id} stays public.
                 .requestMatchers(HttpMethod.POST, "/api/images").hasRole("BRAND")
                 .anyRequest().permitAll())

@@ -18,6 +18,8 @@
 
 .text {
   margin: 0;
+  /* ~75 characters a line: on a wide laptop card the text ran ~150. */
+  max-width: 75ch;
 }
 
 .actions {
@@ -97,6 +99,7 @@
 
 .small {
   margin: var(--space-1) 0 0;
+  max-width: 75ch;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }

@@ -1,6 +1,10 @@
 # Local development and the laptop demo (profile `dev`, ADR-0010).
 
 fulla:
+  tryon:
+    # Local testing of FULLA+ (ADR-0030): the free Hugging Face Space when HF_TOKEN is set in .env,
+    # otherwise the demo. FULLA_TRYON_PROVIDER=demo turns it off.
+    provider: ${FULLA_TRYON_PROVIDER:huggingface}
   checkout:
     # Checkout (ADR-0029) is ON for local development only: the cart in the header, /checkout and
     # the fake payment. application.yml keeps the default false for every other profile.

@@ -36,7 +36,7 @@ export type SavedProduct = Pick<
 /** The details of an imported card (api.md §2.2); brand-made cards have none. */
 export type ProductDetails = Pick<
   FeedCard,
-  "sizes" | "colors" | "material" | "description"
+  "sizes" | "colors" | "material" | "description" | "modelKey" | "modelColors"
 >;
 
 /** A saved product with the details it has in the feed right now. */
@@ -60,6 +60,9 @@ export function withCurrentDetails(
     if (card.colors !== undefined) details.colors = card.colors;
     if (card.material !== undefined) details.material = card.material;
     if (card.description !== undefined) details.description = card.description;
+    // Colour switching on the open card (shared/modelColors.ts).
+    if (card.modelKey !== undefined) details.modelKey = card.modelKey;
+    if (card.modelColors !== undefined) details.modelColors = card.modelColors;
     return { ...item, ...details };
   });
 }

@@ -17,6 +17,18 @@ spring:
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 
 fulla:
+  tryon:
+    # Virtual try-on of FULLA+ (ADR-0030): demo | huggingface | fal (FULLA_TRYON_PROVIDER).
+    # demo = the buyer's photo and the product's side by side, «Демо-примірка», no network.
+    # huggingface = a free public Space, for testing only; needs HF_TOKEN.
+    # fal = the paid service (ExternalTryOnProvider); needs FULLA_TRYON_API_URL and _API_KEY.
+    # Missing secrets = the demo. Secrets come from the environment only — never commit them.
+    provider: ${FULLA_TRYON_PROVIDER:demo}
+    api-url: ${FULLA_TRYON_API_URL:}
+    api-key: ${FULLA_TRYON_API_KEY:}
+    hf-token: ${HF_TOKEN:}
+    # A free Space may have a queue.
+    timeout: 120s
   checkout:
     # Purchases on the platform (ADR-0029). OFF by default: then every checkout endpoint answers
     # 404 and the site stays «купити на сайті бренду». Env: FULLA_CHECKOUT_ENABLED=true.

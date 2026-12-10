@@ -41,7 +41,50 @@ record FeedCard(
          * «Спочатку нові» sorts by it on the client. Left out for a card that isn't published
          * (GET /api/products?ids= also lists unpublished ones).
          */
-        @JsonInclude(JsonInclude.Include.NON_NULL) Instant publishedAt) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) Instant publishedAt,
+        /**
+         * Colour switching (2026-12-10): the model the card is one colour of — the same opaque
+         * text on every colour of it; left out for a card that is no colour of a model. The
+         * catalogue and the swipe feed show one card per model.
+         */
+        @JsonInclude(JsonInclude.Include.NON_NULL) String modelKey,
+        /** The model's colours (this card's included), the clickable ones first; with modelKey only. */
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ModelColor> modelColors) {
+
+    /** A card that is no colour of a model. */
+    FeedCard(UUID id, String name, String brandName, String collectionName, int priceUah, String photoUrl,
+            String productUrl, String category, ProductGender gender, List<String> brandStoreCities, List<Size> sizes,
+            List<Color> colors, String material, String description, Instant publishedAt) {
+        this(id, name, brandName, collectionName, priceUah, photoUrl, productUrl, category, gender, brandStoreCities,
+            sizes, colors, material, description, publishedAt, null, null);
+    }
+
+    /** This card as a colour of a model (or, with nulls, of none). */
+    FeedCard withModel(String key, List<ModelColor> colors) {
+        return new FeedCard(id, name, brandName, collectionName, priceUah, photoUrl, productUrl, category, gender,
+            brandStoreCities, sizes, this.colors, material, description, publishedAt, key, colors);
+    }
+
+    /**
+     * One colour of the model: {@code colorKey} (the colour name in lower case), {@code label},
+     * {@code hex} (null for an unknown name), and the card of that colour — {@code productId},
+     * {@code photoUrl}, {@code available} (published with a size in stock, or without sizes). A
+     * colour without a card of its own has {@code productId} and {@code photoUrl} null (shown,
+     * not clickable). A colour the source has but can't be ordered now (its card is a Draft, so
+     * not in the feed) comes with {@code available: false} and its own {@code name},
+     * {@code priceUah}, {@code productUrl} and {@code sizes}, to be shown as «Немає в наявності».
+     */
+    record ModelColor(
+            String colorKey,
+            String label,
+            String hex,
+            UUID productId,
+            String photoUrl,
+            boolean available,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String name,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer priceUah,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String productUrl,
+            @JsonInclude(JsonInclude.Include.NON_NULL) List<Size> sizes) {}
 
     /**
      * {@code {"label":"M","available":true}}, in site order; {@code "quantity":2} only when the

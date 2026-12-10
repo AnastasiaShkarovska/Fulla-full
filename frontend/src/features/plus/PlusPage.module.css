@@ -1,0 +1,189 @@
+/* /plus (FULLA+, ADR-0030): one card like /account, mobile-first from 320 px. */
+.page {
+  width: min(100%, var(--account-card-width));
+  margin: var(--auth-page-offset) auto 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--auth-card-padding);
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+@media (max-width: 359px) {
+  .card {
+    padding: var(--space-3) var(--space-2);
+  }
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-xl);
+  letter-spacing: var(--letter-spacing-logo);
+  text-align: center;
+}
+
+.lead {
+  margin: 0;
+  color: var(--color-gray-text);
+  text-align: center;
+}
+
+.benefits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.benefit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-lg);
+}
+
+/* The main benefit: «Приміряй одяг на себе». */
+.benefit[data-main] {
+  border-color: var(--color-olive-dark);
+  background-color: var(--color-offwhite);
+}
+
+.benefitTitle {
+  font-size: var(--font-size-md);
+}
+
+.benefitText {
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+}
+
+.demo {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px dashed var(--color-olive-dark);
+  border-radius: var(--radius-lg);
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.active {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+}
+
+.since {
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-gray-text);
+  text-align: center;
+}
+
+/* The site's olive, not the cabinet's gold: /plus is a buyer page, not a cabinet. */
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-olive-dark);
+  border-radius: 999px;
+  background: var(--color-olive-dark);
+  color: var(--color-white);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--color-white);
+  color: var(--color-olive-dark);
+}
+
+.primary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.secondary {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.secondary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-error);
+  text-align: center;
+}
+
+/* «Фото для примірки» under the FULLA+ card, as wide as the card. */
+.photoHere {
+  width: min(100%, var(--account-card-width));
+  margin: var(--space-3) auto 0;
+}
+
+/* Laptops: the card as wide as the cabinet forms and the three benefits in one row, so the
+   offer and «Підписатись» fit a 768–800px screen without scrolling. */
+@media (min-width: 1024px) {
+  .page,
+  .photoHere {
+    width: min(100%, var(--container-form));
+  }
+
+  .benefits {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .demo,
+  .actions,
+  .hint {
+    align-self: center;
+    width: min(100%, var(--container-narrow));
+  }
+}

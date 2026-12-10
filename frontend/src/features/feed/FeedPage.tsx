@@ -19,7 +19,9 @@ import {
   UndoIcon,
 } from "../../shared/icons";
 import { catalogTexts as ct, feedTexts as t } from "../../shared/messages.uk";
+import { oneCardPerModel } from "../../shared/modelColors";
 import { OpenProductCard } from "../../shared/ProductCard/ProductCard";
+import { useColorChoice } from "../../shared/useColorChoice";
 import {
   reportBrokenPhoto,
   useBrokenPhotoIds,
@@ -65,12 +67,7 @@ import {
 } from "../../shared/genders";
 import { useSection } from "../../shared/useSection";
 import { feedCommandForKey, openBrandSite } from "./keyboard";
-import {
-  affinityKey,
-  arrangeDeck,
-  MAX_IN_A_ROW,
-  scoresAfterSwipe,
-} from "./brandAffinity";
+import { affinityKey, MAX_IN_A_ROW, scoresAfterSwipe } from "./brandAffinity";
 import {
   forgetViewed,
   loadBrandScores,
@@ -87,6 +84,17 @@ import {
   undoLast,
 } from "./undo";
 import { arrangeFeed } from "./shuffle";
+import { arrangePersonalDeck } from "./personalDeck";
+import { brandKey } from "../catalog/catalog";
+import { styleTexts } from "../../shared/messages.uk";
+import { useSession } from "../../shared/session";
+import {
+  isEmptyStyle,
+  isPersonalOn,
+  useStylePreferences,
+} from "../../shared/style/stylePreferences";
+import { styleMatch } from "../../shared/style/styleRanking";
+import { saveStyle } from "../../shared/style/styleSync";
 import {
   feedBrandOptions,
   feedEndState,
@@ -281,43 +289,58 @@ export function FeedPage() {
   // the city) and after a decision — never per render or when the panel opens. The cards on
   // screen (the top one and the one under it) always keep their places (state adjusted during
   // render).
+  // «Персональна стрічка» (shared/style): the buyer's style preferences reorder the deck after
+  // the cards on screen — a soft boost, never a filter; a change of them redraws it.
+  const stylePrefs = useStylePreferences();
+  const isBuyer = useSession().data?.accountType === "BUYER";
   const [deck, setDeck] = useState<{
     source: readonly FeedCard[] | null;
+    style: typeof stylePrefs | null;
     ids: readonly string[];
-  }>({ source: null, ids: [] });
-  if (deck.source !== queueItems) {
+  }>({ source: null, style: null, ids: [] });
+  if (deck.source !== queueItems || deck.style !== stylePrefs) {
     const unviewed = pendingCards(queueItems, progress);
     const onScreen = deck.ids
       .filter((id) => unviewed.some((card) => card.id === id))
       .slice(0, 2);
     setDeck({
       source: queueItems,
-      ids: arrangeDeck(unviewed, {
-        head: onScreen,
-        selection: city,
-        scores: brandScores,
-        random: Math.random,
-        recentKeys: recentKeys(progress.viewedIds),
-      }).map((card) => card.id),
+      style: stylePrefs,
+      ids: arrangePersonalDeck(
+        unviewed,
+        {
+          head: onScreen,
+          selection: city,
+          scores: brandScores,
+          random: Math.random,
+          recentKeys: recentKeys(progress.viewedIds),
+        },
+        stylePrefs,
+      ).map((card) => card.id),
     });
   }
   const pending = useMemo(() => {
     const queueById = new Map(queueItems.map((card) => [card.id, card]));
     const inDeck = new Set(deck.ids);
-    return [
+    // One card per model (queue.ts pendingCards): a colour liked or skipped decides its model.
+    return oneCardPerModel([
       ...pendingCards(
         deck.ids
           .map((id) => queueById.get(id))
           .filter((card) => card !== undefined),
         progress,
+        queueItems,
       ),
       // Never lose a card: one the deck doesn't know yet goes last.
       ...pendingCards(queueItems, progress).filter(
         (card) => !inDeck.has(card.id),
       ),
-    ];
+    ]);
   }, [deck.ids, queueItems, progress]);
-  const current = pending[0] ?? null;
+  const deckTop = pending[0] ?? null;
+  // Colour switching on the top card: like, skip, «Додати в кошик» and «Приміряти» act on
+  // the colour shown (shared/useColorChoice.ts).
+  const { shown: current, choose: chooseColor } = useColorChoice(deckTop);
   // Only while that card is still on top: a card gone from the queue never blocks the page.
   const isReturning = returning !== null && returning.cardId === current?.id;
   /** Unviewed cards under the filters as they are now: the drawer's «Показати N товарів». */
@@ -355,17 +378,28 @@ export function FeedPage() {
         direction,
       );
       // The card under this one is already visible: it becomes the top card, only the rest
-      // of the queue is drawn again with the new scores.
-      const rest = pending.filter((card) => card.id !== current.id);
+      // of the queue is drawn again with the new scores (without the model of this one).
+      const rest = pending.filter(
+        (card) =>
+          card.id !== current.id &&
+          card.id !== deckTop?.id &&
+          (current.modelKey === undefined ||
+            card.modelKey !== current.modelKey),
+      );
       setDeck({
         source: queueItems,
-        ids: arrangeDeck(rest, {
-          head: rest[0] === undefined ? [] : [rest[0].id],
-          selection: city,
-          scores: nextScores,
-          random: Math.random,
-          recentKeys: recentKeys(outcome.progress.viewedIds),
-        }).map((card) => card.id),
+        style: stylePrefs,
+        ids: arrangePersonalDeck(
+          rest,
+          {
+            head: rest[0] === undefined ? [] : [rest[0].id],
+            selection: city,
+            scores: nextScores,
+            random: Math.random,
+            recentKeys: recentKeys(outcome.progress.viewedIds),
+          },
+          stylePrefs,
+        ).map((card) => card.id),
       });
       setBrandScores(nextScores);
       dispatch({
@@ -399,10 +433,12 @@ export function FeedPage() {
       favoritesLimit,
       brandScores,
       pending,
+      deckTop,
       queueItems,
       queueFilterKey,
       city,
       recentKeys,
+      stylePrefs,
     ],
   );
 
@@ -693,8 +729,10 @@ export function FeedPage() {
             </div>
           )}
           <SwipeCard
-            key={top.id}
+            // One key for every colour of a model: switching the colour keeps the card in place.
+            key={top.modelKey ?? top.id}
             card={top}
+            onSelectColor={flying === null ? chooseColor : undefined}
             exit={flying?.direction ?? null}
             onSwipe={decide}
             onExited={handleExited}
@@ -801,6 +839,23 @@ export function FeedPage() {
             setOfferOpen(false);
             setStep({ startAt: chosen });
           }}
+        />
+      )}
+
+      {cardShown && top !== null && (
+        <PersonalRow
+          matched={
+            isPersonalOn(stylePrefs) &&
+            styleMatch(top, stylePrefs, undefined, brandKey).matched
+          }
+          empty={isEmptyStyle(stylePrefs)}
+          on={stylePrefs.personalFeed}
+          onToggle={() =>
+            void saveStyle(
+              { ...stylePrefs, personalFeed: !stylePrefs.personalFeed },
+              isBuyer,
+            ).catch(() => undefined)
+          }
         />
       )}
 
@@ -940,6 +995,51 @@ export function UndoNotice({ count }: { count: number }) {
   return (
     <div className={catalogStyles.visuallyHidden} aria-live="polite">
       {count > 0 && <p key={count}>{t.undone}</p>}
+    </div>
+  );
+}
+
+/**
+ * Above the card, in the page's wrapper (never inside the shared card, CLAUDE.md §5.5): «Під
+ * тебе» when the card on top matches the buyer's style, and the «Персональна стрічка» switch —
+ * or «Налаштувати» (/account/style) while nothing is chosen.
+ */
+function PersonalRow({
+  matched,
+  empty,
+  on,
+  onToggle,
+}: {
+  matched: boolean;
+  empty: boolean;
+  on: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className={styles.personalRow}>
+      {matched ? (
+        <span className={styles.forYou}>{styleTexts.forYou}</span>
+      ) : (
+        <span />
+      )}
+      {empty ? (
+        <Link to="/account/style" className={styles.personalSetup}>
+          {styleTexts.personalFeed} · {styleTexts.personalFeedSetup}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          className={styles.personalSwitch}
+          onClick={onToggle}
+        >
+          <span className={styles.switchTrack} aria-hidden="true">
+            <span className={styles.switchThumb} />
+          </span>
+          {styleTexts.personalFeed}
+        </button>
+      )}
     </div>
   );
 }

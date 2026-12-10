@@ -6,7 +6,9 @@ import {
   hideFavoritesLimit,
   useFavoritesLimit,
   useFavoritesLimitOpen,
+  type FavoritesTier,
 } from "./favoritesLimit";
+import { favoritesUpsell } from "./FavoritesUpsell";
 import { favoritesLimitTexts as t } from "./messages.uk";
 import { handleCancelEvent, isBackdropClick, openModal } from "./modalControl";
 import styles from "./FavoritesLimitDialog.module.css";
@@ -15,10 +17,14 @@ interface FavoritesLimitDialogViewProps {
   open: boolean;
   limit: number;
   isAccount: boolean;
+  /** Who keeps the list: what more is possible (FavoritesUpsell). Default: from isAccount. */
+  tier?: FavoritesTier;
   titleId: string;
   reduceMotion: boolean;
   onRegister: () => void;
   onFavorites: () => void;
+  /** «Увійди — і зберігай до 120 речей» (→ /login) / «З FULLA+ — до 220 речей» (→ /plus). */
+  onUpsell?: (to: string) => void;
   /** ✕, Esc and a click on the dimmed backdrop: closes, nothing is added. */
   onClose: () => void;
   dialogRef?: Ref<HTMLDialogElement>;
@@ -31,14 +37,17 @@ export function FavoritesLimitDialogView({
   open,
   limit,
   isAccount,
+  tier = isAccount ? "account" : "guest",
   titleId,
   reduceMotion,
   onRegister,
   onFavorites,
+  onUpsell,
   onClose,
   dialogRef,
   firstActionRef,
 }: FavoritesLimitDialogViewProps) {
+  const upsell = favoritesUpsell(tier);
   return (
     <dialog
       ref={dialogRef}
@@ -73,6 +82,16 @@ export function FavoritesLimitDialogView({
           <p id={`${titleId}-text`} className={styles.text}>
             {isAccount ? t.accountText : t.guestText}
           </p>
+          {upsell !== null && onUpsell !== undefined && (
+            <button
+              type="button"
+              className={styles.upsell}
+              data-upsell={tier}
+              onClick={() => onUpsell(upsell.to)}
+            >
+              {upsell.text}
+            </button>
+          )}
           <div className={styles.actions}>
             {!isAccount && (
               <button
@@ -107,7 +126,7 @@ export function FavoritesLimitDialogView({
  */
 export function FavoritesLimitDialog() {
   const open = useFavoritesLimitOpen();
-  const { limit, isAccount } = useFavoritesLimit();
+  const { limit, isAccount, tier } = useFavoritesLimit();
   const navigate = useNavigate();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const firstActionRef = useRef<HTMLButtonElement>(null);
@@ -134,10 +153,12 @@ export function FavoritesLimitDialog() {
       open={open}
       limit={limit}
       isAccount={isAccount}
+      tier={tier}
       titleId={titleId}
       reduceMotion={reduceMotion}
       onRegister={() => go("/register")}
       onFavorites={() => go("/favorites")}
+      onUpsell={go}
       onClose={hideFavoritesLimit}
       dialogRef={dialogRef}
       firstActionRef={firstActionRef}

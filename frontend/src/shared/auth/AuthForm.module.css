@@ -18,6 +18,14 @@
   text-align: center;
 }
 
+/* Laptops: the card is 50vw wide, so the title follows the width too — «РЕДАГУВАННЯ
+   ПРОФІЛЮ» stays on one line at 1280px instead of breaking in two. */
+@media (min-width: 1024px) {
+  .titleCentered {
+    font-size: clamp(1.5rem, 2.6vw, 2.5rem);
+  }
+}
+
 /* The white card. /login draws it around its tabs; the other pages use this class. */
 .card {
   display: flex;

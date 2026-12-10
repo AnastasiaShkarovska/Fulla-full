@@ -115,7 +115,57 @@ final class ShopifyProducts {
             colors,
             null,
             ImportText.plainText(JsonLdProducts.text(product.get("body_html")), ImportText.DESCRIPTION_MAX),
-            ImportedItem.categories(type));
+            ImportedItem.categories(type))
+            .withColorVariants(colorVariants(product, variants, name, productUrl, colorOption));
+    }
+
+    /**
+     * Colour switching: each colour of the product with its variant's own image
+     * ({@code featured_image}, or the image whose {@code variant_ids} name the variant) and its
+     * own link {@code /products/<handle>?variant=<id>}. A variant without an image of its own has
+     * no colour of its own (ColorVariants).
+     */
+    private static List<ImportedItem.ColorVariant> colorVariants(JsonNode product, List<JsonNode> variants, String name,
+            String productUrl, int colorOption) {
+        if (colorOption <= 0) {
+            return List.of();
+        }
+        int sizeOption = ShopifyOptions.sizePosition(product);
+        ColorVariants colors = new ColorVariants();
+        for (JsonNode variant : variants) {
+            String id = ImportText.clean(JsonLdProducts.text(variant.get("id")));
+            String size = sizeOption > 0 ? JsonLdProducts.text(variant.get("option" + sizeOption)) : null;
+            colors.add(JsonLdProducts.text(variant.get("option" + colorOption)), name,
+                ImportText.priceUah(JsonLdProducts.text(variant.get("price"))), variantImage(product, variant, id),
+                id == null ? null : productUrl + "?variant=" + id, isAvailable(variant), size, null);
+        }
+        return colors.build();
+    }
+
+    /** The variant's own image: {@code featured_image.src}, else an image listing its ID; null without one. */
+    private static String variantImage(JsonNode product, JsonNode variant, String variantId) {
+        JsonNode featured = variant.get("featured_image");
+        String src = featured != null && featured.isObject() ? JsonLdProducts.text(featured.get("src")) : null;
+        if (src == null && variantId != null) {
+            for (JsonNode image : JsonLdProducts.list(product.get("images"))) {
+                JsonNode ids = image.get("variant_ids");
+                if (ids != null && ids.isArray()) {
+                    for (JsonNode id : ids) {
+                        if (variantId.equals(ImportText.clean(JsonLdProducts.text(id)))) {
+                            src = JsonLdProducts.text(image.get("src"));
+                        }
+                    }
+                }
+                if (src != null) {
+                    break;
+                }
+            }
+        }
+        src = ImportText.clean(src);
+        if (src != null && src.startsWith("//")) {
+            src = "https:" + src;
+        }
+        return src;
     }
 
     /** The {@code sku} of every variant (blank ones left out). */

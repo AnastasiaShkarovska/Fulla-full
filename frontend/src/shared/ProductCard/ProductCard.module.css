@@ -233,6 +233,87 @@
   );
 }
 
+/* Colour switching on the open card: the model's colours as circle buttons, the shown one
+   outlined, its name after them. */
+.colorSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-half) var(--space-2);
+}
+
+.colorSwitch .colors {
+  gap: var(--space-1);
+}
+
+.modelColor {
+  display: inline-flex;
+}
+
+.colorButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: var(--border-width) solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.colorButton[data-static="true"] {
+  cursor: default;
+}
+
+.colorButton[data-active="true"] {
+  border-color: var(--color-black);
+}
+
+.colorButton:focus-visible {
+  outline: 2px solid var(--color-black);
+  outline-offset: 2px;
+}
+
+.colorButton .colorSwatch {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+}
+
+.colorButton[data-unknown="true"] .colorSwatch {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-offwhite) 0 4px,
+    var(--color-gray-border) 4px 8px
+  );
+}
+
+/* A colour that can't be ordered now: grey, struck through, still clickable. */
+.colorButton[data-sold-out="true"] .colorSwatch {
+  border-color: var(--color-gray-border);
+  opacity: 0.45;
+}
+
+.colorButton[data-sold-out="true"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  right: 3px;
+  height: 1px;
+  background-color: var(--color-gray-text);
+  transform: rotate(-45deg);
+}
+
+.colorName {
+  margin: 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+}
+
 /* Wide card: photo left, narrow info column right. */
 @container (min-width: 520px) {
   .front {
@@ -291,39 +372,80 @@
   padding: var(--space-2) var(--space-2) var(--space-2);
 }
 
-/* ---------- The name and the brand: one row on both sides of the open card ----------
+/* Nothing in the panel shrinks: on a low laptop screen (768–800px) the clamped name
+   (overflow: hidden, so its automatic min-height is 0) used to be squeezed to nothing. */
+.card[data-layout="full"] .front .info > * {
+  flex-shrink: 0;
+}
+
+/* ---------- The open card's front: the brand above the name ----------
+   The brand (and its collection, store badge) in small bold capitals over the name; the name
+   across the whole panel. The name's size follows its length (data-name-length, set by the
+   card from its characters): short ≤ 20, medium 21–40, long > 40. Phone (narrow card): 26 /
+   20 / 17px; wide card: 30 / 24 / 20px. At most 3 lines, then «…»; the whole name is in its
+   title and on the back. */
+/* The brand and its collection: always in the top right corner of the panel, above the name. */
+.brandTop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: stretch;
+  gap: 2px;
+  min-width: 0;
+  margin-bottom: var(--space-1);
+  text-align: right;
+}
+
+.card[data-layout="full"] .front .brand {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  font-size: 12px;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+  letter-spacing: 3px;
+}
+
+/* The brand link, collection and store badge each keep to the right edge. */
+.card .brandTop > * {
+  align-self: flex-end;
+}
+
+/* The sub-brand (collection) under the brand: small and grey. */
+.brandTop .collection {
+  max-width: 100%;
+}
+
+.card[data-layout="full"] .front .name {
+  --name-size: 26px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  min-width: 0;
+  font-size: var(--name-size);
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.card[data-layout="full"] .front .name[data-name-length="medium"] {
+  --name-size: 20px;
+}
+
+.card[data-layout="full"] .front .name[data-name-length="long"] {
+  --name-size: 17px;
+}
+
+/* ---------- The back's name and brand: one row ----------
    The name on the left, wrapping between words, never cut; the brand (and its collection) in
    the top right corner, at most 35% wide, its long name wrapping inside it. The tops of their
    letters on one line: both have line-height 1.2, and Inter's capitals start 0.237em below the
-   top of such a line, so the brand moves down by 0.237 × (name size − brand size).
-   A long name gets smaller: --name-chars (its length, set on the row by the card) takes
-   --name-step off --name-max per letter past 32, down to --name-min. A narrow row (the wide
-   product modal's info column) gets smaller too: at most 10.8% of the row's width, so a word
-   like «оверсайз» fits the name's column whole. The row is a size container for that (cqi).
-   The back has its own grid with the same name and brand (see «The back's name» below). */
-.headRow {
-  --name-max: var(--font-size-lg);
-  --name-min: 17px;
-  --name-step: 0.06px;
-  --brand-size: var(--font-size-sm);
-  --name-size: clamp(
-    var(--name-min),
-    min(
-      var(--name-max) - max(0px, (var(--name-chars, 0) - 32) * var(--name-step)),
-      10.8cqi
-    ),
-    var(--name-max)
-  );
-  container-type: inline-size;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(35%);
-  grid-template-areas: "name brand";
-  column-gap: var(--space-3);
-  align-items: start;
-  min-width: 0;
-}
-
-.card[data-layout="full"] .front .name,
+   top of such a line, so the brand moves down by 0.237 × (name size − brand size). */
 .back .backName {
   grid-area: name;
   display: block;
@@ -336,7 +458,6 @@
   line-height: 1.2;
 }
 
-.brandBlock,
 .back .backBrand {
   grid-area: brand;
   display: flex;
@@ -349,7 +470,6 @@
 }
 
 /* The brand wraps between words inside its corner rather than being cut. */
-.headRow .brand,
 .back .backBrand .brand {
   display: block;
   max-width: 100%;
@@ -361,34 +481,11 @@
 
 /* Screens under 360px: no room beside the name, so the brand goes above it, on the right. */
 @media (max-width: 359px) {
-  .headRow {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "brand"
-      "name";
-    row-gap: var(--space-half);
-  }
-
-  .brandBlock,
   .back .backBrand {
     justify-self: end;
     max-width: 100%;
     margin-top: 0;
   }
-}
-
-.card[data-layout="full"] .front .brand {
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 3px;
-}
-
-.brandBlock .brandLink {
-  align-self: flex-end;
-}
-
-/* The sub-brand (collection) under the brand: small and grey. */
-.brandBlock .collection {
-  max-width: 100%;
 }
 
 .card[data-layout="full"] .front .colors {
@@ -469,11 +566,20 @@
     padding: 0 var(--space-3) var(--space-3);
   }
 
-  .headRow {
-    --name-max: 27px;
-    --name-min: 22px;
-    --name-step: 0.12px;
-    padding-top: 48px;
+  .brandTop {
+    padding-top: 30px;
+  }
+
+  .card[data-layout="full"] .front .name {
+    --name-size: 30px;
+  }
+
+  .card[data-layout="full"] .front .name[data-name-length="medium"] {
+    --name-size: 24px;
+  }
+
+  .card[data-layout="full"] .front .name[data-name-length="long"] {
+    --name-size: 20px;
   }
 
   .card[data-layout="full"] .front .colors {
@@ -485,8 +591,45 @@
   }
 
   .card[data-layout="full"] .front .price {
-    margin-left: calc(75px - var(--space-3));
+    /* The 51px offset, smaller in a narrow panel (the product modal at 1280px), so a 5–6 digit
+       price («138775 грн» ≈ 7em) never runs past the panel's edge. */
+    margin-left: min(calc(75px - var(--space-3)), max(0px, calc(100% - 7em)));
     font-size: 33px;
+  }
+}
+
+/* Low laptop screens (1280×800, 1366×768, 1440×900): the open card is only ~430–560px high,
+   so the panel's air shrinks and the whole front — name to «ПЕРЕВЕРНУТИ» — fits without
+   scrolling. Phones and tablets keep the rules above. */
+@media (min-width: 1024px) and (max-height: 920px) {
+  .brandTop {
+    padding-top: var(--space-2);
+  }
+
+  .card[data-layout="full"] .front .name {
+    --name-size: clamp(24px, 3.4vh, 30px);
+  }
+
+  .card[data-layout="full"] .front .name[data-name-length="medium"] {
+    --name-size: clamp(19px, 2.7vh, 24px);
+  }
+
+  .card[data-layout="full"] .front .name[data-name-length="long"] {
+    --name-size: clamp(16px, 2.2vh, 20px);
+  }
+
+  .card[data-layout="full"] .front .colors {
+    margin-top: var(--space-1);
+  }
+
+  .divider {
+    margin: var(--space-2) 0 var(--space-1);
+  }
+
+  .card[data-layout="full"] .front .price {
+    padding-top: var(--space-1);
+    margin-bottom: var(--space-1);
+    font-size: clamp(26px, 3.6vh, 33px);
   }
 }
 
@@ -629,6 +772,12 @@
   white-space: pre-line;
 }
 
+/* A long description (many lines): smaller and tighter, so it can be read without scrolling. */
+.back .description[data-length="long"] {
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+
 /* The price: at the bottom of the card, over the buttons, on the left; large. */
 .back .backPrice {
   flex: 0 0 auto;
@@ -715,6 +864,12 @@
   .back .backBrand {
     align-self: flex-end;
     max-width: 70%;
+    /* In the card's top right corner, level with «ДЕТАЛІ ТОВАРУ» — as on the front. */
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    max-width: 35%;
+    margin-top: 0;
   }
 
   .backColumns[data-has-text="true"] .backSideCol {

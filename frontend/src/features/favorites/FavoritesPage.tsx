@@ -10,6 +10,7 @@ import {
 } from "../../shared/productLists";
 import { withDemoFallback } from "../feed/demoFeed";
 import { SavedProducts } from "../../shared/SavedProducts/SavedProducts";
+import { FavoritesUpsell } from "../../shared/FavoritesUpsell";
 
 /**
  * «Очистити все»: every saved product leaves the list the same way as with its own «✕»
@@ -38,7 +39,7 @@ export function FavoritesPage() {
       ),
     [saved, feed.data, feed.isError],
   );
-  const { limit } = useFavoritesLimit();
+  const { limit, tier } = useFavoritesLimit();
 
   return (
     <SavedProducts
@@ -55,6 +56,7 @@ export function FavoritesPage() {
       onRemove={(id) => favoriteList.remove(id)}
       onClearAll={() => clearFavorites(favoriteList)}
       limit={limit}
+      limitHint={<FavoritesUpsell tier={tier} />}
     />
   );
 }

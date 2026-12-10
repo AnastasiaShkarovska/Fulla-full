@@ -230,20 +230,20 @@ describe("the front side: every size as circles, sold-out ones struck through", 
         description: "Вільний крій",
       }),
     );
-    // The open card: the name and the brand in one row, the colours under them.
+    // The open card: the brand above the name, the colours under the name.
     expect(html).toMatch(
-      /<h2[^>]*>Сукня льняна<\/h2><div[^>]*_brandBlock_[\s\S]*?<\/div><\/div><ul[^>]*_colors[^>]*aria-label="Колір"[^>]*><li[^>]*_color[^>]*><span[^>]*_colorSwatch[^>]*><\/span>Молочний<\/li>/,
+      /_brandTop_[\s\S]*?<\/div><h2[^>]*>Сукня льняна<\/h2><ul[^>]*_colors[^>]*aria-label="Колір"[^>]*><li[^>]*_color[^>]*><span[^>]*_colorSwatch[^>]*><\/span>Молочний<\/li>/,
     );
     expect(html).not.toContain("100% льон");
     expect(html).not.toContain("Вільний крій");
   });
 
-  it("the open card's panel: name and brand, colours, a line, «Розміри» with the circles, the price last", () => {
+  it("the open card's panel: brand, name, colours, a line, «Розміри» with the circles, the price last", () => {
     const html = front(
       card({ ...fewCard, colors: [{ name: "Молочний", hex: "#f5f0e6" }] }),
     );
     expect(html).toMatch(
-      /_headRow_[\s\S]*_brandBlock_[\s\S]*_colors_[\s\S]*_divider_[^>]*aria-hidden="true"[\s\S]*_sizesBlock_[^>]*><p[^>]*_sizesLabel_[^>]*aria-hidden="true">Розміри<\/p>[\s\S]*_price_[^>]*>[^<]*грн<\/p>(?![\s\S]*_sizesBlock_)/,
+      /_brandTop_[\s\S]*<h2[^>]*_name_[\s\S]*_colors_[\s\S]*_divider_[^>]*aria-hidden="true"[\s\S]*_sizesBlock_[^>]*><p[^>]*_sizesLabel_[^>]*aria-hidden="true">Розміри<\/p>[\s\S]*_price_[^>]*>[^<]*грн<\/p>(?![\s\S]*_sizesBlock_)/,
     );
   });
 });

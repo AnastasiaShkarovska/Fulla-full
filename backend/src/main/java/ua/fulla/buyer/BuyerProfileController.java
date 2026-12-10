@@ -58,13 +58,15 @@ class BuyerProfileController {
     private final SessionLogin sessionLogin;
     private final AccountSessions accountSessions;
     private final AttemptLimiter attemptLimiter;
+    private final FavoritesService favorites;
 
     BuyerProfileController(BuyerProfileService service, SessionLogin sessionLogin,
-            AccountSessions accountSessions, AttemptLimiter attemptLimiter) {
+            AccountSessions accountSessions, AttemptLimiter attemptLimiter, FavoritesService favorites) {
         this.service = service;
         this.sessionLogin = sessionLogin;
         this.accountSessions = accountSessions;
         this.attemptLimiter = attemptLimiter;
+        this.favorites = favorites;
     }
 
     /** Saves the data; the session keeps going and now carries the new login (GET /api/session). */
@@ -79,7 +81,7 @@ class BuyerProfileController {
             body.birthDate(), body.currentPassword());
         sessionLogin.updatePrincipal(request, response,
             new SessionAccount(SessionAccount.AccountType.BUYER, buyer.id(), buyer.login()));
-        return MeResponse.of(buyer);
+        return MeResponse.of(buyer, favorites.limit(buyer.id()));
     }
 
     /** New password; every other session of this buyer ends, this one stays. */

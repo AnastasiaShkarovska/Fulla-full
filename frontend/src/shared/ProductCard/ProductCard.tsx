@@ -53,6 +53,12 @@ interface ProductCardProps {
    * the preview, «Вподобане»).
    */
   onPhotoError?: () => void;
+  /**
+   * The open card of a colour of a model (FeedCard.modelColors): a click on another colour's
+   * circle asks the page to show that colour's card (the swipe feed, the product modal).
+   * Omitted: the colours are plain circles.
+   */
+  onSelectColor?: (productId: string) => void;
 }
 
 /** The parts of a pointer / mouse event the tap reads (a React event fits). */
@@ -176,6 +182,7 @@ export function ProductCardView({
   photoOverlay,
   storeBadge,
   flipOnClick = false,
+  onSelectColor,
 }: ProductCardViewProps) {
   // The open card (feed, modal): «ПЕРЕВЕРНУТИ» / «НАЗАД» and no ♥, wherever it is shown.
   const isOpenCard = layout === "full";
@@ -219,6 +226,7 @@ export function ProductCardView({
             titleId={titleId}
             storeBadge={storeBadge}
             onPhotoError={onPhotoError}
+            onSelectColor={isOpenCard ? onSelectColor : undefined}
           />
         </div>
         <div

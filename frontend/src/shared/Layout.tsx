@@ -9,6 +9,8 @@ import { errorMessage } from "./errors";
 import { HedgehogIcon } from "./HedgehogIcon";
 import { cabinetHeaderTexts as h, confirmTexts } from "./messages.uk";
 import { useFavoritesSync } from "./favoritesSync";
+import { useStyleSync } from "./style/styleSync";
+import { StyleOffer } from "./style/StyleOffer";
 import { useSession } from "./session";
 
 export function Layout() {
@@ -16,6 +18,8 @@ export function Layout() {
   const session = useSession();
   // A logged-in buyer's «Вподобане» comes from the server and every change goes there.
   useFavoritesSync();
+  // «Твій стиль»: a guest's choices move to the account after login; the account's come back.
+  useStyleSync();
   const logout = useLogoutBrand();
   // «Вийти» only asks; the logout runs after the confirmation in the dialog.
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -38,6 +42,10 @@ export function Layout() {
     pathname === "/cart" ||
     // Checkout: the steps and «Ваше замовлення» side by side, like the cart.
     pathname === "/checkout" ||
+    // «Дякуємо! Замовлення прийнято»: its own 760px column (OrderSuccess.module.css), so the
+    // title keeps to two lines on a laptop; FULLA+: its card grows to --container-form there.
+    pathname === "/checkout/success" ||
+    pathname === "/plus" ||
     // The auth card is up to 880px wide (--auth-card-width): more than the narrow column.
     pathname === "/login" ||
     pathname === "/register" ||
@@ -103,6 +111,7 @@ export function Layout() {
         />
       )}
       <main className="layout-main">
+        <StyleOffer />
         <Outlet />
       </main>
     </div>

@@ -1,6 +1,7 @@
 package ua.fulla.feed;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,6 +26,16 @@ class FeedController {
             @RequestParam(required = false) String gender,
             @RequestParam(required = false) String brand) {
         return service.page(limit, cursor, gender, brand);
+    }
+
+    /**
+     * «Доповни образ» in the try-on window (api.md §2.2): {@code { items: FeedCard[] }}, up to six
+     * Published, in-stock cards that go with this one; 404 NOT_FOUND for an unknown or
+     * unpublished card.
+     */
+    @GetMapping("/api/products/{id}/complete-the-look")
+    FeedService.LookPage completeTheLook(@PathVariable java.util.UUID id) {
+        return service.completeTheLook(id);
     }
 
     /** {@code { women: ["dresses", …], men: [...] }}: the categories with cards in each section. */

@@ -154,7 +154,7 @@ describe("/account", () => {
     expect(html).toContain("<dd>Софія</dd>");
   });
 
-  it("greets the buyer under the big hedgehog, with «Вподобане» N з 100 and «Вийти»", () => {
+  it("greets the buyer under the big hedgehog, with «Вподобане» N з 120 and «Вийти»", () => {
     const html = renderToString(
       <MemoryRouter>
         <AccountView
@@ -171,7 +171,7 @@ describe("/account", () => {
     expect(html).toContain('width="140"');
     expect(html).toMatch(/<h2[^>]*>Привіт, Софія!<\/h2>/);
     expect(html).toContain("sofia@mail.com");
-    expect(html).toContain("7 з 100");
+    expect(html).toContain("7 з 120");
     expect(html).toMatch(
       /<a[^>]*href="\/favorites"[^>]*>Перейти у вподобане<\/a>/,
     );
@@ -179,12 +179,29 @@ describe("/account", () => {
     expect(html).not.toContain('role="status"');
   });
 
+  it("with FULLA+ the server's limit: «Вподобане» N з 220", () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <AccountView
+          buyer={{ ...buyer, favoritesLimit: 220 }}
+          favoritesCount={150}
+          skipped={2}
+          busy={false}
+          error={null}
+          onLogout={noop}
+        />
+      </MemoryRouter>,
+    );
+    expect(html).toContain("150 з 220");
+    expect(html).toContain("можна зберегти до 220");
+  });
+
   it("shows the phone of a phone account and how many products did not fit", () => {
     const html = renderToString(
       <MemoryRouter>
         <AccountView
           buyer={{ ...buyer, email: null, phone: "+380671234567" }}
-          favoritesCount={100}
+          favoritesCount={120}
           skipped={3}
           busy={false}
           error={null}
@@ -194,7 +211,7 @@ describe("/account", () => {
     );
     expect(html).toContain("+380671234567");
     expect(html).toMatch(
-      /role="status"[^>]*>3 товари не вмістилися у Вподобане: можна зберегти до 100/,
+      /role="status"[^>]*>3 товари не вмістилися у Вподобане: можна зберегти до 120/,
     );
   });
 });

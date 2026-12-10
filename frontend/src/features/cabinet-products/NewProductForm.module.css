@@ -11,6 +11,12 @@
   margin-bottom: var(--space-3);
 }
 
+/* «Залишки по розмірах» (StockEditor) after the edit form: apart from «До списку товарів»,
+   which it used to touch. */
+.page + section {
+  margin-top: var(--space-4);
+}
+
 /* White card with the warm frame of the cabinets (as on /account); the gap separates the form
    blocks.
    Phone: one column. --bp-tablet: fields in two columns. --bp-desktop: photo on the right. */
@@ -166,7 +172,7 @@
         var(--form-aside-width)
       );
     /* The last row takes the height left by the taller photo block. */
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
   }
 
   .nameField {
@@ -182,12 +188,18 @@
     grid-area: 2 / 1 / auto / 3;
   }
 
-  .urlField {
+  /* «Для кого» (the second .categoryField) on its own row under «Категорія»: both used to be
+     placed on row 2 and were drawn over each other. */
+  .categoryField + .categoryField {
     grid-area: 3 / 1 / auto / 3;
   }
 
+  .urlField {
+    grid-area: 4 / 1 / auto / 3;
+  }
+
   .photoGroup {
-    grid-area: 1 / 3 / span 3 / auto;
+    grid-area: 1 / 3 / span 4 / auto;
   }
 }
 

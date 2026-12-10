@@ -44,7 +44,7 @@ const shirt: SavedProduct = {
 
 const REMOVE = "Прибрати з вподобаного";
 const BRAND_LINK = "Перейти на сайт бренду";
-const LIMIT = 25;
+const LIMIT = 50;
 
 /**
  * The list page with a real reducer behind `dispatch`: each call to `render()` draws the

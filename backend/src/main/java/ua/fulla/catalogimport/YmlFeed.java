@@ -128,7 +128,7 @@ final class YmlFeed {
             } else if (price == null || !ImportText.isHttpUrl(link)) {
                 other++;
             } else {
-                items.add(toItem(groupId, group, first, name, price, photo, link, path, brandName));
+                items.add(toItem(groupId, group, first, name, price, photo, link, path, brandName, currencies));
             }
         }
         int skipped = notClothing + overCap + notUah + noPhoto + other;
@@ -137,14 +137,21 @@ final class YmlFeed {
     }
 
     private static ImportedItem toItem(String groupId, List<Offer> group, Offer first, String name, int price,
-            String photo, String link, String path, BinaryOperator<String> brandName) {
+            String photo, String link, String path, BinaryOperator<String> brandName,
+            Map<String, String> currencies) {
         Map<String, ProductSize> sizes = new LinkedHashMap<>();
         List<ProductColor> colors = new ArrayList<>();
+        ColorVariants variants = new ColorVariants();
         boolean anyAvailable = false;
         for (Offer offer : group) {
             boolean available = isAvailable(offer);
             anyAvailable |= available;
             String size = param(offer, "розмір", "размер", "size");
+            // Colour switching: each colour's own offer gives its photo, link, name and price.
+            variants.add(param(offer, "колір", "цвет", "color", "colour"),
+                firstNonBlank(offer.fields().get("name_ua"), offer.fields().get("name"), offer.fields().get("model")),
+                priceUah(offer, currencies), offer.pictures().isEmpty() ? null : ImportText.clean(offer.pictures().getFirst()),
+                ImportText.clean(offer.fields().get("url")), available, size, available ? quantity(offer) : null);
             if (size != null) {
                 Integer quantity = quantity(offer);
                 ProductSize known = sizes.get(size);
@@ -173,7 +180,8 @@ final class YmlFeed {
             colors,
             MerchantFeed.material(param(first, "склад", "матеріал", "материал", "material"), descriptionHtml),
             ImportText.plainText(descriptionHtml, ImportText.DESCRIPTION_MAX),
-            ImportedItem.categories(path, leaf));
+            ImportedItem.categories(path, leaf))
+            .withColorVariants(variants.build());
     }
 
     // ---------- reading ----------
