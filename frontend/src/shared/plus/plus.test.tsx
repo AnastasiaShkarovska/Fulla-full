@@ -165,17 +165,19 @@ describe("«Примірка»", () => {
       />,
     );
 
-  it("shows the buyer's photo and the product's, and the wait", () => {
+  it("the hedgehog title, only the product's photo (not the buyer's), folded tips and the wait", () => {
     const html = dialog({ kind: "loading" });
-    expect(html).toContain(">Примірка</h2>");
-    expect(html).toContain('src="/api/me/try-on-photo?v=1"');
+    expect(html).toMatch(/<h2[^>]*><img[^>]*>Приміряй річ на собі<\/h2>/);
+    expect(html).not.toContain('src="/api/me/try-on-photo?v=1"');
     expect(html).toContain(`src="${card.photoUrl}"`);
     expect(html).toMatch(
       /role="status"[^>]*>.*Приміряємо… це може зайняти до хвилини/,
     );
-    expect(html).toContain(
-      "Найкраще працює фото на повний зріст, прямо, на простому фоні, в облягаючому одязі",
+    // The tips are folded (<details> without «open»), the summary invites a click.
+    expect(html).toMatch(
+      /<details class="[^"]*"><summary[^>]*>✨ 3 секрети ідеальної примірки<\/summary>/,
     );
+    for (const tip of t.tips) expect(html).toContain(tip);
   });
 
   it("the picture with «Демо-примірка» only from the demo", () => {
