@@ -80,6 +80,17 @@ public enum ErrorCode {
     /** «ТТН»: 14 digits of a Nova Poshta waybill. */
     TTN_INVALID,
     CANCEL_REASON_REQUIRED,
+    // FULLA+ and the virtual try-on (ADR-0030)
+    /** The action needs an active FULLA+ subscription. */
+    SUBSCRIPTION_REQUIRED,
+    /** The try-on photo is uploaded only with the consent «Фото використовується лише для примірки…». */
+    TRY_ON_CONSENT_REQUIRED,
+    /** A try-on without the buyer's own photo. */
+    TRY_ON_PHOTO_REQUIRED,
+    /** The try-on provider failed or answered with something that is not an image. */
+    TRY_ON_FAILED,
+    /** No try-on model handles this kind of clothing (suits, homewear, other): no false picture. */
+    TRY_ON_GARMENT_UNSUPPORTED,
     TOO_MANY_REQUESTS,
     SERVICE_UNAVAILABLE
 }

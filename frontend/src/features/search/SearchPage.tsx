@@ -52,6 +52,7 @@ import {
 import { CatalogResults } from "../catalog/CatalogPage";
 import { FilterPanel } from "../catalog/FilterPanel";
 import {
+  backSteps,
   closeAction,
   productOfUrl,
   withProduct,
@@ -216,7 +217,7 @@ export function SearchPage() {
   };
   const closeProduct = () => {
     const action = closeAction(location.state, params);
-    if (action.kind === "back") void navigate(-1);
+    if (action.kind === "back") void navigate(backSteps(action));
     else setParams(action.params, { replace: true });
   };
   const favorites = useProductList(favoriteList);

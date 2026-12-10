@@ -42,6 +42,8 @@ class SchemaMigrationTest {
             "product_variants", "carts", "cart_items", "orders", "brand_orders", "order_items",
             "payments", "payment_events",
             // «Дані для доставки» of a logged-in buyer, prefilled on /checkout (not yet in data-model.md)
-            "buyer_delivery_profile");
+            "buyer_delivery_profile",
+            // FULLA+: the demo subscription and the private try-on photo (ADR-0030)
+            "buyer_subscriptions", "buyer_try_on_photos", "buyer_style_preferences");
     }
 }

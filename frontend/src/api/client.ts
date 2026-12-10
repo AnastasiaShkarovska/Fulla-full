@@ -11,6 +11,7 @@ import type {
   BrandSummary,
   CreateProductRequest,
   ErrorCode,
+  CompleteTheLookResponse,
   FeedPageResponse,
   SearchPageResponse,
   SearchSuggestions,
@@ -67,7 +68,9 @@ function redirectToLogin(path: string): void {
     // The «Вхід для бренду» tab of the single login page.
     loginPage = "/login?tab=brand";
   }
-  if (path.startsWith("/api/me/")) loginPage = "/login";
+  if (path.startsWith("/api/me/") || path === "/api/try-on") {
+    loginPage = "/login";
+  }
   if (loginPage === null || typeof location === "undefined") return;
   if (location.pathname + location.search !== loginPage) {
     location.assign(loginPage);
@@ -134,6 +137,39 @@ export function apiDelete<T>(path: string): Promise<T> {
   return request<T>("DELETE", path);
 }
 
+/**
+ * POST with a JSON body whose answer is a picture (POST /api/try-on, ADR-0030): the same CSRF,
+ * error envelope and 401 handling as every other call; the bytes come back as a Blob.
+ */
+export async function apiPostForBlob(
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<{ blob: Blob; mode: string | null }> {
+  const headers: Record<string, string> = {
+    Accept: "image/png, image/jpeg, image/webp, application/json",
+    "Content-Type": "application/json",
+  };
+  const token = csrfToken();
+  if (token !== null) headers["X-XSRF-TOKEN"] = token;
+  const response = await fetch(path, {
+    method: "POST",
+    headers,
+    credentials: "same-origin",
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok) {
+    const error = await toApiError(response);
+    if (error.code === "UNAUTHENTICATED") redirectToLogin(path);
+    throw error;
+  }
+  return {
+    blob: await response.blob(),
+    mode: response.headers.get("X-Try-On-Mode"),
+  };
+}
+
 /** Multipart POST (image upload). */
 export function apiUpload<T>(path: string, form: FormData): Promise<T> {
   return request<T>("POST", path, form);
@@ -159,6 +195,15 @@ export function getFeedPage(
   if (cursor !== null) query.set("cursor", cursor);
   if (brand !== undefined && brand !== "") query.set("brand", brand);
   return apiGet<FeedPageResponse>(`/api/feed?${query.toString()}`);
+}
+
+/** «Доповни образ»: the cards that go with a product (api.md §2.2). */
+export function getCompleteTheLook(
+  productId: string,
+): Promise<CompleteTheLookResponse> {
+  return apiGet<CompleteTheLookResponse>(
+    `/api/products/${encodeURIComponent(productId)}/complete-the-look`,
+  );
 }
 
 /** A page of search results (api.md §2.2 «Search»); `query` holds q, filters, sort, page, pageSize. */

@@ -39,6 +39,7 @@ import { useFeed } from "../../shared/feedQuery";
 import { withUtm } from "../../shared/links";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
 import {
+  backSteps,
   closeAction,
   productOfUrl,
   withProduct,
@@ -90,7 +91,7 @@ export function CartView({ cart }: { cart: Cart }) {
   };
   const closeProduct = () => {
     const action = closeAction(location.state, params);
-    if (action.kind === "back") void navigate(-1);
+    if (action.kind === "back") void navigate(backSteps(action));
     else setParams(action.params, { replace: true });
   };
 

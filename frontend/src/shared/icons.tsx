@@ -57,6 +57,17 @@ export function SwipeIcon(props: IconProps) {
   );
 }
 
+/** A hanger with a sparkle: FULLA+ and its virtual try-on (ADR-0030). */
+export function PlusTryOnIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M10 7.5a2 2 0 1 1 2.6 1.9c-.4.1-.6.5-.6.9v1.2" />
+      <path d="M12 11.5 3.5 17.2c-.8.5-.4 1.8.5 1.8h16c.9 0 1.3-1.3.5-1.8L12 11.5Z" />
+      <path d="M19 3v4M17 5h4" />
+    </Icon>
+  );
+}
+
 export function UserIcon(props: IconProps) {
   return (
     <Icon {...props}>

@@ -1,4 +1,9 @@
 import {
+  isPersonalOn,
+  useStylePreferences,
+} from "../../shared/style/stylePreferences";
+import { personalOrder } from "../../shared/style/styleRanking";
+import {
   selectionIn,
   selectionToString,
   useCitySelection,
@@ -21,6 +26,7 @@ import {
 import { CloseIcon } from "../../shared/icons";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { favoriteList, useProductList } from "../../shared/productLists";
+import { oneCardPerModel } from "../../shared/modelColors";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
 import { isFeedLoading, useFeed } from "../../shared/feedQuery";
 import {
@@ -55,6 +61,7 @@ import { showBrandTiles } from "./brandGrid";
 import { CollectionPills } from "./CollectionPills";
 import { CatalogTile, CatalogTileSkeleton } from "./CatalogTile";
 import {
+  backSteps,
   closeAction,
   productOfUrl,
   withProduct,
@@ -216,25 +223,48 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
     // ?collection= of a collection that is not offered falls back to «Усі» once all is loaded.
     collectionItems: feed.isSuccess && !loadingMore ? allItems : null,
   });
+  const stylePrefs = useStylePreferences();
   const items = useMemo(() => {
     // «Усі товари» and a category: the random order of this page load. «Сторінка бренду» (also
     // with a collection): the fixed server order, so its first cards are the brand's first
     // (collections.test.tsx). A chosen order wins over both.
-    const nearbyFirst = sortByStoreIn(
-      filterCatalog(
-        withoutBrokenPhotos(
-          brandView === null ? shuffled : allItems,
-          brokenPhotos,
-        ),
-        filters,
-        city,
+    const filtered = filterCatalog(
+      withoutBrokenPhotos(
+        brandView === null ? shuffled : allItems,
+        brokenPhotos,
       ),
+      filters,
       city,
     );
-    return sort === null ? nearbyFirst : sortProducts(nearbyFirst, sort);
+    // «Персональна стрічка» (shared/style): «Усі товари» without a chosen order put the buyer's
+    // style first — a soft boost with a diverse share, never a filter. Shops nearby still lead.
+    const personal =
+      sort === null &&
+      brandView === null &&
+      !isCategories &&
+      isPersonalOn(stylePrefs)
+        ? personalOrder(filtered, stylePrefs, { brandKeyOf: brandKey })
+        : filtered;
+    const nearbyFirst = sortByStoreIn(personal, city);
+    const sorted =
+      sort === null ? nearbyFirst : sortProducts(nearbyFirst, sort);
+    // «Усі товари» and a category: one card per model, after the filters (so «Колір: жовтий»
+    // shows the yellow one); the other colours are on the open card. A brand page keeps every
+    // card (its collections, ADR-0020).
+    return brandView === null ? oneCardPerModel(sorted) : sorted;
     // filterKey / cityKey stand for objects that are new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shuffled, allItems, brandView, filterKey, cityKey, sort, brokenPhotos]);
+  }, [
+    shuffled,
+    allItems,
+    brandView,
+    filterKey,
+    cityKey,
+    sort,
+    brokenPhotos,
+    isCategories,
+    stylePrefs,
+  ]);
   // «Колір»: only colours with cards under the OTHER filters, each with its count.
   const colors = useMemo(
     () =>
@@ -300,7 +330,7 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
   };
   const closeProduct = () => {
     const action = closeAction(location.state, productParams);
-    if (action.kind === "back") void navigate(-1);
+    if (action.kind === "back") void navigate(backSteps(action));
     else setProductParams(action.params, { replace: true });
   };
   const favoriteIds = useMemo(

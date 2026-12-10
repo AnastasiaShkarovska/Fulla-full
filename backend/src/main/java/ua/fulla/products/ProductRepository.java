@@ -539,12 +539,12 @@ class ProductRepository {
         UUID id = jdbc.sql("""
                 INSERT INTO products (source_id, source_brand_id, external_id, last_synced_at, name, price_uah,
                                       photo_url, product_url, sizes, colors, material, description, category,
-                                      gender, status, published_at, source_page_url, source_lastmod)
+                                      gender, status, published_at, source_page_url, source_lastmod, model_key)
                 VALUES (:sourceId, :sourceBrandId, :externalId, now(), :name, :priceUah,
                         :photoUrl, :productUrl, CAST(:sizes AS jsonb), CAST(:colors AS jsonb),
                         CAST(:material AS varchar), CAST(:description AS text), :category, :gender,
                         CAST(:status AS varchar), CASE WHEN CAST(:status AS varchar) = 'published' THEN now() END,
-                        CAST(:pageUrl AS text), CAST(:lastmod AS varchar))
+                        CAST(:pageUrl AS text), CAST(:lastmod AS varchar), CAST(:modelKey AS varchar))
                 ON CONFLICT (source_id, external_id) DO UPDATE SET
                     source_brand_id = EXCLUDED.source_brand_id,
                     name = EXCLUDED.name,
@@ -574,6 +574,8 @@ class ProductRepository {
                     gender = EXCLUDED.gender,
                     source_page_url = COALESCE(EXCLUDED.source_page_url, products.source_page_url),
                     source_lastmod = EXCLUDED.source_lastmod,
+                    -- A product split by colour ('g:'); without one, indexed() sets the 'n:' key.
+                    model_key = EXCLUDED.model_key,
                     last_synced_at = now(),
                     updated_at = now(),
                     status = EXCLUDED.status,
@@ -597,6 +599,7 @@ class ProductRepository {
             .param("status", card.available() ? "published" : "draft")
             .param("pageUrl", card.pageUrl())
             .param("lastmod", card.lastmod())
+            .param("modelKey", card.modelKey())
             .query(UUID.class)
             .single();
         return indexed(id);
@@ -758,9 +761,16 @@ class ProductRepository {
     }
 
     List<PublishedImport> publishedImported(UUID sourceId) {
+        // One row per source product: the colours of a product split by colour ('g:' key) are
+        // one product for the cap, under the product's own external_id.
         return jdbc.sql("""
-                SELECT external_id, source_page_url, last_synced_at FROM products
-                WHERE source_id = :sourceId AND status = 'published'
+                SELECT DISTINCT ON (product_id) product_id AS external_id, source_page_url, last_synced_at
+                FROM (SELECT CASE WHEN model_key LIKE 'g:%' THEN substring(model_key FROM 3) ELSE external_id END
+                                 AS product_id,
+                             external_id, source_page_url, last_synced_at
+                      FROM products
+                      WHERE source_id = :sourceId AND status = 'published') AS published
+                ORDER BY product_id, (external_id = product_id) DESC, last_synced_at DESC
                 """)
             .param("sourceId", sourceId)
             .query((rs, rowNum) -> new PublishedImport(rs.getString("external_id"), rs.getString("source_page_url"),
@@ -775,13 +785,22 @@ class ProductRepository {
      * One statement, so the count can't change in between. Returns the number of hidden cards.
      */
     int hideImportedOverCap(UUID sourceId, int cap) {
+        // Counted by source product: the colours of a product split by colour ('g:' key) are one
+        // product, kept or hidden together (its newest colour decides its place).
         return jdbc.sql("""
-                UPDATE products SET status = 'draft', published_at = NULL, updated_at = now()
-                WHERE id IN (
-                    SELECT id FROM products
+                WITH published AS (
+                    SELECT id, published_at,
+                           CASE WHEN model_key LIKE 'g:%' THEN model_key ELSE id::text END AS product_key
+                    FROM products
                     WHERE source_id = :sourceId AND status = 'published'
-                    ORDER BY published_at DESC, id DESC
-                    OFFSET :cap)
+                ), over_cap AS (
+                    SELECT product_key FROM published
+                    GROUP BY product_key
+                    ORDER BY max(published_at) DESC, max(id::text) DESC
+                    OFFSET :cap
+                )
+                UPDATE products SET status = 'draft', published_at = NULL, updated_at = now()
+                WHERE id IN (SELECT id FROM published WHERE product_key IN (SELECT product_key FROM over_cap))
                 """)
             .param("sourceId", sourceId)
             .param("cap", cap)
@@ -808,12 +827,30 @@ class ProductRepository {
     UUID indexed(UUID id) {
         jdbc.sql(ProductSearchIndex.SELECT_SQL + " WHERE id = ?")
             .param(id)
-            .query((rs, rowNum) -> ProductSearchIndex.document(rs.getString("name"), rs.getString("category"),
-                rs.getString("colors"), rs.getString("material"), rs.getString("description")))
+            .query((rs, rowNum) -> {
+                ProductSearchIndex.Document doc = ProductSearchIndex.document(rs.getString("name"),
+                    rs.getString("category"), rs.getString("colors"), rs.getString("material"),
+                    rs.getString("description"));
+                return java.util.Map.entry(doc, java.util.Optional.ofNullable(
+                    ModelKeys.nameKey(rs.getString("name"), rs.getString("colors"))));
+            })
             .optional()
-            .ifPresent(doc -> jdbc.sql(ProductSearchIndex.UPDATE_SQL)
-                .param(doc.a()).param(doc.b()).param(doc.c()).param(doc.d()).param(doc.text()).param(id)
-                .update());
+            .ifPresent(entry -> {
+                ProductSearchIndex.Document doc = entry.getKey();
+                jdbc.sql(ProductSearchIndex.UPDATE_SQL)
+                    .param(doc.a()).param(doc.b()).param(doc.c()).param(doc.d()).param(doc.text()).param(id)
+                    .update();
+                // Colour switching: the 'n:' model key follows the name and colours; a 'g:' key
+                // (a source product split by colour) is the import's and stays.
+                jdbc.sql("""
+                        UPDATE products SET model_key = CAST(:key AS varchar)
+                        WHERE id = :id AND (model_key IS NULL OR model_key LIKE 'n:%')
+                          AND model_key IS DISTINCT FROM CAST(:key AS varchar)
+                        """)
+                    .param("key", entry.getValue().orElse(null))
+                    .param("id", id)
+                    .update();
+            });
         return id;
     }
 
@@ -869,5 +906,26 @@ class ProductRepository {
 
     private static List<String> editedFields(String joined) {
         return joined == null || joined.isEmpty() ? List.of() : List.of(joined.split(","));
+    }
+
+    /**
+     * A Published card's name and photo, for the virtual try-on (ADR-0030); empty for an unknown
+     * or Draft card.
+     */
+    Optional<PublishedPhoto> publishedPhoto(UUID id) {
+        return jdbc.sql("""
+                SELECT id, name, category, material, photo_image_id, photo_url,
+                       (SELECT COALESCE(c ->> 'name', c #>> '{}')
+                        FROM jsonb_array_elements(CASE WHEN jsonb_typeof(colors) = 'array' THEN colors
+                                                       ELSE '[]'::jsonb END) WITH ORDINALITY AS e(c, i)
+                        ORDER BY i LIMIT 1) AS first_color
+                FROM products
+                WHERE id = :id AND status = 'published'
+                """)
+            .param("id", id)
+            .query((rs, n) -> new PublishedPhoto(rs.getObject("id", UUID.class), rs.getString("name"),
+                rs.getString("category"), rs.getString("first_color"), rs.getString("material"),
+                rs.getObject("photo_image_id", UUID.class), rs.getString("photo_url")))
+            .optional();
     }
 }

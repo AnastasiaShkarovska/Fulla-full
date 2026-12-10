@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { FavoritesLimitDialogView } from "./FavoritesLimitDialog";
+import { FavoritesUpsell, favoritesUpsell } from "./FavoritesUpsell";
 import {
   FAVORITES_LIMIT_ACCOUNT,
   FAVORITES_LIMIT_GUEST,
+  FAVORITES_LIMIT_PLUS,
   hideFavoritesLimit,
   isNearLimit,
   favoritesLimitFor,
@@ -40,58 +42,103 @@ function fullList(count: number) {
 afterEach(() => hideFavoritesLimit());
 
 describe("favourites limit", () => {
-  it("is 25 for a guest and 100 for a buyer with an account (US-03)", () => {
-    expect(FAVORITES_LIMIT_GUEST).toBe(25);
-    expect(FAVORITES_LIMIT_ACCOUNT).toBe(100);
-    expect(favoritesLimitFor(false)).toEqual({ limit: 25, isAccount: false });
-    expect(favoritesLimitFor(true)).toEqual({ limit: 100, isAccount: true });
+  it("is 50 for a guest, 120 for a buyer and 220 with FULLA+ (ADR-0012)", () => {
+    expect(FAVORITES_LIMIT_GUEST).toBe(50);
+    expect(FAVORITES_LIMIT_ACCOUNT).toBe(120);
+    expect(FAVORITES_LIMIT_PLUS).toBe(220);
+    expect(favoritesLimitFor(false)).toEqual({
+      limit: 50,
+      isAccount: false,
+      tier: "guest",
+    });
+    // A buyer: the server's limit (GET /api/buyer/me favoritesLimit); 120 until it is known.
+    expect(favoritesLimitFor(true)).toEqual({
+      limit: 120,
+      isAccount: true,
+      tier: "account",
+    });
+    expect(favoritesLimitFor(true, 120)).toMatchObject({ tier: "account" });
+    expect(favoritesLimitFor(true, 220)).toEqual({
+      limit: 220,
+      isAccount: true,
+      tier: "plus",
+    });
+    // A guest's limit never comes from the server.
+    expect(favoritesLimitFor(false, 220).limit).toBe(50);
   });
 
-  it("a buyer with an account can add 100; the 101st is not added", () => {
-    const list = fullList(99);
-    expect(addToFavorites(product("p100"), list, FAVORITES_LIMIT_ACCOUNT)).toBe(
+  it("a buyer can add 120; the 121st is not added", () => {
+    const list = fullList(119);
+    expect(addToFavorites(product("p120"), list, FAVORITES_LIMIT_ACCOUNT)).toBe(
       "added",
     );
-    expect(addToFavorites(product("p101"), list, FAVORITES_LIMIT_ACCOUNT)).toBe(
+    expect(addToFavorites(product("p121"), list, FAVORITES_LIMIT_ACCOUNT)).toBe(
       "limit",
     );
   });
 
-  it("a guest can add 25; the 26th is not added", () => {
+  it("with FULLA+ 220; after cancelling, 150 saved stay but nothing new fits under 120", () => {
+    const list = fullList(219);
+    expect(addToFavorites(product("p220"), list, FAVORITES_LIMIT_PLUS)).toBe(
+      "added",
+    );
+    expect(addToFavorites(product("p221"), list, FAVORITES_LIMIT_PLUS)).toBe(
+      "limit",
+    );
+    const cancelled = fullList(150);
+    expect(
+      addToFavorites(product("new"), cancelled, FAVORITES_LIMIT_ACCOUNT),
+    ).toBe("limit");
+    expect(cancelled.read()).toHaveLength(150);
+  });
+
+  it("a guest can add 50; the 51st is not added", () => {
     const list = fullList(0);
-    for (let i = 1; i <= 25; i += 1) {
+    for (let i = 1; i <= 50; i += 1) {
       expect(
         addToFavorites(product(`p${i}`), list, FAVORITES_LIMIT_GUEST),
       ).toBe("added");
     }
-    expect(addToFavorites(product("p26"), list, FAVORITES_LIMIT_GUEST)).toBe(
+    expect(addToFavorites(product("p51"), list, FAVORITES_LIMIT_GUEST)).toBe(
       "limit",
     );
-    expect(list.read()).toHaveLength(25);
-    expect(list.has("p26")).toBe(false);
+    expect(list.read()).toHaveLength(50);
+    expect(list.has("p51")).toBe(false);
   });
 
   it("adding a product that is already there is fine at the limit (no dialog)", () => {
-    const list = fullList(25);
+    const list = fullList(50);
     expect(addToFavorites(product("p3"), list, FAVORITES_LIMIT_GUEST)).toBe(
       "already",
     );
-    expect(favoriteAddResult(list.read(), "p3", 25)).toBe("already");
-    expect(list.read()).toHaveLength(25);
+    expect(favoriteAddResult(list.read(), "p3", 50)).toBe("already");
+    expect(list.read()).toHaveLength(50);
   });
 
   it("the catalogue heart stays empty at the limit and can still remove", () => {
-    const list = fullList(25);
-    expect(toggleFavorite(product("new"), list, 25)).toBe("limit");
+    const list = fullList(50);
+    expect(toggleFavorite(product("new"), list, 50)).toBe("limit");
     expect(list.has("new")).toBe(false);
-    expect(toggleFavorite(product("p1"), list, 25)).toBe("removed");
-    expect(toggleFavorite(product("new"), list, 25)).toBe("added");
+    expect(toggleFavorite(product("p1"), list, 50)).toBe("removed");
+    expect(toggleFavorite(product("new"), list, 50)).toBe("added");
   });
 
   it("warns when 3 or fewer places are left", () => {
-    expect(isNearLimit(21, 25)).toBe(false);
-    expect(isNearLimit(22, 25)).toBe(true);
-    expect(isNearLimit(25, 25)).toBe(true);
+    expect(isNearLimit(46, 50)).toBe(false);
+    expect(isNearLimit(47, 50)).toBe(true);
+    expect(isNearLimit(50, 50)).toBe(true);
+  });
+
+  it("how to keep more: a guest logs in, a buyer gets FULLA+, FULLA+ is the top", () => {
+    expect(favoritesUpsell("guest")).toEqual({
+      text: "Увійди — і зберігай до 120 речей",
+      to: "/login",
+    });
+    expect(favoritesUpsell("account")).toEqual({
+      text: "З FULLA+ — до 220 речей",
+      to: "/plus",
+    });
+    expect(favoritesUpsell("plus")).toBeNull();
   });
 });
 
@@ -122,15 +169,15 @@ describe("«Вподобане заповнене» dialog", () => {
   const buttons = (tree: ReactNode) =>
     elements(tree).filter((e) => e.type === "button");
 
-  it("guest: «(25 з 25)» never breaks, the new text, ✕ and two actions — no «Скасувати»", () => {
+  it("guest: «(50 з 50)» never breaks, the text, ✕ and two actions — no «Скасувати»", () => {
     const tree = FavoritesLimitDialogView({
       ...base,
-      limit: 25,
+      limit: 50,
       isAccount: false,
     });
     const all = elements(tree);
     expect(text(all.find((e) => e.type === "h2"))).toBe(
-      "Вподобане заповнене (25\u00A0з\u00A025)",
+      "Вподобане заповнене (50\u00A0з\u00A050)",
     );
     expect(text(all.find((e) => e.type === "p"))).toBe(
       "Щоб зберігати більше товарів, створіть акаунт. Або звільніть місце у вподобаному.",
@@ -145,31 +192,72 @@ describe("«Вподобане заповнене» dialog", () => {
     expect(all[0]?.props.role).toBe("alertdialog");
   });
 
-  it("account: the text as before and one full-width action", () => {
+  it("guest: «Увійди — і зберігай до 120 речей» leads to /login", () => {
+    const onUpsell = vi.fn();
     const tree = FavoritesLimitDialogView({
       ...base,
-      limit: 100,
+      limit: 50,
+      isAccount: false,
+      tier: "guest",
+      onUpsell,
+    });
+    const upsell = buttons(tree).find((b) => b.props["data-upsell"]);
+    expect(text(upsell)).toBe("Увійди — і зберігай до 120 речей");
+    (upsell?.props.onClick as () => void)();
+    expect(onUpsell).toHaveBeenCalledWith("/login");
+  });
+
+  it("buyer: the text as before, one full-width action and «З FULLA+ — до 220 речей»", () => {
+    const onUpsell = vi.fn();
+    const tree = FavoritesLimitDialogView({
+      ...base,
+      limit: 120,
       isAccount: true,
+      tier: "account",
+      onUpsell,
     });
     const all = elements(tree);
     expect(text(all.find((e) => e.type === "h2"))).toBe(
-      "Вподобане заповнене (100\u00A0з\u00A0100)",
+      "Вподобане заповнене (120\u00A0з\u00A0120)",
     );
     expect(text(all.find((e) => e.type === "p"))).toBe(
       "Видаліть кілька товарів, щоб додати нові.",
     );
-    expect(buttons(tree).slice(1).map(text)).toEqual(["Перейти у вподобане"]);
+    const upsell = buttons(tree).find((b) => b.props["data-upsell"]);
+    expect(text(upsell)).toBe("З FULLA+ — до 220 речей");
+    (upsell?.props.onClick as () => void)();
+    expect(onUpsell).toHaveBeenCalledWith("/plus");
+    expect(
+      buttons(tree)
+        .filter((b) => !b.props["data-upsell"])
+        .slice(1)
+        .map(text),
+    ).toEqual(["Перейти у вподобане"]);
+  });
+
+  it("FULLA+: «(220 з 220)» and nothing more to offer", () => {
+    const tree = FavoritesLimitDialogView({
+      ...base,
+      limit: 220,
+      isAccount: true,
+      tier: "plus",
+      onUpsell: () => {},
+    });
+    expect(text(elements(tree).find((e) => e.type === "h2"))).toBe(
+      "Вподобане заповнене (220\u00A0з\u00A0220)",
+    );
+    expect(buttons(tree).some((b) => b.props["data-upsell"])).toBe(false);
   });
 
   it("✕, Esc and the backdrop close it, and nothing is added", () => {
-    const list = fullList(25);
+    const list = fullList(50);
     // the like that opened the dialog was refused
-    expect(addToFavorites(product("new"), list, 25)).toBe("limit");
+    expect(addToFavorites(product("new"), list, 50)).toBe("limit");
 
     const onClose = vi.fn();
     const tree = FavoritesLimitDialogView({
       ...base,
-      limit: 25,
+      limit: 50,
       isAccount: false,
       onClose,
     });
@@ -184,13 +272,13 @@ describe("«Вподобане заповнене» dialog", () => {
     const backdrop = { target: "dialog", currentTarget: "dialog" };
     (dialog?.props.onClick as (event: unknown) => void)(backdrop);
     expect(onClose).toHaveBeenCalledTimes(3);
-    expect(list.read()).toHaveLength(25);
+    expect(list.read()).toHaveLength(50);
     expect(list.has("new")).toBe(false);
   });
 });
 
 describe("the counter next to «Вподобане»", () => {
-  function render(count: number) {
+  function render(count: number, limit = 50, hint?: ReactNode) {
     return renderToString(
       <MemoryRouter>
         <SavedProductsView
@@ -202,7 +290,8 @@ describe("the counter next to «Вподобане»", () => {
           listLabel="Вподобані товари"
           removeLabel="Прибрати з вподобаного"
           onRemove={() => {}}
-          limit={25}
+          limit={limit}
+          limitHint={hint}
           state={initialSavedProductsState}
           dispatch={() => {}}
           reduceMotion
@@ -212,13 +301,31 @@ describe("the counter next to «Вподобане»", () => {
     );
   }
 
-  it("shows «N з 25», with the warning when ≤ 3 places are left", () => {
+  it("shows «N з 50», with the warning when ≤ 3 places are left", () => {
     const calm = render(18);
-    expect(calm).toMatch(/<span[^>]*>18 з 25<\/span>/);
+    expect(calm).toMatch(/<span[^>]*>18 з 50<\/span>/);
     expect(calm).not.toContain("data-warning");
-    expect(render(22)).toMatch(
-      /<span[^>]*data-warning="true"[^>]*>22 з 25<\/span>/,
+    expect(render(47)).toMatch(
+      /<span[^>]*data-warning="true"[^>]*>47 з 50<\/span>/,
     );
-    expect(render(0)).toContain(">0 з 25<");
+    expect(render(0)).toContain(">0 з 50<");
+  });
+
+  it("a buyer «N з 120» and FULLA+ «N з 220»; after cancelling «150 з 120»", () => {
+    expect(render(7, 120)).toContain(">7 з 120<");
+    expect(render(7, 220)).toContain(">7 з 220<");
+    expect(render(150, 120)).toMatch(/data-warning="true"[^>]*>150 з 120</);
+  });
+
+  it("the hint by the counter: /login for a guest, /plus for a buyer, none with FULLA+", () => {
+    expect(render(3, 50, <FavoritesUpsell tier="guest" />)).toMatch(
+      /<a[^>]*href="\/login"[^>]*>Увійди — і зберігай до 120 речей<\/a>/,
+    );
+    expect(render(3, 120, <FavoritesUpsell tier="account" />)).toMatch(
+      /<a[^>]*href="\/plus"[^>]*>З FULLA\+ — до 220 речей<\/a>/,
+    );
+    expect(render(3, 220, <FavoritesUpsell tier="plus" />)).not.toContain(
+      "data-upsell",
+    );
   });
 });

@@ -45,16 +45,20 @@
 }
 
 .intro {
+  max-width: 75ch;
   margin: 0;
   color: var(--color-text-muted);
 }
 
 .text {
   margin: 0;
+  /* ~75 characters a line: on a wide laptop card the text ran ~150. */
+  max-width: 75ch;
 }
 
 .small {
   margin: 0;
+  max-width: 75ch;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }

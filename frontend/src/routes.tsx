@@ -31,6 +31,8 @@ import {
 import { TermsPage } from "./features/checkout/TermsPage";
 import { BrandOrdersPage } from "./features/orders/BrandOrdersPage";
 import { MyOrderPage, MyOrdersPage } from "./features/orders/MyOrdersPage";
+import { PlusPage } from "./features/plus/PlusPage";
+import { StylePage } from "./features/account/StylePage";
 
 /**
  * Routes from ADR-0008 and overview.md §5. A page that throws shows «Щось пішло не так»
@@ -62,6 +64,10 @@ export const routes: RouteObject[] = [
           { path: "/checkout/success", element: <OrderSuccessPage /> },
           { path: "/checkout/failed", element: <OrderFailedPage /> },
           { path: "/terms", element: <TermsPage /> },
+          // FULLA+ (ADR-0030): open to everyone; «Підписатись» sends a guest to /login.
+          { path: "/plus", element: <PlusPage /> },
+          // «Твій стиль»: open to guests too (kept in this browser, moved to the account at login).
+          { path: "/account/style", element: <StylePage /> },
           { path: "/register", element: <BuyerRegisterPage /> },
           { path: "/login", element: <LoginPage /> },
           {

@@ -344,4 +344,9 @@ public class ProductService {
     public int unpublishMissingImported(UUID sourceId, Collection<String> seenExternalIds) {
         return repository.unpublishMissingImported(sourceId, seenExternalIds);
     }
+
+    /** A Published card's name and photo (the virtual try-on, ADR-0030); empty = no such card. */
+    public Optional<PublishedPhoto> publishedPhoto(UUID productId) {
+        return repository.publishedPhoto(productId);
+    }
 }

@@ -90,10 +90,18 @@
   }
 }
 
-/* Laptop: the size of the feed card — photo left, details column right. */
+/* Laptop: the size of the feed card — photo left, details column right. «×» moves up, out
+   of the column, to the right of the card's top corner, so the card itself starts higher. */
 @media (min-width: 1024px) {
   .panel {
     width: min(59vw, 880px);
     height: min(100%, 720px);
+  }
+
+  .close {
+    position: absolute;
+    top: 0;
+    right: calc(-1 * (var(--icon-button-size) + var(--space-2)));
+    z-index: 1;
   }
 }

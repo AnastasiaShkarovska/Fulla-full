@@ -59,6 +59,11 @@ export type ErrorCode =
   | "PAYMENT_SIGNATURE_INVALID"
   | "TTN_INVALID"
   | "CANCEL_REASON_REQUIRED"
+  | "SUBSCRIPTION_REQUIRED"
+  | "TRY_ON_CONSENT_REQUIRED"
+  | "TRY_ON_PHOTO_REQUIRED"
+  | "TRY_ON_FAILED"
+  | "TRY_ON_GARMENT_UNSUPPORTED"
   | "TOO_MANY_REQUESTS"
   | "SERVICE_UNAVAILABLE";
 
@@ -128,6 +133,11 @@ export interface BuyerMe {
   /** Optional (ADR-0027): the date of birth "YYYY-MM-DD"; null = not given. Shown on /account as an age. */
   birthDate: string | null;
   createdAt: string;
+  /**
+   * How many products «Вподобане» may hold now (ADR-0012): 120, 220 with an active FULLA+.
+   * Always sent; optional only for data cached before 2026-12-10.
+   */
+  favoritesLimit?: number;
 }
 
 /** POST /api/me/favorites (api.md §2.3): the only write of a registered buyer's favourites. */
@@ -368,7 +378,43 @@ export type FeedCard = PublicCard & {
    * нові» in the catalogue. Left out for a card that isn't published.
    */
   publishedAt?: string;
+  /**
+   * Colour switching (api.md §2.2, 2026-12-10): the model this card is one colour of, the same
+   * opaque text on each of its colours. Left out for a card that is no colour of a model. The
+   * catalogue and the swipe feed show one card per model.
+   */
+  modelKey?: string;
+  /** The model's colours, this card's included (only with `modelKey`). */
+  modelColors?: ModelColor[];
 };
+
+/**
+ * GET /api/products/{id}/complete-the-look («Доповни образ» in the try-on window, api.md §2.2):
+ * up to six Published, in-stock cards that go with the product, best first; [] when none do.
+ */
+export interface CompleteTheLookResponse {
+  items: FeedCard[];
+}
+
+/**
+ * One colour of a model (FeedCard.modelColors). `productId` and `photoUrl` are null for a colour
+ * without a card of its own (shown, not clickable). A colour that can't be ordered now has
+ * `available: false`; when its card is not in the feed, it comes with its own `name`,
+ * `priceUah`, `productUrl` and `sizes`.
+ */
+export interface ModelColor {
+  /** The colour name in lower case: unique within the model. */
+  colorKey: string;
+  label: string;
+  hex: string | null;
+  productId: string | null;
+  photoUrl: string | null;
+  available: boolean;
+  name?: string;
+  priceUah?: number;
+  productUrl?: string;
+  sizes?: ProductSize[];
+}
 
 /**
  * GET /api/feed?limit=&cursor=&brand= (api.md §2.2 «Feed pages»): one page of the feed. With
@@ -904,3 +950,82 @@ export interface SalesReport {
   salesUah: number;
   deliveredUah: number;
 }
+
+/**
+ * FULLA+ of the logged-in buyer (ADR-0030): GET / POST / DELETE /api/me/subscription. No
+ * payment yet: `demo` is always true.
+ */
+export interface SubscriptionStatus {
+  active: boolean;
+  demo: boolean;
+  /** ISO-8601 UTC; null when not active. */
+  startedAt: string | null;
+  /** When the private try-on photo was uploaded (ISO-8601 UTC); null = no photo. */
+  tryOnPhotoUploadedAt: string | null;
+}
+
+/** POST /api/me/try-on-photo (multipart: file, consent=true) → 201. */
+export interface TryOnPhotoResponse {
+  uploadedAt: string;
+}
+
+/**
+ * How POST /api/try-on made the picture (header X-Try-On-Mode): the demo, a real model, or the
+ * demo because the real service failed or is busy (fallback).
+ */
+export type TryOnMode = "demo" | "external" | "fallback";
+
+/** POST /api/try-on body; the answer is the picture itself (X-Try-On-Mode: TryOnMode). */
+export interface TryOnRequest {
+  productId: string;
+}
+
+/* ---------- «Твій стиль» (GET / PUT /api/me/style-preferences) ---------- */
+
+/** The style cards of /account/style. */
+export type StyleKey =
+  | "basic"
+  | "classic"
+  | "casual"
+  | "sport"
+  | "street"
+  | "romantic"
+  | "minimal"
+  | "ethno"
+  | "evening";
+
+export type FitKey = "fitted" | "straight" | "oversized";
+
+export type OccasionKey = "everyday" | "office" | "date" | "party" | "travel";
+
+/**
+ * A buyer's style preferences: what the swipe feed and «Усі товари» put first for them (a soft
+ * boost, never a filter). Every list may be empty. The same shape is kept for a guest in
+ * localStorage. `updatedAt` is null until saved on the server.
+ */
+export interface StylePreferences {
+  /** Brand keys of GET /api/brands. */
+  brands: string[];
+  /** Colour keys of the «Колір» filter. */
+  colors: string[];
+  /** «Не люблю»: shown less often; never also in `colors`. */
+  dislikedColors: string[];
+  styles: StyleKey[];
+  /** XS…XL */
+  topSizes: string[];
+  /** XS…XL and 24…34 */
+  bottomSizes: string[];
+  /** Category keys except «other». */
+  categories: ProductCategory[];
+  fits: FitKey[];
+  occasions: OccasionKey[];
+  /** Whole UAH; null = no limit. */
+  budgetMinUah: number | null;
+  budgetMaxUah: number | null;
+  /** «Персональна стрічка» on /feed. */
+  personalFeed: boolean;
+  updatedAt: string | null;
+}
+
+/** PUT /api/me/style-preferences body: everything but `updatedAt`. */
+export type StylePreferencesRequest = Omit<StylePreferences, "updatedAt">;

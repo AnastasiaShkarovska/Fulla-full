@@ -462,7 +462,7 @@ class GenericSiteImporter implements CatalogImporter {
     private static List<ImportedItem> rekey(List<ImportedItem> items) {
         return items.stream().map(item -> new ImportedItem(externalIdFor(item.productUrl()), item.brandName(),
             item.name(), item.priceUah(), item.photoUrl(), item.productUrl(), item.available(), item.sizes(),
-            item.colors(), item.material(), item.description(), item.sourceCategories())).toList();
+            item.colors(), item.material(), item.description(), item.sourceCategories(), item.colorVariants())).toList();
     }
 
     /**

@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * {@code POST /api/me/favorites} with the account limit of 100 (ADR-0012, api.md §2.3) and
+ * {@code POST /api/me/favorites} with the account limit of 120, 220 with FULLA+ (ADR-0012, api.md §2.3) and
  * {@code GET /api/me/favorites}, {@code DELETE /api/me/favorites/{productId}} and the list kept across
  * logout / login and between two browsers (the bug of 02.12.2026). Products are inserted directly: only their IDs matter here.
  */
@@ -52,56 +52,106 @@ class FavoritesTest {
         jdbc.sql("INSERT INTO brand_profiles (brand_id, name) VALUES (:id, 'Lileya')").param("id", brandId).update();
     }
 
-    @Test
-    void exactlyOneHundredFitAndTheHundredAndFirstIsRefused() throws Exception {
-        MockHttpSession buyer = buyer();
-        List<UUID> products = products(101);
+    /** ADR-0012: the account limit, and with an active FULLA+ (ADR-0030). */
+    static final int ACCOUNT = 120;
+    static final int PLUS = 220;
 
-        add(buyer, products.subList(0, 100))
+    @Test
+    void exactly120FitAndThe121stIsRefusedWithTheLimitInTheMessage() throws Exception {
+        MockHttpSession buyer = buyer();
+        List<UUID> products = products(ACCOUNT + 1);
+
+        add(buyer, products.subList(0, ACCOUNT))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.productIds.length()").value(100))
+            .andExpect(jsonPath("$.productIds.length()").value(ACCOUNT))
             .andExpect(jsonPath("$.skippedIds.length()").value(0));
 
-        add(buyer, List.of(products.get(100)))
+        add(buyer, List.of(products.get(ACCOUNT)))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value("FAVORITES_LIMIT_REACHED"))
-            .andExpect(jsonPath("$.error.message").isString());
+            .andExpect(jsonPath("$.error.message").value("favourites are full: at most 120 products"));
 
-        assertThat(saved(buyer)).hasSize(100).doesNotContain(products.get(100));
+        assertThat(saved(buyer)).hasSize(ACCOUNT).doesNotContain(products.get(ACCOUNT));
+    }
+
+    @Test
+    void withFullaPlus220FitAndMeSaysSo() throws Exception {
+        MockHttpSession buyer = buyer();
+        me(buyer).andExpect(jsonPath("$.favoritesLimit").value(ACCOUNT));
+        subscribe(buyer);
+        me(buyer).andExpect(jsonPath("$.favoritesLimit").value(PLUS));
+        List<UUID> products = products(PLUS + 1);
+
+        add(buyer, products.subList(0, PLUS))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.productIds.length()").value(PLUS));
+        add(buyer, List.of(products.get(PLUS)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("FAVORITES_LIMIT_REACHED"))
+            .andExpect(jsonPath("$.error.message").value("favourites are full: at most 220 products"));
+    }
+
+    @Test
+    void afterCancellingNothingIsRemovedAndAddingWaitsUntilBelow120() throws Exception {
+        MockHttpSession buyer = buyer();
+        subscribe(buyer);
+        List<UUID> products = products(151);
+        add(buyer, products.subList(0, 150)).andExpect(status().isOk());
+
+        mvc.perform(delete("/api/me/subscription").with(csrf()).session(buyer)).andExpect(status().isOk());
+        me(buyer).andExpect(jsonPath("$.favoritesLimit").value(ACCOUNT));
+
+        // All 150 stay; a new one does not fit.
+        assertThat(saved(buyer)).hasSize(150);
+        add(buyer, List.of(products.get(150)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("FAVORITES_LIMIT_REACHED"));
+
+        // Down to 120: still full; at 119 one fits again.
+        for (UUID id : products.subList(0, 30)) {
+            remove(buyer, id).andExpect(status().isNoContent());
+        }
+        add(buyer, List.of(products.get(150))).andExpect(status().isConflict());
+        remove(buyer, products.get(30)).andExpect(status().isNoContent());
+        add(buyer, List.of(products.get(150)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.productIds.length()").value(ACCOUNT));
     }
 
     @Test
     void mergeAddsNewIdsInRequestOrderUntilTheLimitAndReportsTheRest() throws Exception {
         MockHttpSession buyer = buyer();
-        List<UUID> products = products(103);
-        add(buyer, products.subList(0, 98)).andExpect(status().isOk());
+        List<UUID> products = products(ACCOUNT + 3);
+        add(buyer, products.subList(0, ACCOUNT - 2)).andExpect(status().isOk());
 
         // the guest's list after login: one already saved, three new, one unknown
         UUID unknown = UUID.randomUUID();
-        List<UUID> guest = List.of(products.get(0), products.get(100), products.get(101), products.get(102), unknown);
+        List<UUID> guest = List.of(products.get(0), products.get(ACCOUNT), products.get(ACCOUNT + 1),
+            products.get(ACCOUNT + 2), unknown);
         String body = add(buyer, guest)
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.productIds.length()").value(100))
+            .andExpect(jsonPath("$.productIds.length()").value(ACCOUNT))
             .andReturn().getResponse().getContentAsString();
 
         List<String> ids = JsonPath.read(body, "$.productIds");
         List<String> skipped = JsonPath.read(body, "$.skippedIds");
         // the first two new ones fit, in request order, after the older likes
-        assertThat(ids.subList(98, 100)).containsExactly(products.get(100).toString(), products.get(101).toString());
+        assertThat(ids.subList(ACCOUNT - 2, ACCOUNT))
+            .containsExactly(products.get(ACCOUNT).toString(), products.get(ACCOUNT + 1).toString());
         // only the new one that did not fit; unknown IDs are ignored, not "skipped"
-        assertThat(skipped).containsExactly(products.get(102).toString());
+        assertThat(skipped).containsExactly(products.get(ACCOUNT + 2).toString());
     }
 
     @Test
     void alreadySavedIdsNeverHitTheLimit() throws Exception {
         MockHttpSession buyer = buyer();
-        List<UUID> products = products(100);
+        List<UUID> products = products(ACCOUNT);
         add(buyer, products).andExpect(status().isOk());
 
         // a retry or a second like of a saved product: idempotent, not a 409
         add(buyer, products.subList(0, 3))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.productIds.length()").value(100))
+            .andExpect(jsonPath("$.productIds.length()").value(ACCOUNT))
             .andExpect(jsonPath("$.skippedIds.length()").value(0));
     }
 
@@ -217,22 +267,22 @@ class FavoritesTest {
     }
 
     @Test
-    void guestLikesMergeWithTheServerListWithoutDuplicatesUpToOneHundred() throws Exception {
+    void guestLikesMergeWithTheServerListWithoutDuplicatesUpTo120() throws Exception {
         MockHttpSession buyer = buyer();
-        List<UUID> products = products(105);
-        add(buyer, products.subList(0, 90)).andExpect(status().isOk());
+        List<UUID> products = products(ACCOUNT + 5);
+        add(buyer, products.subList(0, ACCOUNT - 10)).andExpect(status().isOk());
 
         // the guest liked 5 already saved and 15 new ones in another browser, then logged in
-        List<UUID> guest = new ArrayList<>(products.subList(85, 90));
-        guest.addAll(products.subList(90, 105));
+        List<UUID> guest = new ArrayList<>(products.subList(ACCOUNT - 15, ACCOUNT - 10));
+        guest.addAll(products.subList(ACCOUNT - 10, ACCOUNT + 5));
         String body = add(buyer, guest)
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
 
         List<String> skipped = JsonPath.read(body, "$.skippedIds");
         assertThat(skipped).hasSize(5);
-        assertThat(saved(buyer)).hasSize(100).doesNotHaveDuplicates()
-            .containsAll(products.subList(0, 100));
+        assertThat(saved(buyer)).hasSize(ACCOUNT).doesNotHaveDuplicates()
+            .containsAll(products.subList(0, ACCOUNT));
     }
 
     // ---------- helpers ----------
@@ -241,6 +291,14 @@ class FavoritesTest {
         String json = ids.stream().map(id -> "\"" + id + "\"").collect(Collectors.joining(","));
         return mvc.perform(post("/api/me/favorites").with(csrf()).session(buyer)
             .contentType(MediaType.APPLICATION_JSON).content("{\"productIds\":[" + json + "]}"));
+    }
+
+    private ResultActions me(MockHttpSession buyer) throws Exception {
+        return mvc.perform(get("/api/buyer/me").session(buyer)).andExpect(status().isOk());
+    }
+
+    private void subscribe(MockHttpSession buyer) throws Exception {
+        mvc.perform(post("/api/me/subscription").with(csrf()).session(buyer)).andExpect(status().is2xxSuccessful());
     }
 
     private ResultActions remove(MockHttpSession buyer, UUID productId) throws Exception {

@@ -11,6 +11,7 @@ import type {
   ErrorCode,
 } from "../../api/types";
 import { toFormErrors } from "../../shared/errors";
+import { forgetLocalStyle } from "../../shared/style/styleSync";
 import {
   forgetLocalFavorites,
   queueGuestFavorites,
@@ -215,6 +216,8 @@ export function useBuyerLogout() {
     mutationFn: logoutBuyer,
     onSuccess: async () => {
       forgetLocalFavorites();
+      // «Твій стиль» stays in the account; this browser forgets it.
+      forgetLocalStyle();
       await resetForNewSession(queryClient);
     },
   });

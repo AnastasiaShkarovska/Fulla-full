@@ -1,0 +1,74 @@
+/* «Фото для примірки» inside the FULLA+ block of /account (ADR-0030). */
+.photoBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  scroll-margin-top: var(--space-4);
+}
+
+.photoTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+/* A full-length photo: tall, never cropped, never wider than the block. */
+.photo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 320px;
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-md);
+  background: var(--color-offwhite);
+  object-fit: contain;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+}
+
+.consent {
+  display: flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.consent input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+}
+
+.fileInput {
+  display: none;
+}
+
+.plain,
+.delete {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.delete {
+  align-self: flex-start;
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.plain:focus-visible,
+.delete:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}

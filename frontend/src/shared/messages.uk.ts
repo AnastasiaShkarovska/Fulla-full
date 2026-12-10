@@ -146,7 +146,7 @@ export const messages: Record<ErrorCode, string> = {
     "Код неправильний або застарів. Перевірте його або запросіть новий",
   // From the task text (ADR-0012 limits), no story yet.
   FAVORITES_LIMIT_REACHED:
-    "Вподобане заповнене (100 з 100). Видаліть кілька товарів, щоб додати нові.",
+    "Вподобане заповнене. Видаліть кілька товарів, щоб додати нові.",
   // Checkout on the platform (ADR-0029). PROVISIONAL: no story gives these texts yet.
   VARIANTS_INVALID:
     "Перевірте розміри: кожен розмір один раз, залишок — ціле число від 0, артикул — латиниця й цифри",
@@ -168,6 +168,12 @@ export const messages: Record<ErrorCode, string> = {
   PAYMENT_SIGNATURE_INVALID: "Не вдалося підтвердити оплату",
   TTN_INVALID: "ТТН Нової Пошти — 14 цифр",
   CANCEL_REASON_REQUIRED: "Вкажіть причину скасування",
+  SUBSCRIPTION_REQUIRED: "Ця функція доступна з підпискою FULLA+",
+  TRY_ON_CONSENT_REQUIRED:
+    "Щоб завантажити фото, погодьтеся з умовами його використання",
+  TRY_ON_PHOTO_REQUIRED: "Спершу завантажте своє фото в профілі",
+  TRY_ON_FAILED: "Не вдалося приміряти. Спробуйте ще раз",
+  TRY_ON_GARMENT_UNSUPPORTED: "Примірка для цього типу одягу поки недоступна",
 };
 
 /**
@@ -263,10 +269,14 @@ export const favoritesLimitTexts = {
   toFavorites: "Перейти у вподобане",
   /** The ✕ in the corner (it replaced «Скасувати»). */
   close: "Закрити",
-  /** Next to the «Вподобане» title: «18 з 25». */
+  /** Next to the «Вподобане» title: «18 з 50». */
   counter: (count: number, limit: number) => `${count} з ${limit}`,
   counterLabel: (count: number, limit: number) =>
     `Збережено ${count} з ${limit} можливих`,
+  /** In the dialog and by the counter: a guest gets more with an account (→ /login). */
+  guestUpsell: (limit: number) => `Увійди — і зберігай до ${limit} речей`,
+  /** A buyer without FULLA+ gets more with it (→ /plus). */
+  plusUpsell: (limit: number) => `З FULLA+ — до ${limit} речей`,
 } as const;
 
 /** Texts of the buyer header (BuyerHeader.tsx). */
@@ -429,6 +439,8 @@ export const productCardTexts = {
       )
       .join("; ")}`,
   colors: "Колір",
+  /** A colour of the model that can't be ordered now (its circle on the open card). */
+  colorSoldOut: (label: string) => `${label} — немає в наявності`,
   material: "Матеріал",
   description: "Опис",
   price: "Ціна",
@@ -1486,6 +1498,111 @@ export const deliveryProfileTexts = {
   retrying: "Завантажуємо…",
 } as const;
 
+/** FULLA+ and the virtual try-on (ADR-0030). */
+export const plusTexts = {
+  name: "FULLA+",
+  subscribeCta: "Підписатись на FULLA+",
+  /** The header icon of /plus. */
+  headerLink: "FULLA+",
+  pageTitle: "FULLA+",
+  heading: "FULLA+",
+  lead: "Більше, ніж каталог: приміряй одяг до того, як купити",
+  benefitsLabel: "Переваги FULLA+",
+  benefits: [
+    {
+      title: "Приміряй одяг на себе",
+      text: "Завантаж своє фото на повний зріст і дивись, як річ виглядатиме саме на тобі",
+    },
+    {
+      title: "Фото лише для тебе",
+      text: "Його бачиш тільки ти, і ти можеш видалити його будь-коли",
+    },
+    {
+      title: "До 220 речей у Вподобаному",
+      text: "Зберігай більше улюблених речей, ніж зі звичайним акаунтом",
+    },
+    {
+      title: "Усе, що вже є у FULLA",
+      text: "Свайп, Вподобане й каталог українських брендів — як і раніше",
+    },
+  ],
+  demoNote: "Демо: оплата з'явиться згодом",
+  subscribe: "Підписатись",
+  subscribing: "Підписуємо…",
+  active: "Підписка FULLA+ активна",
+  activeSince: (date: string) => `Активна з ${date}`,
+  toPhoto: "Завантажити фото для примірки",
+  cancel: "Скасувати підписку",
+  canceling: "Скасовуємо…",
+  cancelConfirmTitle: "Скасувати підписку FULLA+?",
+  cancelConfirm: "Скасувати підписку",
+  cancelKeep: "Залишити",
+  loginFirst: "Щоб підписатися, увійдіть у свій акаунт",
+  login: "Увійти",
+  loading: "Завантажуємо…",
+  failed: "Не вдалося. Спробуйте ще раз",
+  /** /account */
+  accountTitle: "FULLA+",
+  accountInactive: "Приміряй одяг на себе з підпискою FULLA+",
+  accountActive: "Підписка активна (демо)",
+  accountManage: "Керувати підпискою",
+  /** «Фото для примірки» on /account. */
+  photoTitle: "Фото для примірки",
+  photoHint:
+    "Одне фото на повний зріст: JPG, PNG або WEBP. Велике фото зменшимо автоматично",
+  photoConsent:
+    "Фото використовується лише для примірки: ми передаємо його сервісу примірки на час створення зображення і не показуємо іншим. Ви можете видалити його будь-коли",
+  photoConsentLabel: "Я погоджуюся",
+  photoChoose: "Обрати фото",
+  photoUpload: "Завантажити",
+  photoReplace: "Замінити фото",
+  photoUploading: "Завантажуємо…",
+  photoDiscard: "Скасувати",
+  photoDelete: "Видалити фото",
+  photoDeleting: "Видаляємо…",
+  photoDeleteConfirmTitle: "Видалити фото для примірки?",
+  photoDeleteConfirm: "Видалити",
+  photoDeleteKeep: "Залишити",
+  photoAlt: "Ваше фото для примірки",
+  photoEmpty: "Фото ще не завантажено",
+  photoTooBig: "Файл більший за 5 МБ",
+  photoWrongType: "Оберіть фото JPG, PNG або WEBP",
+  photoNeedsPlus: "Завантажити фото можна з підпискою FULLA+",
+  photoLoadFailed: "Не вдалося показати фото",
+  /** «Приміряти» on the open card and the «Примірка» window. */
+  tryOn: "Приміряти",
+  tryOnLabel: (name: string) => `Приміряти: ${name}`,
+  tryOnTitle: "Приміряй річ на собі",
+  tryOnYou: "Ви",
+  tryOnProduct: "Товар",
+  tryOnStart: "Приміряти",
+  tryOnLoading: "Приміряємо… це може зайняти до хвилини",
+  /** «3 секрети…»: folded tips before the photo is chosen and in «Примірка». */
+  tipsSummary: "✨ 3 секрети ідеальної примірки",
+  tips: [
+    "Фото на повний зріст — так річ сяде по всій фігурі",
+    "Стань прямо, обличчям до камери, руки трохи від тіла",
+    "Простий фон і облягаючий одяг — тоді нова річ виглядає найприродніше",
+  ],
+  /** A hint in «Примірка» for a better picture. */
+  tryOnTip:
+    "Найкраще працює фото на повний зріст, прямо, на простому фоні, в облягаючому одязі",
+  tryOnAgain: "Спробувати ще раз",
+  tryOnResultAlt: (name: string) => `Примірка: ${name}`,
+  tryOnDemo: "Демо-примірка",
+  /** The real service failed or is busy: the demo picture is shown instead (X-Try-On-Mode: fallback). */
+  tryOnBusy:
+    "Сервіс примірки зараз перевантажений, тому показуємо демо-примірку. Спробуйте ще раз за хвилину",
+  close: "Закрити",
+  /** «Доповни образ» under the try-on result: things that go with the one tried on. */
+  completeLookTitle: "Доповни образ",
+  completeLookListLabel: (name: string) => `Що пасує до «${name}»`,
+  completeLookTryOn: "Приміряти",
+  completeLookTryOnLabel: (name: string) =>
+    `Приміряти «${name}» на своєму фото`,
+  completeLookLike: (name: string) => `Сподобалось: «${name}»`,
+} as const;
+
 export const paymentTexts = {
   fakeTitle: "Тестова оплата",
   fakeNote:
@@ -1612,4 +1729,74 @@ export const stockTexts = {
 export const termsTexts = {
   title: "Умови покупки",
   draft: "Чернетка. Потребує юридичної перевірки перед запуском продажів.",
+} as const;
+
+/** «Твій стиль»: /account/style, the block on /account, the offer and the feed switch. */
+export const styleTexts = {
+  pageTitle: "Налаштуй стрічку під себе",
+  pageIntro:
+    "Обери, що тобі подобається, — такі речі з'являтимуться в стрічці й «Усіх товарах» раніше. Усе необов'язково, змінити можна будь-коли. Інші бренди теж показуватимуться.",
+  accountTitle: "Твій стиль",
+  accountHintEmpty:
+    "Обери улюблені бренди, кольори й розміри — стрічка покаже спершу те, що тобі пасує.",
+  accountHint: (count: number) =>
+    `Обрано: ${count}. Стрічка підлаштовується під тебе.`,
+  configure: "Налаштувати",
+  offerTitle: "Налаштуй стрічку під себе за 30 секунд",
+  offerText:
+    "Улюблені бренди, кольори, розміри й бюджет — і стрічка покаже спершу твоє.",
+  offerSkip: "Пропустити",
+  brandsTitle: "Улюблені бренди",
+  brandsLoading: "Завантажуємо бренди…",
+  colorsTitle: "Кольори",
+  colorsLike: "Люблю",
+  colorsDislike: "Не люблю",
+  colorsDislikeHint: "Ці кольори показуватимемо рідше.",
+  stylesTitle: "Стиль одягу",
+  sizesTitle: "Розміри",
+  topSizes: "Верх",
+  bottomSizes: "Низ",
+  budgetTitle: "Бюджет",
+  budgetFrom: "від",
+  budgetTo: "до",
+  budgetAny: "Будь-який",
+  budgetRange: (min: number, max: number) => `${min} – ${max} грн`,
+  categoriesTitle: "Що цікавить найбільше",
+  fitsTitle: "Посадка",
+  occasionsTitle: "Привід",
+  save: "Зберегти",
+  saving: "Зберігаємо…",
+  saved: "Збережено. Стрічка вже підлаштувалася.",
+  savedGuest:
+    "Збережено на цьому пристрої. Увійди — і вподобання перейдуть в акаунт.",
+  saveFailed: "Не вдалося зберегти. Спробуй ще раз.",
+  reset: "Скинути все",
+  back: "До кабінету",
+  toFeed: "До стрічки",
+  forYou: "Під тебе",
+  personalFeed: "Персональна стрічка",
+  personalFeedSetup: "Налаштувати",
+  styles: {
+    basic: "Базовий",
+    classic: "Класика",
+    casual: "Кежуал",
+    sport: "Спорт",
+    street: "Стрітстайл",
+    romantic: "Романтичний",
+    minimal: "Мінімалізм",
+    ethno: "Етно / вишиванка",
+    evening: "Вечірній",
+  },
+  fits: {
+    fitted: "Облягаюча",
+    straight: "Пряма",
+    oversized: "Оверсайз",
+  },
+  occasions: {
+    everyday: "На щодень",
+    office: "В офіс",
+    date: "На побачення",
+    party: "На свято",
+    travel: "У подорож",
+  },
 } as const;

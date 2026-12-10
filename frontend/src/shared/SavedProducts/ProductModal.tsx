@@ -4,7 +4,9 @@ import { CloseIcon } from "../icons";
 import { savedProductsTexts as t } from "../messages.uk";
 import { handleCancelEvent, lockPageScroll } from "../modalControl";
 import { OpenProductCard } from "../ProductCard/ProductCard";
+import { modelColorsOf } from "../modelColors";
 import type { DetailedProduct } from "../productLists";
+import { ModelColorCard } from "./ModelColorCard";
 import styles from "./ProductModal.module.css";
 
 interface ProductModalProps {
@@ -86,7 +88,12 @@ export function ProductModalView({
               {/* The same open card as in the swipe feed: «ПЕРЕВЕРНУТИ», no ♥, the details and
                   «Додати в кошик» (or «Перейти на сайт бренду») on the back. Only the dimmed
                   page and «×» are the modal's own. */}
-              <OpenProductCard card={product} titleId={titleId} />
+              {/* A colour of a model: the same card, its colour circles switch the colour. */}
+              {modelColorsOf(product).length > 1 ? (
+                <ModelColorCard base={product} titleId={titleId} />
+              ) : (
+                <OpenProductCard card={product} titleId={titleId} />
+              )}
             </div>
           </motion.div>
         )}

@@ -31,12 +31,42 @@ record ImportedItem(
          * {@code g:product_type} and {@code g:google_product_category}, JSON-LD {@code category});
          * CategoryClassifier tries them before the name (ADR-0019). Never null, may be empty.
          */
-        List<String> sourceCategories) {
+        List<String> sourceCategories,
+        /**
+         * Colour switching: the product's colours that each have their own photo (and link,
+         * sizes, availability) at the source, in source order — at least two, else empty
+         * ({@link ColorVariants}). With them the item is stored as one card per colour
+         * (CatalogSyncService); a colour without its own photo stays a plain colour of the cards.
+         */
+        List<ColorVariant> colorVariants) {
+
+    /** One colour of a product with its own photo at the source. */
+    record ColorVariant(ProductColor color, String name, int priceUah, String photoUrl, String productUrl,
+            boolean available, List<ProductSize> sizes) {
+        ColorVariant {
+            sizes = List.copyOf(sizes);
+        }
+    }
 
     ImportedItem {
         sizes = List.copyOf(sizes);
         colors = List.copyOf(colors);
         sourceCategories = sourceCategories == null ? List.of() : List.copyOf(sourceCategories);
+        colorVariants = colorVariants == null ? List.of() : List.copyOf(colorVariants);
+    }
+
+    /** An item without colour variants. */
+    ImportedItem(String externalId, String brandName, String name, int priceUah, String photoUrl,
+            String productUrl, boolean available, List<ProductSize> sizes, List<ProductColor> colors,
+            String material, String description, List<String> sourceCategories) {
+        this(externalId, brandName, name, priceUah, photoUrl, productUrl, available, sizes, colors, material,
+            description, sourceCategories, List.of());
+    }
+
+    /** This item with these colour variants (fewer than two = none). */
+    ImportedItem withColorVariants(List<ColorVariant> variants) {
+        return new ImportedItem(externalId, brandName, name, priceUah, photoUrl, productUrl, available, sizes,
+            colors, material, description, sourceCategories, variants.size() < 2 ? List.of() : variants);
     }
 
     /** An item without category data from the source: the name alone decides. */
@@ -44,7 +74,7 @@ record ImportedItem(
             String productUrl, boolean available, List<ProductSize> sizes, List<ProductColor> colors,
             String material, String description) {
         this(externalId, brandName, name, priceUah, photoUrl, productUrl, available, sizes, colors, material,
-            description, List.of());
+            description, List.of(), List.of());
     }
 
     /** The given category texts without nulls and blanks, in order. */

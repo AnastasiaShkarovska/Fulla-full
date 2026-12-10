@@ -2,6 +2,7 @@
 // Spring Boot with profile dev (embedded Postgres + Flyway) on :8080 and Vite on :5173.
 // Extra arguments go to Vite, e.g. `npm run dev -- --host` for the phone demo.
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -113,6 +114,23 @@ async function stopAll(exitCode, { gracefulBackend }) {
   setTimeout(() => process.exit(exitCode), 500);
 }
 
+/**
+ * Reads .env from the project root (git-ignored) into the environment of both children, e.g.
+ * HF_TOKEN for the FULLA+ try-on (ADR-0030). A variable already set in the shell wins. Only the
+ * names are printed, never the values.
+ */
+function loadDotEnv() {
+  const file = path.join(rootDir, ".env");
+  if (!existsSync(file)) return;
+  const before = new Set(Object.keys(process.env));
+  const shell = { ...process.env };
+  process.loadEnvFile(file);
+  Object.assign(process.env, shell);
+  const added = Object.keys(process.env).filter((name) => !before.has(name));
+  if (added.length > 0) console.log(`[dev] .env: ${added.join(", ")}`);
+}
+
+loadDotEnv();
 checkJava();
 console.log("[dev] backend: http://localhost:8080  frontend: http://localhost:5173");
 console.log("[dev] the first start downloads Maven and embedded Postgres; it can take a few minutes.\n");

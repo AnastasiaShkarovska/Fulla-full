@@ -8,7 +8,13 @@ import {
   type SyntheticEvent,
 } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import type { FeedCard, ProductColor, ProductSize } from "../../api/types";
+import type {
+  FeedCard,
+  ModelColor,
+  ProductColor,
+  ProductSize,
+} from "../../api/types";
+import { isSelectableColor } from "../modelColors";
 import { recordBrandClick } from "../brandClicks";
 import { CloseIcon, ExternalLinkIcon, HeartIcon } from "../icons";
 import { brandSiteHref, withUtm } from "../links";
@@ -345,11 +351,27 @@ export function CollectionLine({ name }: { name: string | undefined }) {
 }
 
 /** The product's colours: a circle of each and its name. Nothing without colours. */
+/**
+ * The colours of a model on the open card (colour switching): `colors` its colours, `activeId`
+ * the card shown, `onSelect` shows the card of another colour.
+ */
+export interface ColorSwitch {
+  colors: readonly ModelColor[];
+  activeId: string;
+  onSelect: (productId: string) => void;
+}
+
 export function ColorList({
   colors,
+  model,
 }: {
   colors: readonly ProductColor[] | undefined;
+  /** The open card of a colour of a model: the circles become buttons. */
+  model?: ColorSwitch;
 }) {
+  if (model !== undefined && model.colors.length > 1) {
+    return <ColorButtons {...model} />;
+  }
   if (colors === undefined || colors.length === 0) return null;
   return (
     <ul className={styles.colors} aria-label={t.colors}>
@@ -379,16 +401,85 @@ function ColorSwatch({ color }: { color: ProductColor }) {
 }
 
 /**
+ * The colours of a model as circles, the shown one outlined and named after them. A colour
+ * with a card of its own is a button that shows that card; one that can't be ordered now is
+ * grey and struck through, still a button (its card says «Немає в наявності»). A colour
+ * without a card (no photo of its own at the brand) is a plain circle, as on any card.
+ */
+function ColorButtons({ colors, activeId, onSelect }: ColorSwitch) {
+  const active = colors.find((color) => color.productId === activeId);
+  return (
+    <div className={styles.colorSwitch}>
+      <ul className={styles.colors} aria-label={t.colors}>
+        {colors.map((color) => {
+          const hex =
+            color.hex !== null && HEX_COLOR.test(color.hex) ? color.hex : null;
+          const isActive = color.productId === activeId;
+          const swatchProps = {
+            "data-unknown": hex === null,
+            "data-active": isActive,
+            "data-sold-out": !color.available,
+            // The product's own colour comes from the data, not from the palette tokens.
+            style:
+              hex !== null ? ({ "--swatch": hex } as CSSProperties) : undefined,
+            title: color.available ? color.label : t.colorSoldOut(color.label),
+          };
+          return (
+            <li key={color.colorKey} className={styles.modelColor}>
+              {isSelectableColor(color) ? (
+                <button
+                  type="button"
+                  className={styles.colorButton}
+                  aria-label={
+                    color.available ? color.label : t.colorSoldOut(color.label)
+                  }
+                  aria-pressed={isActive}
+                  data-color-product={color.productId}
+                  onClick={() => {
+                    if (!isActive) onSelect(color.productId);
+                  }}
+                  {...swatchProps}
+                >
+                  <span className={styles.colorSwatch} aria-hidden="true" />
+                </button>
+              ) : (
+                <span
+                  className={styles.colorButton}
+                  data-static="true"
+                  aria-label={color.label}
+                  role="img"
+                  {...swatchProps}
+                >
+                  <span className={styles.colorSwatch} aria-hidden="true" />
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {active !== undefined && (
+        <p className={styles.colorName} aria-live="polite">
+          {active.label}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
  * The one line under the sizes: «Немає в наявності» when every size is sold out, «Залишився
  * лише розмір M» / «Лише 2 розміри в наявності» when one or two are left (fewSizesInStock),
  * else nothing. The sold-out circles themselves carry no text.
  */
 export function AvailabilityLine({
   sizes,
+  soldOut = false,
 }: {
   sizes: readonly ProductSize[] | undefined;
+  /** The colour shown can't be ordered now (colour switching), whatever its sizes say. */
+  soldOut?: boolean;
 }) {
-  if (stockHint(sizes)?.kind === "none") {
+  if (soldOut || stockHint(sizes)?.kind === "none") {
     return (
       <p className={styles.availability} data-kind="none">
         {t.stockNone}
@@ -407,9 +498,20 @@ export function AvailabilityLine({
 }
 
 /**
- * The name's length for the open card's name row (ProductCard.module.css .headRow /
- * .back .backColumns): a long name gets a smaller font there, never cut.
+ * The name's length for the back's name row (ProductCard.module.css .back .backColumns): a
+ * long name gets a smaller font there, never cut.
  */
 export function nameRowStyle(name: string): CSSProperties {
   return { "--name-chars": Array.from(name).length } as CSSProperties;
+}
+
+/** How long a name is, for the open card's front (ProductCard.module.css: its font size). */
+export type NameLength = "short" | "medium" | "long";
+
+/** Up to 20 characters: short; 21–40: medium; more: long. */
+export function nameLength(name: string): NameLength {
+  const chars = Array.from(name.trim()).length;
+  if (chars <= 20) return "short";
+  if (chars <= 40) return "medium";
+  return "long";
 }

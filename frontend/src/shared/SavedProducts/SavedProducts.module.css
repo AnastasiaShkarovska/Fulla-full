@@ -61,6 +61,11 @@
   color: var(--color-error);
 }
 
+/* «Увійди — і зберігай до 120 речей» / «З FULLA+ — до 220 речей» under the title row. */
+.limitHint {
+  margin-top: calc(-1 * var(--space-1));
+}
+
 .count {
   color: var(--color-olive-dark);
   font-family: var(--font-body);

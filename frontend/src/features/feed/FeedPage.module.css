@@ -25,9 +25,12 @@
   --feed-bottom: var(--space-1);
   /* «Що показати?» above the card on a first visit (.page[data-offer]); 0 without it. */
   --feed-offer: 0px;
+  /* «Під тебе» / «Персональна стрічка» above the card (.personalRow). */
+  --feed-personal: calc(var(--feed-personal-height) + var(--space-1));
+  --feed-personal-height: 32px;
   --feed-chrome: calc(
     var(--feed-header) + var(--feed-header-gap) + var(--feed-offer) +
-      var(--feed-actions) + var(--feed-bottom)
+      var(--feed-personal) + var(--feed-actions) + var(--feed-bottom)
   );
   /* Column for a side button with its caption (laptop). */
   --feed-side-width: var(--swipe-side-width);
@@ -755,4 +758,77 @@
 .brandOnlyIcon {
   width: 16px;
   height: 16px;
+}
+
+/* ---------- «Під тебе» and «Персональна стрічка» above the card (shared/style) ---------- */
+.personalRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  width: 100%;
+  height: var(--feed-personal-height);
+  margin-bottom: var(--space-1);
+}
+
+/* An olive pill: white on --color-olive is 6.4:1. */
+.forYou {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-olive);
+  color: var(--color-on-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.personalSetup,
+.personalSwitch {
+  display: inline-flex;
+  gap: var(--space-half);
+  align-items: center;
+  min-height: var(--feed-personal-height);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-olive-dark);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.personalSetup {
+  text-decoration: underline;
+}
+
+.switchTrack {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-gray-border);
+  transition: background-color 0.15s;
+}
+
+.switchThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--color-white);
+  transition: transform 0.15s;
+}
+
+.personalSwitch[aria-checked="true"] .switchTrack {
+  background-color: var(--color-olive);
+}
+
+.personalSwitch[aria-checked="true"] .switchThumb {
+  transform: translateX(16px);
 }

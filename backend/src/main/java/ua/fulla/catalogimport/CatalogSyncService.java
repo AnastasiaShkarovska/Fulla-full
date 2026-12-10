@@ -218,21 +218,27 @@ class CatalogSyncService {
             if (!seen.add(item.externalId())) {
                 continue;
             }
-            if (!photoOk.test(item)) {
-                log.info("Source {}: item {} skipped, its photo does not open as an image: {} ({})", code,
-                    item.externalId(), item.photoUrl(), item.productUrl());
-                noPhoto.add(item.externalId());
-                continue;
-            }
-            try {
-                UUID brandId = brandIds.computeIfAbsent(item.brandName(), name -> sources.sourceBrandId(sourceId, name));
-                products.upsertImported(new ImportedCard(sourceId, brandId, item.externalId(), item.name(),
-                    item.priceUah(), item.photoUrl(), item.productUrl(), item.available(), item.sizes(), item.colors(),
-                    item.material(), item.description(), item.category(), read.pageUrl(), read.lastmod(), genderOf(code, item)));
-                stored++;
-            } catch (DataIntegrityViolationException e) {
-                log.warn("Imported item {} rejected by the database: {}", item.externalId(), e.getMostSpecificCause().getMessage());
-                crawl.markIncomplete();
+            // Colour switching: a product with colour variants is stored as one card per colour.
+            for (ColorSplit.Part part : ColorSplit.parts(item)) {
+                ImportedItem card = part.item();
+                if (!photoOk.test(card)) {
+                    log.info("Source {}: item {} skipped, its photo does not open as an image: {} ({})", code,
+                        card.externalId(), card.photoUrl(), card.productUrl());
+                    noPhoto.add(card.externalId());
+                    continue;
+                }
+                try {
+                    UUID brandId = brandIds.computeIfAbsent(card.brandName(), name -> sources.sourceBrandId(sourceId, name));
+                    products.upsertImported(new ImportedCard(sourceId, brandId, card.externalId(), card.name(),
+                        card.priceUah(), card.photoUrl(), card.productUrl(), card.available(), card.sizes(), card.colors(),
+                        card.material(), card.description(), card.category(), read.pageUrl(), read.lastmod(),
+                        genderOf(code, card), part.modelKey()));
+                    stored++;
+                } catch (DataIntegrityViolationException e) {
+                    log.warn("Imported item {} rejected by the database: {}", card.externalId(),
+                        e.getMostSpecificCause().getMessage());
+                    crawl.markIncomplete();
+                }
             }
         }
         int withoutPhoto = products.hideImported(sourceId, noPhoto);
@@ -270,31 +276,43 @@ class CatalogSyncService {
         Set<String> seen = new LinkedHashSet<>();
         Map<String, UUID> brandIds = new HashMap<>();
         int stored = 0;
-        for (ImportedItem item : batch.items()) {
-            if (!seen.add(item.externalId())) {
+        Set<String> sourceProducts = new LinkedHashSet<>();
+        for (ImportedItem whole : batch.items()) {
+            if (!sourceProducts.add(whole.externalId())) {
                 continue;
             }
-            try {
-                UUID brandId = brandIds.computeIfAbsent(item.brandName(), name -> sources.sourceBrandId(sourceId, name));
-                products.upsertImported(new ImportedCard(
-                    sourceId,
-                    brandId,
-                    item.externalId(),
-                    item.name(),
-                    item.priceUah(),
-                    item.photoUrl(),
-                    item.productUrl(),
-                    item.available(),
-                    item.sizes(),
-                    item.colors(),
-                    item.material(),
-                    item.description(),
-                    item.category(),
-                    item.gender()));
-                stored++;
-            } catch (DataIntegrityViolationException e) {
-                // Still counted as seen, so an existing card of this item is not hidden by mistake.
-                log.warn("Imported item {} rejected by the database: {}", item.externalId(), e.getMostSpecificCause().getMessage());
+            // Colour switching: a product with colour variants is stored as one card per colour.
+            for (ColorSplit.Part part : ColorSplit.parts(whole)) {
+                ImportedItem item = part.item();
+                if (!seen.add(item.externalId())) {
+                    continue;
+                }
+                try {
+                    UUID brandId = brandIds.computeIfAbsent(item.brandName(), name -> sources.sourceBrandId(sourceId, name));
+                    products.upsertImported(new ImportedCard(
+                        sourceId,
+                        brandId,
+                        item.externalId(),
+                        item.name(),
+                        item.priceUah(),
+                        item.photoUrl(),
+                        item.productUrl(),
+                        item.available(),
+                        item.sizes(),
+                        item.colors(),
+                        item.material(),
+                        item.description(),
+                        item.category(),
+                        null,
+                        null,
+                        item.gender(),
+                        part.modelKey()));
+                    stored++;
+                } catch (DataIntegrityViolationException e) {
+                    // Still counted as seen, so an existing card of this item is not hidden by mistake.
+                    log.warn("Imported item {} rejected by the database: {}", item.externalId(),
+                        e.getMostSpecificCause().getMessage());
+                }
             }
         }
         int hidden = batch.complete() ? products.unpublishMissingImported(sourceId, seen) : 0;

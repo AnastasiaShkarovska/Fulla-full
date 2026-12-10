@@ -39,6 +39,8 @@ interface SwipeCardProps {
    */
   enterFrom?: SwipeDirection | null;
   onEntered?: () => void;
+  /** Colour switching: shows another colour of the card's model (not while it flies off). */
+  onSelectColor?: (productId: string) => void;
 }
 
 /**
@@ -57,6 +59,7 @@ export function SwipeCard({
   onPhotoError,
   enterFrom = null,
   onEntered,
+  onSelectColor,
 }: SwipeCardProps) {
   const reduceMotion = useReducedMotion() ?? false;
   // A returning card starts off screen on its side (no flight with reduced motion).
@@ -158,6 +161,7 @@ export function SwipeCard({
         // A tap anywhere flips it (ProductCard + cardTap); a swipe moves further than a tap
         // and never flips. Not while it flies off.
         flipOnClick={exit === null}
+        onSelectColor={onSelectColor}
       />
       <motion.span
         className={`${styles.stamp} ${styles.stampLike}`}

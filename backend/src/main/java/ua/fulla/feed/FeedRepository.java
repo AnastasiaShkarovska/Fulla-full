@@ -90,7 +90,8 @@ class FeedRepository {
                        p.price_uah,
                        p.photo_image_id, p.photo_url, p.product_url, p.category, p.gender,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
-                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at
+                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at,
+                       p.model_key, COALESCE(p.brand_id, p.source_brand_id) AS owner_id
                 FROM page
                 JOIN products p ON p.id = page.id
                 LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
@@ -112,7 +113,7 @@ class FeedRepository {
             .list();
         boolean more = rows.size() > limit;
         List<Row> shown = more ? rows.subList(0, limit) : rows;
-        return new Page(shown.stream().map(Row::card).toList(), more ? shown.getLast().cursor() : null);
+        return new Page(withModels(shown.stream().map(Row::card).toList()), more ? shown.getLast().cursor() : null);
     }
 
     private record Row(FeedCard card, FeedCursor cursor) {}
@@ -133,7 +134,8 @@ class FeedRepository {
                        p.price_uah,
                        p.photo_image_id, p.photo_url, p.product_url, p.category, p.gender,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
-                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at
+                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at,
+                       p.model_key, COALESCE(p.brand_id, p.source_brand_id) AS owner_id
                 FROM products p
                 LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
                 LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
@@ -144,7 +146,44 @@ class FeedRepository {
             .query(FeedRepository::mapRow)
             .list()
             .forEach(card -> byId.put(card.id(), card));
-        return ids.stream().map(byId::get).filter(java.util.Objects::nonNull).toList();
+        return withModels(ids.stream().map(byId::get).filter(java.util.Objects::nonNull).toList());
+    }
+
+    /**
+     * «Доповни образ» (CompleteTheLook): the Published cards of these categories in the section of
+     * {@code gender} — WOMEN or MEN: that gender and unisex; null (or UNISEX): every card. Only
+     * what the rules read: no description, no model colours.
+     */
+    List<CompleteTheLook.Item> lookCandidates(List<String> categories, ProductGender gender) {
+        if (categories.isEmpty()) {
+            return List.of();
+        }
+        String section = gender == null || gender == ProductGender.UNISEX ? null : gender.key();
+        return jdbc.sql("""
+                SELECT p.id, p.name, p.category, p.price_uah, p.sizes::text AS sizes, p.colors::text AS colors,
+                       COALESCE(CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
+                                     THEN sb.name END,
+                                bp.name, cs.marketplace_name, sb.name) AS brand_key,
+                       p.model_key, COALESCE(p.brand_id, p.source_brand_id) AS owner_id
+                FROM products p
+                LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
+                LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
+                LEFT JOIN catalog_sources cs ON cs.id = p.source_id
+                WHERE p.status = 'published' AND p.category IN (:categories)
+                  AND (CAST(:section AS varchar) IS NULL OR p.gender IN (CAST(:section AS varchar), 'unisex'))
+                """)
+            .param("categories", categories)
+            .param("section", section)
+            .query((rs, rowNum) -> {
+                String sizes = rs.getString("sizes");
+                String colors = rs.getString("colors");
+                return new CompleteTheLook.Item(rs.getObject("id", UUID.class), rs.getString("name"),
+                    rs.getString("category"), rs.getInt("price_uah"), rs.getString("brand_key"),
+                    modelId(rs.getString("owner_id"), rs.getString("model_key")),
+                    colors == null ? List.of() : JSON.readValue(colors, COLORS),
+                    sizes == null ? List.of() : JSON.readValue(sizes, SIZES));
+            })
+            .list();
     }
 
     /** All Published cards: what {@code total} of a feed page says. */
@@ -227,6 +266,117 @@ class FeedRepository {
             colors == null ? null : JSON.readValue(colors, COLORS),
             rs.getString("material"),
             rs.getString("description"),
-            ua.fulla.common.Timestamps.instant(rs, "published_at"));
+            ua.fulla.common.Timestamps.instant(rs, "published_at"))
+            // The stored key for now: withModels() keeps it only for a real model.
+            .withModel(modelId(rs.getString("owner_id"), rs.getString("model_key")), null);
+    }
+
+    /** The model a card's key names: its owner (brand or source brand) and the key; null without a key. */
+    static String modelId(String ownerId, String modelKey) {
+        return ownerId == null || modelKey == null ? null : ownerId + "|" + modelKey;
+    }
+
+    /**
+     * Colour switching: each card whose key makes a model gets the model's colours, the others
+     * lose the key. A model is two or more cards of one owner with the same key and different
+     * colours (the first colour of each card), at least one of them Published. Besides the
+     * Published cards, a colour of a product the import split by colour ({@code g:} key) whose
+     * card is a Draft because nothing of it can be ordered — still in the source, synced in the
+     * last three days — is listed as not available, with the data to show it.
+     */
+    List<FeedCard> withModels(List<FeedCard> cards) {
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        for (FeedCard card : cards) {
+            if (card.modelKey() != null) {
+                keys.add(card.modelKey().substring(card.modelKey().indexOf('|') + 1));
+            }
+        }
+        if (keys.isEmpty()) {
+            return cards;
+        }
+        java.util.Map<String, List<Member>> models = new java.util.LinkedHashMap<>();
+        jdbc.sql("""
+                SELECT p.id, p.status, p.name, p.price_uah, p.photo_image_id, p.photo_url, p.product_url,
+                       p.sizes::text AS sizes, p.colors::text AS colors, p.model_key,
+                       COALESCE(p.brand_id, p.source_brand_id) AS owner_id
+                FROM products p
+                WHERE p.model_key IN (:keys)
+                  AND (p.status = 'published'
+                       OR (p.source_id IS NOT NULL AND p.model_key LIKE 'g:%'
+                           AND p.last_synced_at > now() - interval '3 days'))
+                ORDER BY COALESCE(p.published_at, p.created_at), p.id
+                """)
+            .param("keys", List.copyOf(keys))
+            .query((rs, rowNum) -> {
+                UUID photoImageId = rs.getObject("photo_image_id", UUID.class);
+                String sizes = rs.getString("sizes");
+                String colors = rs.getString("colors");
+                return new Member(modelId(rs.getString("owner_id"), rs.getString("model_key")),
+                    rs.getObject("id", UUID.class), "published".equals(rs.getString("status")), rs.getString("name"),
+                    rs.getInt("price_uah"),
+                    photoImageId != null ? "/api/images/" + photoImageId : rs.getString("photo_url"),
+                    rs.getString("product_url"),
+                    sizes == null ? List.of() : JSON.readValue(sizes, SIZES),
+                    colors == null ? List.of() : JSON.readValue(colors, COLORS));
+            })
+            .list()
+            .forEach(member -> models.computeIfAbsent(member.modelId(), k -> new java.util.ArrayList<>()).add(member));
+        java.util.Map<String, List<FeedCard.ModelColor>> colorsByModel = new java.util.HashMap<>();
+        models.forEach((id, members) -> {
+            List<FeedCard.ModelColor> colors = modelColors(members);
+            if (colors != null) {
+                colorsByModel.put(id, colors);
+            }
+        });
+        return cards.stream().map(card -> {
+            List<FeedCard.ModelColor> colors = card.modelKey() == null ? null : colorsByModel.get(card.modelKey());
+            return colors == null ? card.withModel(null, null) : card.withModel(card.modelKey(), colors);
+        }).toList();
+    }
+
+    /** A card of a model as {@link #withModels} reads it. */
+    record Member(String modelId, UUID id, boolean published, String name, int priceUah, String photoUrl,
+            String productUrl, List<FeedCard.Size> sizes, List<FeedCard.Color> colors) {}
+
+    /**
+     * The colours of a model, or null when the cards make none: fewer than two, none Published, a
+     * card without a colour, or two cards with the same colour (two models with the same name).
+     * The cards' own colours first, in the cards' order; then the colours some card lists after
+     * its own (they have no card: shown, not clickable).
+     */
+    static List<FeedCard.ModelColor> modelColors(List<Member> members) {
+        if (members.size() < 2 || members.stream().noneMatch(Member::published)) {
+            return null;
+        }
+        java.util.Set<String> own = new java.util.HashSet<>();
+        List<FeedCard.ModelColor> result = new java.util.ArrayList<>();
+        for (Member member : members) {
+            if (member.colors().isEmpty() || member.colors().getFirst().name() == null) {
+                return null;
+            }
+            FeedCard.Color color = member.colors().getFirst();
+            String key = color.name().strip().toLowerCase(java.util.Locale.ROOT);
+            if (!own.add(key)) {
+                return null;
+            }
+            boolean available = member.published()
+                && (member.sizes().isEmpty() || member.sizes().stream().anyMatch(FeedCard.Size::available));
+            result.add(member.published()
+                ? new FeedCard.ModelColor(key, color.name(), color.hex(), member.id(), member.photoUrl(), available,
+                    null, null, null, null)
+                : new FeedCard.ModelColor(key, color.name(), color.hex(), member.id(), member.photoUrl(), false,
+                    member.name(), member.priceUah(), member.productUrl(),
+                    member.sizes().stream().map(s -> new FeedCard.Size(s.label(), false, null)).toList()));
+        }
+        java.util.Set<String> listed = new java.util.HashSet<>(own);
+        for (Member member : members) {
+            for (FeedCard.Color color : member.colors().subList(1, member.colors().size())) {
+                if (color.name() != null && listed.add(color.name().strip().toLowerCase(java.util.Locale.ROOT))) {
+                    result.add(new FeedCard.ModelColor(color.name().strip().toLowerCase(java.util.Locale.ROOT),
+                        color.name(), color.hex(), null, null, false, null, null, null, null));
+                }
+            }
+        }
+        return List.copyOf(result);
     }
 }

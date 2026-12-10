@@ -28,7 +28,21 @@ public record ImportedCard(
         /** That page's {@code <lastmod>} / {@code updated_at} as the site gave it, or null. */
         String lastmod,
         /** Who the item is for, guessed by GenderClassifier from the source's data, URL and name. */
-        ProductGender gender) {
+        ProductGender gender,
+        /**
+         * {@code g:<id>} when the source product was split into one card per colour (ModelKeys);
+         * null otherwise (the card's name may still give it an {@code n:} key).
+         */
+        String modelKey) {
+
+    /** A card that is no colour of a split source product. */
+    public ImportedCard(UUID sourceId, UUID sourceBrandId, String externalId, String name, int priceUah,
+            String photoUrl, String productUrl, boolean available, List<ProductSize> sizes,
+            List<ProductColor> colors, String material, String description, ProductCategory category,
+            String pageUrl, String lastmod, ProductGender gender) {
+        this(sourceId, sourceBrandId, externalId, name, priceUah, photoUrl, productUrl, available, sizes, colors,
+            material, description, category, pageUrl, lastmod, gender, null);
+    }
 
     /** A card without crawl data (one-shot imports and tests). */
     public ImportedCard(UUID sourceId, UUID sourceBrandId, String externalId, String name, int priceUah,
@@ -36,6 +50,6 @@ public record ImportedCard(
             List<ProductColor> colors, String material, String description, ProductCategory category,
             ProductGender gender) {
         this(sourceId, sourceBrandId, externalId, name, priceUah, photoUrl, productUrl, available, sizes, colors,
-            material, description, category, null, null, gender);
+            material, description, category, null, null, gender, null);
     }
 }

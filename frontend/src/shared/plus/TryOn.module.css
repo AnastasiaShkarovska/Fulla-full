@@ -1,0 +1,327 @@
+/* «Приміряти» on the open card (FULLA+, ADR-0030): an olive pill above «ПЕРЕВЕРНУТИ», the same
+   height; without FULLA+ a small «FULLA+» badge says where it leads. */
+.tryOn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin-bottom: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1.5px solid var(--color-olive-dark);
+  border-radius: 999px;
+  background: var(--color-olive-dark);
+  color: var(--color-white);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tryOn:hover {
+  background: var(--color-white);
+  color: var(--color-olive-dark);
+}
+
+.tryOn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+.plusBadge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-white);
+  color: var(--color-olive-dark);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.tryOn:hover .plusBadge {
+  background: var(--color-olive-dark);
+  color: var(--color-white);
+}
+
+/* «Примірка»: the native modal <dialog>; no padding on it, so a click on it is the backdrop. */
+.dialog {
+  width: min(720px, calc(100vw - 2 * var(--space-2)));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-2));
+  padding: 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop {
+  background-color: var(--color-backdrop);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+/* The title centred over the window; «×» in the top right corner, out of the centring. */
+.head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding-inline: 48px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+/* Our hedgehog, small, before «Приміряй річ на собі». */
+.titleIcon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.close {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.close:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+}
+
+/* The two photos side by side, small. */
+.sources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.source,
+.resultFigure {
+  margin: 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+.sourceImg {
+  display: block;
+  width: 100%;
+  height: 180px;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+  background: var(--color-offwhite);
+}
+
+.result {
+  min-height: 120px;
+}
+
+.resultImg {
+  display: block;
+  width: 100%;
+  max-height: 60dvh;
+  object-fit: contain;
+}
+
+/* Laptops: the two small photos in a column on the left, the picture on the right, so the
+   whole window fits a 768–800px screen without scrolling inside it. */
+@media (min-width: 1024px) {
+  .dialog {
+    width: min(960px, calc(100vw - 2 * var(--space-4)));
+  }
+
+  .content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+    grid-template-areas:
+      "head head"
+      "sources result";
+    align-items: start;
+  }
+
+  .head {
+    grid-area: head;
+  }
+
+  .sources {
+    grid-area: sources;
+    grid-template-columns: 1fr;
+  }
+
+  /* One photo (the product) with its caption and the tips under it fit the height left. */
+  .sourceImg {
+    height: clamp(160px, calc(100dvh - 340px), 420px);
+  }
+
+  .result {
+    grid-area: result;
+  }
+
+  .resultImg {
+    max-height: calc(100dvh - 190px);
+  }
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  margin: var(--space-3) 0;
+  color: var(--color-gray-text);
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-gray-border);
+  border-top-color: var(--color-olive-dark);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+.errorBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-error);
+  text-align: center;
+}
+
+.retry {
+  composes: tryOn;
+  width: auto;
+}
+
+/* «Найкраще працює фото на повний зріст…» under the two photos. */
+.tip {
+  margin: var(--space-1) 0 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+/* The real service was busy and the demo stands in: say so, then «Спробувати ще раз». */
+.busyNote {
+  margin: var(--space-1) 0;
+  color: var(--color-error);
+  font-size: var(--font-size-sm);
+}
+
+/* «Доповни образ» under the picture: a row of small cards, each with «Приміряти»; it scrolls
+   sideways on a phone. */
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-gray-border);
+}
+
+.lookTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+  text-align: left;
+}
+
+.lookRow {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 0 var(--space-1);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lookItem {
+  display: flex;
+  flex: 0 0 152px;
+  flex-direction: column;
+  gap: var(--space-1);
+  scroll-snap-align: start;
+}
+
+.lookTryOn {
+  composes: tryOn;
+  height: 36px;
+  min-height: 36px;
+  margin-bottom: 0;
+  font-size: 12px;
+}
+
+@media (min-width: 1024px) {
+  .content:has(.look) {
+    grid-template-areas:
+      "head head"
+      "sources result"
+      "look look";
+  }
+
+  .look {
+    grid-area: look;
+  }
+
+  /* Six cards fit the window's width: no sideways scroll on a laptop. */
+  .lookItem {
+    flex: 1 1 0;
+    min-width: 120px;
+    max-width: 160px;
+  }
+}

@@ -6,6 +6,7 @@ import { useAppConfig } from "../../shared/appConfig";
 import { useBuyerSession } from "../../shared/buyerSession";
 import { OrderDetailsView } from "../../shared/cart/OrderDetailsView";
 import styles from "../../shared/cart/shop.module.css";
+import success from "./OrderSuccess.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import {
   cartTexts,
@@ -155,24 +156,44 @@ export function OrderSuccessPage() {
   });
   return (
     <CheckoutOnly>
-      <section className={styles.page} aria-labelledby="success-title">
-        <h1 id="success-title" className={styles.title}>
-          {t.successTitle}
-        </h1>
-        <p className={styles.subtitle}>{t.successNumber(number)}</p>
-        {order.data !== undefined && (
-          <>
-            <p>
+      <section
+        className={`${styles.page} ${success.page}`}
+        aria-labelledby="success-title"
+      >
+        <header className={success.head}>
+          <span className={success.check} aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none">
+              <path
+                d="M5 12.5l4.5 4.5L19 7.5"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <h1 id="success-title" className={`${styles.title} ${success.title}`}>
+            {t.successTitle}
+          </h1>
+          <p className={`${styles.subtitle} ${success.number}`}>
+            {t.successNumber(number)}
+          </p>
+          {order.data !== undefined && (
+            <p className={success.lead}>
               {order.data.paymentStatus === "PAID"
                 ? t.successPaid
                 : t.successCod}{" "}
               {t.emailSent(order.data.contact.email)}
             </p>
+          )}
+        </header>
+        {order.data !== undefined && (
+          <div className={success.details}>
             <OrderDetailsView order={order.data} />
-          </>
+          </div>
         )}
-        {order.isError && <p>{t.notFound}</p>}
-        <div className={styles.actions}>
+        {order.isError && <p className={success.lead}>{t.notFound}</p>}
+        <div className={`${styles.actions} ${success.actions}`}>
           {isLoggedIn && (
             <Link to="/account/orders" className={styles.secondary}>
               {t.myOrders}

@@ -116,6 +116,21 @@ final class JsonLdProducts {
         String color = firstNonBlank(text(product.get("color")), properties.get("колір"));
         String material = firstNonBlank(text(product.get("material")), properties.get("матеріал"));
         List<ProductColor> colors = ImportText.colors(color);
+        // Colour switching: a ProductGroup's variants with their own colour, image and link.
+        ColorVariants colorVariants = new ColorVariants();
+        for (JsonNode variant : variants) {
+            JsonNode variantOffer = first(variant.get("offers"));
+            JsonNode sizeNode = variant.get("size");
+            String size = ImportText.clean(sizeNode != null && sizeNode.isObject() ? text(sizeNode.get("name")) : text(sizeNode));
+            String variantUrl = firstNonBlank(variantOffer == null ? null : text(variantOffer.get("url")),
+                text(variant.get("url")));
+            Integer variantPrice = variantOffer == null ? null
+                : ImportText.priceUah(firstNonBlank(text(variantOffer.get("price")), text(variantOffer.get("lowPrice"))));
+            // The product's name: a variant's own one often carries the size («… - Brown / XS»).
+            colorVariants.add(text(variant.get("color")), name,
+                variantPrice == null ? price : variantPrice, imageUrl(variant.get("image")), resolve(pageUrl, variantUrl),
+                variantOffer == null || isAvailable(text(variantOffer.get("availability"))), size, null);
+        }
         return Optional.of(new ImportedItem(
             externalId,
             brandName,
@@ -128,7 +143,8 @@ final class JsonLdProducts {
             colors,
             ImportText.limit(material, ImportText.MATERIAL_MAX),
             ImportText.plainText(text(product.get("description")), ImportText.DESCRIPTION_MAX),
-            ImportedItem.categories(ImportText.clean(text(product.get("category"))))));
+            ImportedItem.categories(ImportText.clean(text(product.get("category")))))
+            .withColorVariants(colorVariants.build()));
     }
 
     // ---------- shared helpers ----------
@@ -341,6 +357,18 @@ final class JsonLdProducts {
             return "матеріал";
         }
         return null;
+    }
+
+    /** {@code url} against the page's address; null when either is missing or not a URL. */
+    private static String resolve(String pageUrl, String url) {
+        if (url == null) {
+            return null;
+        }
+        try {
+            return java.net.URI.create(pageUrl).resolve(url.strip()).toString();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     static JsonNode first(JsonNode node) {

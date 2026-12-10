@@ -1,0 +1,336 @@
+/* /account/style «Налаштуй стрічку під себе»: the card of /account (warm frame, white surface),
+   mobile-first: one column on a phone, wider with more tiles per row from --bp-tablet. Choices
+   are pressed toggles: an olive fill when on, a light frame when off. */
+.page {
+  width: min(100%, 760px);
+  margin: var(--space-2) auto var(--space-4);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-2);
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 768px) {
+  .card {
+    padding: var(--space-4);
+  }
+}
+
+.title {
+  margin: 0;
+  color: var(--color-olive-dark);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-heading);
+  text-align: center;
+}
+
+.intro,
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.intro {
+  text-align: center;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.groupTitle {
+  margin: 0;
+  color: var(--color-gold-text);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.rowLabel {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.chips,
+.colors,
+.brands,
+.styleCards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A pressed toggle: the shared look of chips, brand tiles and style cards. */
+.chip,
+.brand,
+.styleCard {
+  min-height: 44px;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.chip {
+  padding: 0 var(--space-2);
+}
+
+.chip:hover,
+.brand:hover,
+.styleCard:hover {
+  border-color: var(--color-olive-light);
+}
+
+.chip[aria-pressed="true"],
+.brand[aria-pressed="true"],
+.styleCard[aria-pressed="true"] {
+  border-color: var(--color-olive);
+  background-color: var(--color-olive);
+  color: var(--color-on-primary);
+}
+
+.chip:focus-visible,
+.brand:focus-visible,
+.styleCard:focus-visible,
+.color:focus-visible {
+  outline: 2px solid var(--color-olive-dark);
+  outline-offset: 2px;
+}
+
+/* Brand tiles: the logo (or the first letter) and the name; two per row on a phone. */
+.brands > li {
+  flex: 1 1 calc(50% - var(--space-1));
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .brands > li {
+    flex-basis: calc(25% - var(--space-1));
+    flex-grow: 0;
+  }
+}
+
+.brand {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-half) var(--space-1);
+  border-radius: var(--radius-md);
+  text-align: start;
+}
+
+.logo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: var(--color-cream);
+  color: var(--color-olive-dark);
+  font-weight: var(--font-weight-semibold);
+}
+
+.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.brandName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Colour circles: a ring when chosen; «Не люблю» crossed out when chosen. */
+.color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.color[aria-pressed="true"] {
+  border-color: var(--color-olive);
+}
+
+.swatch {
+  width: 30px;
+  height: 30px;
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: 50%;
+}
+
+.dislike[aria-pressed="true"] {
+  border-color: var(--color-danger);
+}
+
+.dislike[aria-pressed="true"]::after {
+  position: absolute;
+  width: 34px;
+  height: 2px;
+  background-color: var(--color-danger);
+  transform: rotate(-45deg);
+  content: "";
+}
+
+/* Style cards: the icon over the name; three per row on a phone. */
+.styleCards > li {
+  flex: 1 1 calc(33.333% - var(--space-1));
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .styleCards > li {
+    flex-basis: calc(20% - var(--space-1));
+    flex-grow: 0;
+  }
+}
+
+.styleCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-1) var(--space-half);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+.styleIcon {
+  width: 32px;
+  height: 32px;
+}
+
+.budget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.budgetValue {
+  margin: 0;
+  color: var(--color-olive-dark);
+  font-weight: var(--font-weight-semibold);
+}
+
+.slider {
+  display: grid;
+  grid-template-columns: 2.5em 1fr;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--font-size-sm);
+}
+
+.slider input {
+  width: 100%;
+  accent-color: var(--color-olive);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+@media (min-width: 768px) {
+  .actions {
+    flex-direction: row;
+    justify-content: center;
+  }
+}
+
+.save,
+.reset {
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.save {
+  border: none;
+  background-color: var(--color-olive);
+  color: var(--color-on-primary);
+}
+
+.save:hover:not(:disabled) {
+  background-color: var(--color-olive-hover);
+}
+
+.reset {
+  border: var(--border-width) solid var(--color-olive);
+  background: none;
+  color: var(--color-olive-dark);
+}
+
+.save:disabled,
+.reset:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.status {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.links {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: center;
+  font-size: var(--font-size-sm);
+}
+
+.links a {
+  color: var(--color-olive-dark);
+}
