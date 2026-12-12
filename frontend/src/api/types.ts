@@ -64,6 +64,13 @@ export type ErrorCode =
   | "TRY_ON_PHOTO_REQUIRED"
   | "TRY_ON_FAILED"
   | "TRY_ON_GARMENT_UNSUPPORTED"
+  // «Знижки й акції»: the brand's sale price and promo codes at checkout
+  | "CARD_INVALID_OLD_PRICE"
+  | "PROMO_NOT_FOUND"
+  | "PROMO_EXPIRED"
+  | "PROMO_MIN_ORDER"
+  | "PROMO_ALREADY_USED"
+  | "REVIEW_TEXT_REJECTED"
   | "TOO_MANY_REQUESTS"
   | "SERVICE_UNAVAILABLE";
 
@@ -333,6 +340,15 @@ export interface SectionCategories {
   men: ProductCategory[];
 }
 
+/**
+ * GET /api/catalog/counts: the Published cards per category in each section (only that gender,
+ * no unisex); a category without cards is left out. The server keeps it 5 minutes.
+ */
+export interface CatalogCounts {
+  women: Partial<Record<ProductCategory, number>>;
+  men: Partial<Record<ProductCategory, number>>;
+}
+
 /** One size of a product and whether it is in stock (api.md §2.2, imported cards only). */
 export interface ProductSize {
   label: string;
@@ -386,7 +402,107 @@ export type FeedCard = PublicCard & {
   modelKey?: string;
   /** The model's colours, this card's included (only with `modelKey`). */
   modelColors?: ModelColor[];
-};
+  /** Product reviews: how many are published; left out without reviews. */
+  reviewsCount?: number;
+  /** Their average rating, one decimal (4.6); only with `reviewsCount`. */
+  ratingAverage?: number;
+} & CardSale;
+
+/**
+ * «Знижки й акції»: a brand's sale on a public card. The three fields are present only while a
+ * sale is on; `priceUah` is always the price to pay now. After `saleEndsAt` the server sends the
+ * old price as `priceUah` and leaves them out.
+ */
+export interface CardSale {
+  /** > priceUah: the price before the sale. */
+  oldPriceUah?: number;
+  /** Math.round((old − price) × 100 / old), e.g. 25. */
+  discountPercent?: number;
+  /** ISO-8601 instant; left out when the sale has no end date. */
+  saleEndsAt?: string;
+}
+
+/** GET /api/sales/summary: Published cards on sale now (the menus show «Акції» when > 0). */
+export interface SalesSummary {
+  count: number;
+}
+
+/** POST /api/feed/lucky and GET /api/feed/lucky: «Щасливий свайп» (buyers only). */
+export interface LuckyOffer {
+  productId: string;
+  percent: number;
+  /** ISO-8601 instant. */
+  expiresAt: string;
+}
+
+export interface LuckyOfferResponse {
+  offer: LuckyOffer | null;
+}
+
+/** GET /api/buyer/favorites/price-drops: favourites cheaper now than at the like. */
+export interface PriceDrop {
+  productId: string;
+  priceAtLikeUah: number;
+  priceUah: number;
+  dropUah: number;
+}
+
+export interface PriceDropsResponse {
+  items: PriceDrop[];
+}
+
+export type BonusReason = "CASHBACK" | "SPENT" | "REFUND";
+
+export interface BonusEntry {
+  /**
+   * The contract does not say whether SPENT comes negative: the UI shows Math.abs() with the sign
+   * of `reason` (SPENT −, CASHBACK and REFUND +), so either works.
+   */
+  amountUah: number;
+  reason: BonusReason;
+  orderNumber?: string;
+  createdAt: string;
+}
+
+/** GET /api/buyer/bonuses: the balance and the history, newest first. */
+export interface BonusAccount {
+  balanceUah: number;
+  history: BonusEntry[];
+}
+
+/** One product of GET /api/feed/signals: its likes in the last 24 hours (ADR-0031 п. 6). */
+export interface PopularProduct {
+  productId: string;
+  likes: number;
+}
+
+/**
+ * GET /api/feed/signals?place= (ADR-0031): the «сезонний профіль» of the buyer's place — the
+ * season, the weather class of today's forecast (null when there is none) and rain — and the
+ * products liked in the last 24 hours. Never coordinates or temperatures.
+ */
+export interface FeedSignals {
+  season: "WINTER" | "SPRING" | "SUMMER" | "AUTUMN";
+  weather: "COLD" | "HOT" | "MILD" | null;
+  rain: boolean;
+  popular: PopularProduct[];
+}
+
+/** POST /api/feed/likes: one anonymous like (a favourite added or a swipe right). */
+export interface ProductLikeRequest {
+  productId: string;
+}
+
+/** One swiped product of a buyer (ADR-0031 п. 3): when it was liked or skipped, ISO-8601 UTC. */
+export interface SwipeItem {
+  productId: string;
+  swipedAt: string;
+}
+
+/** GET / POST /api/me/swipes: the buyer's swipes of the last 14 days (POST: after the merge). */
+export interface SwipesResponse {
+  items: SwipeItem[];
+}
 
 /**
  * GET /api/products/{id}/complete-the-look («Доповни образ» in the try-on window, api.md §2.2):
@@ -394,6 +510,45 @@ export type FeedCard = PublicCard & {
  */
 export interface CompleteTheLookResponse {
   items: FeedCard[];
+}
+
+/* ---------- «Для тебе» (GET / POST /api/recommendations) ---------- */
+
+/** Why a row is there: a liked category, the last purchase, a brand liked often. */
+export type RecommendationKind = "LIKED" | "BOUGHT" | "BRAND";
+
+/** The filters of «Усі →»: catalogue keys; a missing one is no filter. */
+export interface RecommendationFilters {
+  category?: ProductCategory;
+  /** A brand key (as in GET /api/brands). */
+  brand?: string;
+  /** A colour family key (as the catalogue's ?color=). */
+  color?: string;
+}
+
+export interface RecommendationRow {
+  kind: RecommendationKind;
+  title: string;
+  subtitle: string;
+  /** LIKED: the last liked thing of the group; BOUGHT: the thing bought. */
+  sourceProduct?: FeedCard;
+  brandName?: string;
+  /** BRAND: the brand's logo, when it has one. */
+  brandLogoUrl?: string;
+  filters: RecommendationFilters;
+  /** 5–10 Published, in-stock cards. */
+  items: FeedCard[];
+}
+
+export interface RecommendationsResponse {
+  /** At most 4; [] when there is nothing to go on yet. */
+  rows: RecommendationRow[];
+}
+
+/** A guest's POST /api/recommendations: the browser's likes (oldest first, ≤ 50) and skips (≤ 500). */
+export interface RecommendationsGuestRequest {
+  likedIds: string[];
+  skippedIds?: string[];
 }
 
 /**
@@ -431,7 +586,13 @@ export interface FeedPageResponse {
 /** `sort` of GET /api/search (api.md §2.2 «Search», ADR-0025). */
 /** `random` needs `seed` (an unsigned 32-bit integer): one order per seed (ADR-0025). */
 export type SearchSort =
-  "relevance" | "price_asc" | "price_desc" | "newest" | "random";
+  | "relevance"
+  | "price_asc"
+  | "price_desc"
+  | "newest"
+  | "random"
+  /** «Найбільша знижка»: the biggest `discountPercent` first (ties: newest). */
+  | "discount";
 
 /** What the filter panel offers for a search: over every match, before the filters. */
 export interface SearchFacets {
@@ -466,6 +627,8 @@ export interface SearchPageResponse {
 
 /** GET /api/search/suggest: what the search box offers while the buyer types. */
 export interface SearchSuggestions {
+  /** ≤ 5 completions of the typed text, lower case («бежевий тренч»), best first. */
+  queries: string[];
   /** ≤ 3; `collection` is set for a collection of a marketplace brand (ADR-0020). */
   brands: {
     key: string;
@@ -475,8 +638,10 @@ export interface SearchSuggestions {
   }[];
   /** ≤ 3, most matches first. */
   categories: { key: ProductCategory; count: number }[];
-  /** ≤ 5, best first. */
+  /** ≤ 3, best first. */
   products: FeedCard[];
+  /** All the matches: «Усі N результатів». */
+  total: number;
 }
 
 /**
@@ -558,6 +723,10 @@ export type BrandCard = PublicCard & {
    * (3)); left out for a hand-made card. On a CSV card `notOnSiteSince` means «Немає у файлі».
    */
   importSource?: "SITE" | "CSV";
+  /** «Знижки й акції»: the price before the sale (> priceUah), or null. */
+  oldPriceUah?: number | null;
+  /** "YYYY-MM-DD": the sale lasts to the end of that day (Kyiv); null = no end date. */
+  saleEndsOn?: string | null;
 };
 
 /** Why a row of the brand's CSV file was not imported (api.md §2.1, POST /api/brand/import/csv). */
@@ -574,6 +743,8 @@ export type CsvRowCode =
   | "BAD_PRICE"
   | "BAD_OLD_PRICE"
   | "OLD_PRICE_NOT_HIGHER"
+  /** «Акція до»: not YYYY-MM-DD / DD.MM.YYYY, or without «Стара ціна». */
+  | "BAD_SALE_END"
   | "NO_LINK"
   | "BAD_LINK"
   | "NO_PHOTO"
@@ -689,6 +860,10 @@ export interface CreateProductRequest {
   photoImageId: string | null;
   photoUrl: string | null;
   productUrl: string;
+  /** «Знижки й акції»: optional; must be > priceUah (400 CARD_INVALID_OLD_PRICE). */
+  oldPriceUah?: number | null;
+  /** Optional "YYYY-MM-DD"; only with `oldPriceUah`. */
+  saleEndsOn?: string | null;
 }
 
 /** POST /api/images (api.md §2.1). */
@@ -747,6 +922,9 @@ export interface CartLine {
   size: string;
   color: string;
   priceUah: number;
+  /** «Знижки й акції»: present only while the brand's sale is on. */
+  oldPriceUah?: number;
+  discountPercent?: number;
   quantity: number;
   lineTotalUah: number;
   stock?: number;
@@ -806,8 +984,54 @@ export interface PlaceOrderRequest {
   warehouseName: string | null;
   address: string | null;
   paymentMethod: PaymentMethod;
+  /** Must equal the quote's `totalUah` (otherwise 409 PRICE_CHANGED). */
   expectedTotalUah: number;
   acceptTerms: boolean;
+  /** The applied promo code, or null. */
+  promoCode?: string | null;
+  /** «Списати бонуси». */
+  useBonuses?: boolean;
+}
+
+/* ---------- «Знижки й акції»: the checkout quote ---------- */
+
+/** In this order: «Щасливий свайп», the promo code, FULLA+, bonuses. */
+export type DiscountKind = "LUCKY" | "PROMO" | "PLUS" | "BONUS";
+
+export interface Discount {
+  kind: DiscountKind;
+  amountUah: number;
+  percent?: number;
+  /** PROMO: the code, UPPER case. */
+  code?: string;
+}
+
+/** POST /api/checkout/quote body. */
+export interface QuoteRequest {
+  promoCode: string | null;
+  useBonuses: boolean;
+}
+
+/** POST /api/checkout/promo body: checks the code (404 / 409 PROMO_…). */
+export interface PromoRequest {
+  code: string;
+  useBonuses: boolean;
+}
+
+/** The server's price of the cart: every discount is computed there. */
+export interface Quote {
+  /** The cart lines at their current (sale) prices. */
+  itemsUah: number;
+  /** What brand sales save against the old prices (info only, 0 if none). */
+  saleSavingsUah: number;
+  /** In order. */
+  discounts: Discount[];
+  /** What will be charged: sent as `expectedTotalUah`. */
+  totalUah: number;
+  /** The applied code, UPPER case. */
+  promoCode?: string;
+  /** Buyers only; `maxUah` = what can be spent now. */
+  bonuses?: { balanceUah: number; maxUah: number };
 }
 
 /**
@@ -892,6 +1116,9 @@ export interface OrderDetails {
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   totalUah: number;
+  /** «Знижки й акції»: the lines' sum and the discounts (optional for older orders/servers). */
+  itemsUah?: number;
+  discounts?: Discount[];
   reservedUntil?: string;
   brandOrders: BrandOrderView[];
 }
@@ -978,6 +1205,16 @@ export type TryOnMode = "demo" | "external" | "fallback";
 /** POST /api/try-on body; the answer is the picture itself (X-Try-On-Mode: TryOnMode). */
 export interface TryOnRequest {
   productId: string;
+  /**
+   * «Доповни образ»: the thing already tried on; the picture shows both, `productId` put on
+   * top of it. Left out for one thing.
+   */
+  baseProductId?: string;
+  /**
+   * «Приміряти образ»: the things worn before `productId`, in order (2 or more; the first one
+   * on the photo). Instead of `baseProductId`.
+   */
+  baseProductIds?: string[];
 }
 
 /* ---------- «Твій стиль» (GET / PUT /api/me/style-preferences) ---------- */
@@ -1029,3 +1266,102 @@ export interface StylePreferences {
 
 /** PUT /api/me/style-preferences body: everything but `updatedAt`. */
 export type StylePreferencesRequest = Omit<StylePreferences, "updatedAt">;
+
+/* ---------- Product reviews (GET /api/products/{id}/reviews, /api/brand/reviews) ---------- */
+
+/** «Як сів розмір». */
+export type ReviewFit = "TRUE_TO_SIZE" | "RUNS_SMALL" | "RUNS_LARGE";
+export const REVIEW_FITS: readonly ReviewFit[] = [
+  "TRUE_TO_SIZE",
+  "RUNS_SMALL",
+  "RUNS_LARGE",
+];
+
+/** The order of «Усі відгуки». */
+export type ReviewSort = "new" | "best" | "worst";
+
+export interface ReviewSummary {
+  /** Published reviews. */
+  count: number;
+  /** One decimal; null without reviews. */
+  average: number | null;
+  /** How many said each fit. */
+  fit: Record<ReviewFit, number>;
+}
+
+export interface Review {
+  id: string;
+  /** The buyer's first name; null = «Покупець». */
+  author: string | null;
+  rating: number;
+  text: string;
+  sizeLabel: string | null;
+  fit: ReviewFit | null;
+  /** «Купила на FULLA»: an order with this product that is not cancelled. */
+  verifiedPurchase: boolean;
+  createdAt: string;
+  updatedAt: string;
+  brandReply: string | null;
+  brandRepliedAt: string | null;
+  /** Written by the buyer of this session. */
+  mine: boolean;
+}
+
+export interface ReviewPage {
+  summary: ReviewSummary;
+  items: Review[];
+  /** null on the last page. */
+  nextCursor: string | null;
+}
+
+/** PUT /api/products/{id}/reviews/mine. */
+export interface ReviewRequest {
+  rating: number;
+  text: string;
+  sizeLabel: string | null;
+  fit: ReviewFit | null;
+}
+
+/** The cabinet's chips: «Усі», «Нові», «Без відповіді», «1–3 ★». */
+export type BrandReviewFilter = "all" | "new" | "unanswered" | "low";
+
+export interface BrandReview {
+  id: string;
+  productId: string;
+  productName: string;
+  productPhotoUrl: string | null;
+  author: string | null;
+  rating: number;
+  text: string;
+  sizeLabel: string | null;
+  fit: ReviewFit | null;
+  verifiedPurchase: boolean;
+  createdAt: string;
+  updatedAt: string;
+  /** Not seen in the cabinet yet («нове»). */
+  isNew: boolean;
+  brandReply: string | null;
+  brandRepliedAt: string | null;
+}
+
+/** The tiles of /brand/reviews (of one product with `productId`). */
+export interface BrandReviewStats {
+  average: number | null;
+  count: number;
+  new: number;
+  unanswered: number;
+}
+
+export interface BrandReviewPage {
+  items: BrandReview[];
+  stats: BrandReviewStats;
+  nextCursor: string | null;
+}
+
+/** «Підказки»: `share` (0…1) of the product's reviews say `fit`. */
+export interface ReviewInsight {
+  productId: string;
+  name: string;
+  fit: ReviewFit;
+  share: number;
+}

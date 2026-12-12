@@ -8,6 +8,10 @@
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/600.css";
 @import "@fontsource/inter/700.css";
+/* The headings of the search page (/search, features/search): Montserrat 500, only the
+   cyrillic and latin subsets. */
+@import "@fontsource/montserrat/cyrillic-500.css";
+@import "@fontsource/montserrat/latin-500.css";
 
 :root {
   /* ---------- Brand palette (olive). The only raw colour values in the app. ---------- */
@@ -75,6 +79,12 @@
   /* «✓ Товар додано до кошика» (AddToCart): a clear green, 5.1:1 on white, 4.7:1 on the
      page's off-white. */
   --color-cart-added: #2e7d32;
+  /* «Знижки й акції»: the «−25%» badge on a card's photo and the sale price (white text on it
+     7.6:1, the red text on white 7.6:1); the old price is struck through in --color-gray-text.
+     The discount lines of the cart and checkout summary are green (5.1:1 on white). */
+  --color-sale: #a3242c;
+  --color-on-sale: var(--color-white);
+  --color-discount: var(--color-cart-added);
 
   /* ---------- Semantic colours (built from the palette above) ---------- */
   --color-primary: var(--color-black);
@@ -106,6 +116,12 @@
     sans-serif;
   --font-body:
     "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Every heading of the search page (SearchPage.module.css .heading); the site's sans after it. */
+  --font-search-heading:
+    "Montserrat", "Inter", system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  /* Its size: 20px on a 390px phone, growing with the window to 30px from ~1024px. */
+  --font-size-search-heading: clamp(1.25rem, 1.58vw + 0.866rem, 1.875rem);
 
   /* Font weights */
   --font-weight-regular: 400;
@@ -274,10 +290,68 @@
   /* Buyer header (BuyerHeader.module.css): black full-width bar with light text.
      Light-gray text and icons (13:1), white for the active page, khaki on hover (5.6:1). */
   --color-header-background: var(--color-black);
+  /* The header's fill: «Лісова ніч» (#1F2A1F) at the logo flowing into black on the right. */
+  --header-gradient: linear-gradient(90deg, #1f2a1f 0%, #0e0e0e 100%);
+  /* «Знайти» in the header search: one solid grass green that goes with the header's
+     forest-night gradient; hover a little darker. */
+  --search-find-background: #4fa34a;
+  --search-find-background-hover: #458f41;
+  /* ☰ «Меню» on hover: a spruce-green circle. */
+  --header-menu-hover: #2f4636;
+  /* «Каталог» and «Фільтри» on the header: white for now (was gold). */
+  --header-link-color: var(--color-fixed-offwhite);
+  /* «⊞ КАТАЛОГ» on a laptop (≥1024px, CatalogMenu.module.css): one rounded frame around the
+     icon and the word; on hover / open the frame, icon and text turn --color-header-hover. The
+     header is dark in every theme, so the white frame needs no theme override. */
+  --header-catalog-border: #ffffff;
+  --header-catalog-border-width: 1.5px;
+  --header-catalog-radius: 10px;
+  /* Width by the content: the hanger --header-catalog-inset from the left edge, the gap, the
+     word, the same inset on the right. Height: 24px hanger + 2 × 13.5px + 2 × 1.5px = 54px
+     (was 48px), the search field's own height (--header-search-height), never taller. */
+  --header-catalog-padding-block: 13.5px;
+  --header-catalog-inset: 14px;
+  --header-catalog-gap: 14px;
+  --header-catalog-icon-size: 24px;
+  /* The word «КАТАЛОГ» only; the button's size, frame, hanger and paddings do not follow it. */
+  --header-catalog-font-size: 0.8125rem; /* 13px (was 14px) */
+  /* From the FULLA logo to the frame from 1280px (was 40px: the grid's 16px + 24px). On a small
+     laptop (1024–1279px) it stays 16px (the grid's 8px + 8px), the least before they touch. */
+  --header-catalog-logo-gap: 20px;
+  /* «Каталог» and «Фільтри» in the side menu (SideMenu.module.css), «світле золото»: a light
+     cream-gold fill, a 2px frame in the gold of «FULLA+» in the header (--color-gold), the word
+     and the icons in dark gold (7.9:1 on the fill, 7.1:1 on the hover fill). The icons are the
+     word's colour, 18px, 8px from it (the two buttons share one row: 15px word, 52px high).
+     Dark and «Для очей» values: themes.css. */
+  --menu-button-background: #f6efdc;
+  --menu-button-border: var(--color-gold);
+  --menu-button-text: #5a4614;
+  --menu-button-hover: #efe3c2;
+  --menu-button-focus: var(--color-olive-dark);
+  --side-menu-button-icon-color: var(--menu-button-text);
+  --side-menu-button-icon-size: 18px;
+  --side-menu-button-gap: 8px;
+  --side-menu-button-font-size: 0.9375rem; /* 15px */
+  /* The header search field's smallest width on a small laptop (1024–1279px): 🔍, some text,
+     🎤 and «Знайти» side by side (BuyerHeader.module.css). */
+  --header-search-min-width: 240px;
+  /* The header search field on a laptop (≥1024px, HeaderSearch.module.css): all the room
+     between «Каталог» and the right block, at most 960px wide (was 800px), 54px high (was 48px) — the same as
+     «КАТАЛОГ»; 18px text (was 16px) and 22px 🔍 (was 16px). «Знайти» fills the field's height
+     inside its 3px white frame, its word 18px too. */
+  --header-search-width: 960px;
+  --header-search-height: 54px;
+  --header-search-font-size: 1.125rem; /* 18px */
+  --header-search-icon-size: 22px;
   --color-on-header: var(--color-gray-border);
   --color-header-highlight: var(--color-white);
   /* Hover and keyboard focus on the header's icons, logo and selects. */
-  --color-header-hover: var(--color-olive-light);
+  --color-header-hover: #6b8f4e; /* moss green: icons and links of the header on hover */
+  /* ✕ «Закрити меню» of the side menu (shared/SideMenu): a 48px circle; on hover it fills with
+     the dark olive it always showed (the global button hover) and its ✕ turns white. */
+  --side-menu-close-size: 48px;
+  --side-menu-close-hover: var(--color-primary-hover);
+  --side-menu-close-hover-color: var(--color-on-primary);
   /* The hedgehog (shared/HedgehogIcon) in the buyer's thin bar and in the brand cabinet's bar. */
   --header-logo-icon-size: 38px;
   /* The brand cabinet's bar (index.css .layout-header) is the buyer's black one with the
@@ -304,6 +378,10 @@
   /* Side padding of the buyer header from --bp-desktop: 32px at 1024, 41 at 1280,
      46 at 1440, 61 at 1920, 64 from ~2000 px. */
   --header-padding-wide: clamp(var(--space-4), 3.2vw, 64px);
+  /* From --bp-desktop: how far the header's outer buttons stand from the window's edges —
+     ☰ on the left, «UA ⌄» and the profile on the right (they reach into --header-padding-wide),
+     so the header is symmetric. */
+  --header-edge-inset: var(--space-1);
   /* The thin bar the header turns into after scrolling (fixed at the top, same dark fill).
      --header-compact-offset adds the iPhone notch / status bar (0 without viewport-fit=cover):
      anything sticky on buyer pages starts below it. */
@@ -410,6 +488,75 @@
   --brand-logo-dark-bg: var(--color-olive-dark);
   /* Hover/focus of a brand tile: it rises a little. */
   --tile-lift: -2px;
+
+  /* ---------- «Тема сайту» (shared/themes.css, shared/theme/theme.ts) ----------
+     The semantic names of the themes. Here: the light theme (the colours above, unchanged);
+     themes.css gives the dark and «Для очей» values. Components read these or the palette
+     above; never a raw colour. */
+  --color-bg: var(--color-background);
+  --color-surface-2: var(--color-offwhite);
+  --color-accent-text: var(--color-white);
+  --color-header-bg: var(--color-header-background);
+  --color-header-text: var(--color-on-header);
+  /* The same in every theme: white text over a photo or a dark veil, the swatch of the colour
+     «Білий» / «Чорний», light icons on dark photo buttons. */
+  --color-fixed-white: #ffffff;
+  --color-fixed-black: #0d0d0d;
+  --color-fixed-offwhite: #f4f4f2;
+  /* A light veil over a photo (white at 45 %), e.g. the hero carousel's dots. */
+  --color-photo-veil-light: rgb(255 255 255 / 0.45);
+  /* Dark shades over a photo: text shadows, gradients behind white text, dot rings. */
+  --color-photo-shade-strong: rgb(0 0 0 / 0.55);
+  --color-photo-shade: rgb(0 0 0 / 0.25);
+  --color-photo-text-shadow: rgb(0 0 0 / 0.35);
+  --color-swatch-ring: rgb(0 0 0 / 0.15);
+  --color-swatch-ring-strong: rgb(0 0 0 / 0.6);
+  /* The ✓ on a light colour swatch (white, milky, cream) of the «Колір» filter. */
+  --color-swatch-check-on-light: #5e7046;
+  /* Under a brand logo (tiles, the cabinet's preview): logos are drawn for a light background
+     and are never recoloured, so the plate stays light in every theme (themes.css). */
+  --color-logo-plate: var(--color-white);
+  /* A small, lighter grey hint line (the wardrobe's «Зняти все» hint on a phone). */
+  --color-text-subtle: #8a8a85;
+  /* The stars of product reviews (shared/reviews): the deep gold of text, 5.0:1 on white. */
+  --color-rating-star: #8c6b00;
+  /* 🎤 of the header search while it listens: the olive fill and its icon (6.4:1). */
+  --color-voice-active: var(--color-olive);
+  --color-on-voice-active: var(--color-white);
+  /* The filter chips over a page (shared/FiltersBar): white pills with a thin grey frame;
+     «Фільтри» and a chip with a choice dark green with white text (14.9:1). */
+  --color-chip: var(--color-white);
+  --color-chip-text: var(--color-text);
+  --color-chip-border: var(--color-gray-border);
+  --color-chip-active: #1f2a1f;
+  --color-on-chip-active: #ffffff;
+  /* The hero banner's own light veil (catalog CatalogPage .banner::after), ≤ 0.1. */
+  --color-hero-veil: rgb(245 244 240 / 0.1);
+  /* The block that slides over the hero banner: a soft shadow on its top edge. */
+  --shadow-over-hero: 0 -24px 48px rgb(0 0 0 / 0.06);
+  /* Round buttons over a photo (the hero carousel's arrows). */
+  --shadow-photo-button: 0 2px 10px rgb(0 0 0 / 0.12);
+  --shadow-photo-button-hover: 0 4px 16px rgb(0 0 0 / 0.2);
+  --theme-transition: 200ms ease;
+  /* «Сподобалось» on the swipe feed: black in light, the gold accent in dark (themes.css). */
+  /* The circle behind the hedgehog illustrations (avatar, wardrobe, «nothing found»): the
+     drawing is never recoloured, so its light circle stays in every theme. */
+  --color-avatar-bg: #e8dfcf;
+  --color-like: var(--color-black);
+  --color-on-like: var(--color-offwhite);
+  /* A barely visible hover fill on a light surface (feed «×» of a brand filter). */
+  --color-hover-tint: rgb(0 0 0 / 0.06);
+  /* Lighter dimming: behind the search box (35 %) and the «Каталог» panel (40 %). */
+  --color-backdrop-search: rgb(0 0 0 / 0.35);
+  --color-backdrop-soft: rgb(13 13 13 / 0.4);
+  /* The header's search field: the header is dark in every theme, so no theme changes these. */
+  --color-header-input-text: #f7f4ee;
+  --color-header-placeholder: #9a958a;
+  /* /search with nothing found: the warm gold words and the warm frame of its card. */
+  --color-search-accent-text: #8a6a1c;
+  --color-border-warm: #e3ded3;
+  /* /search: the underline of a category link (the old gold, kept as /search's own). */
+  --color-search-underline: #c9a44c;
 }
 
 /* --bp-tablet / --bp-desktop: the auth card grows with the screen. */

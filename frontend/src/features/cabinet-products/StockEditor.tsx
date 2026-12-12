@@ -9,7 +9,7 @@ import { apiGet, apiPut, ApiError } from "../../api/client";
 import type { BrandVariants, VariantInput } from "../../api/types";
 import { useCheckoutEnabled } from "../../shared/appConfig";
 import styles from "../../shared/cart/shop.module.css";
-import { errorText, stockTexts as t } from "../../shared/messages.uk";
+import { errorText, stockTexts as t } from "../../shared/messages";
 
 /** One editable row; `stock` is the input's text, "" = під замовлення. */
 export interface StockRow {

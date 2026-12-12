@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { favoritesTexts as t } from "../messages.uk";
+import { favoritesTexts as t } from "../messages";
 // The two presses (shared with the cart's ✕).
 import { createTwoStepConfirm } from "../twoStepConfirm";
 import styles from "./SavedProducts.module.css";

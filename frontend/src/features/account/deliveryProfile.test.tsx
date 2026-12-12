@@ -15,7 +15,7 @@ import {
   checkoutTexts,
   deliveryProfileTexts as t,
   messages,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import { AccountView } from "./AccountPage";
 import {
   DeliveryProfileEditor,

@@ -9,7 +9,7 @@ import {
   toggleFavorite,
   type SavedProduct,
 } from "./productLists";
-import { productsCount } from "./messages.uk";
+import { productsCount } from "./messages";
 import { brokenStorage, memoryStorage } from "./testStorage";
 import type { KeyValueStorage } from "./storage";
 

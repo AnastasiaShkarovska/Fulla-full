@@ -75,6 +75,7 @@ final class ShopifyProducts {
         }
         List<JsonNode> variants = JsonLdProducts.list(product.get("variants"));
         Integer price = null;
+        Integer oldPrice = null;
         boolean anyAvailable = false;
         for (JsonNode variant : variants) {
             Integer p = ImportText.priceUah(JsonLdProducts.text(variant.get("price")));
@@ -83,6 +84,8 @@ final class ShopifyProducts {
             // The lowest price among the sizes in stock; the first price when none is in stock.
             if (p != null && (price == null || (available && p < price))) {
                 price = p;
+                // The shop's own sale: compare_at_price of the same variant (null / "" when none).
+                oldPrice = ImportText.priceUah(JsonLdProducts.text(variant.get("compare_at_price")));
             }
         }
         String photoUrl = photo(product);
@@ -116,7 +119,8 @@ final class ShopifyProducts {
             null,
             ImportText.plainText(JsonLdProducts.text(product.get("body_html")), ImportText.DESCRIPTION_MAX),
             ImportedItem.categories(type))
-            .withColorVariants(colorVariants(product, variants, name, productUrl, colorOption));
+            .withColorVariants(colorVariants(product, variants, name, productUrl, colorOption))
+            .withOldPrice(oldPrice);
     }
 
     /**

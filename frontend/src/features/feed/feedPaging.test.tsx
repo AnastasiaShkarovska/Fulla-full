@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FeedCard, FeedResponse } from "../../api/types";
 import { feedQueryKey } from "../../shared/feedQuery";
-import { feedTexts as t } from "../../shared/messages.uk";
+import { feedTexts as t } from "../../shared/messages";
 import { FeedPage } from "./FeedPage";
 
 const card = (id: string): FeedCard => ({

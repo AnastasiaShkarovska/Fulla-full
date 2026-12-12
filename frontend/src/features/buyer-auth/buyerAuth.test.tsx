@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { ApiError } from "../../api/client";
-import { buyerAuthTexts, messages } from "../../shared/messages.uk";
+import { buyerAuthTexts, messages } from "../../shared/messages";
 import {
   loginBuyer,
   registerBuyer,

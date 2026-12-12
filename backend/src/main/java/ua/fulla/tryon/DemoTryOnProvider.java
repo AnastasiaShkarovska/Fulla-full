@@ -10,11 +10,14 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import javax.imageio.ImageIO;
 
 /**
  * The demo try-on (ADR-0030): no model, no network. One PNG with the buyer's photo on the left,
- * the product's photo on the right and «Демо-примірка» across the top. A photo Java can't
+ * the product's photo on the right (with «Доповни образ»: the main product, then the addon) and
+ * «Демо-примірка» across the top. A photo Java can't
  * decode (WEBP) or a product photo that is only an external URL (never downloaded, A-15) becomes
  * a plain panel with its caption.
  */
@@ -34,9 +37,20 @@ class DemoTryOnProvider implements TryOnProvider {
 
     @Override
     public Result tryOn(Person person, Garment garment) {
-        BufferedImage left = panel(decode(person.bytes()), "Ваше фото");
-        BufferedImage right = panel(decode(garment.imageBytes()), garment.name());
-        int width = left.getWidth() + right.getWidth();
+        return tryOnAll(person, List.of(garment));
+    }
+
+    /**
+     * «Доповни образ» in the demo: the buyer's photo and then each product in turn (the main one,
+     * then the addon), side by side under one «Демо-примірка».
+     */
+    Result tryOnAll(Person person, List<Garment> garments) {
+        List<BufferedImage> panels = new ArrayList<>();
+        panels.add(panel(decode(person.bytes()), "Ваше фото"));
+        for (Garment garment : garments) {
+            panels.add(panel(decode(garment.imageBytes()), garment.name()));
+        }
+        int width = panels.stream().mapToInt(BufferedImage::getWidth).sum();
         BufferedImage canvas = new BufferedImage(width, BANNER_HEIGHT + PANEL_HEIGHT, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = canvas.createGraphics();
         try {
@@ -46,11 +60,16 @@ class DemoTryOnProvider implements TryOnProvider {
             g.setColor(Color.WHITE);
             g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 30));
             drawCentred(g, LABEL, 0, width, BANNER_HEIGHT / 2);
-            g.drawImage(left, 0, BANNER_HEIGHT, null);
-            g.drawImage(right, left.getWidth(), BANNER_HEIGHT, null);
-            g.setColor(Color.WHITE);
+            int x = 0;
             g.setStroke(new BasicStroke(4));
-            g.drawLine(left.getWidth(), BANNER_HEIGHT, left.getWidth(), BANNER_HEIGHT + PANEL_HEIGHT);
+            for (BufferedImage panel : panels) {
+                g.drawImage(panel, x, BANNER_HEIGHT, null);
+                if (x > 0) {
+                    g.setColor(Color.WHITE);
+                    g.drawLine(x, BANNER_HEIGHT, x, BANNER_HEIGHT + PANEL_HEIGHT);
+                }
+                x += panel.getWidth();
+            }
         } finally {
             g.dispose();
         }

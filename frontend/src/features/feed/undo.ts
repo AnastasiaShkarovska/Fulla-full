@@ -11,6 +11,7 @@
 import type { ProductList } from "../../shared/productLists";
 import type { BrandScores } from "./brandAffinity";
 import type { FeedProgress } from "./queue";
+import type { SwipeMemory } from "./swipeMemory";
 
 /** How many decisions in a row can be undone. */
 export const UNDO_LIMIT = 5;
@@ -23,6 +24,8 @@ export interface UndoEntry {
   addedToFavorites: boolean;
   progressBefore: FeedProgress;
   scoresBefore: BrandScores;
+  /** The swipe memory before it (ADR-0031: streaks, recent skips, what was seen). */
+  memoryBefore?: SwipeMemory;
 }
 
 /** The history with the filter key it belongs to: another key means it was cleared. */
@@ -75,6 +78,8 @@ export interface UndoResult {
   /** The progress and the brand scores as they were before that decision. */
   progress: FeedProgress;
   scores: BrandScores;
+  /** The swipe memory before it; undefined for an entry without one. */
+  memory?: SwipeMemory;
 }
 
 /**
@@ -103,6 +108,7 @@ export function undoLast(
     history: { filterKey, entries: entries.slice(0, -1) },
     progress: entry.progressBefore,
     scores: entry.scoresBefore,
+    memory: entry.memoryBefore,
   };
 }
 

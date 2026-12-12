@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router";
 import mainPng from "../../assets/hero/fulla-hero-layer-main.png";
 import mainWebp from "../../assets/hero/fulla-hero-layer-main.webp";
 import { withFilterParams } from "../../shared/filterLinks";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import { revealDelay, useReveal } from "../../shared/reveal";
 import {
   heroCoverDistance,

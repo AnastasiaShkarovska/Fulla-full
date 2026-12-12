@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { recordBrandClick } from "../../shared/brandClicks";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import type { BrandBannerSlide as Slide } from "./brandBanner";
 import { brandHref } from "./catalog";
 import styles from "./BrandBannerSlide.module.css";

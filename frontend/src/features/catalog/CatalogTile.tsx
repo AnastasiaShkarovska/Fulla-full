@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import type { FeedCard } from "../../api/types";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import {
   FAVORITES_LIMIT_GUEST,
   showFavoritesLimit,

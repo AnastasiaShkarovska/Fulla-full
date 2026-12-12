@@ -7,6 +7,7 @@
  * The library (~130 KB gzip) is loaded on demand with import(), so it never weighs on the
  * first load of the feed or the catalogue.
  */
+import { APP_LANGUAGE } from "./locale";
 import { useEffect, useState } from "react";
 
 /** A single word of Ukrainian letters (apostrophes and a hyphen allowed: «Мар'яна», «Анна-Марія»). */
@@ -21,6 +22,8 @@ const cache = new Map<string, Promise<string>>();
  * `name` unchanged when it can't be declined with confidence.
  */
 export function vocativeName(name: string): Promise<string> {
+  // The English site greets by the name as typed («Hi, Sofiia!»): no Ukrainian cases.
+  if (APP_LANGUAGE === "EN") return Promise.resolve(name);
   let result = cache.get(name);
   if (result === undefined) {
     result = decline(name);

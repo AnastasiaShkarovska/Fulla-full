@@ -9,7 +9,7 @@ import {
   describedBy,
 } from "../../shared/auth/FormMessage";
 import { PasswordInput } from "../../shared/auth/PasswordInput";
-import { buyerAuthTexts as t } from "../../shared/messages.uk";
+import { buyerAuthTexts as t } from "../../shared/messages";
 import {
   PASSWORD_MIN,
   buyerRegisterSchema,

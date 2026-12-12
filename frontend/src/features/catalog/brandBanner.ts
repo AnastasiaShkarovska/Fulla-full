@@ -78,12 +78,13 @@ export function textOn(background: `#${string}`): string {
   return contrastRatio(background, BLACK) >= MIN_CONTRAST ? BLACK : PURE_BLACK;
 }
 
+// The fixed tokens: the brand's colour stays the same in every «Тема сайту», so its text does.
 const TEXT_TOKEN = {
-  white: "var(--color-white)",
-  black: "var(--color-black)",
+  white: "var(--color-fixed-white)",
+  black: "var(--color-fixed-black)",
 } as const;
 
-/** The palette token for white and the site's black; pure black as it is. */
+/** The fixed token for white and the site's black; pure black as it is. */
 function textToken(color: string): string {
   if (color === WHITE) return TEXT_TOKEN.white;
   if (color === BLACK) return TEXT_TOKEN.black;
@@ -120,7 +121,11 @@ export function slideColors(
       foreground: TEXT_TOKEN.white,
     };
   }
-  return { background: TEXT_TOKEN.white, foreground: TEXT_TOKEN.black };
+  // The logo's light plate (--color-logo-plate: white, a muted light one in the dark theme).
+  return {
+    background: "var(--color-logo-plate)",
+    foreground: TEXT_TOKEN.black,
+  };
 }
 
 /**

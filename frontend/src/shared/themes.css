@@ -1,0 +1,201 @@
+/* «Тема сайту» (shared/theme/theme.ts): data-theme on <html> = light | dark | eye.
+   index.html sets it before the first paint; «Авто» resolves to light or dark by the system.
+
+   Light is tokens.css as it is. Dark and «Для очей» re-point the palette there: the page's CSS
+   Modules use the palette by its role in the light theme, so the roles are re-pointed, not the
+   modules rewritten:
+   - --color-white   = paper: surfaces (cards, panels, fields) and text on ink;
+   - --color-offwhite = the page background;
+   - --color-black   = ink: text, frames, black buttons (they become light buttons in dark);
+   - --color-olive-dark = the accent («Приміряти», FULLA+, the swipe tile) and accent text;
+   - --color-gray-* = borders and muted text.
+   Everything that must not follow (white on a photo, on red, the monograms, the dark header)
+   uses the --color-fixed-* tokens or an explicit value below. Photos, brand logos and try-on
+   results are never filtered or inverted. Each text / background pair checked by
+   shared/theme/themeContrast.test.ts is ≥ 4.5:1. */
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Spec values */
+  --color-offwhite: #141414; /* background */
+  --color-white: #1e1e1e; /* surface */
+  --color-surface-2: #262626;
+  --color-black: #e8e6e1; /* text 14.4:1 on the background */
+  --color-gray-text: #a8a49b; /* muted, 7.4:1 on the background */
+  --color-text-subtle: #8f8b83;
+  --color-gray-border: #333333;
+  --color-header-bg: #000000;
+  --header-gradient: linear-gradient(90deg, #172017 0%, #000000 100%);
+  --color-header-text: #c9b27a; /* gold, 9.6:1 */
+  --color-header-highlight: #f0e2bd;
+  --color-header-hover: #6b8f4e;
+  --color-accent: #c9b27a; /* «Приміряти», «Сподобалось» */
+  --color-accent-text: #141414;
+  --color-sale: #e5626a;
+  --color-on-sale: #141414;
+
+  /* The palette's other roles */
+  --color-olive-dark: #c9b27a; /* accent fills and accent text, = --color-accent */
+  --color-olive: #a9ab86; /* low-stock fill, lucky banner: #1e1e1e on it 7.3:1 */
+  --color-olive-light: #6f7156;
+  --color-flip-button: #e8e6e1;
+  --color-clear-all: #e8e6e1;
+  --color-clear-all-confirm: #e5626a;
+  --color-danger: #e5626a;
+  --color-on-danger: #141414;
+  --color-green: #9db07f; /* buttons with #1e1e1e text 7.6:1 */
+  --color-success: #9db07f;
+  --color-error: #e5626a;
+  --color-cart-added: #7cc47f;
+  --color-gold-text: #c9b27a;
+  --color-rating-star: #c9b27a;
+  --color-voice-active: #a9ab86;
+  --color-on-voice-active: #1e1e1e;
+  /* The side menu's «Каталог» / «Фільтри»: dark, gold frame and gold word, as «FULLA+»
+     (#c9a44c on the surface 7.1:1, on the hover fill 6.4:1). */
+  --menu-button-background: #1e1e1e;
+  --menu-button-border: #c9a44c;
+  --menu-button-text: #c9a44c;
+  --menu-button-hover: #2c2619;
+  --menu-button-focus: #d8c595;
+  /* Dark green would vanish on the dark page: the active chip is light sage, dark text. */
+  --color-chip-active: #c9cfb4;
+  --color-on-chip-active: #1e1e1e;
+  --color-gold-text-deep: #d8c595;
+  --color-on-gold: #141414;
+  --color-cream: #1a1a1a;
+  --color-cream-border: #3d372a;
+  --color-gold-tint: #2c2619;
+  --color-warm-gray: #4a4740;
+  --color-hero-placeholder: #262626;
+  /* A muted light plate, not a white spot: dark logos stay readable. */
+  --color-logo-plate: #e4e1da;
+  /* Warm light blocks (FULLA+ in ☰): a dark warm block under gold text. */
+  --color-beige: #2c2619;
+  --color-like: var(--color-accent);
+  --color-on-like: var(--color-accent-text);
+  --color-hover-tint: rgb(255 255 255 / 0.08);
+  --color-search-accent-text: #c9b27a;
+  --color-border-warm: #3d372a;
+  --color-backdrop: rgb(0 0 0 / 0.65);
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 4px 16px rgb(0 0 0 / 0.45);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+  --shadow-card: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+[data-theme="eye"] {
+  color-scheme: light;
+
+  /* Spec values: warm paper, low contrast (still ≥ 4.5:1) */
+  --color-offwhite: #efe6d2; /* background */
+  --color-white: #f7f0e1; /* surface */
+  --color-surface-2: #ede3cc;
+  --color-black: #3b3226; /* text 10.2:1 on the background */
+  --color-gray-text: #6e604b; /* muted 5.0:1 on the background */
+  --color-text-subtle: #7d6f59;
+  --color-gray-border: #dccfb3;
+  --color-header-bg: #3a3428;
+  /* «Для очей»: the warm brown header stays one calm colour. */
+  --header-gradient: none;
+  --search-find-background: var(--color-olive);
+  --search-find-background-hover: var(--color-olive-dark);
+  --header-menu-hover: var(--color-header-hover);
+  --color-header-text: #efe2c4; /* 10.4:1 */
+  --color-header-highlight: #fff8e8;
+  --color-header-hover: #d9c48f;
+  --color-accent: #5b5a3e;
+  --color-accent-text: #f7f0e1;
+  --color-sale: #a3242c;
+  --color-on-sale: #f7f0e1;
+
+  /* The palette's other roles */
+  --color-olive-dark: #45442f; /* accent fills and accent text */
+  --color-olive: #5b5a3e;
+  --color-olive-light: #a19d7b;
+  --color-flip-button: #3b3226;
+  --color-clear-all: #3b3226;
+  --color-clear-all-confirm: #8f2f22;
+  --color-danger: #a3242c;
+  --color-on-danger: #f7f0e1;
+  --color-green: #4f6239;
+  --color-success: #4a6236;
+  --color-error: #8f2f22;
+  --color-cart-added: #2f6a32;
+  --color-gold-text: #6e5500;
+  --color-rating-star: #6e5500;
+  --color-voice-active: #5b5a3e;
+  --color-on-voice-active: #ffffff;
+  /* The side menu's «Каталог» / «Фільтри»: light gold on the warm paper, a little deeper than
+     the panel (#4a3a10 on it 9.1:1, on the hover fill 8.0:1). */
+  --menu-button-background: #f4e8c8;
+  --menu-button-border: #b8923a;
+  --menu-button-text: #4a3a10;
+  --menu-button-hover: #eadaae;
+  --menu-button-focus: #5b5a3e;
+  --color-chip-active: #1f2a1f;
+  --color-on-chip-active: #f7f0e1;
+  --color-gold-text-deep: #5f4900;
+  --color-on-gold: #2b2419;
+  --color-cream: #f3ead6;
+  --color-cream-border: #d6c59c;
+  --color-gold-tint: #e8dabb;
+  --color-hero-placeholder: #e4d9c0;
+  --color-like: var(--color-accent);
+  --color-on-like: var(--color-accent-text);
+  --color-hover-tint: rgb(59 50 38 / 0.06);
+  --color-search-accent-text: #6e5500;
+  --color-border-warm: #dccfb3;
+  --color-backdrop: rgb(43 36 25 / 0.5);
+
+  --shadow-sm: 0 1px 2px rgb(59 50 38 / 0.08);
+  --shadow-md: 0 4px 16px rgb(59 50 38 / 0.08);
+  --shadow-lg: 0 12px 32px rgb(59 50 38 / 0.14);
+  --shadow-card: 0 8px 24px rgb(59 50 38 / 0.1);
+}
+
+/* What stays as in the light theme whatever the theme: the brand monograms (a logo-like
+   colour pair), the dark plate under a white brand logo, and light text / icons over photos
+   and dark veils. */
+[data-theme="dark"],
+[data-theme="eye"] {
+  /* The header follows its own pair (the light theme keeps tokens.css's black bar). */
+  --color-header-background: var(--color-header-bg);
+  --color-on-header: var(--color-header-text);
+  --color-background: var(--color-offwhite);
+  --monogram-brown-bg: #6f5543;
+  --monogram-brown-fg: var(--color-fixed-white);
+  --monogram-beige-bg: #e8dfcf;
+  --monogram-beige-fg: var(--color-fixed-black);
+  --monogram-warm-gray-bg: #c2bcb2;
+  --monogram-warm-gray-fg: var(--color-fixed-black);
+  --monogram-olive-bg: #5f6148;
+  --monogram-olive-fg: var(--color-fixed-white);
+  --monogram-green-bg: #5e7046;
+  --monogram-green-fg: var(--color-fixed-white);
+  --monogram-khaki-bg: #8a8c6e;
+  --monogram-khaki-fg: var(--color-fixed-black);
+  --brand-logo-dark-bg: #3f4231;
+  --color-on-photo-button: var(--color-fixed-offwhite);
+  --color-on-photo-overlay: var(--color-fixed-offwhite);
+  --color-brand-link-focus: var(--color-fixed-offwhite);
+  --color-hero-title: #141414;
+}
+
+/* A switch of the theme: the colours cross-fade for 0.2 s (theme.ts adds the class for that
+   moment only, so hovers keep their own timing; none at all with reduced motion). */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-changing,
+  html.theme-changing *,
+  html.theme-changing *::before,
+  html.theme-changing *::after {
+    transition:
+      background-color var(--theme-transition),
+      color var(--theme-transition),
+      border-color var(--theme-transition),
+      fill var(--theme-transition),
+      stroke var(--theme-transition) !important;
+  }
+}

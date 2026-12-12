@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { brandCabinetTexts, commonTexts } from "../../shared/messages";
 import { useLocation } from "react-router";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
@@ -7,11 +8,7 @@ import { useBrandProfile } from "../../shared/brandProfile";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { formatConsentDate } from "../../shared/consentDate";
 import { errorCodeOf, errorMessage } from "../../shared/errors";
-import {
-  confirmTexts,
-  heroPhotoTexts,
-  messages,
-} from "../../shared/messages.uk";
+import { confirmTexts, heroPhotoTexts, messages } from "../../shared/messages";
 import { cleanWebsiteUrl } from "../../shared/validation";
 import { uploadImage } from "../../api/client";
 import { useSaveBrandProfile } from "./api";
@@ -39,8 +36,8 @@ export function BrandProfilePage() {
 
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>Профіль бренду</h1>
-      {profile.isPending && <p>Завантаження…</p>}
+      <h1 className={styles.title}>{brandCabinetTexts.profileTitle}</h1>
+      {profile.isPending && <p>{commonTexts.loading}</p>}
       {profile.isError && <LoadError error={profile.error} />}
       {profile.isSuccess && <BrandProfileForm profile={profile.data} />}
     </div>
@@ -118,7 +115,7 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
   return (
     <form className={styles.card} onSubmit={handleSubmit(onSubmit)} noValidate>
       <div>
-        <label htmlFor="name">Назва бренду</label>
+        <label htmlFor="name">{brandCabinetTexts.brandName}</label>
         <input
           id="name"
           type="text"
@@ -134,7 +131,7 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
         )}
       </div>
       <div>
-        <label htmlFor="websiteUrl">Сайт бренду</label>
+        <label htmlFor="websiteUrl">{brandCabinetTexts.website}</label>
         <input
           id="websiteUrl"
           type="url"
@@ -203,7 +200,9 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
         </p>
       )}
       <button className={styles.submit} type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Зберігаємо…" : "Зберегти профіль"}
+        {isSubmitting
+          ? brandCabinetTexts.saving
+          : brandCabinetTexts.saveProfile}
       </button>
       {errors.root && (
         <p className={styles.error} role="alert">
@@ -212,7 +211,7 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
       )}
       {saveProfile.isSuccess && !isDirty && logoChoice.kind === "keep" && (
         <p className={styles.success} role="status">
-          Профіль збережено
+          {brandCabinetTexts.profileSaved}
         </p>
       )}
     </form>

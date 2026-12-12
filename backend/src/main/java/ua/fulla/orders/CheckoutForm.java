@@ -28,7 +28,19 @@ record CheckoutForm(
         String address,
         String paymentMethod,
         Integer expectedTotalUah,
-        Boolean acceptTerms) {
+        Boolean acceptTerms,
+        /** «Промокод»: optional, any case («fulla10» = FULLA10); checked by OrderService. */
+        String promoCode,
+        /** «Списати бонуси»: optional, false when left out. */
+        Boolean useBonuses) {
+
+    /** The form without a promo code and bonuses. */
+    CheckoutForm(String firstName, String lastName, String phone, String email, String deliveryMethod,
+            String cityRef, String cityName, String warehouseRef, String warehouseName, String address,
+            String paymentMethod, Integer expectedTotalUah, Boolean acceptTerms) {
+        this(firstName, lastName, phone, email, deliveryMethod, cityRef, cityName, warehouseRef, warehouseName,
+            address, paymentMethod, expectedTotalUah, acceptTerms, null, null);
+    }
 
     private static final String NAME = "^[\\p{L}][\\p{L}'’ -]{0,49}$";
     private static final String EMAIL = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$";
@@ -37,7 +49,13 @@ record CheckoutForm(
     /** A valid, normalized form. */
     record Valid(String firstName, String lastName, String phone, String email, DeliveryMethod deliveryMethod,
             String cityRef, String cityName, String warehouseRef, String warehouseName, String address,
-            PaymentMethod paymentMethod, int expectedTotalUah) {}
+            PaymentMethod paymentMethod, int expectedTotalUah, String promoCode, boolean useBonuses) {}
+
+    /** «fulla10 » → FULLA10; blank → null. */
+    static String normalizePromo(String code) {
+        String clean = trim(code);
+        return clean == null ? null : clean.toUpperCase(Locale.ROOT);
+    }
 
     /**
      * «+380 67 123 45 67», «067-123-45-67», «380671234567», «671234567» → +380671234567;
@@ -156,7 +174,7 @@ record CheckoutForm(
         throwIfAny(fields);
         return new Valid(recipient.firstName(), recipient.lastName(), recipient.phone(), mail, delivery.method(),
             delivery.cityRef(), delivery.cityName(), delivery.warehouseRef(), delivery.warehouseName(),
-            delivery.address(), payment, expectedTotalUah);
+            delivery.address(), payment, expectedTotalUah, normalizePromo(promoCode), Boolean.TRUE.equals(useBonuses));
     }
 
     private static String trim(String value) {

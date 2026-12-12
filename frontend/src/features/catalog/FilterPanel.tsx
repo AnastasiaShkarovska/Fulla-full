@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { CloseIcon } from "../../shared/icons";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import {
   formatPriceRange,
   hasPriceRange,
@@ -23,7 +23,7 @@ import { FilterGroup } from "./FilterGroup";
 import { PriceFilter } from "./PriceFilter";
 import { AppliedFilters } from "./AppliedFilters";
 import type { FilterChip } from "./catalog";
-import { DEFAULT_SORT, type ProductSort } from "../../shared/productSort";
+import { DEFAULT_SORT, type ResultsSort } from "../../shared/productSort";
 import { SortSelect } from "../../shared/SortSelect/SortSelect";
 import styles from "./CatalogPage.module.css";
 
@@ -75,9 +75,12 @@ interface FilterPanelProps {
    * `noneLabel` only in the catalogue (no order chosen: its random order).
    */
   sort?: {
-    value: ProductSort | null;
-    onChange: (sort: ProductSort | null) => void;
+    value: ResultsSort | null;
+    /** A method: the catalogue's handler of ProductSort fits (it offers no «discount»). */
+    onChange(sort: ResultsSort | null): void;
     noneLabel?: string;
+    /** The orders offered (the search adds «Найбільша знижка»); the catalogue's by default. */
+    sorts?: readonly ResultsSort[];
   } | null;
   /**
    * «Застосовані фільтри» at the top of the panel, on every page with filters (the catalogue,
@@ -226,6 +229,7 @@ export function FilterPanel({
                   value={sort.value}
                   onChange={sort.onChange}
                   noneLabel={sort.noneLabel}
+                  sorts={sort.sorts}
                 />
               )}
             </FilterGroup>

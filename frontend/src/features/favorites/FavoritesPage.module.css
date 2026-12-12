@@ -1,0 +1,40 @@
+/* /favorites: the tabs «Обране · N» and «Для тебе» above the panel. */
+.page {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--space-2);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--color-gray-border);
+}
+
+.tab {
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0 var(--space-2);
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-gray-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.tab[aria-selected="true"] {
+  border-bottom-color: var(--color-olive-dark);
+  color: var(--color-black);
+}
+
+.tab:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: -2px;
+}
+
+.panel {
+  min-width: 0;
+  padding-top: var(--space-2);
+}

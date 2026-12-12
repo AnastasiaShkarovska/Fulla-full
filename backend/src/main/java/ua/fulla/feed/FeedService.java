@@ -40,13 +40,23 @@ class FeedService {
      * (CompleteTheLook); {@code []} when none do. 404 for an unknown or unpublished card.
      */
     LookPage completeTheLook(java.util.UUID id) {
+        return completeTheLook(id, null);
+    }
+
+    /**
+     * Like {@link #completeTheLook(java.util.UUID)}; {@code gender} («women» / «men», the section
+     * the buyer is in) decides for a unisex card: women's things never get men's ones and back.
+     */
+    LookPage completeTheLook(java.util.UUID id, String gender) {
+        ProductGender requested = section(gender);
         List<FeedCard> found = repository.publishedByIds(List.of(id));
         if (found.isEmpty()) {
             throw new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "Unknown or unpublished product");
         }
         FeedCard base = found.getFirst();
-        List<CompleteTheLook.Item> candidates = repository.lookCandidates(
-            CompleteTheLook.categoriesFor(base.category()), base.gender());
+        ProductGender look = CompleteTheLook.sectionOf(base.gender(), base.name(), requested);
+        List<CompleteTheLook.Item> candidates = CompleteTheLook.sameSection(look, repository.lookCandidates(
+            CompleteTheLook.categoriesFor(base.category()), look));
         return new LookPage(repository.publishedByIds(CompleteTheLook.pick(CompleteTheLook.Item.of(base), candidates)));
     }
 

@@ -1,5 +1,5 @@
 import { CloseIcon } from "../../shared/icons";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import type { FilterChip } from "./catalog";
 import styles from "./CatalogPage.module.css";
 

@@ -181,12 +181,23 @@ export function tryOnPhotoUrl(uploadedAt: string): string {
   return `/api/me/try-on-photo?v=${encodeURIComponent(uploadedAt)}`;
 }
 
+/** Joins the ids of an outfit's things worn before the last one into one «base» («a,b»). */
+export const OUTFIT_SEPARATOR = ",";
+
 /** POST /api/try-on: the picture of the buyer wearing the product. */
 export function requestTryOn(
   productId: string,
   signal?: AbortSignal,
+  baseProductId?: string,
 ): Promise<{ blob: Blob; mode: string | null }> {
-  const body: TryOnRequest = { productId };
+  // «a,b» = an outfit (OUTFIT_SEPARATOR): the things worn before this one, in order.
+  const chain = baseProductId?.split(OUTFIT_SEPARATOR) ?? [];
+  const body: TryOnRequest =
+    chain.length >= 2
+      ? { productId, baseProductIds: chain }
+      : baseProductId === undefined || baseProductId === productId
+        ? { productId }
+        : { productId, baseProductId };
   return apiPostForBlob("/api/try-on", body, signal);
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { messages } from "../../shared/messages.uk";
+import { brandCabinetTexts } from "../../shared/messages";
+import { messages } from "../../shared/messages";
 import { IMAGE_MAX_BYTES, IMAGE_MIME_TYPES } from "../../shared/validation";
 import styles from "./BrandProfilePage.module.css";
 
@@ -37,13 +38,15 @@ export function LogoField({
 
   return (
     <div className={styles.logoField}>
-      <label htmlFor="logo-file">Логотип</label>
+      <label htmlFor="logo-file">{brandCabinetTexts.logo}</label>
       <div className={styles.logoRow}>
         <span className={styles.logoPreview}>
           {preview !== null ? (
-            <img src={preview} alt="Логотип бренду" />
+            <img src={preview} alt={brandCabinetTexts.logoAlt} />
           ) : (
-            <span className={styles.logoEmpty}>Немає</span>
+            <span className={styles.logoEmpty}>
+              {brandCabinetTexts.logoNone}
+            </span>
           )}
         </span>
         <div className={styles.logoControls}>
@@ -72,13 +75,13 @@ export function LogoField({
                 onChange({ kind: "remove" });
               }}
             >
-              Прибрати логотип
+              {brandCabinetTexts.removeLogo}
             </button>
           )}
         </div>
       </div>
       <p id="logo-hint" className={styles.logoHint}>
-        PNG, JPG або WEBP до 5 МБ. Показується на плитці бренду в каталозі.
+        {brandCabinetTexts.logoHint}
       </p>
       {error && (
         <p id="logo-error" role="alert">

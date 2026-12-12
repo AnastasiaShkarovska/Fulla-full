@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ChevronDownIcon, CloseIcon } from "../../shared/icons";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import type { CollectionOption } from "./catalog";
 import styles from "./CollectionPills.module.css";
 

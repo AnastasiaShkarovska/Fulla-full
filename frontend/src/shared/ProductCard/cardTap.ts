@@ -9,6 +9,13 @@
 export const TAP_MAX_MOVE = 8;
 /** Longer than this (ms) is a long press (e.g. selecting text), not a tap. */
 export const TAP_MAX_DURATION = 300;
+/**
+ * Two taps closer than this (ms) are a double tap (the feed: «в кошик»). With a double-tap
+ * handler a single tap flips only after this wait, so the two never both happen.
+ */
+export const DOUBLE_TAP_MS = 280;
+/** The second tap of a double tap lands at most this far (px) from the first. */
+export const DOUBLE_TAP_MAX_MOVE = 30;
 
 /**
  * Inside these the click belongs to the control itself: «Перевернути» flips once by its own
@@ -40,6 +47,8 @@ export interface CardTapContext {
   active: boolean;
   /** Turns the card over (to the back, or back to the photo). */
   onFlip: () => void;
+  /** A double tap (the swipe feed: the card goes to the cart); undefined = a tap flips at once. */
+  onDoubleTap?: () => void;
 }
 
 /** Handlers for the card's wrapper: pointer down / cancel, drag start, scroll and click. */
@@ -49,6 +58,13 @@ export function createCardTap({
   let start: TapPoint | null = null;
   // Set by a drag or a scroll after the press: the following click is not a tap.
   let spoiled = false;
+  // The last tap while a double tap is possible, and its delayed flip.
+  let lastTap: TapPoint | null = null;
+  let pendingFlip: ReturnType<typeof setTimeout> | null = null;
+  const cancelFlip = () => {
+    if (pendingFlip !== null) clearTimeout(pendingFlip);
+    pendingFlip = null;
+  };
 
   return {
     pointerDown(point: TapPoint) {
@@ -71,7 +87,10 @@ export function createCardTap({
       if (start !== null) spoiled = true;
     },
     /** Returns true when the click flipped the card. */
-    click(event: TapClick, { active, onFlip }: CardTapContext): boolean {
+    click(
+      event: TapClick,
+      { active, onFlip, onDoubleTap }: CardTapContext,
+    ): boolean {
       const press = start;
       start = null;
       if (press === null || spoiled || !active) return false;
@@ -83,8 +102,41 @@ export function createCardTap({
       if (moved >= TAP_MAX_MOVE) return false;
       if (event.timeStamp - press.timeStamp >= TAP_MAX_DURATION) return false;
       if (hasSelection()) return false;
-      onFlip();
+      if (onDoubleTap === undefined) {
+        onFlip();
+        return true;
+      }
+      const previous = lastTap;
+      if (
+        previous !== null &&
+        event.timeStamp - previous.timeStamp < DOUBLE_TAP_MS &&
+        Math.hypot(
+          event.clientX - previous.clientX,
+          event.clientY - previous.clientY,
+        ) < DOUBLE_TAP_MAX_MOVE
+      ) {
+        cancelFlip();
+        lastTap = null;
+        onDoubleTap();
+        return true;
+      }
+      cancelFlip();
+      lastTap = {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        timeStamp: event.timeStamp,
+      };
+      pendingFlip = setTimeout(() => {
+        pendingFlip = null;
+        lastTap = null;
+        onFlip();
+      }, DOUBLE_TAP_MS);
       return true;
+    },
+    /** The card left (swiped off, unmounted): a waiting flip never fires. */
+    dispose() {
+      cancelFlip();
+      lastTap = null;
     },
   };
 }

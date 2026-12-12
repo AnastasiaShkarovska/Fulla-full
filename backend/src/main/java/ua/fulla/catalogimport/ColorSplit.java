@@ -53,7 +53,7 @@ final class ColorSplit {
             colors.addAll(withoutPhoto);
             parts.add(new Part(new ImportedItem(externalId, item.brandName(), variant.name(), variant.priceUah(),
                 variant.photoUrl(), variant.productUrl(), variant.available(), variant.sizes(), colors,
-                item.material(), item.description(), item.sourceCategories()), modelKey));
+                item.material(), item.description(), item.sourceCategories()).withOldPrice(item.oldPriceUah()), modelKey));
         }
         return parts.size() < 2 ? List.of(new Part(item, null)) : parts;
     }

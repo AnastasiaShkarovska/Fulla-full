@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CloseIcon } from "../../shared/icons";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import { browserSessionStorage, browserStorage } from "../../shared/storage";
 import type { CatalogFilters } from "./catalog";
 import { createCountdown, type Countdown } from "./countdown";

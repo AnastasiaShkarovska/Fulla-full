@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CheckIcon } from "../../shared/icons";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import {
   BRAND_LIST_LIMIT,
   BRAND_SEARCH_MIN,

@@ -23,7 +23,7 @@ import {
   useSaveDeliveryProfile,
 } from "../../shared/delivery/deliveryProfileApi";
 import { PencilIcon } from "../../shared/icons";
-import { deliveryProfileTexts as t } from "../../shared/messages.uk";
+import { deliveryProfileTexts as t } from "../../shared/messages";
 import styles from "./AccountPage.module.css";
 import profileStyles from "./BuyerProfilePage.module.css";
 

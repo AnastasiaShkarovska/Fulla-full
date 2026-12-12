@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import ua.fulla.products.ProductGender;
 
 /** The rules of «Доповни образ» (CompleteTheLook), without a database. */
 class CompleteTheLookTest {
@@ -139,5 +140,32 @@ class CompleteTheLookTest {
 
         assertThat(first).hasSize(CompleteTheLook.LIMIT);
         assertThat(CompleteTheLook.pick(skirt, shuffled)).isEqualTo(first);
+    }
+
+    @Test
+    void aUnisexThingTakesTheSectionOfItsNameOrOfTheBuyer() {
+        assertThat(CompleteTheLook.sectionOf(ProductGender.WOMEN, "Топ", ProductGender.MEN))
+            .isEqualTo(ProductGender.WOMEN);
+        assertThat(CompleteTheLook.sectionOf(ProductGender.UNISEX, "Штани чоловічі", ProductGender.WOMEN))
+            .isEqualTo(ProductGender.MEN);
+        assertThat(CompleteTheLook.sectionOf(ProductGender.UNISEX, "Топ в рубчик", ProductGender.WOMEN))
+            .isEqualTo(ProductGender.WOMEN);
+        assertThat(CompleteTheLook.sectionOf(ProductGender.UNISEX, "Топ в рубчик", null)).isNull();
+    }
+
+    @Test
+    void womenThingsNeverGetMenOnesByName() {
+        CompleteTheLook.Item men = new CompleteTheLook.Item(UUID.randomUUID(), "Чоловічі бавовняні штани",
+            "trousers", 1000, "A", null, List.of(), List.of());
+        CompleteTheLook.Item women = new CompleteTheLook.Item(UUID.randomUUID(), "Жіночі брюки",
+            "trousers", 1000, "A", null, List.of(), List.of());
+        CompleteTheLook.Item plain = new CompleteTheLook.Item(UUID.randomUUID(), "Брюки-2229",
+            "trousers", 1000, "A", null, List.of(), List.of());
+        assertThat(CompleteTheLook.sameSection(ProductGender.WOMEN, List.of(men, women, plain)))
+            .containsExactly(women, plain);
+        assertThat(CompleteTheLook.sameSection(ProductGender.MEN, List.of(men, women, plain)))
+            .containsExactly(men, plain);
+        assertThat(CompleteTheLook.genderByName("Women's top")).isEqualTo(ProductGender.WOMEN);
+        assertThat(CompleteTheLook.genderByName("Men's shirt")).isEqualTo(ProductGender.MEN);
     }
 }

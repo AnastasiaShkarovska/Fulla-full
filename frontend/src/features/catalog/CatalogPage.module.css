@@ -25,7 +25,7 @@
 .overHero {
   position: relative;
   background-color: var(--color-background);
-  box-shadow: 0 -24px 48px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-over-hero);
 }
 
 /* ---------- Banner: the whole block is a link to /feed ---------- */
@@ -67,7 +67,7 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: rgba(245, 244, 240, 0.1);
+  background: var(--color-hero-veil);
   content: "";
   pointer-events: none;
 }
@@ -507,7 +507,7 @@
 
 .title .titleReset:hover:not(:disabled) {
   border-color: var(--color-gray-border);
-  color: var(--color-green);
+  color: var(--color-swatch-check-on-light);
 }
 
 .title .titleReset:focus-visible {
@@ -924,9 +924,9 @@
   justify-content: center;
   width: 22px;
   height: 22px;
-  border: 1px solid rgb(0 0 0 / 0.15);
+  border: 1px solid var(--color-swatch-ring);
   border-radius: 50%;
-  color: var(--color-white);
+  color: var(--color-fixed-white);
   font-size: 14px;
 }
 
@@ -934,12 +934,12 @@
 .colorSwatch[data-color="milky"],
 .colorSwatch[data-color="cream"] {
   border-color: var(--color-gray-border);
-  color: var(--color-green);
+  color: var(--color-swatch-check-on-light);
 }
 
 .colorSwatch svg {
   visibility: hidden;
-  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
+  filter: drop-shadow(0 0 1px var(--color-swatch-ring-strong));
 }
 
 .color[aria-pressed="true"] .colorSwatch svg {
@@ -1518,7 +1518,7 @@
   height: 20px;
   border-radius: 50%;
   background-color: var(--color-white);
-  box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.2));
+  box-shadow: var(--shadow-sm);
   transition: transform var(--transition-fast);
 }
 
@@ -1540,6 +1540,12 @@
   .nearbyThumb {
     transition: none;
   }
+}
+
+/* The row of filter chips over the grid (shared/FiltersBar). Its 4px around the chips (room for
+   the focus ring) hangs outside the column, so the chips line up with the grid's edge. */
+.filtersBar {
+  margin: 0 -4px var(--space-2);
 }
 
 /* The rest of the catalogue is still arriving page by page: a quiet line under the toolbar. */

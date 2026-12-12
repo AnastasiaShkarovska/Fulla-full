@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import styles from "../cart/shop.module.css";
-import { checkoutTexts as t } from "../messages.uk";
+import { checkoutTexts as t } from "../messages";
 import {
   comboboxKey,
   splitMatch,

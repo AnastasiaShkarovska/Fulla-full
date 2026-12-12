@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import type { ProfileState } from "../../api/types";
-import { cabinetHomeTexts as t, messages } from "../../shared/messages.uk";
+import { cabinetHomeTexts as t, messages } from "../../shared/messages";
 import styles from "./AddProductEntry.module.css";
 
 type Props = {

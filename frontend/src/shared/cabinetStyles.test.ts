@@ -23,12 +23,10 @@ const ALLOWED = new Set([
   "shared/goldButton.module.css",
   // `.submitGold`: SubmitButton tone="gold", used only on /account/profile.
   "shared/auth/AuthForm.module.css",
-  // The header's «Одяг» panel: the cabinet's cream on the panel itself, nowhere else.
-  "shared/CategoryMenu/CategoryMenu.module.css",
+  // «Каталог» in the header: the same gold button as the search field.
+  "shared/CatalogMenu/CatalogMenu.module.css",
   // `.cancelGold`: «Залишитися» of the buyer's logout dialog (cancelTone="gold", /account only).
   "shared/ConfirmDialog.module.css",
-  // «Фільтри» in the header: the same gold as the header's «Категорії».
-  "shared/HeaderFiltersButton.module.css",
   // The search field in the header: the same gold underline and magnifier as «Категорії».
   "features/search/HeaderSearch.module.css",
   // «Повернути» of the «Повернути фільтри» toast (/ and /feed): the gold button on the dark plate.
@@ -37,6 +35,8 @@ const ALLOWED = new Set([
   "features/catalog/HeroCarousel.module.css",
   // The gold frame of one element on the feed page.
   "features/feed/FeedPage.module.css",
+  // «Тема сайту»: the dark and «Для очей» values of every token, the cabinet ones included.
+  "shared/themes.css",
 ]);
 const CABINET_TOKEN = /--color-cream|--color-gold|goldButton\.module\.css/;
 
@@ -62,17 +62,5 @@ describe("cabinet styles stay in the cabinets", () => {
       ...index.matchAll(/([^{}]+)\{[^}]*--color-cream\)[^}]*\}/g),
     ].map((match) => match[1]!.trim().split("\n").pop()!.trim());
     expect(uses).toEqual([".layout--cabinet"]);
-  });
-
-  it("the «Одяг» panel uses the cabinet's cream token on .panel only (no new colour)", () => {
-    const menu = readFileSync(
-      join(src, "shared/CategoryMenu/CategoryMenu.module.css"),
-      "utf8",
-    );
-    const uses = [
-      ...menu.matchAll(/([^{}]+)\{[^}]*--color-cream\)[^}]*\}/g),
-    ].map((match) => match[1]!.trim().split("\n").pop()!.trim());
-    expect(uses).toEqual([".panel"]);
-    expect(menu).not.toMatch(/#[0-9a-f]{3,6}\b/i);
   });
 });

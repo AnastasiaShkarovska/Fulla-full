@@ -5,10 +5,11 @@ import { useAvatarItems } from "../../shared/avatar/useAvatarItems";
 import { itemName, toggle, WARDROBE } from "../../shared/avatar/wardrobe";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { toGenitiveUk } from "../../shared/genitiveUk";
+import { APP_LANGUAGE } from "../../shared/locale";
 import {
   buyerProfileTexts as t,
   wardrobeTexts as w,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import { HedgehogNameField } from "./HedgehogNameField";
 import styles from "./HedgehogWardrobePage.module.css";
 
@@ -82,7 +83,9 @@ export function HedgehogWardrobeView({
             <>
               {" "}
               <span className={styles.titleOf}>
-                {toGenitiveUk(hedgehogName)}
+                {APP_LANGUAGE === "EN"
+                  ? hedgehogName
+                  : toGenitiveUk(hedgehogName)}
               </span>
             </>
           )}

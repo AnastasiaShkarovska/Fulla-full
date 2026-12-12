@@ -8,9 +8,9 @@ import type { FeedCard } from "../../api/types";
 import { feedQueryKey } from "../feed/FeedPage";
 import { CatalogPage } from "./CatalogPage";
 import {
-  CategoryList,
-  categoryHref,
-} from "../../shared/CategoryMenu/CategoryMenu";
+  categoriesHref,
+  itemHref,
+} from "../../shared/CatalogMenu/catalogMenuRules";
 import { GenderTabs } from "../../shared/GenderTabs/GenderTabs";
 import { sectionCategories, type Section } from "../../shared/genders";
 import {
@@ -103,39 +103,26 @@ describe("«ЖІНОЧЕ» / «ЧОЛОВІЧЕ» tabs (the header's «Кате�
   });
 });
 
-describe("the switch changes the list of categories (the header's «Категорії» panel)", () => {
-  function pills(section: Section | null): string[] {
-    const html = renderToString(
-      <MemoryRouter>
-        <CategoryList
-          categories={sectionCategories(CATALOGUE, section)}
-          section={section}
-        />
-      </MemoryRouter>,
-    );
-    return [...html.matchAll(/data-category="([^"]+)"/g)].map(
-      (match) => match[1]!,
-    );
-  }
-
-  it("«Жіноче» shows only the women's categories, «Чоловіче» only the men's (no unisex)", () => {
-    expect(pills("women")).toEqual(["dresses", "skirts"]);
-    expect(pills("men")).toEqual(["shirts"]);
-    expect(pills(null)).toEqual(["shirts", "knitwear", "dresses", "skirts"]);
+describe("the section's categories and the header's «Каталог» links", () => {
+  it("«Жіноче» lists only the women's categories, «Чоловіче» only the men's (no unisex)", () => {
+    expect(sectionCategories(CATALOGUE, "women")).toEqual([
+      "dresses",
+      "skirts",
+    ]);
+    expect(sectionCategories(CATALOGUE, "men")).toEqual(["shirts"]);
+    expect(sectionCategories(CATALOGUE, null)).toEqual([
+      "shirts",
+      "knitwear",
+      "dresses",
+      "skirts",
+    ]);
   });
 
-  it("the header menu lists the section's categories; its links open «Категорії» in that section", () => {
-    const html = renderToString(
-      <MemoryRouter>
-        <CategoryList
-          categories={sectionCategories(CATALOGUE, "men")}
-          section="men"
-        />
-      </MemoryRouter>,
-    );
-    expect(html).toContain('href="/categories?gender=men&amp;category=shirts"');
-    expect(html).not.toContain("dresses");
-    expect(categoryHref("dresses")).toBe("/categories?category=dresses");
+  it("a whole category opens «Категорії» in that section, as before", () => {
+    expect(
+      itemHref({ key: "shirts", category: "shirts" }, { section: "men" }),
+    ).toBe("/categories?gender=men&category=shirts");
+    expect(categoriesHref(["dresses"])).toBe("/categories?category=dresses");
   });
 });
 

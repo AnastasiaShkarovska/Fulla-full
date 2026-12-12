@@ -169,7 +169,8 @@ class CsvImportService {
 
     private static CsvImportedCard card(UUID brandId, ValidRow row) {
         List<String> urls = row.photos().stream().map(Photo::url).toList();
-        return new CsvImportedCard(brandId, row.sku(), row.name(), row.priceUah(), row.oldPriceUah(), urls.get(0),
+        return new CsvImportedCard(brandId, row.sku(), row.name(), row.priceUah(), row.oldPriceUah(),
+            row.saleEndsAt(), urls.get(0),
             urls.subList(1, urls.size()), row.productUrl(), row.sizes(), row.colors(), row.description(),
             row.category(), GenderClassifier.classify(List.of(), row.productUrl(), row.name(),
                 row.description(), row.category()));

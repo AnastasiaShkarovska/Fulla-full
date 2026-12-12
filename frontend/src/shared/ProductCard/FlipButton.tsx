@@ -1,6 +1,6 @@
 import { useRef, type Ref, type SyntheticEvent } from "react";
 import { RotateIcon } from "../icons";
-import { productCardTexts as t } from "../messages.uk";
+import { productCardTexts as t } from "../messages";
 import { useNoDragStart } from "./parts";
 import styles from "./FlipButton.module.css";
 

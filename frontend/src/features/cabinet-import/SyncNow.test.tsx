@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import type { ImportStatus } from "../../api/types";
-import { messages } from "../../shared/messages.uk";
+import { messages } from "../../shared/messages";
 import { reopenDelay } from "./api";
 import { formatSyncedAt } from "./siteImport";
 import { SyncNowView, type SyncNowViewProps } from "./SyncNow";

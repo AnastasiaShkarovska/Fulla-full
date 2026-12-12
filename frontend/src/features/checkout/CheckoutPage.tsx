@@ -1,9 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { recommendationsRootKey } from "../favorites/forYouRules";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
 import { Link, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
 import type { Cart } from "../../api/types";
+import {
+  BonusToggle,
+  DiscountLines,
+  PromoField,
+} from "../../shared/cart/Discounts";
+import { PROMO_ERRORS, useCheckoutQuote } from "../../shared/cart/quote";
 import { useAppConfig } from "../../shared/appConfig";
 import { useBuyerSession } from "../../shared/buyerSession";
 import { cartQueryKey, useCart } from "../../shared/cart/cartApi";
@@ -30,7 +37,7 @@ import {
   cartTexts,
   checkoutTexts as t,
   errorText,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { PageHeading } from "../../shared/PageHeading/PageHeading";
 import { formatPrice } from "../../shared/price";
@@ -125,6 +132,10 @@ function CheckoutForm({ cart }: { cart: Cart }) {
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   // «Зберегти ці дані для наступних замовлень»: on by default while nothing is saved yet.
   const [saveChoice, setSaveChoice] = useState<boolean | null>(null);
+  // «Знижки й акції»: the server's quote (promo code, bonuses); its total is what is charged.
+  const discounts = useCheckoutQuote(cart);
+  const [promoInput, setPromoInput] = useState("");
+  const totalUah = discounts.quote?.totalUah ?? cart.totalUah;
   const saveProfile = shouldSaveProfile(
     buyer !== null,
     saveChoice,
@@ -229,8 +240,14 @@ function CheckoutForm({ cart }: { cart: Cart }) {
     setSubmitting(true);
     setFormError(null);
     try {
-      const placed = await placeOrder(toRequest(values, cart.totalUah));
+      const placed = await placeOrder({
+        ...toRequest(values, totalUah),
+        promoCode: discounts.promoCode,
+        useBonuses: discounts.useBonuses,
+      });
       queryClient.removeQueries({ queryKey: cartQueryKey });
+      // «Для тебе»: the last purchase changes its rows.
+      void queryClient.invalidateQueries({ queryKey: recommendationsRootKey });
       const saved = await saveDeliveryAfterOrder(values, saveProfile);
       if (saved !== null && buyer !== null) {
         queryClient.setQueryData(deliveryProfileQueryKey(buyer.id), saved);
@@ -247,6 +264,15 @@ function CheckoutForm({ cart }: { cart: Cart }) {
       if (!(error instanceof ApiError)) {
         setFormError(errorText("SERVICE_UNAVAILABLE"));
         return;
+      }
+      // A code that stopped working meanwhile: it goes, its error stays under the field.
+      if (PROMO_ERRORS.includes(error.code)) {
+        discounts.removePromo(error.code);
+      }
+      if (error.code === "PRICE_CHANGED") {
+        await queryClient.invalidateQueries({
+          queryKey: ["checkout", "quote"],
+        });
       }
       if (
         error.code === "PRICE_CHANGED" ||
@@ -396,12 +422,39 @@ function CheckoutForm({ cart }: { cart: Cart }) {
               {submitting
                 ? t.submitting
                 : values.paymentMethod === "CARD"
-                  ? `${t.submitCard} · ${formatPrice(cart.totalUah)}`
-                  : `${t.submitCod} · ${formatPrice(cart.totalUah)}`}
+                  ? `${t.submitCard} · ${formatPrice(totalUah)}`
+                  : `${t.submitCod} · ${formatPrice(totalUah)}`}
             </button>
           </Step>
         </div>
-        <OrderSummary cart={cart} />
+        <OrderSummary
+          cart={cart}
+          totalUah={totalUah}
+          discounts={
+            <>
+              <PromoField
+                value={promoInput}
+                onChange={setPromoInput}
+                applied={discounts.promoCode}
+                onApply={() => discounts.apply(promoInput)}
+                onRemove={() => {
+                  discounts.removePromo();
+                  setPromoInput("");
+                }}
+                error={discounts.promoError}
+                applying={discounts.applying}
+              />
+              <BonusToggle
+                bonuses={discounts.quote?.bonuses}
+                on={discounts.useBonuses}
+                onToggle={discounts.setUseBonuses}
+              />
+              {discounts.quote !== undefined && (
+                <DiscountLines quote={discounts.quote} />
+              )}
+            </>
+          }
+        />
       </div>
     </section>
   );
@@ -549,7 +602,17 @@ function PaymentStep({
  * «Ваше замовлення»: from --bp-desktop an open sticky column beside the steps; on a phone and a
  * tablet one row above them («Ваше замовлення … сума ▾») that unfolds the items.
  */
-function OrderSummary({ cart }: { cart: Cart }) {
+export function OrderSummary({
+  cart,
+  totalUah = cart.totalUah,
+  discounts = null,
+}: {
+  cart: Cart;
+  /** The quote's total (with every discount); the cart's sum without a quote. */
+  totalUah?: number;
+  /** The promo code, the bonuses and the discount lines, above the total. */
+  discounts?: ReactNode;
+}) {
   const [expanded, setExpanded] = useState(false);
   const bodyId = useId();
   return (
@@ -567,7 +630,7 @@ function OrderSummary({ cart }: { cart: Cart }) {
       >
         <span className={css.summaryTitle}>{t.summary}</span>
         <span className={css.toggleTotal}>
-          {formatPrice(cart.totalUah)}
+          {formatPrice(totalUah)}
           <span className={css.chevron} aria-hidden="true">
             ▾
           </span>
@@ -608,9 +671,10 @@ function OrderSummary({ cart }: { cart: Cart }) {
             </ul>
           </div>
         ))}
+        {discounts}
         <p className={css.totalRow}>
           <span>{cartTexts.total}</span>
-          <span>{formatPrice(cart.totalUah)}</span>
+          <span>{formatPrice(totalUah)}</span>
         </p>
         <p className={css.note}>{cartTexts.delivery}</p>
       </div>

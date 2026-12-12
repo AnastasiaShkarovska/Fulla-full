@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FeedCard, FeedResponse } from "../../api/types";
-import { searchTexts, sortTexts } from "../../shared/messages.uk";
+import { searchTexts, sortTexts } from "../../shared/messages";
 import {
   chosenSortOf,
   sortOf,

@@ -56,7 +56,10 @@ final class OrderViews {
             int totalUah,
             /** Until when the stock waits for the card payment; only while PENDING. */
             @JsonInclude(Include.NON_NULL) Instant reservedUntil,
-            List<BrandOrderView> brandOrders) {}
+            List<BrandOrderView> brandOrders,
+            /** «Знижки й акції»: the lines at their prices, then each discount as it was applied. */
+            int itemsUah,
+            List<Discounts.Discount> discounts) {}
 
     record BrandStatus(String brandName, BrandOrderStatus status, @JsonInclude(Include.NON_NULL) String ttn) {}
 

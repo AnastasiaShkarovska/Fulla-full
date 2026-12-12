@@ -29,7 +29,8 @@ class OrderRepository {
             String phone, String email, DeliveryMethod deliveryMethod, String cityRef, String cityName,
             String warehouseRef, String warehouseName, String address, PaymentMethod paymentMethod,
             PaymentStatus paymentStatus, int totalUah, Instant reservedUntil, Instant stockReleasedAt,
-            Instant createdAt) {}
+            Instant createdAt, int itemsUah, int luckyDiscountUah, String promoCode, Integer promoPercent,
+            int promoDiscountUah, int plusDiscountUah, int bonusSpentUah) {}
 
     record BrandOrderRow(UUID id, UUID orderId, UUID brandId, String brandName, String brandEmail,
             BrandOrderStatus status, int subtotalUah, String ttn, String cancelReason, Instant createdAt) {}
@@ -40,7 +41,9 @@ class OrderRepository {
     private static final String SELECT_ORDER = """
         SELECT id, number, buyer_id, guest_token, first_name, last_name, phone, email, delivery_method,
                city_ref, city_name, warehouse_ref, warehouse_name, address, payment_method, payment_status,
-               total_uah, reserved_until, stock_released_at, created_at
+               total_uah, reserved_until, stock_released_at, created_at,
+               COALESCE(items_uah, total_uah) AS items_uah, lucky_discount_uah,
+               promo_code, promo_percent, promo_discount_uah, plus_discount_uah, bonus_spent_uah
         FROM orders o
         """;
 
@@ -64,13 +67,15 @@ class OrderRepository {
     }
 
     UUID insertOrder(String number, UUID buyerId, UUID guestToken, CheckoutForm.Valid form, PaymentStatus status,
-            int totalUah, Instant reservedUntil) {
+            Discounts.Quote quote, Instant reservedUntil) {
         return jdbc.sql("""
                 INSERT INTO orders (number, buyer_id, guest_token, first_name, last_name, phone, email,
                     delivery_method, city_ref, city_name, warehouse_ref, warehouse_name, address,
-                    payment_method, payment_status, total_uah, reserved_until)
+                    payment_method, payment_status, total_uah, reserved_until, items_uah, lucky_discount_uah,
+                    promo_code, promo_percent, promo_discount_uah, plus_discount_uah, bonus_spent_uah)
                 VALUES (:number, :buyer, :guest, :first, :last, :phone, :email, :method, :cityRef, :cityName,
-                    :wRef, :wName, :address, :payMethod, :payStatus, :total, :reservedUntil)
+                    :wRef, :wName, :address, :payMethod, :payStatus, :total, :reservedUntil, :items, :lucky,
+                    CAST(:promoCode AS varchar), CAST(:promoPercent AS integer), :promo, :plus, :bonus)
                 RETURNING id
                 """)
             .param("number", number)
@@ -88,8 +93,15 @@ class OrderRepository {
             .param("address", form.address())
             .param("payMethod", OrderValues.db(form.paymentMethod()))
             .param("payStatus", OrderValues.db(status))
-            .param("total", totalUah)
+            .param("total", quote.totalUah())
             .param("reservedUntil", reservedUntil == null ? null : Timestamp.from(reservedUntil))
+            .param("items", quote.itemsUah())
+            .param("lucky", quote.amount(Discounts.Kind.LUCKY))
+            .param("promoCode", quote.promoCode())
+            .param("promoPercent", quote.promoPercent())
+            .param("promo", quote.amount(Discounts.Kind.PROMO))
+            .param("plus", quote.amount(Discounts.Kind.PLUS))
+            .param("bonus", quote.amount(Discounts.Kind.BONUS))
             .query(UUID.class)
             .single();
     }
@@ -129,6 +141,22 @@ class OrderRepository {
 
     Optional<OrderRow> findById(UUID id) {
         return jdbc.sql(SELECT_ORDER + " WHERE id = :id").param("id", id).query(OrderRepository::order).optional();
+    }
+
+    /** The products of a buyer's orders, newest first: not cancelled, payment not failed or refunded. */
+    List<UUID> boughtProductIds(UUID buyerId) {
+        return jdbc.sql("""
+                SELECT oi.product_id
+                FROM orders o
+                JOIN brand_orders bo ON bo.order_id = o.id
+                JOIN order_items oi ON oi.brand_order_id = bo.id
+                WHERE o.buyer_id = :b AND bo.status <> 'cancelled'
+                  AND o.payment_status NOT IN ('failed', 'refunded')
+                GROUP BY oi.product_id
+                ORDER BY max(o.created_at) DESC, oi.product_id
+                LIMIT 200
+                """)
+            .param("b", buyerId).query(UUID.class).list();
     }
 
     List<OrderRow> ofBuyer(UUID buyerId) {
@@ -304,7 +332,14 @@ class OrderRepository {
             rs.getInt("total_uah"),
             instant(rs, "reserved_until"),
             instant(rs, "stock_released_at"),
-            instant(rs, "created_at"));
+            instant(rs, "created_at"),
+            rs.getInt("items_uah"),
+            rs.getInt("lucky_discount_uah"),
+            rs.getString("promo_code"),
+            (Integer) rs.getObject("promo_percent"),
+            rs.getInt("promo_discount_uah"),
+            rs.getInt("plus_discount_uah"),
+            rs.getInt("bonus_spent_uah"));
     }
 
     private static BrandOrderRow brandOrder(ResultSet rs, int n) throws SQLException {

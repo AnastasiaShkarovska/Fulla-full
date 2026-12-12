@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { paginationTexts as t } from "../messages.uk";
+import { paginationTexts as t } from "../messages";
 import { pageItems, PAGE_SIZE, shownRange, withPage } from "../pagination";
 import {
   prefersReducedMotion,

@@ -22,7 +22,7 @@ import {
   catalogTexts as t,
   categoryLabels,
   sortTexts,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import { CloseIcon } from "../../shared/icons";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { favoriteList, useProductList } from "../../shared/productLists";
@@ -46,6 +46,7 @@ import {
   isSingleBrandView,
   parseFilters,
   priceRangeOf,
+  activeSections,
   type FilterChip,
   type PriceRange,
 } from "./catalog";
@@ -71,15 +72,18 @@ import { FilterPanel } from "./FilterPanel";
 import { HeroBanner } from "./HeroBanner";
 import { revealDelay, useReveal } from "../../shared/reveal";
 import {
-  focusHeaderFilters,
+  FILTERS_BUTTON_ID,
+  focusFiltersButton,
   headerFilters,
   useHeaderFilters,
 } from "../../shared/headerFilters";
+import { FiltersBar } from "../../shared/FiltersBar/FiltersBar";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import {
   prefersReducedMotion,
   RESULTS_SCROLL_STATE,
   scrollToResultsWhenReady,
+  wantsOpenFilters,
   wantsResultsScroll,
 } from "../../shared/resultsScroll";
 import styles from "./CatalogPage.module.css";
@@ -106,7 +110,7 @@ const NO_ITEMS: readonly FeedCard[] = [];
 /**
  * home (/): the banner, «Бренди» and «Усі товари» — every product, never filtered by a
  * category or a section (?category= and ?gender= are dropped). categories (/categories): only
- * the results of a choice in the header's «Категорії» panel (shared/CategoryMenu) — the one
+ * the results of a choice in the header's «Категорії» panel (shared/CatalogMenu) — the one
  * place where «ЖІНОЧЕ» / «ЧОЛОВІЧЕ» and a category are chosen — under «ФУТБОЛКИ Й ТОПИ ×
  * N товарів»; the page itself has no tabs and no category buttons.
  */
@@ -338,13 +342,18 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
     [favorites],
   );
 
-  // «Фільтри» is in the header now (shared/headerFilters.ts): it opens this page's panel. A
-  // click outside closes it, except inside the product card opened over the page.
+  // «Фільтри · N» of the row of chips over the grid (shared/FiltersBar) opens this page's panel.
+  // A click outside closes it, except inside the product card opened over the page.
   const { open: filtersOpen, close: closeFilters } = useHeaderFilters(
     PANEL_ID,
     activeCount,
     { closeOnOutside: openCard === null },
   );
+  // «Фільтри» of the side menu from a page without filters (OPEN_FILTERS_STATE): the panel
+  // opens on arrival, after useHeaderFilters has registered it (closed); once per entry.
+  useEffect(() => {
+    if (wantsOpenFilters(location.state)) headerFilters.open();
+  }, [location.key, location.state]);
   const isDrawer = useMediaQuery(DRAWER_QUERY);
   const toolbarRef = useRef<HTMLDivElement>(null);
   // The toolbar both rises into place (reveal) and is the scroll target after a filter change.
@@ -363,7 +372,7 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
   const applyPrice = useCallback(
     (range: PriceRange) => {
       if (!applyPriceRange(range, isDrawer)) headerFilters.close();
-      focusHeaderFilters({ preventScroll: true });
+      focusFiltersButton({ preventScroll: true });
     },
     [applyPriceRange, isDrawer],
   );
@@ -390,7 +399,7 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey]);
 
-  // A choice in the header menu («Новинки», «Всі товари», a category; shared/CategoryMenu),
+  // A choice in the header menu («Новинки», «Всі товари», a category; shared/CatalogMenu),
   // here or from another page: the results heading goes to the top of the window and takes the
   // focus, once per history entry (the effect's dependencies change only with the entry). Not
   // before the first page of the feed is in. No guard ref: its cleanup must stop the scroll's
@@ -402,8 +411,16 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
     const target = titleRef.current ?? catalogRef.current;
     // Once the page is tall enough for it (a page left scrolled, like the cart, would cut the
     // scroll short), by layout position (the toolbar's entrance animation moves it 40px).
+    // From the side menu's «Фільтри» the focus goes to «Фільтри · N», as after a press on it.
+    const filtersButton = wantsOpenFilters(location.state)
+      ? document.getElementById(FILTERS_BUTTON_ID)
+      : null;
     if (target !== null)
-      return scrollToResultsWhenReady(target, prefersReducedMotion());
+      return scrollToResultsWhenReady(
+        target,
+        prefersReducedMotion(),
+        filtersButton ?? target,
+      );
   }, [location.key, location.state, feedReady]);
 
   // «MINT — FULLA» on a brand page; the previous title comes back when it is left.
@@ -519,6 +536,13 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
             </h2>
           )}
         </div>
+        {/* The row of filter chips: «Фільтри · N» and the quick chips, over the grid. */}
+        <FiltersBar
+          panelId={PANEL_ID}
+          count={activeCount}
+          active={activeSections(filters)}
+          className={styles.filtersBar}
+        />
         {loadingMore && (
           <p className={styles.loadingMore} role="status">
             {t.loadingMore(

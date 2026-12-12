@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
-import { messages } from "../../shared/messages.uk";
+import { messages } from "../../shared/messages";
 import { LogoField, logoFileProblem } from "./LogoField";
 
 const file = (type: string, size: number) =>

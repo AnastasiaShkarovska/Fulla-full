@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import ua.fulla.common.ApiException;
+import ua.fulla.common.ErrorCode;
 import ua.fulla.common.HttpUrl;
 import ua.fulla.common.HttpsUrl;
 import ua.fulla.common.SessionAccount;
@@ -60,7 +62,11 @@ class ProductController {
             @NotNull(message = URL + "productUrl is required")
             @Size(max = 2048, message = URL + "productUrl must be at most 2048 characters")
             @HttpUrl(message = URL + "productUrl must be an absolute http:// or https:// URL")
-            String productUrl) {}
+            String productUrl,
+            /** «Стара ціна»: optional; a whole number above priceUah (checked in toDraft). */
+            BigDecimal oldPriceUah,
+            /** «Акція до»: optional {@code YYYY-MM-DD}, the sale's last day (Kyiv); needs oldPriceUah. */
+            String saleEndsOn) {}
 
     /** Bulk publish (ADR-0017): 1…500 card IDs. */
     record BulkPublishRequest(
@@ -97,7 +103,11 @@ class ProductController {
              */
             @JsonInclude(JsonInclude.Include.NON_NULL) Instant notOnSiteSince,
             /** {@code SITE} or {@code CSV} for an imported card; left out for a hand-made one. */
-            @JsonInclude(JsonInclude.Include.NON_NULL) String importSource) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) String importSource,
+            /** «Стара ціна» as the brand saved it (also after the sale's end); left out when none. */
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer oldPriceUah,
+            /** «Акція до» (the sale's last day, Kyiv); left out when none. */
+            @JsonInclude(JsonInclude.Include.NON_NULL) java.time.LocalDate saleEndsOn) {
 
         /** DB names of {@code products.edited_fields} → the JSON field names of the card. */
         private static final Map<String, String> EDITED_FIELD_NAMES = Map.of(
@@ -124,7 +134,9 @@ class ProductController {
                 card.sourceUrl() == null ? null
                     : card.editedFields().stream().map(f -> EDITED_FIELD_NAMES.getOrDefault(f, f)).toList(),
                 card.missingSince(),
-                card.importKind() == null ? null : card.importKind().toUpperCase(java.util.Locale.ROOT));
+                card.importKind() == null ? null : card.importKind().toUpperCase(java.util.Locale.ROOT),
+                card.oldPriceUah(),
+                card.saleEndsAt() == null ? null : Sale.lastDay(card.saleEndsAt()));
         }
     }
 
@@ -154,7 +166,39 @@ class ProductController {
             request.photoUrl(),
             request.productUrl(),
             request.category() == null ? null : ProductCategory.fromKey(request.category()).orElseThrow(),
-            request.gender() == null ? null : ProductGender.fromKey(request.gender()).orElseThrow());
+            request.gender() == null ? null : ProductGender.fromKey(request.gender()).orElseThrow(),
+            oldPrice(request),
+            saleEnd(request));
+    }
+
+    /** «Стара ціна»: null, or a whole number above the price (≤ 1 000 000); else 400. */
+    private static Integer oldPrice(CardRequest request) {
+        BigDecimal old = request.oldPriceUah();
+        if (old == null) {
+            return null;
+        }
+        boolean whole = old.stripTrailingZeros().scale() <= 0;
+        if (!whole || old.compareTo(BigDecimal.valueOf(1_000_000)) > 0 || old.compareTo(request.priceUah()) <= 0) {
+            throw invalidSale("oldPriceUah", "oldPriceUah must be a whole number above priceUah");
+        }
+        return old.intValueExact();
+    }
+
+    /** «Акція до»: null, or a date with an old price; the sale lasts to the end of that day. */
+    private static Instant saleEnd(CardRequest request) {
+        if (request.saleEndsOn() == null || request.saleEndsOn().isBlank()) {
+            return null;
+        }
+        java.time.LocalDate day = Sale.parseDay(request.saleEndsOn());
+        if (day == null || request.oldPriceUah() == null) {
+            throw invalidSale("saleEndsOn", "saleEndsOn must be YYYY-MM-DD and needs oldPriceUah");
+        }
+        return Sale.endOf(day);
+    }
+
+    private static ApiException invalidSale(String field, String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.CARD_INVALID_OLD_PRICE, message,
+            Map.of(field, ErrorCode.CARD_INVALID_OLD_PRICE));
     }
 
     /** US-26 S1: edits a Draft; 409 CARD_NOT_EDITABLE for a Published card. */

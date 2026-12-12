@@ -1,6 +1,6 @@
 import { useState, type ComponentProps } from "react";
 import { EyeIcon, EyeOffIcon } from "../icons";
-import { buyerAuthTexts as t } from "../messages.uk";
+import { buyerAuthTexts as t } from "../messages";
 import styles from "./AuthForm.module.css";
 
 type PasswordInputProps = Omit<ComponentProps<"input">, "type"> & {

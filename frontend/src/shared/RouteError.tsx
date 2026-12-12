@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate, useRouteError } from "react-router";
-import { routeErrorTexts as t } from "./messages.uk";
+import { routeErrorTexts as t } from "./messages";
 import styles from "./RouteError.module.css";
 
 interface RouteErrorViewProps {

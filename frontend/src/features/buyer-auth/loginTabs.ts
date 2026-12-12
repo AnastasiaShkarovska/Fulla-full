@@ -1,6 +1,6 @@
 import type { ErrorCode } from "../../api/types";
 import { errorCodeOf, errorMessage } from "../../shared/errors";
-import { buyerAuthTexts, loginTexts, messages } from "../../shared/messages.uk";
+import { buyerAuthTexts, loginTexts, messages } from "../../shared/messages";
 
 /**
  * The two tabs of /login. The active one lives in the URL: /login = buyer (default),

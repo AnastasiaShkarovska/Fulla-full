@@ -15,7 +15,7 @@ import type { ProductVariant } from "../../api/types";
 import { ApiError } from "../../api/client";
 import { useCheckoutEnabled } from "../appConfig";
 import { CheckIcon, CloseIcon } from "../icons";
-import { cartTexts as t, errorText } from "../messages.uk";
+import { cartTexts as t, errorText } from "../messages";
 import { handleCancelEvent, isBackdropClick, openModal } from "../modalControl";
 import { useNoDragStart } from "../ProductCard/parts";
 import { useAddToCart, useProductVariants } from "./cartApi";

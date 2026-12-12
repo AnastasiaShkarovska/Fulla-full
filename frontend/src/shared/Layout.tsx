@@ -2,16 +2,19 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useState } from "react";
 import { useLogoutBrand } from "../features/cabinet-auth/api";
 import { BrandOrdersNavLink } from "../features/orders/BrandOrdersPage";
+import { BrandReviewsNavLink } from "../features/cabinet-reviews/BrandReviewsPage";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { BuyerHeader } from "./BuyerHeader";
 import { FavoritesLimitDialog } from "./FavoritesLimitDialog";
 import { errorMessage } from "./errors";
 import { HedgehogIcon } from "./HedgehogIcon";
-import { cabinetHeaderTexts as h, confirmTexts } from "./messages.uk";
+import { ScrollTopButton } from "./ScrollTopButton";
+import { cabinetHeaderTexts as h, confirmTexts } from "./messages";
 import { useFavoritesSync } from "./favoritesSync";
 import { useStyleSync } from "./style/styleSync";
 import { StyleOffer } from "./style/StyleOffer";
 import { useSession } from "./session";
+import { useThemeSync } from "./theme/theme";
 
 export function Layout() {
   // Loaded on every page: the first POST of a form needs the CSRF cookie it sets.
@@ -20,6 +23,8 @@ export function Layout() {
   useFavoritesSync();
   // «Твій стиль»: a guest's choices move to the account after login; the account's come back.
   useStyleSync();
+  // «Тема сайту»: follows the system for «Авто»; a logged-in buyer's comes from the account.
+  useThemeSync();
   const logout = useLogoutBrand();
   // «Вийти» only asks; the logout runs after the confirmation in the dialog.
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -81,6 +86,7 @@ export function Layout() {
                 <NavLink to="/brand/profile">{h.profile}</NavLink>
                 <NavLink to="/brand/products">{h.products}</NavLink>
                 <BrandOrdersNavLink />
+                <BrandReviewsNavLink />
                 <button
                   type="button"
                   className="layout-logout"
@@ -114,6 +120,8 @@ export function Layout() {
         <StyleOffer />
         <Outlet />
       </main>
+      {/* «На початок сторінки»: the round arrow bottom right, after scrolling down. */}
+      <ScrollTopButton />
     </div>
   );
 }

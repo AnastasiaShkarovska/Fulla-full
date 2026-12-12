@@ -111,6 +111,8 @@ export const messages: Record<ErrorCode, string> = {
   // To be replaced by the designer/lead.
   PASSWORD_TOO_SHORT: "Пароль має містити від 8 до 72 символів",
   TOO_MANY_REQUESTS: "Забагато спроб. Спробуйте ще раз за хвилину",
+  REVIEW_TEXT_REJECTED:
+    "У тексті є неприпустимі слова. Перепишіть, будь ласка, без них",
   VALIDATION_FAILED: "Перевірте введені дані та спробуйте ще раз",
   UNAUTHENTICATED: "Увійдіть, щоб продовжити",
   FORBIDDEN: "Немає доступу. Оновіть сторінку та спробуйте ще раз",
@@ -174,6 +176,12 @@ export const messages: Record<ErrorCode, string> = {
   TRY_ON_PHOTO_REQUIRED: "Спершу завантажте своє фото в профілі",
   TRY_ON_FAILED: "Не вдалося приміряти. Спробуйте ще раз",
   TRY_ON_GARMENT_UNSUPPORTED: "Примірка для цього типу одягу поки недоступна",
+  // «Знижки й акції». PROVISIONAL: from the task text, no story yet.
+  CARD_INVALID_OLD_PRICE: "Стара ціна має бути більшою за нову",
+  PROMO_NOT_FOUND: "Такого промокоду немає",
+  PROMO_EXPIRED: "Термін дії промокоду минув",
+  PROMO_MIN_ORDER: "Сума замовлення замала для цього промокоду",
+  PROMO_ALREADY_USED: "Промокод діє лише на перше замовлення",
 };
 
 /**
@@ -257,6 +265,20 @@ export const favoritesTexts = {
   clearAllConfirm: "Точно очистити?",
 } as const;
 
+/** «Для тебе»: the tabs of /favorites and the rows of recommendations. */
+export const forYouTexts = {
+  tabsLabel: "Вподобане і рекомендації",
+  favoritesTab: (count: number) => `Обране · ${count}`,
+  forYouTab: "Для тебе",
+  loading: "Підбираємо речі для тебе…",
+  empty: "Лайкни кілька речей у стрічці, і тут з'являться підбірки для тебе",
+  toFeed: "До стрічки",
+  all: "Усі →",
+  allLabel: (title: string) => `Усі речі: ${title}`,
+  rowLabel: (title: string) => `Підбірка: ${title}`,
+  like: (name: string) => `Сподобалось: «${name}»`,
+} as const;
+
 /** «Вподобане» is full (shared/FavoritesLimitDialog, the counter on /favorites). */
 export const favoritesLimitTexts = {
   /** Non-breaking spaces in «(25 з 25)»: it never breaks over two lines. */
@@ -286,7 +308,18 @@ export const searchTexts = {
   open: "Пошук",
   /** The search field on the black header (features/search/HeaderSearch). */
   fieldLabel: "Пошук",
-  fieldPlaceholder: "Пошук одягу і брендів",
+  fieldPlaceholder: "Пошук одягу чи бренду",
+  /** The olive pill at the end of the field. */
+  find: "Знайти",
+  /** Phone and tablet: closes the full-screen suggestions. */
+  back: "Назад",
+  /** The completions of the typed text (GET /api/search/suggest `queries`). */
+  queries: "Варіанти запиту",
+  /** The chips: a category → /search with it, a brand → its page. */
+  chips: "Категорії і бренди",
+  allResults: (count: number) =>
+    `Усі ${count} ${pluralUk(count, ["результат", "результати", "результатів"])} →`,
+  nothingFound: "Нічого не знайдено, спробуй інше слово",
   submit: "Шукати",
   close: "Закрити пошук",
   dialogLabel: "Пошук товарів",
@@ -351,6 +384,8 @@ export const headerTexts = {
   /** The thin bar after scrolling: its arrow opens the full header over the page. */
   compactExpand: "Розгорнути меню",
   compactCollapse: "Згорнути меню",
+  /** The round arrow bottom right (shared/ScrollTopButton.tsx). */
+  scrollTop: "На початок сторінки",
 } as const;
 
 /** «Жіноче» / «Чоловіче»: the sections of the catalogue, the header menu and the feed. */
@@ -379,19 +414,84 @@ export const genderTexts = {
   feedSectionAll: "Розділ: Все",
 } as const;
 
-/** «Категорія одягу» in the buyer header (shared/CategoryMenu): the catalogue's categories. */
-export const categoryMenuTexts = {
-  /** The header button (shortened; the panel's heading keeps the full words). */
-  trigger: "Категорії",
-  title: "Категорія одягу",
-  label: "Категорії одягу",
-  quickLinks: "Швидкі посилання",
-  newest: "Новинки",
-  all: "Всі товари",
+/** «Каталог» in the buyer header (shared/CatalogMenu): sections, categories, brands, looks. */
+export const catalogMenuTexts = {
+  trigger: "Каталог",
+  /** The button's name: the word «Каталог» plus what it does. */
+  open: "Відкрити каталог",
+  close: "Закрити каталог",
+  title: "Каталог",
+  sectionsLabel: "Розділи каталогу",
+  back: "Назад",
+  backLabel: "Назад до розділів",
+  loading: "Завантажуємо каталог…",
+  error: "Не вдалося завантажити каталог",
+  empty: "Тут поки немає товарів",
+  sections: {
+    women: "Жіноче",
+    men: "Чоловіче",
+    brands: "Бренди",
+    looks: "Образи",
+    new: "Новинки",
+    season: (season: string) => `Сезон: ${season}`,
+  },
+  seasons: {
+    WINTER: "зима",
+    SPRING: "весна",
+    SUMMER: "літо",
+    AUTUMN: "осінь",
+  },
+  popular: "Популярне",
   categories: "Категорії",
-  loading: "Завантажуємо категорії…",
-  error: "Не вдалося завантажити категорії",
-  close: "Закрити меню «Категорія одягу»",
+  /** «Верхній одяг · 12»: the group's heading and its number of things. */
+  groupCount: (count: number) => `· ${count}`,
+  groupCountLabel: (group: string, count: number) =>
+    `${group}, ${count} ${pluralUk(count, ["річ", "речі", "речей"])}`,
+  groups: {
+    outer: "Верхній одяг",
+    top: "Верх",
+    bottom: "Низ",
+    dresses: "Сукні й комбінезони",
+    suits: "Костюми",
+    home: "Для дому",
+  },
+  items: {
+    coats: "Пальта",
+    puffers: "Пуховики",
+    trenches: "Тренчі",
+    blazers: "Жакети",
+    tees: "Футболки",
+    shirts: "Сорочки та блузи",
+    knitwear: "Светри й кардигани",
+    jeans: "Джинси",
+    trousers: "Штани",
+    skirts: "Спідниці",
+    shorts: "Шорти",
+    dresses: "Сукні",
+    jumpsuits: "Комбінезони",
+    suits: "Костюми й комплекти",
+    home: "Білизна й домашній одяг",
+    sweaters: "Светри",
+    hoodies: "Худі",
+    cardigans: "Кардигани",
+    shirtsWord: "Сорочки",
+    tShirts: "Футболки",
+    midiDresses: "Сукні міді",
+  } as Record<string, string>,
+  color: "Колір",
+  colorLabel: (color: string) => `Колір: ${color}`,
+  swipe: {
+    women: "Свайпати жіноче",
+    men: "Свайпати чоловіче",
+    new: "Свайпати новинки",
+    season: "Свайпати сезон",
+  },
+  swipeCount: (count: number) =>
+    `${count} ${pluralUk(count, ["річ", "речі", "речей"])}`,
+  allBrands: "Усі бренди →",
+  allBrandsLabel: "Усі бренди на головній",
+  /** A look tile: the theme's title and «Свайпати». */
+  lookLabel: (title: string) => `${title}: свайпати образ`,
 } as const;
 
 /**
@@ -503,11 +603,12 @@ export const feedTexts = {
   hintClose: "Закрити підказку",
   /** «Зрозуміло» at the bottom of the hint: closes it like the cross. */
   hintGotIt: "Зрозуміло",
-  /** The four rows of the hint: a bold action + a short explanation (icons in HintDialog). */
+  /** The rows of the hint: a bold action + a short explanation (icons in HintDialog). */
   hintLines: [
     { action: "Вправо", text: "подобається" },
     { action: "Вліво", text: "не сьогодні" },
     { action: "Натисніть на картку", text: "подробиці" },
+    { action: "Двічі натисніть на картку", text: "одразу в кошик" },
     { action: "Стрілка назад", text: "повернути попередню" },
   ],
   /** Shown only with a mouse/trackpad: (hover: hover) and (pointer: fine). */
@@ -581,7 +682,7 @@ export const catalogTexts = {
   filters: "Фільтри",
   filtersClose: "Закрити фільтри",
   /** Panel order of the filter groups. */
-  /** The categories are in the header («Одяг», shared/CategoryMenu), not in the panel. */
+  /** The categories are in the header («Каталог», shared/CatalogMenu), not in the panel. */
   filterGroups: ["Розмір", "Ціна", "Бренд", "Колір"],
   /** The top block of the filter panel on /feed (features/catalog/AppliedFilters). */
   appliedFilters: "Застосовані фільтри",
@@ -1317,6 +1418,8 @@ export const csvImportTexts = {
     BAD_PRICE: () => "ціна має бути цілою сумою в гривнях від 1 до 1 000 000",
     BAD_OLD_PRICE: () => "стара ціна має бути цілою сумою в гривнях",
     OLD_PRICE_NOT_HIGHER: () => "стара ціна має бути більшою за ціну",
+    BAD_SALE_END: () =>
+      "дата акції має бути у форматі РРРР-ММ-ДД, і потрібна стара ціна",
     NO_LINK: () => "немає посилання на товар",
     BAD_LINK: () => "посилання на товар має починатися з https://",
     NO_PHOTO: () => "немає «Фото 1»",
@@ -1337,6 +1440,7 @@ export const csvInstructionTexts = {
     "Колонки з * обов'язкові: Артикул, Назва, Категорія, Ціна (грн), Посилання, Фото 1.",
     "Артикул — ваш код товару. За ним повторне завантаження оновлює товар; товари, яких немає в новому файлі, знімаються з публікації (не видаляються).",
     "Ціна і Стара ціна — цілі гривні: «1200», «1 200» або «1200,00». Стара ціна необов'язкова й має бути більшою за ціну.",
+    "Акція до — необов'язково: останній день акції, «2026-12-31» або «31.12.2026». Потрібна стара ціна.",
     "Розміри в наявності — через кому: «S, M, L». Усі розміри — необов'язково, теж через кому.",
     "Колір — один або кілька через кому.",
     "Посилання — сторінка товару, Instagram або Telegram.",
@@ -1357,6 +1461,10 @@ export const cartTexts = {
   /** Green, under «Додати в кошик», for ADDED_VISIBLE_MS. */
   added: "Товар додано до кошика",
   goToCart: "Перейти до кошика",
+  /** The swipe feed: a double tap on a card. */
+  quickAdded: "Додано в кошик ·",
+  quickBrandOnly: "Цю річ можна купити лише на сайті бренду",
+  quickSoldOut: "Цієї речі зараз немає в наявності",
   size: "Розмір",
   /** The card back's «ОБЕРІТЬ РОЗМІР» and the title of the size window (SizePicker). */
   chooseSize: "Оберіть розмір",
@@ -1572,9 +1680,12 @@ export const plusTexts = {
   /** «Приміряти» on the open card and the «Примірка» window. */
   tryOn: "Приміряти",
   tryOnLabel: (name: string) => `Приміряти: ${name}`,
+  /** On a collection of the feed: the whole outfit on the buyer's photo. */
+  tryOnOutfit: "Приміряти образ",
+  tryOnOutfitLabel: (names: readonly string[]) =>
+    `Приміряти образ: ${names.join(", ")}`,
   tryOnTitle: "Приміряй річ на собі",
   tryOnYou: "Ви",
-  tryOnProduct: "Товар",
   tryOnStart: "Приміряти",
   tryOnLoading: "Приміряємо… це може зайняти до хвилини",
   /** «3 секрети…»: folded tips before the photo is chosen and in «Примірка». */
@@ -1601,6 +1712,19 @@ export const plusTexts = {
   completeLookTryOnLabel: (name: string) =>
     `Приміряти «${name}» на своєму фото`,
   completeLookLike: (name: string) => `Сподобалось: «${name}»`,
+  /** A thing picked in «Доповни образ» is tried on in the same window. */
+  completeLookPicked: "Приміряється",
+  /** The two things tried on together, one under the other on the left. */
+  lookMainBadge: "1 · основна",
+  lookAddOnBadge: "2 · доповнення",
+  lookExtraBadge: "3 · доповнення",
+  lookRemoveExtra: "Прибрати третю річ",
+  /** «×» on the addon: back to the first thing alone. */
+  lookRemoveAddOn: "Прибрати доповнення",
+  /** Under the picture: the thing's open card over the window, and ♥. */
+  openCard: "Відкрити картку",
+  openCardLabel: (name: string) => `Відкрити картку «${name}»`,
+  resultLike: "Сподобалось",
 } as const;
 
 export const paymentTexts = {
@@ -1776,6 +1900,15 @@ export const styleTexts = {
   forYou: "Під тебе",
   personalFeed: "Персональна стрічка",
   personalFeedSetup: "Налаштувати",
+  /** The round button beside the card (feed). */
+  personalButtonLabel: (on: boolean) =>
+    on ? "Персональна стрічка: увімкнена" : "Персональна стрічка",
+  personalOn: "Увімкнена",
+  personalOff: "Вимкнена",
+  personalPanelEmpty:
+    "Розкажи про свій стиль — і стрічка покаже більше того, що тобі пасує.",
+  personalPanelSetup: "Налаштувати стрічку →",
+  personalTooltip: "Налаштуй свою персональну стрічку",
   styles: {
     basic: "Базовий",
     classic: "Класика",
@@ -1799,4 +1932,484 @@ export const styleTexts = {
     party: "На свято",
     travel: "У подорож",
   },
+} as const;
+
+/**
+ * The swipe feed's ranking (ADR-0031): why a card is there (п. 9) and the collection cards
+ * (п. 8). PROVISIONAL: the texts come from the task, no story gives them yet.
+ */
+export const feedRankingTexts = {
+  reasons: {
+    forYou: "Під тебе",
+    new: "Новинка",
+    popular: "Популярне",
+    cold: "Для холодної погоди",
+    newBrand: "Новий бренд для тебе",
+  },
+  /** The hint's accessible name: «Чому ця річ тут: Новинка». */
+  reasonLabel: (reason: string) => `Чому ця річ тут: ${reason}`,
+  collections: {
+    date: "Образ на побачення",
+    beige: "Все в бежевому",
+    office: "Офіс без нудьги",
+    warm: "Тепло й стильно",
+  } as Record<string, string>,
+  collectionKicker: "Добірка",
+  collectionCount: (n: number) =>
+    `${n} ${n === 1 ? "річ" : n >= 2 && n <= 4 ? "речі" : "речей"}, які вдягаються разом`,
+  collectionOpen: "Переглянути добірку",
+  /** A photo of the collection card: opens that thing's full card. */
+  collectionOpenItem: (name: string, brand: string) =>
+    `Відкрити картку: ${name}, ${brand}`,
+  collectionPrice: (priceUah: number) =>
+    `${priceUah.toLocaleString("uk-UA")} грн`,
+  collectionRegion: "Добірка в стрічці",
+  collectionLikeLabel: "Сподобалось: додати всі речі добірки у «Вподобане»",
+  collectionSkipLabel: "Не сьогодні: пропустити добірку",
+  collectionClose: "Закрити добірку",
+  collectionAdded: (n: number) =>
+    `Додано у «Вподобане»: ${n} ${n === 1 ? "річ" : n >= 2 && n <= 4 ? "речі" : "речей"}`,
+};
+
+/** The side menu of the buyer header (☰ left of the logo). */
+export const sideMenuTexts = {
+  open: "Меню",
+  close: "Закрити меню",
+  label: "Меню FULLA",
+  navLabel: "Головне меню",
+  logo: "FULLA — на головну",
+  catalog: "Каталог",
+  plusTitle: "FULLA+",
+  plusBadge: "примірка",
+  plusText: "Приміряй речі на собі й зберігай до 220 вподобань",
+  plusActive: "FULLA+ · Активна",
+  plusManage: "Керувати",
+  guestText: "Увійди, щоб бачити підбірки «Для тебе», замовлення і бонуси",
+  signIn: "Увійти",
+  hello: (name: string) => `Привіт, ${name}!`,
+  favorites: "Вподобане",
+  cart: "Кошик",
+  orders: "Мої замовлення",
+  tracking: "Відстежити посилку",
+  bonuses: "Бонусний рахунок",
+  bonusAmount: "0 ₴",
+  forYou: "Для тебе",
+  withCount: (label: string, count: number) => `${label}: ${count}`,
+  city: "Місто",
+  changeCity: "Змінити місто",
+  sell: "Продавати на FULLA",
+  infoTitle: "Інформація",
+  appTitle: "Завантажуйте наш застосунок",
+  appStore: "App Store",
+  googlePlay: "Google Play",
+  appSoon: "Скоро",
+  appSoonLabel: (store: string) => `${store} — скоро`,
+} as const;
+
+/** The /info/:slug pages: placeholders until the real texts are written. */
+export const INFO_SLUGS = [
+  "contacts",
+  "guarantees",
+  "returns",
+  "delivery",
+  "bonuses",
+  "gift-cards",
+  "terms",
+  "privacy",
+  "tracking",
+] as const;
+
+export type InfoSlug = (typeof INFO_SLUGS)[number];
+
+export const infoTexts = {
+  inProgress: "Сторінка в розробці",
+  contactsEmailLabel: "Пошта",
+  contactsEmail: "hello@fulla.example",
+  contactsPlace: "Київ, Україна",
+  trackingLabel: "Номер ТТН",
+  trackingSubmit: "Відстежити",
+  trackingSoon: "Скоро тут буде статус посилки",
+  bonusBalanceLabel: "Твій бонусний рахунок",
+  bonusBalance: "0 ₴",
+  pages: {
+    contacts: {
+      title: "Контакти",
+      body: [
+        "FULLA — каталог українських брендів одягу, де речі обирають свайпом. Напиши нам, якщо маєш питання, ідею чи хочеш розповісти про свій бренд.",
+      ],
+    },
+    guarantees: {
+      title: "Гарантії",
+      body: [
+        "FULLA показує речі українських брендів такими, якими їх описали самі бренди. Покупка й оплата відбуваються на сайті бренду або через оформлення замовлення на FULLA.",
+        "Тут згодом буде докладно про те, як ми працюємо з брендами і що робити, якщо щось пішло не так.",
+      ],
+    },
+    returns: {
+      title: "Обмін і повернення",
+      body: [
+        "Умови обміну й повернення встановлює кожен бренд. Тут згодом буде зрозуміла інструкція, як повернути або обміняти річ.",
+      ],
+    },
+    delivery: {
+      title: "Доставка і оплата",
+      body: [
+        "Речі надсилають самі бренди. Тут згодом будуть способи доставки, терміни й варіанти оплати.",
+      ],
+    },
+    bonuses: {
+      title: "Бонуси",
+      body: [
+        "Скоро за покупки й активність на FULLA можна буде отримувати бонуси і платити ними за наступні речі.",
+      ],
+    },
+    "gift-cards": {
+      title: "Подарункові сертифікати",
+      body: [
+        "Скоро тут можна буде купити сертифікат FULLA — подарунок, з яким людина сама обере річ від українського бренду.",
+      ],
+    },
+    terms: {
+      title: "Умови використання сайту",
+      body: [
+        "Тут буде текст умов користування FULLA. Поки він готується, звертайся до нас із будь-якими питаннями.",
+      ],
+    },
+    privacy: {
+      title: "Політика приватності",
+      body: [
+        "Тут буде політика приватності FULLA: які дані ми зберігаємо і навіщо. Поки вона готується, звертайся до нас із будь-якими питаннями.",
+      ],
+    },
+    tracking: {
+      title: "Відстежити посилку",
+      body: ["Введи номер накладної — і скоро тут з'явиться, де твоя посилка."],
+    },
+  } satisfies Record<InfoSlug, { title: string; body: readonly string[] }>,
+};
+
+/** The «Інформація» links of the side menu, in their order (two columns). */
+export const INFO_MENU_SLUGS: readonly InfoSlug[] = [
+  "contacts",
+  "guarantees",
+  "returns",
+  "delivery",
+  "bonuses",
+  "gift-cards",
+  "terms",
+  "privacy",
+];
+
+/** «Знижки й акції»: sale prices on cards, /sales, checkout discounts, price drops, bonuses. */
+export const discountTexts = {
+  /** The red badge in the photo's top left corner. */
+  badge: (percent: number) => `−${percent}%`,
+  badgeLabel: (percent: number) => `Знижка ${percent}%`,
+  oldPriceLabel: "Стара ціна",
+  newPriceLabel: "Ціна зі знижкою",
+  /** «Акція до 15 грудня». */
+  endsOn: (date: string) => `Акція до ${date}`,
+  /** Month names in the genitive («15 грудня»), January first. */
+  monthsGenitive: [
+    "січня",
+    "лютого",
+    "березня",
+    "квітня",
+    "травня",
+    "червня",
+    "липня",
+    "серпня",
+    "вересня",
+    "жовтня",
+    "листопада",
+    "грудня",
+  ],
+  /** /search: the sort and the filter. */
+  sortDiscount: "Найбільша знижка",
+  saleFilter: "Зі знижкою",
+  /** /sales and the menus. */
+  salesTitle: "Акції",
+  salesPageTitle: "Акції — FULLA",
+  salesEmpty: "Зараз акцій немає. Загляньте пізніше",
+  menuSales: "Акції",
+  /** The cart and the checkout summary. */
+  itemsSum: "Товари",
+  lucky: (percent: number) => `Щасливий свайп −${percent}%`,
+  promo: (code: string, percent?: number) =>
+    percent === undefined
+      ? `Промокод ${code}`
+      : `Промокод ${code} −${percent}%`,
+  plus: (percent: number) => `FULLA+ −${percent}%`,
+  bonus: "Бонуси",
+  /** An amount taken off: «−240 грн». */
+  minus: (amount: string) => `−${amount}`,
+  promoLabel: "Промокод",
+  promoApply: "Застосувати",
+  promoApplying: "Перевіряємо…",
+  promoRemove: (code: string) => `Прибрати промокод ${code}`,
+  useBonuses: (available: number) =>
+    `Списати бонуси (доступно ${available} грн)`,
+  /** «Вподобане подешевшало». */
+  droppedBy: (amount: number) => `Подешевшало на ${amount} грн`,
+  droppedCount: (count: number) =>
+    `Подешевшало: ${count} ${pluralUk(count, ["річ", "речі", "речей"])}`,
+  droppedFilterLabel: "Показати лише речі, що подешевшали",
+  favoritesDropped: "Вподобане: є речі, що подешевшали",
+  /** «Щасливий свайп» over the card in the feed. */
+  luckyBanner: (percent: number) =>
+    `🍀 Щасливий свайп! Ще −${percent}% лише для тебе`,
+  luckyTimerLabel: "Пропозиція діє ще",
+  /** FULLA+ (/plus and the side drawer). */
+  plusDiscount: "−5% на всі замовлення",
+  /** The side drawer's «Бонусний рахунок». */
+  bonusBalance: (amount: number) => `${amount} ₴`,
+  /** /info/bonuses. */
+  bonusesBalance: "На рахунку",
+  bonusesHistory: "Історія",
+  bonusesHistoryEmpty:
+    "Поки що бонусів немає. Вони з'являться після доставки першого замовлення",
+  bonusReasons: {
+    CASHBACK: "Кешбек",
+    SPENT: "Оплата замовлення",
+    REFUND: "Повернення",
+  },
+  bonusOrder: (orderNumber: string) => `Замовлення № ${orderNumber}`,
+  bonusAmount: (amount: number, spent: boolean) =>
+    `${spent ? "−" : "+"}${amount} ₴`,
+  bonusesLoading: "Завантажуємо бонусний рахунок…",
+  bonusesError: "Не вдалося завантажити бонусний рахунок. Спробуйте пізніше",
+  bonusesRules: [
+    "За кожне замовлення на FULLA повертаємо 3% його суми бонусами — після того, як посилку доставлено.",
+    "1 бонус = 1 гривня. Бонусами можна оплатити до 30% наступного замовлення.",
+  ],
+  /** The brand's card form (cabinet). */
+  formOldPrice: "Стара ціна в грн (необов'язково)",
+  formOldPriceHint: "Для акції: ціна до знижки, більша за ціну",
+  formSaleEnds: "Акція до (необов'язково)",
+  bonusesSignIn: "Увійти",
+  bonusesSignInText: "Увійди, щоб бачити свій бонусний рахунок і історію",
+} as const;
+
+/** «Тема сайту» (shared/theme/ThemeSwitcher): the side menu (☰) and /account. */
+export const themeTexts = {
+  settingsTitle: "Налаштування",
+  title: "Тема сайту",
+  choices: {
+    auto: "Авто",
+    light: "Світла",
+    dark: "Темна",
+    eye: "Для очей",
+  },
+  hint: "Авто — як у системі телефона чи ноутбука",
+} as const;
+
+/** Texts that used to be written inline in pages: loading, 404, the start page, the carousel. */
+export const commonTexts = {
+  loading: "Завантаження…",
+  notFoundTitle: "Сторінку не знайдено",
+  toHome: "На головну",
+  startTitle: "Головна",
+  carousel: "карусель",
+  slide: "слайд",
+  /** A Nova Poshta city's region in the city list: «Київська обл.». */
+  region: (area: string) => `${area} обл.`,
+} as const;
+
+/** The brand cabinet's forms and lists: product form, product list, profile, logo, login. */
+export const brandCabinetTexts = {
+  photoUnavailable: "Фото недоступне",
+  photoColumn: "Фото",
+  productColumn: "Товар",
+  profileTitle: "Профіль бренду",
+  brandName: "Назва бренду",
+  website: "Сайт бренду",
+  saving: "Зберігаємо…",
+  saveProfile: "Зберегти профіль",
+  profileSaved: "Профіль збережено",
+  logo: "Логотип",
+  logoAlt: "Логотип бренду",
+  logoNone: "Немає",
+  removeLogo: "Прибрати логотип",
+  logoHint:
+    "PNG, JPG або WEBP до 5 МБ. Показується на плитці бренду в каталозі.",
+  newProduct: "Новий товар",
+  saveDraft: "Зберегти чернетку",
+  backToList: "До списку товарів",
+  productName: "Назва товару",
+  price: "Ціна в грн",
+  photo: "Фотографія товару",
+  photoFileHint: "Файл PNG, JPG або WEBP до 5 МБ",
+  photoUrlHint: "або URL зображення, що починається з https://",
+  productUrl: "Посилання на товар на сайті бренду (URL)",
+  checkLink: "Перевірити посилання",
+  fillProfile: "Заповнити профіль бренду",
+  password: "Пароль",
+  login: "Увійти",
+  loggingIn: "Входимо…",
+} as const;
+
+/** /terms: the sections of the purchase terms (a template that needs a lawyer). */
+export const termsPageTexts = {
+  sections: [
+    {
+      title: "1. Хто продає",
+      body: "Продавцем кожного товару є бренд, зазначений у картці товару. FULLA — платформа, що приймає замовлення й оплату та передає їх брендам. [Реквізити оператора платформи (юридична особа / ФОП, код, адреса) — заповнити після реєстрації.]",
+    },
+    {
+      title: "2. Замовлення",
+      body: "Замовлення може містити товари кількох брендів; кожен бренд підтверджує й надсилає свою частину окремою посилкою. Товари «під замовлення» бренд підтверджує вручну; якщо товару немає, бренд скасовує свою частину, а оплачені кошти повертаються.",
+    },
+    {
+      title: "3. Оплата",
+      body: "Карткою онлайн через платіжний сервіс (дані картки FULLA не отримує й не зберігає) або накладеним платежем при отриманні. Під час онлайн-оплати товари резервуються на 15 хвилин. [Фіскальні чеки (ПРРО) — визначити з бухгалтером.]",
+    },
+    {
+      title: "4. Доставка",
+      body: "Новою Поштою у відділення, поштомат або курʼєром. Вартість доставки — за тарифами перевізника, сплачує отримувач.",
+    },
+    {
+      title: "5. Повернення й обмін",
+      body: "[Умови повернення відповідно до Закону України «Про захист прав споживачів» — 14 днів, порядок і хто сплачує доставку — узгодити з брендами й юристом.]",
+    },
+    {
+      title: "6. Персональні дані",
+      body: "Імʼя, телефон, email і адреса доставки потрібні, щоб виконати замовлення, і передаються лише бренду-продавцю та перевізнику. [Політика конфіденційності — окремий документ.]",
+    },
+  ],
+} as const;
+
+/** Product reviews on the card's back, «Усі відгуки» and the review form (shared/reviews). */
+export const reviewTexts = {
+  sectionTitle: (count: number) => `Відгуки · ${count}`,
+  /** «★ 4.6 · 12» on the card's front, read out in full. */
+  badgeLabel: (average: string, count: number) =>
+    `Оцінка ${average} з 5, ${count} ${pluralUk(count, ["відгук", "відгуки", "відгуків"])}`,
+  starsLabel: (rating: number) => `${rating} з 5`,
+  fits: {
+    TRUE_TO_SIZE: "В розмір",
+    RUNS_SMALL: "Маломірить",
+    RUNS_LARGE: "Великомірить",
+  },
+  fitChip: (label: string, count: number) => `${label} · ${count}`,
+  fitSummaryLabel: "Як сідає розмір",
+  size: (label: string) => `Розмір ${label}`,
+  verified: "✓ Купила на FULLA",
+  anonymous: "Покупець",
+  readMore: "Читати далі",
+  readLess: "Згорнути",
+  brandReply: (brand: string) => `${brand}:`,
+  brandFallback: "Бренд",
+  all: "Усі відгуки →",
+  write: "Залишити відгук",
+  editMine: "Редагувати мій відгук",
+  empty: "Поки що немає відгуків. Будьте першими!",
+  loading: "Завантажуємо відгуки…",
+  loadError: "Не вдалося завантажити відгуки",
+  retry: "Спробувати ще раз",
+  allTitle: "Відгуки",
+  sortLabel: "Сортування",
+  sorts: { new: "Нові", best: "Спершу кращі", worst: "Спершу гірші" },
+  more: "Показати ще",
+  close: "Закрити",
+  formTitle: "Ваш відгук",
+  editTitle: "Мій відгук",
+  ratingLabel: "Оцінка",
+  ratingStar: (rating: number) =>
+    `${rating} ${pluralUk(rating, ["зірка", "зірки", "зірок"])}`,
+  sizeLabel: "Розмір",
+  sizeNone: "Не вказувати",
+  fitLabel: "Як сів розмір",
+  textLabel: "Відгук",
+  textPlaceholder: "Що сподобалось, як сидить, якість тканини…",
+  counter: (length: number, max: number) => `${length}/${max}`,
+  submit: "Надіслати",
+  sending: "Надсилаємо…",
+  delete: "Видалити",
+  deleteConfirm: "Точно видалити?",
+  deleting: "Видаляємо…",
+  thanks: "Дякуємо за відгук!",
+  deleted: "Відгук видалено",
+  ratingRequired: "Оберіть оцінку від 1 до 5",
+  textRequired: "Напишіть кілька слів про річ",
+  textTooLong: (max: number) => `Не більше ${max} символів`,
+  tooMany: "Забагато відгуків за годину. Спробуйте трохи пізніше",
+} as const;
+
+/** «Відгуки» of the brand cabinet (/brand/reviews) and the rating on a product's page. */
+export const cabinetReviewTexts = {
+  nav: "Відгуки",
+  navNew: (count: number) =>
+    `${count} ${pluralUk(count, ["новий", "нові", "нових"])}`,
+  title: "Відгуки",
+  tileAverage: "Середня оцінка",
+  tileNew: "Нових",
+  tileUnanswered: "Без відповіді",
+  noAverage: "—",
+  filtersLabel: "Фільтр відгуків",
+  filters: {
+    all: "Усі",
+    new: "Нові",
+    unanswered: "Без відповіді",
+    low: "1–3 ★",
+  },
+  productLabel: "Товар",
+  allProducts: "Усі товари",
+  newBadge: "нове",
+  replyLabel: "Відповідь бренду",
+  replyPlaceholder: "Відповісти…",
+  send: "Надіслати",
+  sending: "Надсилаємо…",
+  yourReply: "Ваша відповідь",
+  edit: "Редагувати",
+  remove: "Прибрати",
+  cancel: "Скасувати",
+  actions: "Дії з відгуком",
+  report: "Поскаржитися",
+  reportTitle: "Поскаржитися на відгук?",
+  reportText: "Відгук зникне з картки товару для всіх покупців.",
+  reportConfirm: "Поскаржитися",
+  reported: "Відгук приховано",
+  empty: "Тут з'являтимуться відгуки покупців про ваші товари.",
+  emptyFilter: "Немає відгуків за цим фільтром.",
+  insightsTitle: "Підказки",
+  insight: (name: string, fit: "RUNS_SMALL" | "RUNS_LARGE", percent: number) =>
+    fit === "RUNS_SMALL"
+      ? `${name}: ${percent}% покупців кажуть «маломірить» — варто додати в опис «беріть на розмір більше»`
+      : `${name}: ${percent}% покупців кажуть «великомірить» — варто додати в опис «беріть на розмір менше»`,
+  more: "Показати ще",
+  loading: "Завантажуємо відгуки…",
+  loadError: "Не вдалося завантажити відгуки",
+  justNow: "щойно",
+  minutesAgo: (n: number) => `${n} хв тому`,
+  hoursAgo: (n: number) => `${n} год тому`,
+  daysAgo: (n: number) => `${n} ${pluralUk(n, ["день", "дні", "днів"])} тому`,
+  productRating: (average: string, count: number) =>
+    `★ ${average} · ${count} ${pluralUk(count, ["відгук", "відгуки", "відгуків"])}`,
+  productNoReviews: "Відгуків ще немає",
+} as const;
+
+/** «Пошук голосом» (🎤) in the header search. */
+export const voiceSearchTexts = {
+  start: "Пошук голосом",
+  stop: "Зупинити запис",
+  listeningPlaceholder: "Говоріть…",
+  notAllowed: "Дозволь доступ до мікрофона в браузері",
+  noSpeech: "Нічого не почули, спробуй ще раз",
+  failed: "Не вдалося розпізнати голос",
+} as const;
+
+/** The row of filter chips over a page's content (shared/FiltersBar). */
+export const filtersBarTexts = {
+  /** The row's name for screen readers. */
+  label: "Швидкі фільтри",
+  filters: "Фільтри",
+  /** «Фільтри · 3»: the number of active filters (no number while there are none). */
+  filtersCount: (count: number) => `Фільтри · ${count}`,
+  activeFilters: (count: number) => `активних фільтрів: ${count}`,
+  size: "Розмір",
+  color: "Колір",
+  price: "Ціна",
+  brand: "Бренд",
+  /** Added to a quick chip's name while its section has a choice. */
+  chosen: "вибрано",
 } as const;

@@ -1,3 +1,4 @@
+import { commonTexts } from "../../shared/messages";
 import {
   useEffect,
   useMemo,
@@ -13,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useReducedMotion } from "motion/react";
 import { getBrands } from "../../api/client";
 import { isFeedLoading, useFeed } from "../../shared/feedQuery";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import { BrandBannerSlide } from "./BrandBannerSlide";
 import type { BrandBannerSlide as BrandSlideData } from "./brandBanner";
 import { brandsQueryKey } from "./BrandTiles";
@@ -219,7 +220,7 @@ export function HeroCarouselView({
       // With arrows the slides keep their text clear of «‹» (--hero-arrow-clearance).
       data-arrows={count > 1 ? "" : undefined}
       role="region"
-      aria-roledescription="карусель"
+      aria-roledescription={commonTexts.carousel}
       aria-label={t.heroCarouselLabel}
       tabIndex={-1}
       onKeyDown={onKeyDown}
@@ -277,7 +278,7 @@ export function HeroCarouselView({
                 data-hedgehog={slide === 0 ? "" : undefined}
                 data-active={active}
                 role="group"
-                aria-roledescription="слайд"
+                aria-roledescription={commonTexts.slide}
                 aria-label={t.heroSlideLabel(slide + 1, count)}
                 aria-hidden={!active}
                 inert={!active}

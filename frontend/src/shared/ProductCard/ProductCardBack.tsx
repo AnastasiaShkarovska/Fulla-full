@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { FeedCard } from "../../api/types";
-import { productCardTexts as t } from "../messages.uk";
-import { formatPrice } from "../price";
+import { productCardTexts as t } from "../messages";
+import { SalePrice } from "../SalePrice/SalePrice";
 import { lowStockGroups } from "../sizes";
 import {
   AvailabilityLine,
@@ -23,6 +23,7 @@ import {
   CartStatus,
 } from "../cart/AddToCart";
 import type { CardLayout } from "./ProductCardFront";
+import { CardReviews } from "../reviews/CardReviews";
 
 export interface ProductCardBackProps {
   card: FeedCard;
@@ -129,11 +130,14 @@ export function ProductCardBack({
           </div>
         </div>
         {!hasDetails && <p className={styles.noDetails}>{t.noDetails}</p>}
+        {/* «Відгуки · N» after the description, on the open card only (tiles stay small). */}
+        {layout === "full" && <CardReviews card={card} />}
       </div>
 
-      <p className={`${styles.price} ${styles.backPrice}`}>
-        {formatPrice(card.priceUah)}
-      </p>
+      <SalePrice
+        card={card}
+        className={`${styles.price} ${styles.backPrice}`}
+      />
       {/* «Додати в кошик» / «Перейти на сайт бренду» (wide), then «НАЗАД» (or ♥). */}
       <div className={styles.backBar}>
         <div className={styles.backMain}>

@@ -24,11 +24,10 @@ import {
 } from "motion/react";
 import styles from "./BuyerHeader.module.css";
 import {
-  BagIcon,
-  BurgerIcon,
+  CartIcon,
   ChevronDownIcon,
   CloseIcon,
-  HeartIcon,
+  FavoritesIcon,
   PinIcon,
   PlusTryOnIcon,
   SwipeIcon,
@@ -38,7 +37,7 @@ import { Dropdown, type DropdownOption } from "./Dropdown";
 import {
   LANGUAGES,
   readLanguage,
-  saveLanguage,
+  switchLanguage,
   type Language,
 } from "./language";
 import logoPng from "../assets/brand/fulla-logo.png";
@@ -57,9 +56,11 @@ import { withFilterParams } from "./filterLinks";
 import {
   buyerProfileTexts,
   cartTexts,
+  discountTexts,
   headerTexts as t,
   plusTexts,
-} from "./messages.uk";
+} from "./messages";
+import { usePriceDropDot } from "./priceDrops";
 import { useCheckoutEnabled } from "./appConfig";
 import { useCartCount } from "./cart/cartApi";
 import { favoritesSeen, useNewItemsCount } from "./newItems";
@@ -74,8 +75,8 @@ import {
   type HeaderMode,
   type HeaderState,
 } from "./headerState";
-import { CategoryMenu } from "./CategoryMenu/CategoryMenu";
-import { HeaderFiltersButton } from "./HeaderFiltersButton";
+import { CatalogMenu } from "./CatalogMenu/CatalogMenu";
+import { SideMenu } from "./SideMenu/SideMenu";
 
 const languageOptions: readonly DropdownOption<Language>[] = LANGUAGES.map(
   (code) => ({ value: code, label: code }),
@@ -108,9 +109,13 @@ type IconLinkProps = {
   active: boolean | "section";
   /** Small counter of new items on the icon; hidden at 0. */
   count?: number;
+  /** A small red dot on the icon («Вподобане подешевшало»), with its own text for the label. */
+  dot?: string | null;
   linkRef?: Ref<HTMLAnchorElement>;
   /** The tooltip, when it is not the label (the hedgehog's name on the avatar). */
   title?: string;
+  /** A class on the <li> (e.g. hidden on some screens). */
+  itemClassName?: string;
   children: ReactNode;
 };
 
@@ -132,7 +137,7 @@ function CartIconLinkInner({ active }: { active: boolean }) {
       active={active}
       count={count}
     >
-      <BagIcon className={styles.icon} />
+      <CartIcon className={styles.icon} />
     </IconLink>
   );
 }
@@ -144,11 +149,14 @@ function IconLink({
   count,
   linkRef,
   title,
+  dot = null,
+  itemClassName,
   children,
 }: IconLinkProps) {
-  const fullLabel = count === undefined ? label : t.withCount(label, count);
+  const counted = count === undefined ? label : t.withCount(label, count);
+  const fullLabel = dot === null ? counted : `${counted}. ${dot}`;
   return (
-    <li>
+    <li className={itemClassName}>
       <Link
         ref={linkRef}
         to={to}
@@ -164,6 +172,13 @@ function IconLink({
           <span className={styles.badge} aria-hidden="true">
             {count > 99 ? "99+" : count}
           </span>
+        )}
+        {dot !== null && (
+          <span
+            className={styles.dot}
+            aria-hidden="true"
+            data-price-drop-dot=""
+          />
         )}
       </Link>
     </li>
@@ -183,6 +198,8 @@ type HeaderContentProps = {
   language: Language;
   onLanguage: (value: Language) => void;
   newFavorites: number;
+  /** «Вподобане подешевшало»: a drop not seen on /favorites yet (the red dot on ♡). */
+  priceDropped?: boolean;
   /** The logged-in buyer's name: the avatar links to /account; null = «Увійти» → /login. */
   buyerName?: string | null;
   /** What the logged-in buyer's hedgehog wears (ADR-0023): the header avatar shows it too. */
@@ -203,6 +220,7 @@ function HeaderContent({
   language,
   onLanguage,
   newFavorites,
+  priceDropped = false,
   buyerName = null,
   avatarItems = [],
   hedgehogName = null,
@@ -269,15 +287,14 @@ function HeaderContent({
 
   return (
     <div className={`${styles.container} ${styles.inner}`}>
-      {/* Left, opposite the icons: the search field (ADR-0025) and, under it, «Категорія одягу»
-          (a burger on a phone) and, on pages with filters, «Фільтри». On a phone the field is
-          its own full-width row under the logo. */}
-      <div className={styles.left}>
-        <HeaderSearch className={styles.search} />
-        <div className={styles.cats}>
-          <CategoryMenu pathname={pathname} />
-          <HeaderFiltersButton />
-        </div>
+      {/* Left, level with the logo: ☰ (the side menu, shared/SideMenu) and «⊞ Каталог» (⊞ alone
+          on a phone). «Фільтри» is not in the header: pages with filters show their own row of
+          chips over the content (shared/FiltersBar). */}
+      {/* ☰ on its own (not inside .cats, whose reveal animation would carry it along): in the
+          «cats» cell before «Каталог» on a phone and tablet, at the left edge on a laptop. */}
+      <SideMenu className={styles.sideMenuButton} />
+      <div className={styles.cats}>
+        <CatalogMenu pathname={pathname} />
       </div>
       <Link
         ref={reveal ? logoRef : undefined}
@@ -301,6 +318,10 @@ function HeaderContent({
         />
       </Link>
 
+      {/* The search field (ADR-0025), centred under the logo; on a phone and tablet its own
+          full-width row under the top row. */}
+      <HeaderSearch className={styles.search} />
+
       <button
         ref={setBurger}
         type="button"
@@ -312,10 +333,11 @@ function HeaderContent({
         aria-controls={menuId}
         onClick={() => setMenuPath(menuOpen ? null : pathname)}
       >
+        {/* A pin, not ☰: ☰ is the side menu (shared/SideMenu) left of the logo. */}
         {menuOpen ? (
           <CloseIcon className={styles.icon} />
         ) : (
-          <BurgerIcon className={styles.icon} />
+          <PinIcon className={styles.icon} />
         )}
       </button>
 
@@ -329,6 +351,17 @@ function HeaderContent({
           menuOpen ? `${styles.prefs} ${styles.prefsOpen}` : styles.prefs
         }
       >
+        {/* Laptop: FULLA+ in the top row, left of «Київ» (on smaller screens it stays with the
+            icons below; BuyerHeader.module.css .plusTop / .plusInNav). */}
+        <ul className={`${styles.group} ${styles.plusTop}`}>
+          <IconLink
+            to="/plus"
+            label={plusTexts.subscribeCta}
+            active={pathname === "/plus"}
+          >
+            <PlusTryOnIcon className={styles.icon} />
+          </IconLink>
+        </ul>
         <CityPicker
           value={city}
           onChange={onCity}
@@ -367,18 +400,26 @@ function HeaderContent({
             label={t.favorites}
             active={pathname === "/favorites"}
             count={newFavorites}
+            dot={priceDropped ? discountTexts.favoritesDropped : null}
           >
-            <HeartIcon className={styles.icon} />
+            <FavoritesIcon className={styles.icon} />
           </IconLink>
           {/* ADR-0029: only while checkout is on (renders nothing otherwise). */}
           <CartIconLink active={pathname === "/cart"} />
-          {/* FULLA+ (ADR-0030): /plus, for guests and buyers alike. */}
+          {/* FULLA+ (ADR-0030): /plus, for guests and buyers alike; on a laptop it is in the
+              top row next to the city instead. */}
           <IconLink
             to="/plus"
             label={plusTexts.subscribeCta}
             active={pathname === "/plus"}
+            itemClassName={styles.plusInNav}
           >
             <PlusTryOnIcon className={styles.icon} />
+            {/* Laptop: the gold «FULLA+» pill instead of the hanger (decorative: the link's
+                aria-label names it). */}
+            <span className={styles.plusLabel} aria-hidden="true">
+              FULLA+
+            </span>
           </IconLink>
           {buyerName === null ? (
             <IconLink
@@ -394,8 +435,9 @@ function HeaderContent({
               label={buyerProfileTexts.myAccount}
               active={inAccount ? "section" : isProfile}
               title={hedgehogName ?? undefined}
+              itemClassName={styles.profileItem}
             >
-              <BuyerAvatar size={32} decorative items={avatarItems} />
+              <BuyerAvatar size={40} decorative items={avatarItems} />
             </IconLink>
           )}
         </ul>
@@ -436,10 +478,6 @@ export function CompactBarView({
       }}
     >
       <div className={`${styles.container} ${styles.barInner}`}>
-        {/* Left of the hedgehog, on pages with filters: the small «Фільтри» icon. */}
-        <span className={styles.barFilters}>
-          <HeaderFiltersButton compact />
-        </span>
         <Link
           to={withFilterParams("/", search)}
           className={styles.barLogo}
@@ -615,6 +653,7 @@ export function BuyerHeaderView({
       className={styles.header}
       data-pinned={pinned || undefined}
       data-feed={content.pathname === "/feed" || undefined}
+      data-search={content.pathname === "/search" || undefined}
     >
       {/* The full header's place in the page: never changes with the state — except on a
           pinned page, where it follows the fixed header (spacerStyle). */}
@@ -877,6 +916,8 @@ export function BuyerHeader() {
     favoritesSeen,
     pathname === "/favorites",
   );
+  // The red dot until «Вподобане» is opened after a price drop.
+  const priceDropped = usePriceDropDot(pathname === "/favorites");
   const mode = state.mode;
   const expanded = mode === "expanded";
 
@@ -963,8 +1004,11 @@ export function BuyerHeader() {
   }, [expanded, shellRef]);
 
   function changeLanguage(value: Language) {
+    if (value === language) return;
     setLanguage(value);
-    saveLanguage(value);
+    // The texts are chosen once when the app loads (shared/messages.ts): reload the same URL.
+    // The cart, favourites and feed progress live in localStorage / on the server, so stay.
+    switchLanguage(value);
   }
 
   return (
@@ -980,6 +1024,7 @@ export function BuyerHeader() {
         language,
         onLanguage: changeLanguage,
         newFavorites,
+        priceDropped,
         buyerName: buyer?.name ?? null,
         avatarItems,
         hedgehogName,

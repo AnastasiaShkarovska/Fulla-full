@@ -1,0 +1,61 @@
+/* «Знижки й акції»: the sale price of the ONE product card and of the small thumbnails. The
+   price keeps the card's own style (passed in); only its colour turns the sale red. */
+
+.salePrice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-1);
+}
+
+.newPrice {
+  color: var(--color-sale);
+}
+
+/* The old price: grey, struck through, smaller, beside the new one. */
+.oldPrice {
+  color: var(--color-gray-text);
+  font-size: 0.8em;
+  font-weight: var(--font-weight-regular);
+  text-decoration: line-through;
+}
+
+/* «Акція до 15 грудня» under the price. */
+.endsOn {
+  margin: 0;
+  color: var(--color-sale);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The red «−25%» in the photo's top left corner (♥ is in the right one). */
+.badge {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  z-index: 2;
+  padding: var(--space-half) var(--space-1);
+  border-radius: var(--radius-md);
+  background-color: var(--color-sale);
+  color: var(--color-on-sale);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.badge[data-size="small"] {
+  top: var(--space-half);
+  left: var(--space-half);
+  padding: 2px var(--space-half);
+  font-size: var(--font-size-xs);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

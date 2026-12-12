@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import ua.fulla.bonus.BonusService;
 import ua.fulla.brandauth.BrandAuthService;
 import ua.fulla.cart.CartService;
 import ua.fulla.common.ApiException;
@@ -30,6 +31,7 @@ import ua.fulla.common.GuestToken;
 import ua.fulla.common.SessionAccount;
 import ua.fulla.common.SessionAccount.AccountType;
 import ua.fulla.delivery.DeliveryService;
+import ua.fulla.feed.LuckyService;
 import ua.fulla.orders.OrderRepository.BrandOrderRow;
 import ua.fulla.orders.OrderRepository.ItemRow;
 import ua.fulla.orders.OrderRepository.OrderRow;
@@ -44,6 +46,7 @@ import ua.fulla.payments.PaymentRedirect;
 import ua.fulla.payments.PaymentService;
 import ua.fulla.products.VariantOffer;
 import ua.fulla.products.VariantService;
+import ua.fulla.tryon.PlusService;
 
 /**
  * Orders (ADR-0029): placing one from the cart, the card payment's result, the 15-minute
@@ -66,9 +69,18 @@ public class OrderService {
     private final GuestToken guestToken;
     private final CheckoutProperties checkout;
     private final BrandAuthService brandAccounts;
+    private final PromoRepository promos;
+    private final LuckyService lucky;
+    private final PlusService plus;
+    private final BonusService bonuses;
 
     OrderService(OrderRepository repository, CartService carts, VariantService variants, PaymentService payments,
-            OrderMailer mailer, GuestToken guestToken, CheckoutProperties checkout, BrandAuthService brandAccounts) {
+            OrderMailer mailer, GuestToken guestToken, CheckoutProperties checkout, BrandAuthService brandAccounts,
+            PromoRepository promos, LuckyService lucky, PlusService plus, BonusService bonuses) {
+        this.promos = promos;
+        this.lucky = lucky;
+        this.plus = plus;
+        this.bonuses = bonuses;
         this.repository = repository;
         this.carts = carts;
         this.variants = variants;
@@ -84,10 +96,83 @@ public class OrderService {
         return String.format("FUL-%04d-%06d", year, sequence);
     }
 
+    // ---------- «Знижки й акції»: the quote ----------
+
+    /**
+     * {@code POST /api/checkout/quote} and {@code /promo}: what the cart costs now with the code
+     * and the bonuses, every discount computed here (orders.Discounts). Lines that can't be
+     * ordered now are left out, like the cart's total. Changes nothing.
+     */
+    @Transactional(readOnly = true)
+    Discounts.Quote quote(SessionAccount account, HttpServletRequest request, HttpServletResponse response,
+            String promoCode, boolean useBonuses) {
+        CartService.CheckoutCart cart = carts.checkoutCart(account, request, response)
+            .filter(c -> !c.quantities().isEmpty())
+            .orElseThrow(OrderService::cartEmpty);
+        Map<UUID, VariantOffer> offers = variants.offers(cart.quantities().keySet());
+        List<Discounts.Line> lines = new ArrayList<>();
+        for (Map.Entry<UUID, Integer> line : cart.quantities().entrySet()) {
+            VariantOffer offer = offers.get(line.getKey());
+            if (offer != null && offer.purchasable() && offer.hasStockFor(line.getValue())) {
+                lines.add(new Discounts.Line(offer.productId(), offer.priceUah(), offer.oldPriceUah(), line.getValue()));
+            }
+        }
+        if (lines.isEmpty()) {
+            throw cartEmpty();
+        }
+        UUID buyerId = isBuyer(account) ? account.accountId() : null;
+        UUID guest = guestToken.read(request).orElse(null);
+        return price(lines, buyerId, guest, null, CheckoutForm.normalizePromo(promoCode), useBonuses).quote();
+    }
+
+    private record Priced(Discounts.Quote quote, PromoRepository.PromoRow promo, Discounts.Lucky lucky) {}
+
+    /**
+     * The quote of these lines for this buyer (or guest): the code's checks
+     * ({@code 404 PROMO_NOT_FOUND}, {@code 409 PROMO_EXPIRED / PROMO_ALREADY_USED / PROMO_MIN_ORDER}),
+     * the buyer's active «Щасливий свайп», FULLA+ and the bonus balance.
+     */
+    private Priced price(List<Discounts.Line> lines, UUID buyerId, UUID guest, String email, String code,
+            boolean useBonuses) {
+        PromoRepository.PromoRow row = code == null ? null : checkPromo(code, buyerId, guest, email);
+        Discounts.Promo promo = row == null ? null
+            : new Discounts.Promo(row.code(), row.percent(), row.amountUah(), row.minOrderUah());
+        Discounts.Lucky luck = buyerId == null ? null
+            : lucky.active(buyerId).map(o -> new Discounts.Lucky(o.productId(), o.percent())).orElse(null);
+        boolean plusActive = buyerId != null && plus.isActive(buyerId);
+        Integer balance = buyerId == null ? null : bonuses.balance(buyerId);
+        try {
+            Discounts.Quote quote = Discounts.quote(lines, luck, promo, plusActive, balance, useBonuses);
+            return new Priced(quote, row, quote.amount(Discounts.Kind.LUCKY) > 0 ? luck : null);
+        } catch (Discounts.BelowMinimum e) {
+            throw promoError(HttpStatus.CONFLICT, ErrorCode.PROMO_MIN_ORDER,
+                "The order is below " + row.minOrderUah() + " UAH");
+        }
+    }
+
+    private PromoRepository.PromoRow checkPromo(String code, UUID buyerId, UUID guest, String email) {
+        PromoRepository.PromoRow row = promos.find(code).filter(PromoRepository.PromoRow::active)
+            .orElseThrow(() -> promoError(HttpStatus.NOT_FOUND, ErrorCode.PROMO_NOT_FOUND, "Unknown promo code"));
+        if (!row.current(Instant.now())) {
+            throw promoError(HttpStatus.CONFLICT, ErrorCode.PROMO_EXPIRED, "The promo code is not valid now");
+        }
+        if (row.firstOrderOnly() && (buyerId != null || guest != null || email != null)
+                && promos.hasOrders(buyerId, guest, email)) {
+            throw promoError(HttpStatus.CONFLICT, ErrorCode.PROMO_ALREADY_USED, "The code is for a first order only");
+        }
+        return row;
+    }
+
+    private static ApiException promoError(HttpStatus status, ErrorCode code, String message) {
+        return new ApiException(status, code, message, Map.of("promoCode", code));
+    }
+
     /**
      * Places the order from the cart of this buyer or browser. Everything is checked again
-     * against the database: each line can still be bought, the stock, and the total the buyer
-     * saw ({@code 409 PRICE_CHANGED} otherwise). One brand order per brand.
+     * against the database: each line can still be bought, the stock, the promo code, and the
+     * total the buyer saw ({@code 409 PRICE_CHANGED} otherwise). Every discount is computed here
+     * (orders.Discounts); the code's use, the «Щасливий свайп» and the spent bonuses are taken in
+     * the same transaction. One brand order per brand.
      */
     @Transactional
     OrderViews.Placed place(SessionAccount account, HttpServletRequest request, HttpServletResponse response,
@@ -95,10 +180,10 @@ public class OrderService {
         CheckoutForm.Valid valid = form.validate();
         CartService.CheckoutCart cart = carts.checkoutCart(account, request, response)
             .filter(c -> !c.quantities().isEmpty())
-            .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, ErrorCode.CART_EMPTY, "The cart is empty"));
+            .orElseThrow(OrderService::cartEmpty);
 
         Map<UUID, VariantOffer> offers = variants.offers(cart.quantities().keySet());
-        int total = 0;
+        List<Discounts.Line> lines = new ArrayList<>();
         for (Map.Entry<UUID, Integer> line : cart.quantities().entrySet()) {
             VariantOffer offer = offers.get(line.getKey());
             if (offer == null || !offer.purchasable()) {
@@ -108,8 +193,17 @@ public class OrderService {
             if (!offer.hasStockFor(line.getValue())) {
                 throw outOfStock();
             }
-            total += offer.priceUah() * line.getValue();
+            lines.add(new Discounts.Line(offer.productId(), offer.priceUah(), offer.oldPriceUah(), line.getValue()));
         }
+        UUID buyerId = isBuyer(account) ? account.accountId() : null;
+        UUID guest = buyerId == null ? guestToken.getOrCreate(request, response) : guestToken.read(request).orElse(null);
+        if (buyerId != null) {
+            // The balance, the lucky offer and the first-order check can't change under us.
+            bonuses.lock(buyerId);
+        }
+        Priced priced = price(lines, buyerId, guest, valid.email(), valid.promoCode(), valid.useBonuses());
+        Discounts.Quote quote = priced.quote();
+        int total = quote.totalUah();
         if (total != valid.expectedTotalUah()) {
             throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PRICE_CHANGED,
                 "The total is now " + total + " UAH");
@@ -125,10 +219,18 @@ public class OrderService {
         boolean card = valid.paymentMethod() == PaymentMethod.CARD;
         PaymentStatus status = card ? PaymentStatus.PENDING : PaymentStatus.COD;
         String number = orderNumber(LocalDate.now(KYIV).getYear(), repository.nextNumber());
-        UUID buyerId = isBuyer(account) ? account.accountId() : null;
-        UUID guest = buyerId == null ? guestToken.getOrCreate(request, response) : guestToken.read(request).orElse(null);
         Instant reservedUntil = card ? Instant.now().plus(checkout.reservationTtl()) : null;
-        UUID orderId = repository.insertOrder(number, buyerId, guest, valid, status, total, reservedUntil);
+        UUID orderId = repository.insertOrder(number, buyerId, guest, valid, status, quote, reservedUntil);
+        if (priced.promo() != null && !promos.use(priced.promo().id())) {
+            // Somebody took the last use between the check and now: the whole order is undone.
+            throw promoError(HttpStatus.CONFLICT, ErrorCode.PROMO_EXPIRED, "The promo code was used up");
+        }
+        if (priced.lucky() != null && !lucky.use(buyerId, priced.lucky().productId(), orderId)) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PRICE_CHANGED, "The lucky offer has expired");
+        }
+        if (buyerId != null) {
+            bonuses.spend(buyerId, orderId, quote.amount(Discounts.Kind.BONUS));
+        }
 
         Map<UUID, List<VariantOffer>> byBrand = new LinkedHashMap<>();
         UUID demoOwner = null;
@@ -232,6 +334,9 @@ public class OrderService {
                     for (UUID brandOrderId : repository.cancelUnsent(order.id(), "Кошти повернуто покупцю")) {
                         giveBack(repository.itemsOfBrandOrder(brandOrderId));
                     }
+                    if (order.buyerId() != null) {
+                        bonuses.orderCancelled(order.buyerId(), order.id());
+                    }
                     log.info("Order {} was refunded", order.number());
                 }
             }
@@ -253,6 +358,15 @@ public class OrderService {
     }
 
     // ---------- «Мої замовлення» ----------
+
+    /**
+     * «Для тебе» (feed.RecommendationsService): the products this buyer bought, the newest order
+     * first; a brand's cancelled part and an order whose payment failed or was refunded don't count.
+     */
+    @Transactional(readOnly = true)
+    public List<UUID> boughtProductIds(UUID buyerId) {
+        return repository.boughtProductIds(buyerId);
+    }
 
     @Transactional(readOnly = true)
     List<OrderViews.OrderSummary> buyerOrders(UUID buyerId) {
@@ -318,6 +432,11 @@ public class OrderService {
             log.warn("Order {}: {} cancelled a paid part ({} UAH): refund it in the provider's cabinet",
                 order.number(), bo.brandName(), bo.subtotalUah());
         }
+        if (order.buyerId() != null && repository.brandOrdersOf(order.id()).stream()
+                .allMatch(other -> other.status() == BrandOrderStatus.CANCELLED)) {
+            // The whole order is cancelled: its spent bonuses come back, its cashback is taken back.
+            bonuses.orderCancelled(order.buyerId(), order.id());
+        }
         afterCommit(() -> mailer.cancelled(order.email(), order.number(), bo.brandName(), clean));
         return brandOrder(brandId, id);
     }
@@ -340,6 +459,12 @@ public class OrderService {
     @Transactional
     OrderViews.BrandOrderDetails deliver(UUID brandId, UUID id) {
         step(brandId, id, BrandOrderStatus.DELIVERED, List.of(BrandOrderStatus.SHIPPED), null, null);
+        BrandOrderRow bo = repository.visibleBrandOrder(brandId, id).orElseThrow();
+        OrderRow order = repository.findById(bo.orderId()).orElseThrow();
+        if (order.buyerId() != null
+                && (order.paymentStatus() == PaymentStatus.PAID || order.paymentStatus() == PaymentStatus.COD)) {
+            bonuses.cashback(order.buyerId(), order.id(), bo.id(), paidShare(order, bo));
+        }
         return brandOrder(brandId, id);
     }
 
@@ -355,6 +480,40 @@ public class OrderService {
     }
 
     // ---------- helpers ----------
+
+    /**
+     * What the buyer actually paid for one brand's part: the order's total (after every discount
+     * and the bonuses) split by the parts' sums, rounded down.
+     */
+    private int paidShare(OrderRow order, BrandOrderRow part) {
+        long all = repository.brandOrdersOf(order.id()).stream().mapToLong(BrandOrderRow::subtotalUah).sum();
+        return all == 0 ? 0 : (int) ((long) order.totalUah() * part.subtotalUah() / all);
+    }
+
+    /** The discounts of a placed order, in the order they were applied. */
+    private static List<Discounts.Discount> discounts(OrderRow order) {
+        List<Discounts.Discount> list = new ArrayList<>();
+        if (order.luckyDiscountUah() > 0) {
+            list.add(new Discounts.Discount(Discounts.Kind.LUCKY, order.luckyDiscountUah(), LuckyService.PERCENT,
+                null));
+        }
+        if (order.promoDiscountUah() > 0) {
+            list.add(new Discounts.Discount(Discounts.Kind.PROMO, order.promoDiscountUah(), order.promoPercent(),
+                order.promoCode()));
+        }
+        if (order.plusDiscountUah() > 0) {
+            list.add(new Discounts.Discount(Discounts.Kind.PLUS, order.plusDiscountUah(), Discounts.PLUS_PERCENT,
+                null));
+        }
+        if (order.bonusSpentUah() > 0) {
+            list.add(new Discounts.Discount(Discounts.Kind.BONUS, order.bonusSpentUah(), null, null));
+        }
+        return list;
+    }
+
+    private static ApiException cartEmpty() {
+        return new ApiException(HttpStatus.CONFLICT, ErrorCode.CART_EMPTY, "The cart is empty");
+    }
 
     private void step(UUID brandId, UUID id, BrandOrderStatus to, List<BrandOrderStatus> from, String ttn,
             String reason) {
@@ -385,7 +544,8 @@ public class OrderService {
             .toList();
         return new OrderDetails(order.number(), order.createdAt(), contact(order), delivery(order),
             order.paymentMethod(), order.paymentStatus(), order.totalUah(),
-            order.paymentStatus() == PaymentStatus.PENDING ? order.reservedUntil() : null, brandOrders);
+            order.paymentStatus() == PaymentStatus.PENDING ? order.reservedUntil() : null, brandOrders,
+            order.itemsUah(), discounts(order));
     }
 
     private OrderViews.BrandOrderDetails brandDetails(BrandOrderRow bo) {

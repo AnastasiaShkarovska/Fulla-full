@@ -10,7 +10,7 @@ import {
   messages,
   storeCitiesTexts,
   websiteUrlInvalidMessage,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import {
   brandNameSchema,
   optionalHeroPhotoUrl,

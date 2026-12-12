@@ -8,6 +8,8 @@ export const cardFormFields = [
   "category",
   "gender",
   "priceUah",
+  "oldPriceUah",
+  "saleEndsOn",
   "photo",
   "productUrl",
 ] as const;
@@ -20,6 +22,8 @@ const fieldByRequestName: Partial<Record<string, CardFormField>> = {
   category: "category",
   gender: "gender",
   priceUah: "priceUah",
+  oldPriceUah: "oldPriceUah",
+  saleEndsOn: "saleEndsOn",
   photoImageId: "photo",
   photoUrl: "photo",
   productUrl: "productUrl",
@@ -49,6 +53,9 @@ export function toCreateProductRequest(
     category: values.category,
     gender: values.gender,
     priceUah: Number(values.priceUah),
+    // «Знижки й акції»: always sent; null clears the sale (PUT too).
+    oldPriceUah: values.oldPriceUah ? Number(values.oldPriceUah) : null,
+    saleEndsOn: values.saleEndsOn ? values.saleEndsOn : null,
     photoImageId,
     photoUrl: photoImageId === null ? values.photo.url : null,
     productUrl: values.productUrl,

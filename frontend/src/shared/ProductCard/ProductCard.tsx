@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { FeedCard } from "../../api/types";
-import { productCardTexts as t } from "../messages.uk";
+import { discountTexts, productCardTexts as t } from "../messages";
 import { formatPrice } from "../price";
+import { saleOf } from "../sale";
 import { createCardTap, type CardTap, type TapClick } from "./cardTap";
 import { ProductCardBack } from "./ProductCardBack";
 import { ProductCardFront, type CardLayout } from "./ProductCardFront";
@@ -47,6 +48,8 @@ interface ProductCardProps {
    * tiles, where a click opens the full card instead.
    */
   flipOnClick?: boolean;
+  /** The swipe feed: a double tap on the card puts it in the cart (a single tap still flips). */
+  onDoubleTap?: () => void;
   /**
    * The photo did not load: the catalogue and the swipe feed leave the card out
    * (shared/brokenPhotos.ts). Without it the placeholder «Фото недоступне» stays (the cabinet,
@@ -84,7 +87,11 @@ interface CardKeyEvent {
  * NO_FLIP_SELECTOR: buttons, links, the sizes), moved more than 8 px (a swipe, a drag), lasted
  * long, scrolled the back or ended a text selection; Enter and Space on the card flip it too.
  */
-export function flipCardProps(tap: CardTap, flip: () => void) {
+export function flipCardProps(
+  tap: CardTap,
+  flip: () => void,
+  onDoubleTap?: () => void,
+) {
   return {
     role: "button",
     tabIndex: 0,
@@ -105,7 +112,7 @@ export function flipCardProps(tap: CardTap, flip: () => void) {
               ? (target as TapClick["target"])
               : null,
         },
-        { active: true, onFlip: flip },
+        { active: true, onFlip: flip, onDoubleTap },
       );
     },
     onKeyDown: (event: CardKeyEvent) => {
@@ -134,6 +141,12 @@ const hasSelection = () =>
  *   brand-site link while checkout is off or the card can't be bought on FULLA).
  * - ProductTile (layout `tile`): every grid. ♥ on the photo; a click opens the OpenProductCard.
  */
+/** «Знижка 25%» in the card's accessible name while a brand's sale is on. */
+function saleLabel(card: FeedCard): string | undefined {
+  const sale = saleOf(card);
+  return sale === null ? undefined : discountTexts.badgeLabel(sale.percent);
+}
+
 export function ProductCard(props: ProductCardProps) {
   const { flipped: flippedProp, onFlippedChange } = props;
   const [ownFlipped, setOwnFlipped] = useState(false);
@@ -145,6 +158,8 @@ export function ProductCard(props: ProductCardProps) {
   // A tap is a short press that barely moved (≤ 8 px): a swipe, a drag, a scroll of the back or
   // a text selection never flips (cardTap.ts).
   const [tap] = useState(() => createCardTap({ hasSelection }));
+  // A flip still waiting for a possible second tap never fires on a card that is gone.
+  useEffect(() => () => tap.dispose(), [tap]);
   return (
     <ProductCardView
       {...props}
@@ -182,6 +197,7 @@ export function ProductCardView({
   photoOverlay,
   storeBadge,
   flipOnClick = false,
+  onDoubleTap,
   onSelectColor,
 }: ProductCardViewProps) {
   // The open card (feed, modal): «ПЕРЕВЕРНУТИ» / «НАЗАД» and no ♥, wherever it is shown.
@@ -191,7 +207,7 @@ export function ProductCardView({
   const cardHeart =
     isOpenCard || cardCornerAction !== undefined ? undefined : heart;
   const flipProps = flipOnClick
-    ? flipCardProps(tap, () => setFlipped(!flipped))
+    ? flipCardProps(tap, () => setFlipped(!flipped), onDoubleTap)
     : {};
 
   return (
@@ -203,6 +219,7 @@ export function ProductCardView({
         card.brandName,
         card.collectionName,
         formatPrice(card.priceUah),
+        saleLabel(card),
       ]
         .filter((part) => part !== undefined && part !== "")
         .join(", ")}

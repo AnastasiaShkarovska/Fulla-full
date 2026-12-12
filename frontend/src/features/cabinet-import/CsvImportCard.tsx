@@ -5,7 +5,7 @@ import { errorCodeOf } from "../../shared/errors";
 import {
   csvImportTexts as t,
   csvInstructionTexts,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import {
   reportLines,
   rowErrorText,

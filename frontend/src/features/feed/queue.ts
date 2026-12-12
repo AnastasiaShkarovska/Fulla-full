@@ -27,7 +27,9 @@ export type FeedAction =
   | { type: "like"; id: string }
   | { type: "skip"; id: string }
   /** «Повернути попередню» (undo.ts, ADR-0021): the progress as it was before the decision. */
-  | { type: "restore"; progress: FeedProgress };
+  | { type: "restore"; progress: FeedProgress }
+  /** A buyer's swipes from the server (ADR-0031 п. 3): added to the viewed IDs. */
+  | { type: "merge"; viewedIds: readonly string[] };
 
 export const emptyProgress: FeedProgress = { viewedIds: [], favoriteIds: [] };
 
@@ -36,6 +38,13 @@ export function feedReducer(
   action: FeedAction,
 ): FeedProgress {
   if (action.type === "restore") return action.progress;
+  if (action.type === "merge") {
+    const known = new Set(state.viewedIds);
+    const added = action.viewedIds.filter((id) => !known.has(id));
+    return added.length === 0
+      ? state
+      : { ...state, viewedIds: [...state.viewedIds, ...added] };
+  }
   if (state.viewedIds.includes(action.id)) return state;
   const viewedIds = [...state.viewedIds, action.id];
   if (action.type === "skip") return { ...state, viewedIds };

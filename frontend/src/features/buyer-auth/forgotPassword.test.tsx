@@ -9,7 +9,7 @@ import {
   forgotPasswordTexts,
   loginTexts,
   messages,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import {
   forgotPasswordSchemas,
   resetPasswordSchema,

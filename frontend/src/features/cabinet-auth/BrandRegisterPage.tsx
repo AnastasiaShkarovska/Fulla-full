@@ -8,7 +8,7 @@ import {
   describedBy,
 } from "../../shared/auth/FormMessage";
 import { PasswordInput } from "../../shared/auth/PasswordInput";
-import { brandRegisterTexts as t } from "../../shared/messages.uk";
+import { brandRegisterTexts as t } from "../../shared/messages";
 import {
   brandRegisterSchema,
   cleanWebsiteUrl,

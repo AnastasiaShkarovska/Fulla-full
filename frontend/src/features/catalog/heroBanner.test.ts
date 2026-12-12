@@ -19,7 +19,13 @@ describe("hero banner: a sharp hedgehog", () => {
 
   it("the veil over the photo is at most 0.1 opaque", () => {
     const veil = /\.banner::after \{([^}]*)\}/.exec(heroCss)?.[1] ?? "";
-    const alphas = [...veil.matchAll(/rgba\([^)]*,\s*([\d.]+)\)/g)].map((m) =>
+    // The veil's colour is the token --color-hero-veil (tokens.css).
+    expect(veil).toContain("var(--color-hero-veil)");
+    const token =
+      /--color-hero-veil: ([^;]+);/.exec(
+        readFileSync("src/shared/tokens.css", "utf8"),
+      )?.[1] ?? "";
+    const alphas = [...token.matchAll(/rgb\([^/]*\/\s*([\d.]+)\)/g)].map((m) =>
       Number(m[1]),
     );
     expect(alphas.length).toBeGreaterThan(0);

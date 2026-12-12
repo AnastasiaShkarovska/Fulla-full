@@ -1,5 +1,5 @@
 import type { CartLine, ProductVariant } from "../../api/types";
-import { cartTexts as t } from "../messages.uk";
+import { cartTexts as t } from "../messages";
 
 /** The backend's variant of a card without sizes (VariantService.ONE_SIZE). */
 export const ONE_SIZE_VARIANT = "ONE SIZE";

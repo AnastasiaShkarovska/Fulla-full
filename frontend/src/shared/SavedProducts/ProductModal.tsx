@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type Ref } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CloseIcon } from "../icons";
-import { savedProductsTexts as t } from "../messages.uk";
+import { savedProductsTexts as t } from "../messages";
 import { handleCancelEvent, lockPageScroll } from "../modalControl";
 import { OpenProductCard } from "../ProductCard/ProductCard";
 import { modelColorsOf } from "../modelColors";

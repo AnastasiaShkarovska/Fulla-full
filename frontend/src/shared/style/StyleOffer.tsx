@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router";
-import { styleTexts as t } from "../messages.uk";
+import { styleTexts as t } from "../messages";
 import { useSession } from "../session";
 import { isEmptyStyle, useStylePreferences } from "./stylePreferences";
 import { dismissStyleOffer, useStyleOfferDismissed } from "./offerDismissal";

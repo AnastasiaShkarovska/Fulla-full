@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { FeedCard } from "../../api/types";
 import { CompleteTheLookView } from "./CompleteTheLook";
-import { lookProductTarget, TryOnDialogView } from "./TryOn";
+import { TryOnDialogView } from "./TryOn";
 
 // «Доповни образ» under the try-on picture (GET /api/products/{id}/complete-the-look).
 
@@ -27,8 +27,7 @@ const view = (items: FeedCard[], favoriteIds: string[] = []) =>
       items={items}
       favoriteIds={new Set(favoriteIds)}
       onLike={noop}
-      onTryOn={noop}
-      onOpen={noop}
+      onPick={noop}
       titleId="look-title"
     />,
   );
@@ -78,21 +77,6 @@ describe("«Доповни образ»", () => {
     expect(html.indexOf("data-look")).toBeGreaterThan(
       html.indexOf("Приміряємо"),
     );
-  });
-
-  it("a card opens over the catalogue, elsewhere the catalogue opens with it", () => {
-    expect(lookProductTarget("/", "?brand=gunia", "shirt")).toEqual({
-      pathname: "/",
-      search: "?brand=gunia&product=shirt",
-    });
-    expect(lookProductTarget("/categories", "", "shirt")).toEqual({
-      pathname: "/categories",
-      search: "?product=shirt",
-    });
-    expect(lookProductTarget("/feed", "?x=1", "shirt")).toEqual({
-      pathname: "/",
-      search: "?product=shirt",
-    });
   });
 
   it("the row scrolls sideways on a phone", () => {

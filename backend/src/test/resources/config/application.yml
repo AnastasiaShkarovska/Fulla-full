@@ -1,6 +1,12 @@
 # Test-only overrides; loaded on top of src/main/resources/application.yml.
 
 fulla:
+  weather:
+    # Never call Open-Meteo from the tests (ADR-0031); the feed then uses the season alone.
+    enabled: false
+  feed:
+    # Every test likes from 127.0.0.1 unless it sets its own address.
+    max-likes-per-minute: 100000
   auth:
     # Every test comes from the same address (127.0.0.1) and registers many brands a minute.
     # The real limit is tested in AttemptLimitTest, which sets it back to 10.

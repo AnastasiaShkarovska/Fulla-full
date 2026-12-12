@@ -27,7 +27,7 @@ import {
   TOAST_MS,
 } from "../catalog/RestoreFiltersToast";
 import { FeedPage, feedQueryKey, UndoButton, UndoNotice } from "./FeedPage";
-import { feedTexts } from "../../shared/messages.uk";
+import { feedTexts } from "../../shared/messages";
 import { NO_SCORES } from "./brandAffinity";
 import { emptyProgress } from "./queue";
 import {
@@ -99,11 +99,15 @@ describe("/feed with the catalogue filters", () => {
     expect(FEED.map((c) => c.id)).toEqual(expect.arrayContaining(shown));
   });
 
-  it("«Фільтри» is in the header, not over the card; the chips are in the panel, not on the screen", () => {
+  it("«Фільтри · N» is over the card (shared/FiltersBar); the applied chips are in the panel, not on the screen", () => {
     const html = render("/feed?maxPrice=2500&brand=mint");
-    // The header's button (shared/headerFilters.ts) opens this page's drawer and shows the count.
-    expect(html).not.toContain('aria-controls="feed-filters"');
-    expect(html).not.toContain("активних фільтрів:");
+    // The row of chips opens this page's drawer and shows the count; «Ціна» and «Бренд» dark.
+    expect(html).toContain('id="filters-bar-toggle"');
+    expect(html).toContain('aria-controls="feed-filters"');
+    expect(html).toContain("Фільтри · 2");
+    expect(html).toContain('aria-label="Ціна, вибрано"');
+    expect(html).toContain('aria-label="Бренд, вибрано"');
+    expect(html).not.toContain('aria-label="Розмір, вибрано"');
     // The panel is closed: no chips and no «Скинути все» around the card.
     expect(html).not.toContain('aria-label="Скинути фільтр: бренд MINT"');
     expect(html).not.toContain(">Скинути все<");
@@ -661,5 +665,22 @@ describe("«?» never covers the card, and nothing stands between the header and
     // «Що показати?» above the card is counted too while it is there.
     expect(rule(css, ".page[data-offer]")).toContain("--feed-offer:");
     expect(css).toMatch(/var\(--feed-header-gap\) \+ var\(--feed-offer\)/);
+  });
+
+  it("the row of filter chips above the card is counted in its height (--feed-filters)", () => {
+    expect(css).toContain("--feed-filters-height: 44px;");
+    expect(css).toContain(
+      "--feed-filters: calc(var(--feed-filters-height) + var(--space-1));",
+    );
+    expect(css).toMatch(
+      /--feed-chrome: calc\([^;]*var\(--feed-filters\) \+ var\(--feed-personal\)/,
+    );
+    expect(rule(css, ".filtersBar")).toContain(
+      "height: var(--feed-filters-height);",
+    );
+    // On a laptop «Персональна стрічка» sits beside the card, under the row.
+    expect(css).toMatch(
+      /\.personalRow \{\s*position: absolute;\s*\/\*[^*]*\*\/\s*top: var\(--feed-filters\);/,
+    );
   });
 });

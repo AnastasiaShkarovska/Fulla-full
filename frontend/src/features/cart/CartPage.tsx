@@ -28,9 +28,13 @@ import {
   cartTexts as t,
   errorText,
   savedProductsTexts,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
+import { discountLabel } from "../../shared/cart/Discounts";
+import { useCartQuote } from "../../shared/cart/quote";
+import { discountTexts } from "../../shared/messages";
+import { SalePrice } from "../../shared/SalePrice/SalePrice";
 import { CloseIcon } from "../../shared/icons";
 import { PageHeading } from "../../shared/PageHeading/PageHeading";
 import { createTwoStepConfirm } from "../../shared/twoStepConfirm";
@@ -76,6 +80,13 @@ export function CartView({ cart }: { cart: Cart }) {
   // and lives in the URL (?product=<id>) as there: a link opens it, «Назад» closes it. A
   // product the feed does not have (unpublished) has no card: its photo is not a button.
   const feed = useFeed({ enabled: cart.groups.length > 0 });
+  // «Щасливий свайп»: the server's quote without a promo code shows its line here too.
+  const quote = useCartQuote(cart);
+  const lucky = (quote.data?.discounts ?? []).filter(
+    (d) => d.kind === "LUCKY" && d.amountUah > 0,
+  );
+  const totalUah =
+    cart.totalUah - lucky.reduce((sum, d) => sum + d.amountUah, 0);
   const cards = useMemo(() => feed.data?.items ?? [], [feed.data]);
   const cardsById = useMemo(
     () => new Map(cards.map((card) => [card.id, card])),
@@ -151,6 +162,16 @@ export function CartView({ cart }: { cart: Cart }) {
               <dt>{t.itemsLabel}</dt>
               <dd>{formatPrice(cart.totalUah)}</dd>
             </div>
+            {lucky.map((discount) => (
+              <div
+                key={discount.kind}
+                className={`${css.summaryRow} ${css.discountRow}`}
+                data-discount={discount.kind}
+              >
+                <dt>{discountLabel(discount)}</dt>
+                <dd>{discountTexts.minus(formatPrice(discount.amountUah))}</dd>
+              </div>
+            ))}
             <div className={css.summaryRow}>
               <dt>{t.deliveryLabel}</dt>
               <dd>{t.deliveryValue}</dd>
@@ -163,7 +184,7 @@ export function CartView({ cart }: { cart: Cart }) {
           <div className={css.summarySpacer} />
           <p className={css.total}>
             <span className={css.visuallyHidden}>{`${t.total}: `}</span>
-            {formatPrice(cart.totalUah)}
+            {formatPrice(totalUah)}
           </p>
           {hasProblems && (
             <p
@@ -347,7 +368,8 @@ export function CartLineMarkup({
             {t.sizeLabel(sizeName(line.size))}
             {line.color ? ` · ${line.color}` : ""}
           </p>
-          <p className={css.price}>{formatPrice(line.priceUah)}</p>
+          {/* A brand's sale: the price red, the old one struck through. */}
+          <SalePrice card={line} className={css.price} showEnd={false} />
           {line.problem !== undefined && (
             <p className={styles.problem}>{errorText(line.problem)}</p>
           )}

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import type { FeedCard, SubscriptionStatus } from "../../api/types";
 import { buyerMeQueryKey } from "../buyerSession";
-import { messages, plusTexts as t } from "../messages.uk";
+import { messages, plusTexts as t } from "../messages";
 import { OpenProductCard } from "../ProductCard/ProductCard";
 import { sessionQueryKey } from "../session";
 import {
@@ -18,6 +18,7 @@ import {
   TRY_ON_PHOTO_MAX_BYTES,
 } from "./plusApi";
 import { TryOnButtonView, TryOnDialogView } from "./TryOn";
+import { createTryOnResults, showThing } from "./tryOnResults";
 import {
   tryOnCaption,
   tryOnErrorMessage,
@@ -249,6 +250,60 @@ describe("«Примірка»", () => {
     });
   });
 
+  it("«Доповни образ»: two figures one under the other, the main one first", () => {
+    const html = renderToString(
+      <TryOnDialogView
+        titleId="try-on"
+        productName="Сукня"
+        productPhotoUrl={card.photoUrl}
+        photoUrl="/api/me/try-on-photo?v=1"
+        state={{ kind: "done", url: "blob:both", mode: "external" }}
+        onClose={() => {}}
+        onRetry={() => {}}
+        addOn={{ name: "Жакет", photoUrl: "https://img.example/jacket.jpg" }}
+        onRemoveAddOn={() => {}}
+      />,
+    );
+    const figures = html.match(/data-thing="(main|addon)"/g);
+    expect(figures).toEqual(['data-thing="main"', 'data-thing="addon"']);
+    expect(html).toContain("1 · основна");
+    expect(html).toContain("2 · доповнення");
+    expect(html).toContain('aria-label="Прибрати доповнення"');
+    // The picture on the right shows both; the tips stay under the figures.
+    expect(html).toContain('alt="Примірка: Сукня + Жакет"');
+    expect(html.indexOf("3 секрети ідеальної примірки")).toBeGreaterThan(
+      html.indexOf('data-thing="addon"'),
+    );
+    // Without an addon: one figure and no badge.
+    const one = dialog({ kind: "loading" });
+    expect(one.match(/data-thing=/g)).toHaveLength(1);
+    expect(one).not.toContain("1 · основна");
+    expect(one).not.toContain("Прибрати доповнення");
+  });
+
+  it("«×» brings back the first thing alone: its picture from the cache, no request", async () => {
+    const request = vi.fn(async (productId: string) => ({
+      blob: new Blob([productId]),
+      mode: "external" as string | null,
+    }));
+    const results = createTryOnResults(request, {
+      create: (blob) => `blob:${blob.size}`,
+      revoke: () => {},
+    });
+    await results.load("dress");
+    await results.load("jacket", "dress");
+    expect(request).toHaveBeenLastCalledWith(
+      "jacket",
+      expect.anything(),
+      "dress",
+    );
+    expect(showThing(results, "dress")).toMatchObject({
+      needsRequest: false,
+      state: { kind: "done" },
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it("«Приміряти» stays on a card of any kind: the state is shown in the window", () => {
     // The button depends on FULLA+ and the photo only, never on the product's category.
     expect(
@@ -285,6 +340,12 @@ describe("«Примірка»", () => {
     expect(init?.body).toBe('{"productId":"p1"}');
     expect((init?.headers as Record<string, string>)["X-XSRF-TOKEN"]).toBe(
       "t1",
+    );
+
+    // «Доповни образ»: the addon with the first thing as baseProductId.
+    await requestTryOn("p2", undefined, "p1");
+    expect(vi.mocked(fetch).mock.calls[1]![1]?.body).toBe(
+      '{"productId":"p2","baseProductId":"p1"}',
     );
 
     vi.stubGlobal(

@@ -1,4 +1,5 @@
 import { Navigate, Outlet } from "react-router";
+import { commonTexts } from "./messages";
 import { errorMessage } from "./errors";
 import { useSession } from "./session";
 
@@ -10,7 +11,7 @@ export function RequireBrand() {
   const session = useSession();
 
   if (session.data === undefined) {
-    if (session.isPending) return <p>Завантаження…</p>;
+    if (session.isPending) return <p>{commonTexts.loading}</p>;
     return <p role="alert">{errorMessage(session.error)}</p>;
   }
   if (session.data.accountType !== "BRAND") {

@@ -18,8 +18,9 @@ import { isSelectableColor } from "../modelColors";
 import { recordBrandClick } from "../brandClicks";
 import { CloseIcon, ExternalLinkIcon, HeartIcon } from "../icons";
 import { brandSiteHref, withUtm } from "../links";
-import { productCardTexts as t, savedProductsTexts } from "../messages.uk";
+import { productCardTexts as t, savedProductsTexts } from "../messages";
 import { fewSizesInStock, stockHint } from "../sizes";
+import { SaleBadge } from "../SalePrice/SalePrice";
 import styles from "./ProductCard.module.css";
 
 /**
@@ -176,6 +177,8 @@ export function CardPhoto({
       {overlay !== undefined && (
         <div className={styles.photoOverlay}>{overlay}</div>
       )}
+      {/* «−25%» of a brand's sale in the top left corner (♥ is in the right one). */}
+      <SaleBadge card={card} />
       {cornerAction !== undefined ? (
         <CornerActionButton action={cornerAction} />
       ) : (

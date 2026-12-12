@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from "react-router";
 import { useBuyerSession, type BuyerSession } from "./buyerSession";
-import { buyerProfileTexts as t } from "./messages.uk";
+import { buyerProfileTexts as t } from "./messages";
 
 /** What /account does for this session: wait, send to /login, or show the page. */
 export function buyerRouteDecision(

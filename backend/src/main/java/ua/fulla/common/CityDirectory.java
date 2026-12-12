@@ -23,6 +23,8 @@ public final class CityDirectory {
 
     /** City key → its position in the directory (regions in order, cities inside each). */
     private static final Map<String, Integer> ORDER = load();
+    /** City key → its region key. */
+    private static final Map<String, String> REGIONS = loadRegions();
 
     private CityDirectory() {}
 
@@ -44,6 +46,27 @@ public final class CityDirectory {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private static Map<String, String> loadRegions() {
+        try (InputStream in = CityDirectory.class.getResourceAsStream("/cities.json")) {
+            if (in == null) {
+                throw new IllegalStateException("cities.json is not on the classpath (see pom.xml resources)");
+            }
+            File file = JsonMapper.builder().build().readValue(in, File.class);
+            Map<String, String> regions = new LinkedHashMap<>();
+            for (City city : file.cities()) {
+                regions.put(city.key(), city.regionKey());
+            }
+            return Map.copyOf(regions);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** The region of a city of the directory; empty for an unknown key. */
+    public static java.util.Optional<String> regionOf(String cityKey) {
+        return java.util.Optional.ofNullable(cityKey == null ? null : REGIONS.get(cityKey));
     }
 
     public static boolean isCity(String key) {

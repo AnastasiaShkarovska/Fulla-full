@@ -1,3 +1,4 @@
+import { BrandReviewsPage } from "./features/cabinet-reviews/BrandReviewsPage";
 import { AccountPage } from "./features/account/AccountPage";
 import { BuyerProfilePage } from "./features/account/BuyerProfilePage";
 import { HedgehogWardrobePage } from "./features/account/HedgehogWardrobePage";
@@ -33,6 +34,7 @@ import { BrandOrdersPage } from "./features/orders/BrandOrdersPage";
 import { MyOrderPage, MyOrdersPage } from "./features/orders/MyOrdersPage";
 import { PlusPage } from "./features/plus/PlusPage";
 import { StylePage } from "./features/account/StylePage";
+import { InfoPage } from "./features/info/InfoPage";
 
 /**
  * Routes from ADR-0008 and overview.md §5. A page that throws shows «Щось пішло не так»
@@ -56,6 +58,8 @@ export const routes: RouteObject[] = [
           ...legacyRoutes,
           { path: "/favorites", element: <FavoritesPage /> },
           { path: "/search", element: <SearchPage /> },
+          // «Акції»: the results of /search?sale=1&sort=discount under their own heading.
+          { path: "/sales", element: <SearchPage sales /> },
           // Checkout on the platform (ADR-0029): each page is a 404 while the flag is off.
           { path: "/cart", element: <CartPage /> },
           { path: "/checkout", element: <CheckoutPage /> },
@@ -64,6 +68,8 @@ export const routes: RouteObject[] = [
           { path: "/checkout/success", element: <OrderSuccessPage /> },
           { path: "/checkout/failed", element: <OrderFailedPage /> },
           { path: "/terms", element: <TermsPage /> },
+          // Placeholders of the side menu («Інформація», «Відстежити посилку», «Бонуси»).
+          { path: "/info/:slug", element: <InfoPage /> },
           // FULLA+ (ADR-0030): open to everyone; «Підписатись» sends a guest to /login.
           { path: "/plus", element: <PlusPage /> },
           // «Твій стиль»: open to guests too (kept in this browser, moved to the account at login).
@@ -92,6 +98,7 @@ export const routes: RouteObject[] = [
               { path: "/brand/products", element: <BrandProductsPage /> },
               { path: "/brand/products/:id", element: <BrandProductPage /> },
               { path: "/brand/orders", element: <BrandOrdersPage /> },
+              { path: "/brand/reviews", element: <BrandReviewsPage /> },
             ],
           },
           { path: "*", element: <NotFoundPage /> },

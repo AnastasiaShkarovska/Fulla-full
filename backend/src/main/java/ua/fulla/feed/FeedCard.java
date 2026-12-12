@@ -49,20 +49,48 @@ record FeedCard(
          */
         @JsonInclude(JsonInclude.Include.NON_NULL) String modelKey,
         /** The model's colours (this card's included), the clickable ones first; with modelKey only. */
-        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ModelColor> modelColors) {
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ModelColor> modelColors,
+        /** «Знижки й акції»: the price before the brand's sale, while it is on (products.Sale). */
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer oldPriceUah,
+        /** The sale's discount rounded to a whole percent; with oldPriceUah only. */
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer discountPercent,
+        /** When the sale ends; left out without an end (or without a sale). */
+        @JsonInclude(JsonInclude.Include.NON_NULL) Instant saleEndsAt,
+        /** Product reviews: how many are published; left out without reviews. */
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer reviewsCount,
+        /** Their average rating, one decimal (4.6); with reviewsCount only. */
+        @JsonInclude(JsonInclude.Include.NON_NULL) Double ratingAverage) {
 
     /** A card that is no colour of a model. */
     FeedCard(UUID id, String name, String brandName, String collectionName, int priceUah, String photoUrl,
             String productUrl, String category, ProductGender gender, List<String> brandStoreCities, List<Size> sizes,
             List<Color> colors, String material, String description, Instant publishedAt) {
         this(id, name, brandName, collectionName, priceUah, photoUrl, productUrl, category, gender, brandStoreCities,
-            sizes, colors, material, description, publishedAt, null, null);
+            sizes, colors, material, description, publishedAt, null, null, null, null, null, null, null);
     }
 
     /** This card as a colour of a model (or, with nulls, of none). */
     FeedCard withModel(String key, List<ModelColor> colors) {
         return new FeedCard(id, name, brandName, collectionName, priceUah, photoUrl, productUrl, category, gender,
-            brandStoreCities, sizes, this.colors, material, description, publishedAt, key, colors);
+            brandStoreCities, sizes, this.colors, material, description, publishedAt, key, colors, oldPriceUah,
+            discountPercent, saleEndsAt, reviewsCount, ratingAverage);
+    }
+
+    /** This card with the brand's sale (null old price = no sale; the end only with a sale). */
+    FeedCard withSale(Integer old, Instant endsAt) {
+        boolean on = old != null && old > priceUah;
+        return new FeedCard(id, name, brandName, collectionName, priceUah, photoUrl, productUrl, category, gender,
+            brandStoreCities, sizes, colors, material, description, publishedAt, modelKey, modelColors,
+            on ? old : null, on ? ua.fulla.products.Sale.percent(old, priceUah) : null, on ? endsAt : null,
+            reviewsCount, ratingAverage);
+    }
+
+    /** This card with its reviews (count 0 = none: both left out of the JSON). */
+    FeedCard withReviews(int count, Double average) {
+        boolean any = count > 0;
+        return new FeedCard(id, name, brandName, collectionName, priceUah, photoUrl, productUrl, category, gender,
+            brandStoreCities, sizes, colors, material, description, publishedAt, modelKey, modelColors, oldPriceUah,
+            discountPercent, saleEndsAt, any ? count : null, any ? average : null);
     }
 
     /**

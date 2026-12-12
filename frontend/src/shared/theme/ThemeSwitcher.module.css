@@ -1,0 +1,79 @@
+/* «Тема сайту» (ThemeSwitcher): four equal segments in one frame; the chosen one filled with
+   the accent. Colours from the theme tokens only (shared/themes.css). */
+.switcher {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.label {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.group {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  overflow: hidden;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-half);
+  min-width: 0;
+  min-height: var(--icon-button-size);
+  margin: 0;
+  padding: var(--space-1) var(--space-half);
+  border: 0;
+  border-left: var(--border-width) solid var(--color-border);
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  cursor: pointer;
+}
+
+.option:first-child {
+  border-left: 0;
+}
+
+.option:hover {
+  background-color: var(--color-surface-2);
+}
+
+.option[aria-checked="true"] {
+  background-color: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.option:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-text);
+  outline-offset: calc(var(--focus-ring-width) * -2);
+}
+
+.icon {
+  display: inline-flex;
+  font-size: var(--icon-size);
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}

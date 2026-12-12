@@ -10,7 +10,7 @@
  */
 import type { ProductCategory, StylePreferences } from "../../api/types";
 import { matchesColors, isColorKey, type ColorKey } from "../colors";
-import { categoryLabels } from "../messages.uk";
+import { categoryLabels } from "../messages";
 import { sizeKey } from "../sizes";
 import { isEmptyStyle } from "./stylePreferences";
 

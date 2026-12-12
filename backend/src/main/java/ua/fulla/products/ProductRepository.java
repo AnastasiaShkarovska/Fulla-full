@@ -24,7 +24,7 @@ class ProductRepository {
         SELECT p.id, p.brand_id, p.name, bp.name AS brand_name, p.price_uah, p.photo_image_id, p.photo_url,
                p.product_url, p.status, p.published_at, p.created_at, p.updated_at, p.source_url,
                array_to_string(p.edited_fields, ',') AS edited_fields, p.missing_since, p.category,
-               p.gender, p.import_kind
+               p.gender, p.import_kind, p.old_price_uah, p.sale_ends_at
         FROM products p
         JOIN brand_profiles bp ON bp.brand_id = p.brand_id
         """;
@@ -51,9 +51,11 @@ class ProductRepository {
         // The casts give the nullable parameters a type when they are NULL.
         return jdbc.sql("""
                 INSERT INTO products (brand_id, name, price_uah, photo_image_id, photo_url, product_url, status,
-                                      category, category_set_manually, gender, gender_set_manually)
+                                      category, category_set_manually, gender, gender_set_manually,
+                                      old_price_uah, sale_ends_at)
                 SELECT brand_id, :name, :priceUah, CAST(:photoImageId AS uuid), CAST(:photoUrl AS varchar),
-                       :productUrl, 'draft', :category, :manual, :gender, :genderManual
+                       :productUrl, 'draft', :category, :manual, :gender, :genderManual,
+                       CAST(:oldPriceUah AS integer), CAST(:saleEndsAt AS timestamptz)
                 FROM brand_profiles
                 WHERE brand_id = :brandId AND name IS NOT NULL
                 RETURNING id
@@ -68,6 +70,8 @@ class ProductRepository {
             .param("manual", manual)
             .param("gender", gender.key())
             .param("genderManual", genderManual)
+            .param("oldPriceUah", draft.oldPriceUah())
+            .param("saleEndsAt", draft.saleEndsAt() == null ? null : java.sql.Timestamp.from(draft.saleEndsAt()))
             .query(UUID.class)
             .optional()
             .map(this::indexed);
@@ -123,6 +127,8 @@ class ProductRepository {
                 UPDATE products p SET
                     name = :name,
                     price_uah = :priceUah,
+                    old_price_uah = CAST(:oldPriceUah AS integer),
+                    sale_ends_at = CAST(:saleEndsAt AS timestamptz),
                     photo_image_id = CAST(:photoImageId AS uuid),
                     photo_url = CAST(:photoUrl AS varchar),
                     product_url = :productUrl,
@@ -136,7 +142,9 @@ class ProductRepository {
                     edited_fields = CASE WHEN old.import_kind IS DISTINCT FROM 'site' THEN old.edited_fields ELSE ARRAY(
                         SELECT DISTINCT f FROM unnest(old.edited_fields || array_remove(ARRAY[
                             CASE WHEN old.name IS DISTINCT FROM :name THEN 'name' END,
-                            CASE WHEN old.price_uah IS DISTINCT FROM :priceUah THEN 'price_uah' END,
+                            CASE WHEN old.price_uah IS DISTINCT FROM :priceUah
+                                   OR old.old_price_uah IS DISTINCT FROM CAST(:oldPriceUah AS integer)
+                                 THEN 'price_uah' END,
                             CASE WHEN old.photo_url IS DISTINCT FROM CAST(:photoUrl AS varchar)
                                    OR old.photo_image_id IS DISTINCT FROM CAST(:photoImageId AS uuid)
                                  THEN 'photo' END,
@@ -154,6 +162,8 @@ class ProductRepository {
             .param("productUrl", draft.productUrl())
             .param("category", draft.category() == null ? null : draft.category().key())
             .param("gender", draft.gender() == null ? null : draft.gender().key())
+            .param("oldPriceUah", draft.oldPriceUah())
+            .param("saleEndsAt", draft.saleEndsAt() == null ? null : java.sql.Timestamp.from(draft.saleEndsAt()))
             .update();
         if (updated == 1) {
             indexed(id);
@@ -211,6 +221,10 @@ class ProductRepository {
                 UPDATE products p SET
                     name = CASE WHEN 'name' = ANY(old.edited_fields) THEN old.name ELSE :name END,
                     price_uah = CASE WHEN 'price_uah' = ANY(old.edited_fields) THEN old.price_uah ELSE :priceUah END,
+                    -- the site's sale goes with its price; a price the brand edited keeps its own
+                    old_price_uah = CASE WHEN 'price_uah' = ANY(old.edited_fields) THEN old.old_price_uah
+                                         ELSE CAST(:oldPriceUah AS integer) END,
+                    sale_ends_at = CASE WHEN 'price_uah' = ANY(old.edited_fields) THEN old.sale_ends_at END,
                     photo_url = CASE WHEN 'photo' = ANY(old.edited_fields) THEN old.photo_url ELSE :photoUrl END,
                     photo_image_id = CASE WHEN 'photo' = ANY(old.edited_fields) THEN old.photo_image_id END,
                     product_url = CASE WHEN 'product_url' = ANY(old.edited_fields) THEN old.product_url
@@ -230,17 +244,18 @@ class ProductRepository {
                 FROM products old
                 WHERE p.id = old.id AND p.brand_id = :brandId AND p.import_kind = 'site'
                   AND p.external_id = :externalId
-                RETURNING (p.name, p.price_uah, p.photo_url, p.product_url, p.sizes, p.colors, p.material,
-                           p.description, p.category, p.gender)
+                RETURNING (p.name, p.price_uah, p.old_price_uah, p.photo_url, p.product_url, p.sizes, p.colors,
+                           p.material, p.description, p.category, p.gender)
                           IS DISTINCT FROM
-                          (old.name, old.price_uah, old.photo_url, old.product_url, old.sizes, old.colors,
-                           old.material, old.description, old.category, old.gender)
+                          (old.name, old.price_uah, old.old_price_uah, old.photo_url, old.product_url, old.sizes,
+                           old.colors, old.material, old.description, old.category, old.gender)
                           OR old.missing_since IS NOT NULL AS changed
                 """)
             .param("brandId", card.brandId())
             .param("externalId", card.externalId())
             .param("name", card.name())
             .param("priceUah", card.priceUah())
+            .param("oldPriceUah", card.oldPriceUah())
             .param("photoUrl", card.photoUrl())
             .param("productUrl", card.productUrl())
             .param("sizes", toJson(card.sizes()))
@@ -265,9 +280,10 @@ class ProductRepository {
     Optional<UUID> insertBrandImported(BrandImportedCard card) {
         return jdbc.sql("""
                 INSERT INTO products (brand_id, import_kind, external_id, source_url, last_synced_at, name, price_uah,
-                                      photo_url, product_url, sizes, colors, material, description, status, category,
-                                      gender)
-                SELECT brand_id, 'site', :externalId, :sourceUrl, now(), :name, :priceUah, :photoUrl,
+                                      old_price_uah, photo_url, product_url, sizes, colors, material, description,
+                                      status, category, gender)
+                SELECT brand_id, 'site', :externalId, :sourceUrl, now(), :name, :priceUah,
+                       CAST(:oldPriceUah AS integer), :photoUrl,
                        :productUrl, CAST(:sizes AS jsonb), CAST(:colors AS jsonb), CAST(:material AS varchar),
                        CAST(:description AS text), 'draft', :category, :gender
                 FROM brand_profiles
@@ -280,6 +296,7 @@ class ProductRepository {
             .param("sourceUrl", card.sourceUrl())
             .param("name", card.name())
             .param("priceUah", card.priceUah())
+            .param("oldPriceUah", card.oldPriceUah())
             .param("photoUrl", card.photoUrl())
             .param("productUrl", card.productUrl())
             .param("sizes", toJson(card.sizes()))
@@ -367,6 +384,7 @@ class ProductRepository {
                     name = :name,
                     price_uah = :priceUah,
                     old_price_uah = CAST(:oldPriceUah AS integer),
+                    sale_ends_at = CAST(:saleEndsAt AS timestamptz),
                     photo_url = :photoUrl,
                     photo_image_id = NULL,
                     extra_photo_urls = ARRAY(SELECT jsonb_array_elements_text(CAST(:extraPhotos AS jsonb))),
@@ -383,10 +401,11 @@ class ProductRepository {
                     updated_at = now()
                 FROM products old
                 WHERE p.id = old.id AND p.brand_id = :brandId AND p.import_kind = 'csv' AND p.external_id = :sku
-                RETURNING (p.name, p.price_uah, p.old_price_uah, p.photo_url, p.extra_photo_urls, p.product_url,
-                           p.sizes, p.colors, p.description, p.category, p.gender)
+                RETURNING (p.name, p.price_uah, p.old_price_uah, p.sale_ends_at, p.photo_url, p.extra_photo_urls,
+                           p.product_url, p.sizes, p.colors, p.description, p.category, p.gender)
                           IS DISTINCT FROM
-                          (old.name, old.price_uah, old.old_price_uah, old.photo_url, old.extra_photo_urls,
+                          (old.name, old.price_uah, old.old_price_uah, old.sale_ends_at, old.photo_url,
+                           old.extra_photo_urls,
                            old.product_url, old.sizes, old.colors, old.description, old.category, old.gender)
                           OR old.missing_since IS NOT NULL OR old.photo_image_id IS NOT NULL AS changed
                 """)
@@ -395,6 +414,7 @@ class ProductRepository {
             .param("name", card.name())
             .param("priceUah", card.priceUah())
             .param("oldPriceUah", card.oldPriceUah())
+            .param("saleEndsAt", card.saleEndsAt() == null ? null : java.sql.Timestamp.from(card.saleEndsAt()))
             .param("photoUrl", card.photoUrl())
             .param("extraPhotos", JSON.writeValueAsString(card.extraPhotoUrls()))
             .param("productUrl", card.productUrl())
@@ -418,9 +438,10 @@ class ProductRepository {
     Optional<UUID> insertCsvImported(CsvImportedCard card) {
         return jdbc.sql("""
                 INSERT INTO products (brand_id, import_kind, external_id, last_synced_at, name, price_uah,
-                                      old_price_uah, photo_url, extra_photo_urls, product_url, sizes, colors,
-                                      description, status, category, category_set_manually, gender)
-                SELECT brand_id, 'csv', :sku, now(), :name, :priceUah, CAST(:oldPriceUah AS integer), :photoUrl,
+                                      old_price_uah, sale_ends_at, photo_url, extra_photo_urls, product_url, sizes,
+                                      colors, description, status, category, category_set_manually, gender)
+                SELECT brand_id, 'csv', :sku, now(), :name, :priceUah, CAST(:oldPriceUah AS integer),
+                       CAST(:saleEndsAt AS timestamptz), :photoUrl,
                        ARRAY(SELECT jsonb_array_elements_text(CAST(:extraPhotos AS jsonb))), :productUrl,
                        CAST(:sizes AS jsonb), CAST(:colors AS jsonb), CAST(:description AS text), 'draft',
                        :category, true, :gender
@@ -434,6 +455,7 @@ class ProductRepository {
             .param("name", card.name())
             .param("priceUah", card.priceUah())
             .param("oldPriceUah", card.oldPriceUah())
+            .param("saleEndsAt", card.saleEndsAt() == null ? null : java.sql.Timestamp.from(card.saleEndsAt()))
             .param("photoUrl", card.photoUrl())
             .param("extraPhotos", JSON.writeValueAsString(card.extraPhotoUrls()))
             .param("productUrl", card.productUrl())
@@ -901,7 +923,9 @@ class ProductRepository {
             Timestamps.instant(rs, "missing_since"),
             ProductCategory.fromColumn(rs.getString("category")),
             ProductGender.fromColumn(rs.getString("gender")),
-            rs.getString("import_kind"));
+            rs.getString("import_kind"),
+            (Integer) rs.getObject("old_price_uah"),
+            Timestamps.instant(rs, "sale_ends_at"));
     }
 
     private static List<String> editedFields(String joined) {

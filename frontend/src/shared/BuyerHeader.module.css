@@ -1,14 +1,17 @@
 /* Buyer header: black full-width bar, light text. Mobile-first.
-   Phone: logo + burger, one row of four icons under it; city and language in the burger menu.
-   --bp-tablet (768px): one row — empty | logo | icons + burger.
-   --bp-desktop (1024px): two rows — logo in the centre spans both, city and language top right.
+   Phone: ☰ / «Каталог» | logo | burger, the search field on its own row, then the icons; city
+   and language in the burger menu.
+   --bp-tablet (768px): ☰ / «Каталог» | logo | icons + burger, the search field under them.
+   --bp-desktop (1024px): two rows — the logo and under it the search field in the centre;
+   ☰ / «Каталог» left, level with the logo; city and language top right, the icons under them.
    Selectors are prefixed with .header so they win over the global element styles in index.css. */
 
 .header {
   /* Spacer and background height before the first measure (see .spacer): logo + paddings +
-     the icon row. Logo height: ~56 px at 320 px, ~80 px on a tablet, ~96–110 px on a laptop. */
-  --header-full-height: 136px;
-  --header-logo-height: clamp(56px, 4.4vw + 42px, 64px);
+     the search row and the icon row. Logo height: 48px on a phone and tablet, 72px on a laptop
+     (the same image, about half of what it was). */
+  --header-full-height: 172px;
+  --header-logo-height: 48px;
   --header-bar-logo-size: var(--header-logo-icon-size);
   /* One horizontal frame for the full header and the thin bar (.container): the same width,
      side padding and iPhone side safe area, so the bar's arrow, the language switch and the
@@ -18,10 +21,12 @@
   );
   --header-gutter: var(--layout-gutter);
   /* City and language on a laptop; their «⌄» is drawn at this size (1em). */
-  --header-prefs-font-size: var(--font-size-sm);
+  --header-prefs-font-size: 12px;
+  --header-prefs-color: #9c978d;
   position: relative;
   margin-bottom: var(--space-3);
   background-color: var(--color-header-background);
+  background-image: var(--header-gradient, none);
   color: var(--color-on-header);
 }
 
@@ -35,8 +40,8 @@
 
 .inner {
   display: grid;
-  /* Equal side columns keep the logo in the middle; each is two buttons wide, so the left one
-     fits the burger and «Фільтри» side by side. */
+  /* Equal side columns keep the logo in the middle; each is two buttons wide (the left one
+     holds ☰ and «Каталог»). */
   grid-template-columns:
     calc(2 * var(--icon-button-size) + var(--space-1)) minmax(0, 1fr)
     calc(2 * var(--icon-button-size) + var(--space-1));
@@ -49,18 +54,14 @@
   padding-block: var(--space-2) var(--space-1);
 }
 
-/* Phone: no box of its own — the search field takes its own full-width row under the logo
-   (grid area "search"), «Категорії» / «Фільтри» stay in the top row's left cell. */
-.left {
-  display: contents;
-}
-
+/* The search field (features/search/HeaderSearch): its own row under the logo, centred,
+   min(--header-search-width, 100%) wide (HeaderSearch.module.css). */
 .search {
   grid-area: search;
 }
 
-/* «Категорії» and «Фільтри» side by side in the left cell, centred in the header; the divider
-   between them is drawn by HeaderFiltersButton.module.css. */
+/* ☰ and «Каталог» side by side in the left cell, level with the logo. «Фільтри» is not in the
+   header: pages with filters show their own row of chips (shared/FiltersBar). */
 .cats {
   grid-area: cats;
   justify-self: start;
@@ -68,6 +69,15 @@
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+  /* ☰ (.sideMenuButton) shares the cell, on the left. */
+  padding-left: calc(var(--icon-button-size) + var(--space-1));
+}
+
+.header .sideMenuButton {
+  grid-area: cats;
+  justify-self: start;
+  align-self: center;
+  z-index: 1;
 }
 
 /* Logo: the FULLA image (hedgehog + FULLA + SWIPING, 1200×533), centred. Its height decides
@@ -154,6 +164,19 @@
   border-radius: var(--radius-pill);
   background-color: var(--color-header-highlight);
   content: "";
+}
+
+/* «Вподобане подешевшало»: a small red dot at the icon's top left (the counter is right). */
+.dot {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-sale);
+  box-shadow: 0 0 0 var(--border-width-thick) var(--color-header-background);
+  pointer-events: none;
 }
 
 /* Counter of «Вподобане»: a small pill at the icon's top right. */
@@ -255,8 +278,10 @@
   text-transform: uppercase;
 }
 
+/* Green only on hover, while the list is open and for the keyboard (focus-visible): never left
+   on after a mouse click, once the pointer has gone. */
 .header .select:hover,
-.header .select:focus,
+.header .select:focus-visible,
 .header .select[aria-expanded="true"] {
   border-color: var(--color-header-hover);
   background-color: transparent;
@@ -338,6 +363,12 @@
   margin-bottom: var(--space-2);
 }
 
+/* /search (data-search): no margin under the header (24px, 32px from --bp-tablet elsewhere):
+   the page's own top padding (--space-2) is the whole distance to the results heading. */
+.header[data-search] {
+  margin-bottom: 0;
+}
+
 /* The one header in every state (data-mode): always fixed at the top of the window, over the
    spacer. Transparent itself; the dark colour is .shellBg. Positioned: the phone burger menu
    (.prefsOpen) hangs under it. */
@@ -362,6 +393,7 @@
   z-index: -1;
   height: var(--header-full-height);
   background-color: var(--color-header-background);
+  background-image: var(--header-gradient, none);
   transform-origin: top center;
   transition: transform var(--header-expand-duration) var(--header-ease);
 }
@@ -400,13 +432,6 @@
     );
   align-items: center;
   height: var(--header-compact-height);
-}
-
-/* «Фільтри» (the icon) in the bar's left cell; a click on it never folds the bar. */
-.barFilters {
-  grid-column: 1;
-  display: inline-flex;
-  justify-self: start;
 }
 
 /* The hedgehog icon in the middle of the bar. */
@@ -506,12 +531,6 @@
     right: auto;
     left: var(--header-gutter);
   }
-
-  /* The burger now shares the left cell with «Категорія одягу»: no room for «Фільтри» too.
-     It is back in the bar when the header folds. */
-  .shell[data-mode="expanded"] .cats > :not(:first-child) {
-    display: none;
-  }
 }
 
 /* Phone, expanded header: the left cell holds «Одяг» and the city / language burger side by
@@ -549,39 +568,20 @@
 @media (min-width: 768px) {
   .header {
     --header-full-height: 112px;
-    --header-logo-height: 80px;
     margin-bottom: var(--space-4);
   }
 
   .inner {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    grid-template-areas: "cats logo shop";
+    grid-template-areas:
+      "cats logo shop"
+      "search search search";
     column-gap: var(--space-2);
-    padding-block: var(--space-2);
+    padding-block: var(--space-1);
   }
 
   .nav {
     display: contents;
-  }
-
-  /* The search field above «Категорії | Фільтри», left-aligned with them and exactly as wide:
-     the column is as wide as the buttons, and the field, stretched across it, adds no width of
-     its own (contain: inline-size). The block sits at the bottom of the left cell (see .cats
-     below). */
-  .left {
-    grid-area: cats;
-    justify-self: start;
-    align-self: end;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-half);
-    min-width: 0;
-  }
-
-  .search {
-    align-self: stretch;
-    contain: inline-size;
   }
 
   .groupShop {
@@ -594,57 +594,76 @@
   .burger {
     grid-area: shop;
   }
-
-  /* «☰ КАТЕГОРІЇ ⌄ | ФІЛЬТРИ» pressed to the bottom of the black header, not centred: a thin
-     strip of --header-cats-bottom (14px) between their gold underline and the header's edge.
-     The underline is --space-1 above the buttons' bottom (.trigger::after, HeaderFiltersButton
-     ::after) and the row ends --space-2 above the edge (.inner padding), hence the negative
-     margin. The header's height is the logo's, so nothing else moves; the panels still open
-     right under the header (they are positioned against it). */
-  .cats {
-    --header-cats-bottom: 14px;
-    align-self: end;
-    margin-bottom: calc(
-      var(--header-cats-bottom) - var(--space-1) - var(--space-2)
-    );
-  }
-
-  /* The folded (thin) bar: «Фільтри» there is the small icon without an underline, pressed to
-     the bottom too, the icon's lower edge the same 14px above the bar's edge. */
-  .barFilters {
-    align-self: end;
-    margin-bottom: calc(
-      14px - (var(--icon-button-size) - var(--icon-size-sm)) / 2
-    );
-  }
 }
 
 /* --bp-desktop: two rows; city and language always visible top right, no burger.
    The bar is no longer limited to the page container: on wide screens (1920–2560 px) the
-   right block sits at the window's edge with --header-padding-wide. The 1fr | auto | 1fr
-   columns are equal, so the logo stays exactly in the middle of the window. */
+   right block sits at the window's edge with --header-padding-wide. The logo is in the top-left
+   corner; the search field stays exactly in the middle of the window (equal side columns). */
 @media (min-width: 1024px) {
   .header {
-    --header-full-height: 136px;
-    --header-logo-height: clamp(96px, 2.2vw + 74px, 110px);
+    --header-full-height: 112px;
+    --header-logo-height: 92px;
     --header-container-max: none;
     --header-gutter: var(--header-padding-wide);
   }
 
+  /* The search column takes all the free room between «Каталог» and the right block, up to
+     --header-search-width (the grid fills it before the flexible side columns); its distance
+     from each is 2 × column-gap = 32px. Wider windows: the side columns share the rest
+     equally, so the field stays centred between the two. */
+  /* The logo top left with «☰ · Каталог» right beside it (both span the two rows);
+     the search field in the middle column, the city / language and the icons on the right. */
   .inner {
+    grid-template-columns:
+      auto auto auto minmax(0, 1fr)
+      minmax(0, var(--header-search-width)) minmax(0, 1fr)
+      max-content;
     grid-template-areas:
-      "cats logo prefs"
-      "cats logo shop";
-    row-gap: var(--space-1);
-    padding-block: var(--space-2);
+      "menu logo cats . search . prefs"
+      "menu logo cats . search . shop";
+    column-gap: var(--space-2);
+    row-gap: 0;
+    padding-block: var(--space-half);
+  }
+
+  /* The shop icons (swipe, favourites, cart, profile): bigger, with more room between them. */
+  .nav,
+  .group {
+    gap: var(--space-1);
+  }
+
+  .groupShop .iconLink .icon {
+    font-size: 28px;
+  }
+
+  /* The counter on those icons: a little smaller, tucked into the icon's corner. */
+  .groupShop .badge {
+    top: 4px;
+    right: 2px;
+    min-width: 13px;
+    height: 13px;
+    padding: 0 2px;
+    font-size: 8px;
+  }
+
+  .header .logo {
+    justify-self: start;
+  }
+
+  .search {
+    align-self: center;
   }
 
   .header .burger {
     display: none;
   }
 
+  /* The right block (city / language over the icons) reaches into the right gutter: its edge
+     --header-edge-inset from the window's edge, like ☰ on the left, both rows flush right.
+     The grid is not changed (a negative margin), so the search field stays where it is. */
   .groupShop {
-    margin-right: 0;
+    margin-right: calc(var(--header-edge-inset) - var(--header-gutter));
   }
 
   .prefs,
@@ -652,11 +671,16 @@
     position: static;
     grid-area: prefs;
     justify-self: end;
+    margin-right: calc(var(--header-edge-inset) - var(--header-gutter));
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
     width: auto;
+    /* Small and muted above the icons: a service line, not the main thing. */
+    color: var(--header-prefs-color);
+    /* Above the shop icons and the profile: the city and language lists open over them. */
+    z-index: 2;
     padding: 0;
     border: none;
     box-shadow: none;
@@ -666,10 +690,19 @@
     width: auto;
   }
 
+  /* The underline on hover: hairline (0.5px on a Retina screen) and right under the letters, not 44px down. */
   .header .select {
     width: auto;
+    min-height: 0;
+    padding-block: 2px;
+    border-bottom-width: 0.5px;
     border-bottom-color: transparent;
+    color: var(--header-prefs-color);
     font-size: var(--header-prefs-font-size);
+  }
+
+  .prefs .fieldIcon {
+    font-size: 14px;
   }
 
   /* The arrow in the right gutter (--header-padding-wide, ≥ 32px), centred in it: right of
@@ -678,5 +711,151 @@
   .header .toggle {
     right: max(0px, calc((var(--header-gutter) - var(--space-4)) / 2));
     width: var(--space-4);
+  }
+
+  /* The header opened from the thin bar has ⌃ «Згорнути меню» in the right gutter: there the
+     right block stays out of it, at the gutter (both rows still flush right). */
+  .shell[data-mode="expanded"] .groupShop,
+  .shell[data-mode="expanded"] .prefs,
+  .shell[data-mode="expanded"] .prefsOpen {
+    margin-right: 0;
+  }
+}
+
+/* Phone: the left cell is two buttons wide; ☰ (the side menu) is in it. The «Каталог»
+   button gives its place to ☰ (whose «⊞ Каталог» opens the same full-screen menu); only the
+   button is hidden, the menu itself still opens. */
+@media (max-width: 767px) {
+  .cats > :nth-child(1) > button:first-child {
+    display: none;
+  }
+}
+
+/* FULLA+: with the icons on a phone and tablet; on a laptop in the top row, above the swipe
+   icon (below). */
+.plusTop {
+  display: none;
+}
+
+/* FULLA+ text pill: only on a laptop (on smaller screens the hanger icon). */
+.plusLabel {
+  display: none;
+}
+
+/* On a laptop FULLA+ is a small gold outlined pill at the start of the icon row (before the
+   swipe icon), instead of the hanger. */
+@media (min-width: 1024px) {
+  .plusTop {
+    display: none;
+  }
+
+  .header .plusInNav {
+    order: -1;
+    margin-right: var(--space-1);
+  }
+
+  .header .plusInNav .icon {
+    display: none;
+  }
+
+  .header .plusInNav .iconLink {
+    width: auto;
+    height: auto;
+  }
+
+  .plusLabel {
+    display: inline-block;
+    padding: 7px 16px;
+    border: 1.5px solid var(--color-gold);
+    border-radius: var(--radius-pill);
+    color: var(--color-gold);
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 700;
+    transform: translateY(6px);
+    letter-spacing: 0.08em;
+    line-height: 1;
+    transition:
+      background-color var(--transition-fast),
+      color var(--transition-fast);
+  }
+
+  .header .plusInNav .iconLink:hover .plusLabel,
+  .header .plusInNav .iconLink[aria-current] .plusLabel {
+    background-color: var(--color-gold);
+    color: var(--color-black);
+  }
+
+  /* The pill marks the open page itself (filled gold): no underline under it, and no square
+     focus frame around the link — the keyboard ring goes round the pill instead. */
+  .header .plusInNav .iconLink::after {
+    display: none;
+  }
+
+  .header .plusInNav .iconLink:focus,
+  .header .plusInNav .iconLink:focus-visible {
+    outline: none;
+  }
+
+  .header .plusInNav .iconLink:focus-visible .plusLabel {
+    outline: var(--focus-ring-width) solid var(--color-header-hover);
+    outline-offset: 2px;
+  }
+}
+
+/* Laptop: ☰ bigger, in its own first column (the very left of the header, before the logo);
+   «Каталог» right of the logo. */
+@media (min-width: 1024px) {
+  .header .sideMenuButton {
+    grid-area: menu;
+    width: 56px;
+    height: 56px;
+    /* Into the side gutter: --header-edge-inset from the window's left edge, like the right
+       block from the right one. */
+    margin-left: calc(var(--header-edge-inset) - var(--header-gutter));
+  }
+
+  .header .sideMenuButton svg {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* «Каталог» on one line, --header-catalog-logo-gap from the logo (the grid's column-gap
+     included). */
+  .cats {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+    /* Never narrower than the button (the phone's min-width: 0 would let the grid squeeze the
+       column, and the frame would run under the search field on a small laptop). */
+    min-width: max-content;
+    padding-left: 0;
+    margin-left: calc(var(--header-catalog-logo-gap) - var(--space-2));
+  }
+}
+
+/* A small laptop (1024–1279px): «Каталог» in its frame takes room, so the gaps
+   between the header's parts shrink to --space-1 and the search column gets a minimum
+   (--header-search-min-width; otherwise the logo's auto column takes the room first), so the
+   field keeps room for its text and «Знайти». The columns and areas stay the same. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .inner {
+    grid-template-columns:
+      auto auto auto minmax(var(--space-1), 1fr)
+      minmax(var(--header-search-min-width), var(--header-search-width))
+      minmax(var(--space-1), 1fr) max-content;
+    column-gap: var(--space-1);
+  }
+
+  .cats {
+    margin-left: var(--space-1);
+  }
+}
+
+/* The logged-in buyer's hedgehog: a little bigger than the icons (40px in the 44px target);
+   on a laptop a little further right, into the right gutter, apart from the other icons. */
+@media (min-width: 1024px) {
+  .profileItem {
+    margin-left: var(--space-1);
   }
 }

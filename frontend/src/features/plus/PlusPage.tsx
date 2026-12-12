@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import type { SubscriptionStatus } from "../../api/types";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { useDocumentTitle } from "../../shared/documentTitle";
-import { plusTexts as t } from "../../shared/messages.uk";
+import { discountTexts, plusTexts as t } from "../../shared/messages";
 import {
   useCancelSubscription,
   usePlus,
@@ -11,6 +11,7 @@ import {
 } from "../../shared/plus/plusApi";
 import { PlusAccountBlock } from "../account/PlusAccountBlock";
 import styles from "./PlusPage.module.css";
+import { APP_LOCALE } from "../../shared/locale";
 
 /**
  * /plus (ADR-0030): what FULLA+ gives, «Підписатись» and «Скасувати підписку». No payment yet:
@@ -77,7 +78,7 @@ export interface PlusPageViewProps {
 
 /** «12.12.2026» from an ISO time. */
 export function shortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("uk-UA", {
+  return new Date(iso).toLocaleDateString(APP_LOCALE, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -115,6 +116,12 @@ export function PlusPageView({
               <span className={styles.benefitText}>{benefit.text}</span>
             </li>
           ))}
+          {/* «Знижки й акції»: FULLA+ takes 5% off every order (the server counts it). */}
+          <li className={styles.benefit} data-plus-discount="">
+            <strong className={styles.benefitTitle}>
+              {discountTexts.plusDiscount}
+            </strong>
+          </li>
         </ul>
         <p className={styles.demo} role="note">
           {t.demoNote}

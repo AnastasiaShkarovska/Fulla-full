@@ -24,7 +24,7 @@ import scarf from "../../assets/avatar/wardrobe/scarf.png";
 import scarfThumb from "../../assets/avatar/wardrobe/scarf-thumb.png";
 import sunglasses from "../../assets/avatar/wardrobe/sunglasses.png";
 import wizardHat from "../../assets/avatar/wardrobe/wizard-hat.png";
-import { wardrobeTexts as t } from "../messages.uk";
+import { wardrobeTexts as t } from "../messages";
 
 /**
  * «Гардероб їжачка» (ADR-0023): the static catalogue of items and the rules of wearing them.

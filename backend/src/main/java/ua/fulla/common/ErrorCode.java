@@ -26,6 +26,8 @@ public enum ErrorCode {
     CARD_INVALID_NAME,
     CARD_INVALID_PRICE_OR_PHOTO,
     CARD_INVALID_URL,
+    /** «Стара ціна» is not above the price, or «Акція до» is not a date / has no old price. */
+    CARD_INVALID_OLD_PRICE,
     CARD_NOT_EDITABLE,
     CONSENT_REQUIRED,
     PUBLISH_FIELDS_MISSING,
@@ -73,6 +75,14 @@ public enum ErrorCode {
     CHECKOUT_EMAIL_INVALID,
     DELIVERY_INVALID,
     TERMS_NOT_ACCEPTED,
+    /** «Знижки й акції»: no such promo code (or it is switched off). */
+    PROMO_NOT_FOUND,
+    /** The code has not started, has ended, or was used up (max_uses). */
+    PROMO_EXPIRED,
+    /** The order's sum before the code is below the code's minimum. */
+    PROMO_MIN_ORDER,
+    /** A first-order-only code, and this buyer (browser, email) already has an order. */
+    PROMO_ALREADY_USED,
     /** The 15 minutes of an order waiting for card payment are over: the stock is released. */
     RESERVATION_EXPIRED,
     /** A payment callback whose signature does not match (never processed). */
@@ -91,6 +101,8 @@ public enum ErrorCode {
     TRY_ON_FAILED,
     /** No try-on model handles this kind of clothing (suits, homewear, other): no false picture. */
     TRY_ON_GARMENT_UNSUPPORTED,
+    /** Product reviews: the text contains a word of the swear-word list (reviews/banned-words.txt). */
+    REVIEW_TEXT_REJECTED,
     TOO_MANY_REQUESTS,
     SERVICE_UNAVAILABLE
 }

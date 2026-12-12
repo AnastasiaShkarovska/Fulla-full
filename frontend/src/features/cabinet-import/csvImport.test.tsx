@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import type { BrandCard, CsvImportReport } from "../../api/types";
 import { CATEGORY_KEYS } from "../../shared/categories";
-import { categoryLabels, messages } from "../../shared/messages.uk";
+import { categoryLabels, messages } from "../../shared/messages";
 import { displayStatus } from "../cabinet-products/productList";
 import { CsvImportView, type CsvImportViewProps } from "./CsvImportCard";
 import { reportLines, rowErrorText } from "./csvImport";
@@ -38,7 +38,7 @@ describe("the CSV template", () => {
     // The same header as CsvProductsTest#templateMarksTheRequiredColumns (with «;» there).
     expect(TEMPLATE_COLUMNS.join(";")).toBe(
       "Артикул*;Назва*;Опис;Категорія*;Ціна (грн)*;Стара ціна (грн);" +
-        "Розміри в наявності;Усі розміри;Колір;Посилання*;Фото 1*;Фото 2;Фото 3;Фото 4;Фото 5",
+        "Розміри в наявності;Усі розміри;Колір;Посилання*;Фото 1*;Фото 2;Фото 3;Фото 4;Фото 5;Акція до",
     );
     expect(TEMPLATE_EXAMPLE).toHaveLength(TEMPLATE_COLUMNS.length);
   });

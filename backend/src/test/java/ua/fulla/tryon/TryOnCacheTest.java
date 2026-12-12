@@ -35,4 +35,33 @@ class TryOnCacheTest {
         cache.evictBuyer(buyer);
         assertThat(cache.size()).isZero();
     }
+
+    @Test
+    void aPairHasItsOwnKeyBuyerPhotoBaseAndAddon() {
+        TryOnCache cache = new TryOnCache();
+        UUID buyer = UUID.randomUUID();
+        UUID dress = UUID.randomUUID();
+        UUID jacket = UUID.randomUUID();
+        Instant photo = Instant.parse("2026-12-10T10:00:00Z");
+        var jacketAlone = new TryOnCache.Key(buyer, jacket, photo, GarmentType.UPPER, "v1");
+        var jacketOnDress = new TryOnCache.Key(buyer, dress, jacket, photo, GarmentType.UPPER, "v1");
+        cache.put(jacketAlone, picture);
+
+        // The addon alone is never the pair's picture, nor the other way round.
+        assertThat(cache.get(jacketOnDress)).isNull();
+        cache.put(jacketOnDress, picture);
+        assertThat(cache.get(new TryOnCache.Key(buyer, jacket, dress, photo, GarmentType.FULL, "v1"))).isNull();
+        assertThat(cache.get(new TryOnCache.Key(buyer, dress, jacket, Instant.now(), GarmentType.UPPER, "v1")))
+            .as("another photo").isNull();
+
+        // Forgetting the product alone keeps the pair, and the other way round.
+        cache.evict(buyer, jacket);
+        assertThat(cache.get(jacketOnDress)).isSameAs(picture);
+        cache.put(jacketAlone, picture);
+        cache.evictPair(buyer, dress, jacket);
+        assertThat(cache.get(jacketOnDress)).isNull();
+        assertThat(cache.get(jacketAlone)).isSameAs(picture);
+        cache.evictBuyer(buyer);
+        assertThat(cache.size()).isZero();
+    }
 }

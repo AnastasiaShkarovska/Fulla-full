@@ -1,0 +1,104 @@
+/* «Знижки й акції»: the price breakdown of the cart and the checkout, the promo field and the
+   bonus switch. Every discount is its own green line. */
+
+.lines {
+  display: grid;
+  gap: var(--space-half);
+  margin: 0 0 var(--space-1);
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.discount {
+  color: var(--color-discount);
+  font-weight: var(--font-weight-semibold);
+}
+
+.promo {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+}
+
+.promoLabel {
+  font-weight: var(--font-weight-semibold);
+}
+
+.promoRow {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.promoInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--font-size-md);
+  text-transform: uppercase;
+}
+
+.promoApply {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-black);
+  border-radius: var(--radius-md);
+  background: var(--color-black);
+  color: var(--color-white);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.promoApply:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  justify-self: start;
+  padding: var(--space-half) var(--space-half) var(--space-half) var(--space-1);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-discount);
+  color: var(--color-white);
+  font-weight: var(--font-weight-semibold);
+}
+
+.chipRemove {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--font-size-sm);
+}
+
+.bonus {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  cursor: pointer;
+}

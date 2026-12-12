@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import type { FeedCard } from "../../api/types";
 import { CatalogTile } from "../../features/catalog/CatalogTile";
-import { productCardTexts as t } from "../messages.uk";
+import { productCardTexts as t } from "../messages";
 import { ProductCard } from "./ProductCard";
 
 vi.mock("../reveal", async (importOriginal) => ({

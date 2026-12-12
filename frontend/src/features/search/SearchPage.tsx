@@ -19,14 +19,17 @@ import hedgehogAvatar from "../../assets/avatar/hedgehog-avatar.png";
 import {
   categoryLabels,
   colorLabels,
+  discountTexts,
   searchTexts as t,
   sortTexts,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
+import { SEARCH_SORTS } from "../../shared/productSort";
 import { isColorKey } from "../../shared/colors";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
 import { headerFilters, useHeaderFilters } from "../../shared/headerFilters";
+import { FiltersBar } from "../../shared/FiltersBar/FiltersBar";
 import { SortSelect } from "../../shared/SortSelect/SortSelect";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import { compareSizes } from "../../shared/sizes";
@@ -42,6 +45,7 @@ import {
   filterChips,
   newShuffleSeed,
   priceRangeOf,
+  activeSections,
   withCategoryToggled,
   type BrandOption,
   type CategoryOption,
@@ -63,9 +67,13 @@ import catalogStyles from "../catalog/CatalogPage.module.css";
 import { addRecent } from "./recentSearches";
 import {
   apiQuery,
-  chosenSortOf,
+  canSearch,
+  chosenSearchSortOf,
+  isSaleOnly,
   isSearchable,
-  withChosenSort,
+  salesParams,
+  withSale,
+  withSearchSort,
 } from "./searchParams";
 import styles from "./SearchPage.module.css";
 import {
@@ -108,13 +116,30 @@ export function facetOptions(facets: SearchFacets | undefined) {
  * (?page=). Everything is in the URL, so the page can be copied and «Назад» works. The
  * heart, «Вподобане» and the full card (?product=) work as in the catalogue.
  */
-export function SearchPage() {
+export function SearchPage({
+  sales = false,
+}: {
+  /**
+   * /sales («Акції»): the results of /search?sale=1&sort=discount — every card on sale, the
+   * biggest discount first while no other order is chosen; no query needed.
+   */
+  sales?: boolean;
+}) {
   const [params, setParams] = useSearchParams();
+  // What is asked for: the URL, and on /sales also ?sale=1 (and «Найбільша знижка»). Every
+  // change still goes to the page's own URL (`params`).
+  const asked = useMemo(
+    () => (sales ? salesParams(params) : params),
+    [sales, params],
+  );
   const q = params.get("q") ?? "";
-  const searchable = isSearchable(q);
+  const queryTyped = isSearchable(q);
+  const searchable = canSearch(asked);
+  // «Акції» as the heading: /sales, or /search?sale=1 without a query.
+  const saleHeading = sales || !queryTyped;
   // No ?sort= chosen: a random order, like the catalogue — a new seed on every page load and for
   // every new query (never in the URL); ?page=, filters and the card keep it.
-  const sort = chosenSortOf(params);
+  const sort = chosenSearchSortOf(asked);
   const [shuffle, setShuffle] = useState(() => ({
     q,
     seed: newShuffleSeed(),
@@ -126,10 +151,10 @@ export function SearchPage() {
   const page = pageInUrl(params);
   // The API query of the page without ?product= (opening a card doesn't search again).
   const apiKey = useMemo(() => {
-    const withoutProduct = new URLSearchParams(params);
+    const withoutProduct = new URLSearchParams(asked);
     withoutProduct.delete("product");
     return apiQuery(withoutProduct, page, PAGE_SIZE, seed ?? 0).toString();
-  }, [params, page, seed]);
+  }, [asked, page, seed]);
 
   const results = useQuery({
     queryKey: ["search", apiKey],
@@ -154,17 +179,19 @@ export function SearchPage() {
 
   // Every query that ran is a recent one (also when the page was opened by a link).
   useEffect(() => {
-    if (searchable) addRecent(q);
-  }, [q, searchable]);
+    if (queryTyped) addRecent(q);
+  }, [q, queryTyped]);
 
   useEffect(() => {
     if (!searchable) return;
     const previous = document.title;
-    document.title = t.pageTitle(q);
+    document.title = saleHeading
+      ? discountTexts.salesPageTitle
+      : t.pageTitle(q);
     return () => {
       document.title = previous;
     };
-  }, [q, searchable]);
+  }, [q, searchable, saleHeading]);
 
   const knownBrands = useMemo(
     () =>
@@ -197,7 +224,7 @@ export function SearchPage() {
     if (!applyPriceRange(range, isDrawer)) headerFilters.close();
   };
   const allActive = activeCount;
-  // «Фільтри» is in the header (shared/headerFilters.ts) and opens this page's panel.
+  // «Фільтри · N» of the row of chips over the results (shared/FiltersBar) opens this page's panel.
   const { open: filtersOpen, close: closeFilters } = useHeaderFilters(
     PANEL_ID,
     allActive,
@@ -256,6 +283,8 @@ export function SearchPage() {
       ? "error"
       : "success";
   const empty = status === "success" && total === 0;
+  const changeSort = (next: (typeof SEARCH_SORTS)[number] | null) =>
+    setParams(withoutPage(withSearchSort(params, next)));
 
   return (
     // The catalogue's own container, heading, toolbar and grid (CatalogPage.module.css): the
@@ -270,13 +299,13 @@ export function SearchPage() {
         >
           {"\u00a0"}
         </div>
-      ) : empty ? (
+      ) : empty && !saleHeading ? (
         // Nothing found: «ПОШУК: «запит»» and «Нічого не знайдено» under it; no sort.
         <div className={styles.emptyHeader}>
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className={`${catalogStyles.title} ${styles.heading} ${styles.emptyHeading}`}
+            className={`${catalogStyles.title} ${styles.heading}`}
           >
             <span>{t.emptyHeadingLabel}</span>{" "}
             <span className={styles.emptyQuery}>{t.emptyHeadingQuery(q)}</span>
@@ -292,26 +321,35 @@ export function SearchPage() {
             tabIndex={-1}
             className={`${catalogStyles.title} ${styles.heading}`}
           >
-            {t.resultsFor(q)}
+            {saleHeading ? discountTexts.salesTitle : t.resultsFor(q)}
             {status === "success" && (
               <span className={catalogStyles.count} role="status">
                 {t.found(total)}
               </span>
             )}
           </h1>
-
-          <div className={catalogStyles.toolbar}>
-            <SortSelect
-              layout="inline"
-              value={sort}
-              noneLabel={sortTexts.label}
-              onChange={(next) =>
-                setParams(withoutPage(withChosenSort(params, next)))
-              }
-            />
-          </div>
         </>
       )}
+
+      {/* The row of filter chips (shared/FiltersBar) and, once there are results, the sort
+          beside it. Also while loading and when nothing is found: a filter may be the cause. */}
+      <div className={`${catalogStyles.toolbar} ${styles.filtersRow}`}>
+        <FiltersBar
+          panelId={PANEL_ID}
+          count={allActive}
+          active={activeSections(filters)}
+          className={styles.filtersBar}
+        />
+        {status === "success" && (!empty || saleHeading) && (
+          <SortSelect
+            layout="inline"
+            value={sort}
+            noneLabel={sortTexts.label}
+            sorts={SEARCH_SORTS}
+            onChange={changeSort}
+          />
+        )}
+      </div>
 
       <div className={catalogStyles.catalog} data-filters-open={filtersOpen}>
         {filtersOpen && (
@@ -340,10 +378,23 @@ export function SearchPage() {
             // The same ?sort= as the «Сортування» list above: one choice, shown in both.
             sort={{
               value: sort,
-              onChange: (next) =>
-                setParams(withoutPage(withChosenSort(params, next))),
+              onChange: changeSort,
               noneLabel: sortTexts.label,
+              sorts: SEARCH_SORTS,
             }}
+            // «Зі знижкою» (?sale=1), as a switch; /sales is always on sale.
+            nearby={
+              sales
+                ? null
+                : {
+                    label: discountTexts.saleFilter,
+                    on: isSaleOnly(params),
+                    onToggle: () =>
+                      setParams(
+                        withoutPage(withSale(params, !isSaleOnly(params))),
+                      ),
+                  }
+            }
             announcement={
               <div className={catalogStyles.visuallyHidden} aria-live="polite">
                 {announce && status === "success" && (
@@ -354,7 +405,9 @@ export function SearchPage() {
           />
         )}
 
-        {empty && chips.length === 0 ? (
+        {empty && chips.length === 0 && saleHeading ? (
+          <p className={styles.lead}>{discountTexts.salesEmpty}</p>
+        ) : empty && chips.length === 0 ? (
           <EmptyResults query={q} />
         ) : (
           <div className={styles.results}>
@@ -371,7 +424,9 @@ export function SearchPage() {
               chips={chips}
               favoriteIds={favoriteIds}
               favoritesLimit={limit}
-              emptyText={t.emptyTitle(q)}
+              emptyText={
+                saleHeading ? discountTexts.salesEmpty : t.emptyTitle(q)
+              }
               onRetry={() => void results.refetch()}
               onResetAll={onResetAll}
               onOpenProduct={openProduct}

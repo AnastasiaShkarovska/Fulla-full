@@ -2,8 +2,28 @@
    .toolbar, .catalog, the grid and the tiles of CatalogPage.module.css), inside the layout's wide
    container like «Усі товари»; here only what the catalogue has not: «Показати ще» and the empty state. */
 
-/* A long query wraps instead of widening the page. */
+/* The row of filter chips (shared/FiltersBar) with the sort on its right; on a phone the chips
+   take the whole line (scrolling sideways) and the sort goes under them. */
+.filtersRow {
+  margin-bottom: var(--space-2);
+}
+
+.filtersBar {
+  flex: 1 1 320px;
+  margin-inline: -4px;
+}
+
+/* Every heading of the search page — «Результати за запитом…», «Пошук: «…»» (nothing found),
+   the empty query, «Акції» — in one style: Montserrat 500, uppercase, 0.06em apart, 20–30px
+   (tokens.css --font-search-heading), not the catalogue's wide bold title. «Знайдено N товарів»
+   inside it keeps the site's own font (CatalogPage .count). A long query wraps instead of
+   widening the page. */
 .heading {
+  font-family: var(--font-search-heading);
+  font-size: var(--font-size-search-heading);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 
@@ -38,12 +58,8 @@
   margin-bottom: 0;
 }
 
-.emptyHeading {
-  font-family: var(--font-heading);
-}
-
 .emptyQuery {
-  color: #8a6a1c;
+  color: var(--color-search-accent-text);
   text-transform: none;
 }
 
@@ -66,7 +82,7 @@
   align-items: center;
   gap: 28px;
   padding: 24px 32px;
-  border: var(--border-width) solid #e3ded3;
+  border: var(--border-width) solid var(--color-border-warm);
   border-radius: var(--radius-lg);
   background-color: var(--color-white);
 }
@@ -80,7 +96,7 @@
   height: 120px;
   overflow: hidden;
   border-radius: 50%;
-  background-color: var(--color-beige);
+  background-color: var(--color-avatar-bg);
 }
 
 .hedgehogImage {
@@ -177,7 +193,7 @@
 }
 
 .allBrands {
-  color: #8a6a1c;
+  color: var(--color-search-accent-text);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-wide);
@@ -209,7 +225,7 @@
   height: 64px;
   padding: var(--space-1) var(--space-2);
   overflow: hidden;
-  border: var(--border-width) solid #e3ded3;
+  border: var(--border-width) solid var(--color-border-warm);
   border-radius: var(--radius-md);
   background-color: var(--color-white);
   color: var(--color-black);
@@ -271,7 +287,7 @@
   color: var(--color-black);
   font-size: 16px;
   text-decoration: underline;
-  text-decoration-color: #c9a44c;
+  text-decoration-color: var(--color-search-underline);
   text-decoration-thickness: 1px;
   text-underline-offset: var(--underline-offset);
   transition: text-decoration-color var(--transition-fast);
@@ -279,5 +295,5 @@
 
 .categoryLink:hover,
 .categoryLink:focus-visible {
-  text-decoration-color: #8a6a1c;
+  text-decoration-color: var(--color-search-accent-text);
 }

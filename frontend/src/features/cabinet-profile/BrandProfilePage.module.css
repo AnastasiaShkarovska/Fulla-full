@@ -176,7 +176,7 @@
   padding: 14%;
   border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-lg);
-  background-color: var(--color-surface);
+  background-color: var(--color-logo-plate);
 }
 
 .logoPreview img {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ProductCategory } from "../../api/types";
 import type { Section, SectionChoice } from "../../shared/genders";
-import { categoryLabels, genderTexts as t } from "../../shared/messages.uk";
+import { categoryLabels, genderTexts as t } from "../../shared/messages";
 import { toggled } from "./sectionChoice";
 import styles from "./SectionStep.module.css";
 

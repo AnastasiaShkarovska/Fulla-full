@@ -8,7 +8,16 @@ import type { SearchSort } from "../api/types";
  * default (the API still accepts it, the client never sends it). The filter panel's choice and
  * the search's «Сортування» list read and write the same parameter, so they always agree.
  */
-export type ProductSort = Exclude<SearchSort, "relevance" | "random">;
+export type ProductSort = Exclude<
+  SearchSort,
+  "relevance" | "random" | "discount"
+>;
+
+/**
+ * The orders of the search's results (/search, /sales): the catalogue's, plus «Найбільша
+ * знижка» (`discount`, sorted by the server). The catalogue never offers it.
+ */
+export type ResultsSort = ProductSort | "discount";
 
 export const SORT_PARAM = "sort";
 
@@ -19,6 +28,9 @@ export const SORTS: readonly ProductSort[] = [
 ];
 
 export const DEFAULT_SORT: ProductSort = "price_asc";
+
+/** The search's «Сортування» list: the catalogue's orders and «Найбільша знижка». */
+export const SEARCH_SORTS: readonly ResultsSort[] = [...SORTS, "discount"];
 
 /** ?sort= of the URL; anything unknown (an old «relevance» too) is the default. */
 export function sortOf(params: URLSearchParams): ProductSort {

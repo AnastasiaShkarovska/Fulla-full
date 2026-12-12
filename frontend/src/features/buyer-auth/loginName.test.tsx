@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ApiError } from "../../api/client";
-import { messages } from "../../shared/messages.uk";
+import { messages } from "../../shared/messages";
 import { brandLoginSchema, buyerLoginSchema } from "../../shared/validation";
 import { buyerLoginBody } from "./api";
 import { LoginPage } from "./LoginPage";

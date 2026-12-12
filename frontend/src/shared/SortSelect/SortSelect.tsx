@@ -1,13 +1,16 @@
 import { useId } from "react";
 import { ChevronDownIcon } from "../icons";
-import { sortTexts as t } from "../messages.uk";
-import { SORTS, type ProductSort } from "../productSort";
+import { discountTexts, sortTexts as t } from "../messages";
+import { SORTS, type ResultsSort } from "../productSort";
 import styles from "./SortSelect.module.css";
 
 interface SortSelectProps {
   /** null = no order chosen (only with `noneLabel`). */
-  value: ProductSort | null;
-  onChange: (sort: ProductSort | null) => void;
+  value: ResultsSort | null;
+  /** Gets only values of `sorts` (a method: a catalogue handler of ProductSort fits). */
+  onChange(sort: ResultsSort | null): void;
+  /** The orders offered; the catalogue's three by default (the search adds «Найбільша знижка»). */
+  sorts?: readonly ResultsSort[];
   /**
    * The first choice «no order» (a random order): «Без сортування» in the catalogue, «Сортування»
    * in the search (a placeholder: the visible label then hides, see below).
@@ -29,6 +32,7 @@ export function SortSelect({
   value,
   onChange,
   noneLabel,
+  sorts = SORTS,
   layout = "stacked",
 }: SortSelectProps) {
   const id = useId();
@@ -52,14 +56,16 @@ export function SortSelect({
             onChange(
               event.target.value === ""
                 ? null
-                : (event.target.value as ProductSort),
+                : (event.target.value as ResultsSort),
             )
           }
         >
           {noneLabel !== undefined && <option value="">{noneLabel}</option>}
-          {SORTS.map((sort) => (
+          {sorts.map((sort) => (
             <option key={sort} value={sort}>
-              {t.options[sort]}
+              {sort === "discount"
+                ? discountTexts.sortDiscount
+                : t.options[sort]}
             </option>
           ))}
         </select>

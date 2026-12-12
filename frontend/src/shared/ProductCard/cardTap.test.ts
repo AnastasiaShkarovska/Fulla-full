@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { feedTexts } from "../messages.uk";
+import { feedTexts } from "../messages";
 import {
+  DOUBLE_TAP_MS,
   createCardTap,
   NO_FLIP_SELECTOR,
   TAP_MAX_DURATION,
@@ -133,5 +134,51 @@ describe("a tap anywhere on the swipe card flips it", () => {
     expect(feedTexts.hintLines.map((line) => line.action)).toContain(
       "Натисніть на картку",
     );
+  });
+
+  describe("double tap (the swipe feed: «в кошик»)", () => {
+    afterEach(() => vi.useRealTimers());
+    const press = (tap: ReturnType<typeof createCardTap>, at: number) =>
+      tap.pointerDown({ clientX: 10, clientY: 10, timeStamp: at });
+
+    it("two quick taps put it in the cart and never flip", () => {
+      vi.useFakeTimers();
+      const onFlip = vi.fn();
+      const onDoubleTap = vi.fn();
+      const tap = createCardTap();
+      press(tap, 0);
+      tap.click(
+        { clientX: 10, clientY: 10, timeStamp: 50, target: PHOTO },
+        { active: true, onFlip, onDoubleTap },
+      );
+      press(tap, 150);
+      tap.click(
+        { clientX: 12, clientY: 11, timeStamp: 200, target: PHOTO },
+        { active: true, onFlip, onDoubleTap },
+      );
+      vi.advanceTimersByTime(DOUBLE_TAP_MS * 2);
+      expect(onDoubleTap).toHaveBeenCalledTimes(1);
+      expect(onFlip).not.toHaveBeenCalled();
+    });
+
+    it("one tap still flips, after the double-tap wait", () => {
+      vi.useFakeTimers();
+      const onFlip = vi.fn();
+      const tap = createCardTap();
+      press(tap, 0);
+      tap.click(
+        { clientX: 10, clientY: 10, timeStamp: 50, target: PHOTO },
+        { active: true, onFlip, onDoubleTap: vi.fn() },
+      );
+      expect(onFlip).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(DOUBLE_TAP_MS);
+      expect(onFlip).toHaveBeenCalledTimes(1);
+    });
+
+    it("the hint tells about it", () => {
+      expect(feedTexts.hintLines.map((line) => line.text)).toContain(
+        "одразу в кошик",
+      );
+    });
   });
 });

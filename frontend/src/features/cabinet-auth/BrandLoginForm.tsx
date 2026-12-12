@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { brandCabinetTexts } from "../../shared/messages";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router";
-import { loginTexts } from "../../shared/messages.uk";
+import { loginTexts } from "../../shared/messages";
 import {
   forgotPasswordPath,
   registerPath,
@@ -91,7 +92,7 @@ export function BrandLoginForm() {
         />
       </div>
       <div className={styles.field}>
-        <label htmlFor="brand-password">Пароль</label>
+        <label htmlFor="brand-password">{brandCabinetTexts.password}</label>
         <PasswordInput
           id="brand-password"
           autoComplete="current-password"
@@ -110,7 +111,11 @@ export function BrandLoginForm() {
         </p>
       </div>
       <div className={styles.actions}>
-        <SubmitButton busy={isSubmitting} label="Увійти" busyLabel="Входимо…" />
+        <SubmitButton
+          busy={isSubmitting}
+          label={brandCabinetTexts.login}
+          busyLabel={brandCabinetTexts.loggingIn}
+        />
         {/* Only 429 and unexpected errors: everything else is under its field. */}
         <LiveMessage role="alert" className={styles.error}>
           {errors.root?.message ?? null}

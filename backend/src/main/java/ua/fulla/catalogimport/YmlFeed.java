@@ -28,8 +28,8 @@ import ua.fulla.products.ProductSize;
  *   <li>name: {@code name_ua}, else {@code name}, else {@code model}; description:
  *       {@code description_ua}, else {@code description} (HTML / CDATA to plain text);</li>
  *   <li>price: {@code price} in the offer's {@code currencyId}; only hryvnias are taken (UAH /
- *       ГРН), like every other feed — {@code oldprice} / {@code price_old} are read but FULLA
- *       has no old price, so they are not stored;</li>
+ *       ГРН), like every other feed; {@code oldprice} / {@code price_old} is the price before the
+ *       shop's sale (kept only when it is higher);</li>
  *   <li>link: {@code url}; photo: the first {@code picture} (FULLA keeps one photo per card);</li>
  *   <li>availability: the attribute {@code available} and, when given, {@code stock_quantity} /
  *       {@code quantity_in_stock} (0 = sold out);</li>
@@ -181,7 +181,8 @@ final class YmlFeed {
             MerchantFeed.material(param(first, "склад", "матеріал", "материал", "material"), descriptionHtml),
             ImportText.plainText(descriptionHtml, ImportText.DESCRIPTION_MAX),
             ImportedItem.categories(path, leaf))
-            .withColorVariants(variants.build());
+            .withColorVariants(variants.build())
+            .withOldPrice(oldPriceUah(first, currencies));
     }
 
     // ---------- reading ----------
@@ -307,6 +308,16 @@ final class YmlFeed {
             return null;
         }
         return ImportText.priceUah(offer.fields().get("price"));
+    }
+
+    /** The price before the shop's sale ({@code oldprice} / {@code price_old}), or null. */
+    private static Integer oldPriceUah(Offer offer, Map<String, String> currencies) {
+        if (!isHryvnia(offer, currencies)) {
+            return null;
+        }
+        String old = offer.fields().get("oldprice") != null ? offer.fields().get("oldprice")
+            : offer.fields().get("price_old");
+        return old == null ? null : ImportText.priceUah(old);
     }
 
     /** {@code available="false"} or a stock of 0 → sold out; nothing said → in stock. */

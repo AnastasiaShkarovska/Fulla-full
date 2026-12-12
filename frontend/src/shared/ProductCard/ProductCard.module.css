@@ -41,6 +41,9 @@
 .back {
   transform: rotateY(180deg);
   padding: var(--space-3);
+  /* «ДЕТАЛІ ТОВАРУ» a little higher, but whole: less room above it, not a negative margin
+     (the scroll area would cut its top). */
+  padding-top: calc(var(--space-3) - var(--space-1));
   gap: var(--space-2);
 }
 

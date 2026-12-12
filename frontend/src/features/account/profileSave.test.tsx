@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { ApiError } from "../../api/client";
 import type { BuyerMe } from "../../api/types";
-import { buyerProfileTexts as t } from "../../shared/messages.uk";
+import { buyerProfileTexts as t } from "../../shared/messages";
 import { BuyerProfileView } from "./BuyerProfilePage";
 import {
   PROFILE_SAVE_TIMEOUT_MS,

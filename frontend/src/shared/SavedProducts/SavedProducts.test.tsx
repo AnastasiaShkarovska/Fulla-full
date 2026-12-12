@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { favoritesLimitTexts, favoritesTexts } from "../messages.uk";
+import { favoritesLimitTexts, favoritesTexts } from "../messages";
 import { lockPageScroll } from "../modalControl";
 import type { SavedProduct } from "../productLists";
 import type { CardCornerAction } from "../ProductCard/ProductCard";

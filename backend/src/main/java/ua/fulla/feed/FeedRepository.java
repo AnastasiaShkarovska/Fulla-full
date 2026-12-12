@@ -10,6 +10,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import ua.fulla.common.CityDirectory;
 import ua.fulla.products.ProductGender;
+import ua.fulla.products.Sale;
 
 /** Public reads of {@code products}: only Published cards (INV-01). */
 @Repository
@@ -18,6 +19,10 @@ class FeedRepository {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final TypeReference<List<FeedCard.Size>> SIZES = new TypeReference<>() {};
     private static final TypeReference<List<FeedCard.Color>> COLORS = new TypeReference<>() {};
+
+    /** The price to pay now and the brand's sale while it is on (products.Sale). */
+    static final String SALE_COLUMNS = Sale.priceSql("p") + " AS price_uah, " + Sale.oldPriceSql("p")
+        + " AS old_price_uah, " + Sale.endsAtSql("p") + " AS sale_ends_at";
 
     private final JdbcClient jdbc;
 
@@ -87,8 +92,8 @@ class FeedRepository {
                        p.id, p.name, COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
                        CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
                             THEN sb.name END AS collection_name,
-                       p.price_uah,
-                       p.photo_image_id, p.photo_url, p.product_url, p.category, p.gender,
+                       """ + SALE_COLUMNS + """
+                       , p.photo_image_id, p.photo_url, p.product_url, p.category, p.gender,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
                        p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at,
                        p.model_key, COALESCE(p.brand_id, p.source_brand_id) AS owner_id
@@ -113,7 +118,8 @@ class FeedRepository {
             .list();
         boolean more = rows.size() > limit;
         List<Row> shown = more ? rows.subList(0, limit) : rows;
-        return new Page(withModels(shown.stream().map(Row::card).toList()), more ? shown.getLast().cursor() : null);
+        return new Page(withReviews(withModels(shown.stream().map(Row::card).toList())),
+            more ? shown.getLast().cursor() : null);
     }
 
     private record Row(FeedCard card, FeedCursor cursor) {}
@@ -131,8 +137,8 @@ class FeedRepository {
                 SELECT p.id, p.name, COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
                        CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
                             THEN sb.name END AS collection_name,
-                       p.price_uah,
-                       p.photo_image_id, p.photo_url, p.product_url, p.category, p.gender,
+                       """ + SALE_COLUMNS + """
+                       , p.photo_image_id, p.photo_url, p.product_url, p.category, p.gender,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
                        p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at,
                        p.model_key, COALESCE(p.brand_id, p.source_brand_id) AS owner_id
@@ -146,7 +152,7 @@ class FeedRepository {
             .query(FeedRepository::mapRow)
             .list()
             .forEach(card -> byId.put(card.id(), card));
-        return withModels(ids.stream().map(byId::get).filter(java.util.Objects::nonNull).toList());
+        return withReviews(withModels(ids.stream().map(byId::get).filter(java.util.Objects::nonNull).toList()));
     }
 
     /**
@@ -160,7 +166,8 @@ class FeedRepository {
         }
         String section = gender == null || gender == ProductGender.UNISEX ? null : gender.key();
         return jdbc.sql("""
-                SELECT p.id, p.name, p.category, p.price_uah, p.sizes::text AS sizes, p.colors::text AS colors,
+                SELECT p.id, p.name, p.category, """ + Sale.priceSql("p") + """
+                        AS price_uah, p.sizes::text AS sizes, p.colors::text AS colors,
                        COALESCE(CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
                                      THEN sb.name END,
                                 bp.name, cs.marketplace_name, sb.name) AS brand_key,
@@ -182,6 +189,42 @@ class FeedRepository {
                     modelId(rs.getString("owner_id"), rs.getString("model_key")),
                     colors == null ? List.of() : JSON.readValue(colors, COLORS),
                     sizes == null ? List.of() : JSON.readValue(sizes, SIZES));
+            })
+            .list();
+    }
+
+    /**
+     * «Для тебе» (Recommendations): every Published card with what the rules read — the
+     * CompleteTheLook item, the brand name the buyer sees, the gender and when it was published.
+     */
+    List<Recommendations.Card> recommendationCards() {
+        return jdbc.sql("""
+                SELECT p.id, p.name, p.category, """ + Sale.priceSql("p") + """
+                        AS price_uah, p.sizes::text AS sizes, p.colors::text AS colors,
+                       COALESCE(CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
+                                     THEN sb.name END,
+                                bp.name, cs.marketplace_name, sb.name) AS brand_key,
+                       COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
+                       p.gender, p.published_at,
+                       p.model_key, COALESCE(p.brand_id, p.source_brand_id) AS owner_id
+                FROM products p
+                LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
+                LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
+                LEFT JOIN catalog_sources cs ON cs.id = p.source_id
+                WHERE p.status = 'published'
+                ORDER BY p.published_at, p.id
+                """)
+            .query((rs, rowNum) -> {
+                String sizes = rs.getString("sizes");
+                String colors = rs.getString("colors");
+                var item = new CompleteTheLook.Item(rs.getObject("id", UUID.class), rs.getString("name"),
+                    rs.getString("category"), rs.getInt("price_uah"), rs.getString("brand_key"),
+                    modelId(rs.getString("owner_id"), rs.getString("model_key")),
+                    colors == null ? List.of() : JSON.readValue(colors, COLORS),
+                    sizes == null ? List.of() : JSON.readValue(sizes, SIZES));
+                return new Recommendations.Card(item, rs.getString("brand_name"),
+                    ProductGender.fromKey(rs.getString("gender")).orElse(ProductGender.UNISEX),
+                    ua.fulla.common.Timestamps.instant(rs, "published_at"));
             })
             .list();
     }
@@ -232,6 +275,20 @@ class FeedRepository {
             .toList();
     }
 
+    /** One (category, gender) pair and its number of Published cards. */
+    record CategoryGenderCount(String category, String gender, int count) {}
+
+    /** The Published cards per (category, gender) pair («Каталог» in the header). */
+    List<CategoryGenderCount> publishedCategoryGenderCounts() {
+        return jdbc.sql("""
+                SELECT category, gender, count(*) AS n FROM products
+                WHERE status = 'published' GROUP BY category, gender
+                """)
+            .query((rs, rowNum) -> new CategoryGenderCount(rs.getString("category"), rs.getString("gender"),
+                rs.getInt("n")))
+            .list();
+    }
+
     /** Every (category, gender) pair that has a Published card. */
     List<String[]> publishedCategoryGenders() {
         return jdbc.sql("SELECT DISTINCT category, gender FROM products WHERE status = 'published'")
@@ -267,8 +324,37 @@ class FeedRepository {
             rs.getString("material"),
             rs.getString("description"),
             ua.fulla.common.Timestamps.instant(rs, "published_at"))
+            .withSale((Integer) rs.getObject("old_price_uah"), ua.fulla.common.Timestamps.instant(rs, "sale_ends_at"))
             // The stored key for now: withModels() keeps it only for a real model.
             .withModel(modelId(rs.getString("owner_id"), rs.getString("model_key")), null);
+    }
+
+    /**
+     * Product reviews on the cards («★ 4.6 · 12»): the published reviews' count and average of
+     * every card of the page, in one query.
+     */
+    List<FeedCard> withReviews(List<FeedCard> cards) {
+        if (cards.isEmpty()) {
+            return cards;
+        }
+        record Stats(int count, Double average) {}
+        java.util.Map<UUID, Stats> stats = new java.util.HashMap<>();
+        jdbc.sql("""
+                SELECT product_id, count(*) AS n, round(avg(rating), 1) AS average
+                FROM product_reviews
+                WHERE status = 'published' AND product_id = ANY(CAST(string_to_array(:ids, ',') AS uuid[]))
+                GROUP BY product_id
+                """)
+            .param("ids", String.join(",", cards.stream().map(card -> card.id().toString()).toList()))
+            .query((rs, n) -> stats.put(rs.getObject("product_id", UUID.class),
+                new Stats(rs.getInt("n"), rs.getBigDecimal("average").doubleValue())))
+            .list();
+        return cards.stream()
+            .map(card -> {
+                Stats s = stats.get(card.id());
+                return s == null ? card : card.withReviews(s.count(), s.average());
+            })
+            .toList();
     }
 
     /** The model a card's key names: its owner (brand or source brand) and the key; null without a key. */

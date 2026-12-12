@@ -1,6 +1,8 @@
 /**
- * The UA / EN choice of the buyer header. For now it is only remembered in localStorage;
- * translating the pages is a separate task (i18n is postponed in the ADRs).
+ * The UA / EN choice of the buyer header, remembered in localStorage. shared/messages.ts reads
+ * it once when the app loads and gives every page the Ukrainian or the English texts; changing
+ * it reloads the page (switchLanguage). index.html sets <html lang> from the same key before
+ * anything is drawn.
  */
 export const LANGUAGES = ["UA", "EN"] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -30,6 +32,29 @@ export function readLanguage(storage = defaultStorage()): Language {
   } catch {
     return "UA";
   }
+}
+
+/** The value of <html lang>: «uk» or «en». */
+export function htmlLang(language: Language): "uk" | "en" {
+  return language === "EN" ? "en" : "uk";
+}
+
+/** The locale of Intl (prices, dates): «uk-UA» or «en-GB». */
+export function intlLocale(language: Language): "uk-UA" | "en-GB" {
+  return language === "EN" ? "en-GB" : "uk-UA";
+}
+
+/** Saves the choice and reloads the same URL, so every text is in the new language. */
+export function switchLanguage(
+  language: Language,
+  storage = defaultStorage(),
+  reload: () => void = () => globalThis.location?.reload(),
+): void {
+  saveLanguage(language, storage);
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = htmlLang(language);
+  }
+  reload();
 }
 
 export function saveLanguage(

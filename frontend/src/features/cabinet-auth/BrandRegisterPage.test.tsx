@@ -9,7 +9,7 @@ import {
   buyerAuthTexts,
   messages,
   websiteUrlInvalidMessage,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import { LoginPage } from "../buyer-auth/LoginPage";
 import { BrandRegisterPage } from "./BrandRegisterPage";
 import { brandRegisterSchema } from "../../shared/validation";

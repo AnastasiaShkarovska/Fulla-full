@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../api/client";
 import type { ErrorCode } from "../api/types";
 import { errorCodeOf, errorMessage, toFormErrors } from "./errors";
-import { errorText, messages } from "./messages.uk";
+import { errorText, messages } from "./messages";
 
 describe("errorCodeOf", () => {
   it("keeps the code of an ApiError", () => {

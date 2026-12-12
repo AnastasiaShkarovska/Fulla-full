@@ -1,7 +1,7 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { cityByKey } from "../../shared/cities";
 import { CloseIcon } from "../../shared/icons";
-import { storeCitiesTexts as t } from "../../shared/messages.uk";
+import { storeCitiesTexts as t } from "../../shared/messages";
 import styles from "./BrandProfilePage.module.css";
 import {
   STORE_CITIES_MAX,

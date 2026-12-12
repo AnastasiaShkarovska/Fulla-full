@@ -44,6 +44,12 @@ class SchemaMigrationTest {
             // «Дані для доставки» of a logged-in buyer, prefilled on /checkout (not yet in data-model.md)
             "buyer_delivery_profile",
             // FULLA+: the demo subscription and the private try-on photo (ADR-0030)
-            "buyer_subscriptions", "buyer_try_on_photos", "buyer_style_preferences");
+            "buyer_subscriptions", "buyer_try_on_photos", "buyer_style_preferences",
+            // the swipe feed's ranking (ADR-0031): anonymous likes per hour, a buyer's swipes of 14 days
+            "product_likes", "buyer_swipes",
+            // «Знижки й акції»: promo codes, «Щасливий свайп», the bonus account
+            "promo_codes", "lucky_offers", "bonus_ledger",
+            // product reviews: the buyer's rating and text, the brand's reply (not yet in data-model.md)
+            "product_reviews");
     }
 }

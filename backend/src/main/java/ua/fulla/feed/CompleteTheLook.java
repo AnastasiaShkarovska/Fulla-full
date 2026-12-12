@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import ua.fulla.products.ProductGender;
 import ua.fulla.tryon.GarmentType;
 
 /**
@@ -22,7 +23,10 @@ import ua.fulla.tryon.GarmentType;
  *       top gets bottoms, a dress or jumpsuit gets a layer over it (a jacket, outerwear, a
  *       cardigan). Suits, homewear and «other» get nothing.</li>
  *   <li><b>Section</b>: a women's card gets women's and unisex cards, a men's one men's and
- *       unisex; a unisex card or one without a gender gets any (FeedRepository).</li>
+ *       unisex; a unisex card takes the section its name says («жіноч…» / «чоловіч…»), else
+ *       the section the buyer is in; only with neither it gets any (FeedRepository). A unisex
+ *       candidate whose name says the other gender («Штани чоловічі» under a women's top) is
+ *       left out ({@link #sameSection}).</li>
  *   <li><b>Colour</b> (ColorFamily of the first colour): neutral colours ({@link #NEUTRAL}) go
  *       with everything; a bright card gets only neutral ones; a neutral one (or one of unknown
  *       colour) gets neutral ones and at most {@link #ACCENTS} accent ones. A card without a known
@@ -73,6 +77,44 @@ final class CompleteTheLook {
             case UPPER -> LOWER;
             case FULL -> OVER_A_DRESS;
         };
+    }
+
+    /**
+     * The section «Доповни образ» looks in: the card's own WOMEN / MEN; for a unisex card the
+     * gender its name says, else {@code requested} (the buyer's section); null = any.
+     */
+    static ProductGender sectionOf(ProductGender gender, String name, ProductGender requested) {
+        if (gender == ProductGender.WOMEN || gender == ProductGender.MEN) {
+            return gender;
+        }
+        ProductGender byName = genderByName(name);
+        return byName != null ? byName : requested;
+    }
+
+    /** The candidates without those whose name says the other gender than {@code section}. */
+    static List<Item> sameSection(ProductGender section, List<Item> candidates) {
+        if (section != ProductGender.WOMEN && section != ProductGender.MEN) {
+            return candidates;
+        }
+        return candidates.stream().filter(item -> {
+            ProductGender byName = genderByName(item.name());
+            return byName == null || byName == section;
+        }).toList();
+    }
+
+    /** «Жіноча сукня» → WOMEN, «Штани чоловічі» → MEN; neither (or both) → null. */
+    static ProductGender genderByName(String name) {
+        if (name == null) {
+            return null;
+        }
+        String lower = name.toLowerCase(Locale.ROOT);
+        boolean women = lower.contains("жіноч") || lower.contains("women") || lower.contains("woman");
+        boolean men = lower.contains("чоловіч") || lower.matches("(?s).*\\bmen('s)?\\b.*")
+            || lower.matches("(?s).*\\bman\\b.*");
+        if (women == men) {
+            return null;
+        }
+        return women ? ProductGender.WOMEN : ProductGender.MEN;
     }
 
     /** The colour family of the card's first colour, or null when it has none the dictionary knows. */

@@ -61,6 +61,14 @@ fulla:
   brands:
     # POST /api/brands/clicks per IP address and minute (popularity of the «Бренди» tiles); above it -> 429.
     max-clicks-per-minute: 30
+  feed:
+    # POST /api/feed/likes per IP address and minute («Популярне зараз», ADR-0031); above it -> 429.
+    max-likes-per-minute: 60
+  weather:
+    # The forecast of the buyer's region from Open-Meteo (free, no key; ADR-0031), cached 3 hours.
+    # false = never call out (tests): the feed then uses the season alone.
+    enabled: ${FULLA_WEATHER_ENABLED:true}
+    base-url: https://api.open-meteo.com/v1/forecast
   auth:
     # Login + register attempts per minute from one IP address; above it -> 429 (ADR-0006)
     max-attempts-per-minute: 10

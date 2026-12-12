@@ -193,16 +193,12 @@ describe("headerReducer: /cart and /checkout keep the bar (pinned)", () => {
   });
   const cart = initialHeaderState("/cart");
 
-  it("only the cart and checkout are pinned", () => {
+  it("only the cart, checkout, the feed and «Вподобане» are pinned", () => {
     expect(isPinnedPath("/cart")).toBe(true);
     expect(isPinnedPath("/checkout")).toBe(true);
-    for (const path of [
-      "/",
-      "/favorites",
-      "/account",
-      "/checkout/return",
-      "/feed",
-    ])
+    expect(isPinnedPath("/feed")).toBe(true);
+    expect(isPinnedPath("/favorites")).toBe(true);
+    for (const path of ["/", "/account", "/checkout/return", "/feed/x"])
       expect(isPinnedPath(path)).toBe(false);
     expect(initialHeaderState("/")).toBe(INITIAL_HEADER_STATE);
   });

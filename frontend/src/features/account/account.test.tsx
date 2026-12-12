@@ -12,7 +12,7 @@ import {
   createPendingStore,
   forgetLocalFavorites,
 } from "../../shared/favoritesSync";
-import { buyerProfileTexts } from "../../shared/messages.uk";
+import { buyerProfileTexts } from "../../shared/messages";
 import { AccountView } from "./AccountPage";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 

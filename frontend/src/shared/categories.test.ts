@@ -6,7 +6,7 @@ import {
   guessCategory,
   isCategory,
 } from "./categories";
-import { categoryLabels } from "./messages.uk";
+import { categoryLabels } from "./messages";
 
 describe("category list (ADR-0019)", () => {
   it("has the 13 keys in display order, each with its Ukrainian name", () => {
