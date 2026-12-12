@@ -79,7 +79,7 @@ describe("☰ «Меню»", () => {
 
   it("stands left of the FULLA logo in the header, on every screen", () => {
     const header = readFileSync("src/shared/BuyerHeader.tsx", "utf8");
-    const menu = header.indexOf("<SideMenu />");
+    const menu = header.indexOf("<SideMenu");
     expect(menu).toBeGreaterThan(-1);
     expect(menu).toBeLessThan(header.indexOf("className={styles.logo}"));
   });
