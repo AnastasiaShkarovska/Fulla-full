@@ -12,10 +12,9 @@
 }
 
 /* ---------- The button ----------
-   The same style as «Фільтри» next to it (shared/HeaderFiltersButton.module.css — keep the two
-   in step): no frame, no fill; gold text (--color-gold on the black header 8.0:1) with ⊞ (✕ while
-   open) on the left and a thin half-transparent gold underline. Hover and open: the underline
-   fully gold, the text a little lighter. */
+   Phone and tablet: no frame, no fill; white text (--header-link-color) with ⊞ (✕ while open)
+   and, from the tablet, a thin half-transparent underline. Laptop (the --bp-desktop block
+   below): the hanger and the word in a rounded white frame, gold only under the mouse. */
 .menu .trigger {
   position: relative;
   display: inline-flex;

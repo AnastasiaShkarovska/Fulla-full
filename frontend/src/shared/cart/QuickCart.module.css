@@ -27,7 +27,7 @@
 }
 
 .link {
-  color: var(--color-gold, inherit);
+  color: var(--quick-cart-link-color, inherit);
   text-decoration: underline;
   white-space: nowrap;
 }

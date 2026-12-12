@@ -318,8 +318,8 @@
 
 /* ---------- «Повернути попередню» (ADR-0021) ---------- */
 /* The family of «Не сьогодні» / «Сподобалось»: a round button with a thin frame and a caption
-   under it, a little smaller (--feed-undo-size). Between them on a phone and tablet, in the
-   bottom-left corner beside the card on a laptop. Always in its place. */
+   under it, a little smaller (--feed-undo-size). Between them on a phone and tablet, centred
+   under the card on a laptop. Always in its place. */
 .undoButton {
   grid-area: undo;
   display: flex;
@@ -676,9 +676,10 @@
    Under the card only the row of «Повернути» (circle + caption + the --space-2 row gap). */
 @media (min-width: 1024px) {
   .page {
-    /* «Повернути» sits in the bottom-left corner of the «Не сьогодні» column: no row under
-       the card, so the card gets that height. */
-    --feed-actions: 0px;
+    --feed-actions: calc(
+      var(--feed-undo-size) + 1.2 * var(--font-size-sm) + 3 *
+        var(--space-half) + var(--space-2)
+    );
   }
 
   /* Without a card: as wide as the stage, «?» on the right. */
@@ -697,7 +698,9 @@
     grid-template-columns:
       var(--feed-side-width) minmax(0, var(--swipe-card-max-width))
       var(--feed-side-width);
-    grid-template-areas: "skip deck like";
+    grid-template-areas:
+      "skip deck like"
+      ". undo .";
     row-gap: var(--space-2);
     justify-content: center;
     column-gap: var(--space-3);
@@ -707,17 +710,6 @@
   .deck {
     --card-info-width: var(--swipe-card-info-width);
     width: 100%;
-  }
-
-  /* Right beside the card's bottom-left corner, a little above its bottom edge, under
-     «Не сьогодні» (which stays centred in its column). */
-  .undoButton {
-    grid-area: skip;
-    justify-self: end;
-    align-self: end;
-    margin-bottom: 0;
-    /* A little into the gap, closer to the card. */
-    margin-right: calc(-1 * var(--space-2));
   }
 }
 

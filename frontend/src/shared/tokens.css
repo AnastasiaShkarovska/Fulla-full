@@ -300,6 +300,13 @@
   --header-menu-hover: #2f4636;
   /* «Каталог» and «Фільтри» on the header: white for now (was gold). */
   --header-link-color: var(--color-fixed-offwhite);
+  /* Gold outside the cabinets, by role (the cabinet tokens stay in the cabinets'
+     own styles, shared/cabinetStyles.test.ts): «FULLA+» in the header (its frame, text and
+     hover fill), the keyboard ring of «Вгору» (ScrollTopButton) and the link of the quick
+     cart (cart/QuickCart). The same gold in every theme. */
+  --header-plus-color: var(--color-gold);
+  --scroll-top-focus-ring: var(--color-gold);
+  --quick-cart-link-color: var(--color-gold);
   /* «⊞ КАТАЛОГ» on a laptop (≥1024px, CatalogMenu.module.css): one rounded frame around the
      icon and the word; on hover / open the frame, icon and text turn --color-header-hover. The
      header is dark in every theme, so the white frame needs no theme override. */

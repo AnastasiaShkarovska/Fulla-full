@@ -384,9 +384,32 @@ describe("the look (CSS)", () => {
     );
   });
 
-  it("the button keeps the gold header style; only tokens, no raw hex colours", () => {
-    expect(css).toMatch(/\.menu \.trigger \{[^}]*color: var\(--color-gold\);/);
+  it("the button is white in a rounded frame, gold only under the mouse; only tokens, no raw hex colours", () => {
+    // White text (the header's link colour), closed and open.
+    expect(css).toMatch(
+      /\.menu \.trigger \{[^}]*color: var\(--header-link-color\);/,
+    );
+    // Laptop: the white 1.5px frame with rounded corners, all from tokens.
+    expect(desktop).toMatch(
+      /\.menu \.trigger \{[^}]*border: var\(--header-catalog-border-width\) solid\s+var\(--header-catalog-border\);[^}]*border-radius: var\(--header-catalog-radius\);/,
+    );
+    // Gold only in :hover inside @media (hover: hover), nowhere else.
+    const hover = desktop.match(
+      /@media \(hover: hover\) \{\s*\.menu \.trigger:hover:not\(:disabled\) \{([^}]*)\}/,
+    );
+    expect(hover?.[1]).toContain("border-color: var(--color-gold);");
+    expect(hover?.[1]).toContain("color: var(--color-gold);");
+    const goldTriggerRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(
+        ([, selector, body]) =>
+          selector!.includes(".trigger") && body!.includes("--color-gold"),
+      )
+      .map(([, selector]) => selector!.trim().split("\n").pop()!.trim());
+    expect(goldTriggerRules).toEqual([".menu .trigger:hover:not(:disabled)"]);
+    // Keyboard focus stays white, with a visible ring.
+    expect(desktop).toMatch(
+      /\.menu \.trigger:focus-visible \{[^}]*outline: var\(--focus-ring-width\) solid var\(--header-catalog-border\);/,
+    );
     expect(css).not.toMatch(/#[0-9a-f]{3,6}\b/i);
-    expect(css).toMatch(/:focus-visible/);
   });
 });

@@ -766,9 +766,9 @@
   .plusLabel {
     display: inline-block;
     padding: 7px 16px;
-    border: 1.5px solid var(--color-gold);
+    border: 1.5px solid var(--header-plus-color);
     border-radius: var(--radius-pill);
-    color: var(--color-gold);
+    color: var(--header-plus-color);
     font-family: var(--font-body);
     font-size: 14px;
     font-weight: 700;
@@ -782,7 +782,7 @@
 
   .header .plusInNav .iconLink:hover .plusLabel,
   .header .plusInNav .iconLink[aria-current] .plusLabel {
-    background-color: var(--color-gold);
+    background-color: var(--header-plus-color);
     color: var(--color-black);
   }
 
