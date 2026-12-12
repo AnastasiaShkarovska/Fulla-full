@@ -1,7 +1,7 @@
 import { CheckIcon } from "../../shared/icons";
 import { BASE_COLORS, COLOR_GROUPS, COLOR_SWATCHES } from "../../shared/colors";
 import type { ColorKey } from "../../shared/colors";
-import { catalogTexts as t, colorGroupLabels } from "../../shared/messages.uk";
+import { catalogTexts as t, colorGroupLabels } from "../../shared/messages";
 import type { ColorOption } from "./catalog";
 import styles from "./CatalogPage.module.css";
 

@@ -57,6 +57,12 @@ public class VariantService {
         return new PublicVariants(productId, purchasable, variants);
     }
 
+    /** Can the card be bought on FULLA (not «лише на сайті бренду»)? */
+    @Transactional(readOnly = true)
+    public boolean purchasable(UUID productId) {
+        return repository.isPurchasableProduct(productId, demoImport);
+    }
+
     public record PublicVariants(UUID productId, boolean purchasable, List<ProductVariant> variants) {}
 
     /** The cabinet list: the brand's own card only (another brand's → 404, INV-07). */

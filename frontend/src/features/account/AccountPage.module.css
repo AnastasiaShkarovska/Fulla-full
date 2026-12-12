@@ -156,14 +156,6 @@
   font-size: var(--font-size-md);
 }
 
-/* The email or phone: small and muted. */
-.login {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
 .notice {
   margin: 0;
   color: var(--color-olive-dark);

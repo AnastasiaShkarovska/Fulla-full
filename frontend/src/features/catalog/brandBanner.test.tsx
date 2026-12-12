@@ -39,7 +39,7 @@ const slide = (over: Partial<BrandBannerSlide> = {}): BrandBannerSlide => ({
   label: "Lucky Humanoid",
   count: 2,
   background: "#3f4234",
-  foreground: "var(--color-white)",
+  foreground: "var(--color-fixed-white)",
   photos: [],
   collection: null,
   eagerPhoto: false,
@@ -145,7 +145,7 @@ describe("a brand's slide (BrandBannerSlide)", () => {
   it("without a photo: the brand's colours, the text and button by contrast", () => {
     const html = render(<BrandBannerSlideView slide={slide()} />);
     expect(html).toContain(
-      'style="--banner-bg:#3f4234;--banner-fg:var(--color-white)"',
+      'style="--banner-bg:#3f4234;--banner-fg:var(--color-fixed-white)"',
     );
     expect(html).not.toContain("<img");
     expect(css()).toMatch(
@@ -153,7 +153,7 @@ describe("a brand's slide (BrandBannerSlide)", () => {
     );
     // On a photo: white, whatever the brand's colours.
     expect(css()).toMatch(
-      /\.slide\[data-photo\] \{\s*--slide-fg: var\(--color-white\);\s*--slide-fg-inverse: var\(--color-black\);/,
+      /\.slide\[data-photo\] \{\s*--slide-fg: var\(--color-fixed-white\);\s*--slide-fg-inverse: var\(--color-fixed-black\);/,
     );
   });
 
@@ -195,7 +195,7 @@ describe("a brand's slide (BrandBannerSlide)", () => {
     );
     const gradient = (angle: string) =>
       new RegExp(
-        `\\.shade \\{[^}]*background: linear-gradient\\(\\s*${angle},\\s*rgba\\(0, 0, 0, 0\\.55\\) 0%,\\s*rgba\\(0, 0, 0, 0\\.25\\) 45%,\\s*transparent 70%\\s*\\);`,
+        `\\.shade \\{[^}]*background: linear-gradient\\(\\s*${angle},\\s*var\\(--color-photo-shade-strong\\) 0%,\\s*var\\(--color-photo-shade\\) 45%,\\s*transparent 70%\\s*\\);`,
       );
     expect(css()).toMatch(gradient("0deg"));
     expect(wideCss()).toMatch(gradient("90deg"));
@@ -222,23 +222,23 @@ describe("the slide's colours (the same data as the brand's tile)", () => {
   it("logoBackground #rrggbb: that colour, the text by contrast", () => {
     expect(slideColors("gepur", "https://x/logo.png", "#ffcfd6")).toEqual({
       background: "#ffcfd6",
-      foreground: "var(--color-black)",
+      foreground: "var(--color-fixed-black)",
     });
     expect(slideColors("mamakazala", "https://x/logo.png", "#020106")).toEqual({
       background: "#020106",
-      foreground: "var(--color-white)",
+      foreground: "var(--color-fixed-white)",
     });
   });
 
   it("dark: the dark logo area colour with white text; light or none: white with black", () => {
     expect(slideColors("всі. свої", "https://x/l.svg", "dark")).toEqual({
       background: "var(--brand-logo-dark-bg)",
-      foreground: "var(--color-white)",
+      foreground: "var(--color-fixed-white)",
     });
     for (const background of ["light", undefined] as const)
       expect(slideColors("gunia", "https://x/l.svg", background)).toEqual({
-        background: "var(--color-white)",
-        foreground: "var(--color-black)",
+        background: "var(--color-logo-plate)",
+        foreground: "var(--color-fixed-black)",
       });
   });
 
@@ -266,7 +266,7 @@ describe("the slide's colours (the same data as the brand's tile)", () => {
       "https://x/l.png",
       "#fff;background:url(x)" as LogoBackground,
     );
-    expect(colors.background).toBe("var(--color-white)");
+    expect(colors.background).toBe("var(--color-logo-plate)");
   });
 
   it("brandBannerSlides: one slide per brand, with its photos, colour and collection", () => {
@@ -291,7 +291,7 @@ describe("the slide's colours (the same data as the brand's tile)", () => {
       label: "Всі. Свої",
       count: 3,
       background: "var(--brand-logo-dark-bg)",
-      foreground: "var(--color-white)",
+      foreground: "var(--color-fixed-white)",
       photos: [
         "https://vsisvoi.ua/hero.jpg",
         "https://vsisvoi.ua/1.jpg",

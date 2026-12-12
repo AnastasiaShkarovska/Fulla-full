@@ -6,7 +6,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import type { FeedCard, ProductSize } from "../../api/types";
 import { CatalogTile } from "../../features/catalog/CatalogTile";
 import { SwipeCard } from "../../features/feed/SwipeCard";
-import { productCardTexts as t } from "../messages.uk";
+import { productCardTexts as t } from "../messages";
 import { withCurrentDetails, type SavedProduct } from "../productLists";
 import { ProductModalView } from "../SavedProducts/ProductModal";
 import {

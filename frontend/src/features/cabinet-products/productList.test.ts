@@ -123,6 +123,8 @@ describe("toCardFormValues", () => {
       category: "other",
       gender: "UNISEX",
       priceUah: "1000",
+      oldPriceUah: "",
+      saleEndsOn: "",
       photo: { file: null, url: "https://cdn.goldi.ua/a.jpg" },
       productUrl: "https://goldi.ua/a",
     });

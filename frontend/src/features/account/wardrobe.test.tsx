@@ -301,8 +301,9 @@ describe("«Гардероб їжачка»", () => {
       /translateY\(calc\(-100% - 3px \+ 4px\)\)/,
     );
     const plate = rule("\\.takeOffAllHintText");
-    expect(plate).toMatch(/background: #2e2e2b;/);
-    expect(plate).toMatch(/color: #ffffff;/);
+    // Theme tokens (shared/themes.css); in the light theme #2e2e2b under #ffffff.
+    expect(plate).toMatch(/background: var\(--color-flip-button\);/);
+    expect(plate).toMatch(/color: var\(--color-on-primary\);/);
     expect(plate).toMatch(/font-size: 12px;/);
     expect(plate).toMatch(/padding: 6px 10px;/);
     expect(plate).toMatch(/border-radius: 6px;/);
@@ -311,13 +312,19 @@ describe("«Гардероб їжачка»", () => {
       /\.takeOffAllWrap:hover \.takeOffAllHint,\s*\.takeOffAllWrap:has\(\.takeOffAll:focus-visible\) \.takeOffAllHint \{[^}]*opacity: 1;[^}]*transition-delay: 150ms;/,
     );
     expect(css).toMatch(
-      /\.takeOffAllHint::after \{[^}]*border-top-color: #2e2e2b;/,
+      /\.takeOffAllHint::after \{[^}]*border-top-color: var\(--color-flip-button\);/,
     );
     expect(css).toMatch(/cursor: not-allowed;/);
     const phone = css.slice(css.indexOf("@media (hover: none)"));
     expect(phone).toMatch(/grid-area: 2 \/ 1;/);
     expect(phone).toMatch(/opacity: 1;/);
-    expect(phone).toMatch(/color: #8a8a85;/);
+    expect(phone).toMatch(/color: var\(--color-text-subtle\);/);
+    const tokens = readFileSync(
+      new URL("../../shared/tokens.css", import.meta.url),
+      "utf8",
+    );
+    expect(tokens).toMatch(/--color-flip-button: #2e2e2b;/);
+    expect(tokens).toMatch(/--color-text-subtle: #8a8a85;/);
     expect(phone).toMatch(/content: none;/);
   });
 

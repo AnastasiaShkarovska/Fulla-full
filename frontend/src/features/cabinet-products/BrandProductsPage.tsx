@@ -1,4 +1,6 @@
 import { useEffect, useState, type MouseEvent } from "react";
+import { brandCabinetTexts, commonTexts } from "../../shared/messages";
+import { formatPrice } from "../../shared/price";
 import { Link } from "react-router";
 import type {
   BrandCard,
@@ -17,7 +19,7 @@ import {
   confirmTexts,
   messages,
   publishTexts,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import { productsTitle, productsDocumentTitle } from "./productsTitle";
 import { CsvImportCard } from "../cabinet-import/CsvImportCard";
 import { SyncNow } from "../cabinet-import/SyncNow";
@@ -69,7 +71,11 @@ function isSafePhotoUrl(url: string): boolean {
 function Thumbnail({ card }: { card: BrandCard }) {
   const [failed, setFailed] = useState(false);
   if (failed || !isSafePhotoUrl(card.photoUrl)) {
-    return <span className={styles.placeholder}>Фото недоступне</span>;
+    return (
+      <span className={styles.placeholder}>
+        {brandCabinetTexts.photoUnavailable}
+      </span>
+    );
   }
   return (
     <img
@@ -305,8 +311,8 @@ export function ProductsListView({
                   }
                 />
               </th>
-              <th scope="col">Фото</th>
-              <th scope="col">Товар</th>
+              <th scope="col">{brandCabinetTexts.photoColumn}</th>
+              <th scope="col">{brandCabinetTexts.productColumn}</th>
               <th scope="col">{publishTexts.actions}</th>
             </tr>
           </thead>
@@ -360,9 +366,9 @@ export function ProductsListView({
                       {categoryLabels[categoryOf(card)]}
                     </p>
                     <p className={styles.meta}>
-                      <span
-                        className={styles.price}
-                      >{`${card.priceUah} грн`}</span>
+                      <span className={styles.price}>
+                        {formatPrice(card.priceUah)}
+                      </span>
                       <span
                         className={[
                           styles.status,
@@ -597,7 +603,7 @@ export function BrandProductsPage() {
       {/* «Імпорт з таблиці (CSV)» (ADR-0017 addendum (3)): needs a saved name, like every card. */}
       {profile.data?.name != null && <CsvImportCard onProductsPage />}
 
-      {products.isPending && <p>Завантаження…</p>}
+      {products.isPending && <p>{commonTexts.loading}</p>}
 
       {products.isError && (
         <LoadError

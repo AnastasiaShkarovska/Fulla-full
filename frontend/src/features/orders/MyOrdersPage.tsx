@@ -7,7 +7,7 @@ import {
 } from "../../shared/cart/OrderDetailsView";
 import styles from "../../shared/cart/shop.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
-import { myOrdersTexts as t, orderStatusTexts } from "../../shared/messages.uk";
+import { myOrdersTexts as t, orderStatusTexts } from "../../shared/messages";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
 import { getMyOrder, getMyOrders } from "./api";

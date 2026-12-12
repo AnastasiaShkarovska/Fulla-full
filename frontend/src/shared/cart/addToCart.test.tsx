@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { ProductVariant } from "../../api/types";
 import { ApiError } from "../../api/client";
-import { cartTexts as t, errorText } from "../messages.uk";
+import { cartTexts as t, errorText } from "../messages";
 import {
   ADDED_VISIBLE_MS,
   cartChoiceOf,

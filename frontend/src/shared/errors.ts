@@ -1,6 +1,6 @@
 import { ApiError } from "../api/client";
 import type { ErrorCode } from "../api/types";
-import { isErrorCode, messages } from "./messages.uk";
+import { isErrorCode, messages } from "./messages";
 
 /**
  * The code to show for anything a request can throw. Not an ApiError (the network is down,

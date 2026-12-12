@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { commonTexts } from "../messages";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import type { DeliveryMethod } from "../../api/types";
 import styles from "../cart/shop.module.css";
-import { checkoutTexts as t, errorText } from "../messages.uk";
+import { checkoutTexts as t, errorText } from "../messages";
 import { Combobox } from "./Combobox";
 import { searchWarehouses } from "./npApi";
 import { npCitiesQuery, usePopularCities } from "./npCities";
@@ -184,7 +185,7 @@ export function DeliveryFields({
         options={cityList.items.map((c) => ({
           key: c.ref,
           label: c.name,
-          meta: c.area ? `${c.area} обл.` : "",
+          meta: c.area ? commonTexts.region(c.area) : "",
         }))}
         status={cityList.status}
         query={searching ? cityTyped : ""}

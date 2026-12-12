@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Link, useSearchParams } from "react-router";
 import { BrandLoginForm } from "../cabinet-auth/BrandLoginForm";
-import { loginTexts as t } from "../../shared/messages.uk";
+import { loginTexts as t } from "../../shared/messages";
 import auth from "../../shared/auth/AuthForm.module.css";
 import { useContentHeight } from "../../shared/useContentHeight";
 import { BuyerLoginForm } from "./BuyerLoginForm";

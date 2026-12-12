@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router";
+import { brandCabinetTexts, commonTexts } from "../../shared/messages";
 import type { BrandCard } from "../../api/types";
-import { editProductTexts as t } from "../../shared/messages.uk";
+import { editProductTexts as t } from "../../shared/messages";
 import { editCardFormSchema } from "../../shared/validation";
 import { LoadError } from "./LoadError";
 import { ProductForm } from "./ProductForm";
@@ -15,7 +16,7 @@ import styles from "./NewProductForm.module.css";
  */
 export function EditProductForm({ id }: { id: string }) {
   const products = useBrandProducts();
-  if (products.isPending) return <p>Завантаження…</p>;
+  if (products.isPending) return <p>{commonTexts.loading}</p>;
   if (products.isError) {
     return (
       <LoadError
@@ -41,7 +42,7 @@ export function EditProductView({ card }: { card: BrandCard | undefined }) {
           {card === undefined ? t.notFound : t.publishedReadOnly}
         </p>
         <Link className={styles.backLink} to="/brand/products">
-          До списку товарів
+          {brandCabinetTexts.backToList}
         </Link>
       </section>
     );

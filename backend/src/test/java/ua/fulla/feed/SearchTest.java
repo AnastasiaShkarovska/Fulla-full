@@ -4,6 +4,7 @@ import static io.zonky.test.db.AutoConfigureEmbeddedDatabase.DatabaseProvider.ZO
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -362,8 +363,12 @@ class SearchTest {
             .andExpect(jsonPath("$.brands[0].key").value("gepur"))
             .andExpect(jsonPath("$.brands.length()").value(org.hamcrest.Matchers.lessThanOrEqualTo(3)))
             .andExpect(jsonPath("$.categories.length()").value(org.hamcrest.Matchers.lessThanOrEqualTo(3)))
-            .andExpect(jsonPath("$.products.length()").value(org.hamcrest.Matchers.lessThanOrEqualTo(5)))
-            .andExpect(jsonPath("$.products[0].priceUah").isNumber());
+            .andExpect(jsonPath("$.products.length()").value(org.hamcrest.Matchers.lessThanOrEqualTo(3)))
+            .andExpect(jsonPath("$.products[0].priceUah").isNumber())
+            .andExpect(jsonPath("$.queries").isArray())
+            .andExpect(jsonPath("$.queries.length()").value(org.hamcrest.Matchers.lessThanOrEqualTo(5)))
+            .andExpect(jsonPath("$.total").isNumber())
+            .andExpect(header().string("Cache-Control", "private, max-age=30"));
         mvc.perform(get("/api/search/suggest").param("q", "x")).andExpect(status().isBadRequest());
     }
 

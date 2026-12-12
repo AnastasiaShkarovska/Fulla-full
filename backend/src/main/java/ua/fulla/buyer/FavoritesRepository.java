@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import ua.fulla.products.Sale;
 
 /** SQL for {@code favorites} (data-model.md, T-11). Every query is for one buyer from the session. */
 @Repository
@@ -58,8 +59,11 @@ class FavoritesRepository {
             return;
         }
         jdbc.sql("""
-                INSERT INTO favorites (buyer_id, product_id, created_at)
-                SELECT :buyer, x.id, clock_timestamp()
+                INSERT INTO favorites (buyer_id, product_id, created_at, price_at_like)
+                SELECT :buyer, x.id, clock_timestamp(),
+                       -- «Вподобане подешевшало»: the price to pay at the moment of the like
+                       (SELECT """ + Sale.priceSql("p") + """
+                        FROM products p WHERE p.id = x.id)
                 FROM unnest(:ids) WITH ORDINALITY AS x(id, n)
                 ORDER BY x.n
                 ON CONFLICT DO NOTHING
@@ -70,6 +74,27 @@ class FavoritesRepository {
     }
 
     /** Removes one product of this buyer; 0 rows when it was not saved (idempotent). */
+    /** A favourite that is cheaper now than when it was liked. */
+    record PriceDrop(UUID productId, int priceAtLikeUah, int priceUah) {}
+
+    /** The buyer's Published favourites whose price now is below the price at the like. */
+    List<PriceDrop> priceDrops(UUID buyerId) {
+        return jdbc.sql("""
+                SELECT f.product_id, f.price_at_like, """ + Sale.priceSql("p") + """
+                        AS price_now
+                FROM favorites f
+                JOIN products p ON p.id = f.product_id
+                WHERE f.buyer_id = :buyer AND p.status = 'published' AND f.price_at_like IS NOT NULL
+                  AND """ + Sale.priceSql("p") + """
+                        < f.price_at_like
+                ORDER BY f.created_at, f.product_id
+                """)
+            .param("buyer", buyerId)
+            .query((rs, n) -> new PriceDrop(rs.getObject("product_id", UUID.class), rs.getInt("price_at_like"),
+                rs.getInt("price_now")))
+            .list();
+    }
+
     void delete(UUID buyerId, UUID productId) {
         jdbc.sql("DELETE FROM favorites WHERE buyer_id = :buyer AND product_id = :product")
             .param("buyer", buyerId)

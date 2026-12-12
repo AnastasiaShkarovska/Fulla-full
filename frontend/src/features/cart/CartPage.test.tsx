@@ -22,7 +22,7 @@ import {
   cartTexts as t,
   errorText,
   savedProductsTexts,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import {
   CartHead,
   nextRemoveTarget,

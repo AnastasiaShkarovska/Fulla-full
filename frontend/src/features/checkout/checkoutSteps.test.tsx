@@ -15,7 +15,7 @@ import { buyerMeQueryKey } from "../../shared/buyerSession";
 import { cartQueryKey } from "../../shared/cart/cartApi";
 import { deliveryValuesOf } from "../../shared/delivery/deliveryForm";
 import { deliveryProfileQueryKey } from "../../shared/delivery/deliveryProfileApi";
-import { checkoutTexts as t } from "../../shared/messages.uk";
+import { checkoutTexts as t } from "../../shared/messages";
 import { sessionQueryKey } from "../../shared/session";
 import { CheckoutPage, Step } from "./CheckoutPage";
 import { EMPTY_CHECKOUT, type CheckoutValues } from "./checkoutForm";

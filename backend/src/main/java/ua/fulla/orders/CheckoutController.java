@@ -25,6 +25,9 @@ class CheckoutController {
 
     private final OrderService service;
     private final AttemptLimiter limiter;
+    /** Guessing promo codes: 20 checks per address and minute. */
+    private final AttemptLimiter promoLimiter = AttemptLimiter.perMinute(20,
+        "Too many promo code checks from this address, try again in a minute");
 
     CheckoutController(OrderService service, CheckoutProperties checkout) {
         this.service = service;
@@ -38,6 +41,32 @@ class CheckoutController {
             HttpServletRequest request, HttpServletResponse response) {
         limiter.check(request);
         return service.place(account, request, response, form);
+    }
+
+    /** {@code POST /api/checkout/quote} body: the code (optional) and «Списати бонуси». */
+    record QuoteRequest(String promoCode, Boolean useBonuses) {}
+
+    /** {@code POST /api/checkout/promo} body: the code to check. */
+    record PromoRequest(String code, Boolean useBonuses) {}
+
+    /** What the cart costs now: the lines, each discount in order and the total (orders.Discounts). */
+    @PostMapping("/api/checkout/quote")
+    Discounts.Quote quote(@AuthenticationPrincipal SessionAccount account, @RequestBody QuoteRequest body,
+            HttpServletRequest request, HttpServletResponse response) {
+        return service.quote(account, request, response, body.promoCode(), Boolean.TRUE.equals(body.useBonuses()));
+    }
+
+    /** «Застосувати»: checks the code (404 PROMO_NOT_FOUND, 409 PROMO_*) and gives the quote with it. */
+    @PostMapping("/api/checkout/promo")
+    Discounts.Quote promo(@AuthenticationPrincipal SessionAccount account, @RequestBody PromoRequest body,
+            HttpServletRequest request, HttpServletResponse response) {
+        promoLimiter.check(request);
+        String code = CheckoutForm.normalizePromo(body.code());
+        if (code == null) {
+            throw new ua.fulla.common.ApiException(HttpStatus.NOT_FOUND, ua.fulla.common.ErrorCode.PROMO_NOT_FOUND,
+                "code is required", java.util.Map.of("promoCode", ua.fulla.common.ErrorCode.PROMO_NOT_FOUND));
+        }
+        return service.quote(account, request, response, code, Boolean.TRUE.equals(body.useBonuses()));
     }
 
     @GetMapping("/api/checkout/orders/{number}")

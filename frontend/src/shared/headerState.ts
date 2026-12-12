@@ -40,9 +40,15 @@ export type HeaderEvent =
   | { type: "pin"; pinned: boolean; y: number; maxY: number };
 
 /** The pages that keep the thin bar at the top: the cart and checkout (short pages whose title
- * must sit right under the bar, never ~80px lower under the full header's spacer). */
+ * must sit right under the bar, never ~80px lower under the full header's spacer) and the
+ * feed (/feed), whose card gets the whole screen under the bar, and «Вподобане» (/favorites). */
 export function isPinnedPath(pathname: string): boolean {
-  return pathname === "/cart" || pathname === "/checkout";
+  return (
+    pathname === "/cart" ||
+    pathname === "/checkout" ||
+    pathname === "/feed" ||
+    pathname === "/favorites"
+  );
 }
 
 /** How far the page may scroll down under the expanded header before it closes. */

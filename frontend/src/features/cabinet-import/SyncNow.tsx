@@ -5,7 +5,7 @@ import type {
   ImportStatus,
 } from "../../api/types";
 import { errorCodeOf } from "../../shared/errors";
-import { messages, siteImportTexts as t } from "../../shared/messages.uk";
+import { messages, siteImportTexts as t } from "../../shared/messages";
 import {
   useClockUntil,
   useImportStatus,

@@ -4,7 +4,7 @@ import {
   FAVORITES_LIMIT_PLUS,
   type FavoritesTier,
 } from "./favoritesLimit";
-import { favoritesLimitTexts as t } from "./messages.uk";
+import { favoritesLimitTexts as t } from "./messages";
 import styles from "./FavoritesUpsell.module.css";
 
 /**

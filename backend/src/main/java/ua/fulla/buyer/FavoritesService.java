@@ -21,7 +21,7 @@ import ua.fulla.tryon.PlusService;
  * saved; only adding waits until there are fewer than {@value #FAVORITES_LIMIT_ACCOUNT}.
  */
 @Service
-class FavoritesService {
+public class FavoritesService {
 
     /** The limits on the backend (the frontend repeats them in shared/favoritesLimit.ts). */
     static final int FAVORITES_LIMIT_ACCOUNT = 120;
@@ -46,6 +46,22 @@ class FavoritesService {
     }
 
     List<UUID> list(UUID buyerId) {
+        return repository.list(buyerId);
+    }
+
+    /** «Для тебе» (feed.RecommendationsService): the buyer's liked products, oldest first. */
+    /** {@code { productId, priceAtLikeUah, priceUah, dropUah }}. */
+    record PriceDrop(UUID productId, int priceAtLikeUah, int priceUah, int dropUah) {}
+
+    /** «Вподобане подешевшало»: the favourites that are cheaper now than at the like. */
+    @Transactional(readOnly = true)
+    List<PriceDrop> priceDrops(UUID buyerId) {
+        return repository.priceDrops(buyerId).stream()
+            .map(d -> new PriceDrop(d.productId(), d.priceAtLikeUah(), d.priceUah(), d.priceAtLikeUah() - d.priceUah()))
+            .toList();
+    }
+
+    public List<UUID> likedIds(UUID buyerId) {
         return repository.list(buyerId);
     }
 

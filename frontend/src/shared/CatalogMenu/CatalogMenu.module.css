@@ -1,0 +1,793 @@
+/* «Каталог» in the buyer header (CatalogMenu.tsx). Mobile-first: ⊞ in the left cell and a
+   full-screen dialog in two levels; from --bp-desktop (1024px) a white panel across the whole
+   window right under the header, over a darkened page. The panel is positioned against the
+   header's fixed shell (the nearest positioned box), so it always starts at its bottom edge.
+   Selectors are prefixed with .menu so they win over the global element styles in index.css. */
+
+.menu {
+  grid-area: cats;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+}
+
+/* ---------- The button ----------
+   Phone and tablet: no frame, no fill; white text (--header-link-color) with ⊞ (✕ while open)
+   and, from the tablet, a thin half-transparent underline. Laptop (the --bp-desktop block
+   below): the hanger and the word in a rounded white frame, gold only under the mouse. */
+.menu .trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--header-link-color);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+/* The underline under the icon and the word together. Hidden on a phone (the icon only). */
+.menu .trigger::after {
+  position: absolute;
+  right: 0;
+  bottom: var(--space-1);
+  left: 0;
+  display: none;
+  height: var(--border-width);
+  background-color: color-mix(
+    in srgb,
+    var(--header-link-color) 45%,
+    transparent
+  );
+  content: "";
+  transition: background-color var(--transition-fast);
+}
+
+.menu .trigger:hover:not(:disabled),
+.menu .trigger[aria-expanded="true"] {
+  border: none;
+  background-color: transparent;
+  color: color-mix(in srgb, var(--header-link-color) 80%, var(--color-white));
+}
+
+.menu .trigger:hover:not(:disabled)::after,
+.menu .trigger[aria-expanded="true"]::after {
+  background-color: var(--header-link-color);
+}
+
+.menu .trigger:focus-visible {
+  outline: var(--focus-ring-width) solid var(--header-link-color);
+  outline-offset: var(--focus-ring-width);
+}
+
+.triggerIcon {
+  display: inline-flex;
+  font-size: var(--icon-size);
+}
+
+/* The hanger only on a laptop (see the --bp-desktop block); ⊞ below that. */
+.hangerIcon {
+  display: none;
+}
+
+/* Phone: the icon only; the word stays in the accessible name. */
+.triggerText {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Phone and tablet: the full-screen dialog ---------- */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drawer);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-white);
+  color: var(--color-black);
+  animation: catalog-in var(--transition-fast);
+}
+
+.sheetHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: calc(var(--icon-button-size) + var(--space-2));
+  padding: var(--space-1) var(--layout-gutter);
+  border-bottom: var(--border-width) solid var(--color-gray-border);
+}
+
+.menu .sheetTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.menu .back,
+.menu .close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-half);
+  min-width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: 0;
+  padding: 0 var(--space-half);
+  border: none;
+  background-color: transparent;
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+}
+
+.menu .back svg,
+.menu .close svg {
+  font-size: var(--icon-size);
+}
+
+.sheetBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-1) var(--layout-gutter) var(--space-4);
+}
+
+/* ---------- The sections (the left column; the phone's first level) ---------- */
+.sections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu .sectionButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--icon-button-size);
+  padding: var(--space-1);
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-black);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-regular);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.menu .sectionButton:hover:not(:disabled),
+.menu .sectionButton[aria-current="true"] {
+  border: none;
+  background-color: var(--color-offwhite);
+  color: var(--color-black);
+}
+
+.menu .sectionButton[aria-current="true"] {
+  font-weight: var(--font-weight-bold);
+}
+
+/* «Акції» (a link to /sales) under the sections: the sections' look, its text sale-red. */
+.menu a.sectionButton[data-sales-link] {
+  color: var(--color-sale);
+  text-decoration: none;
+}
+
+.sectionIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-olive);
+  font-size: var(--icon-size);
+}
+
+.sectionText {
+  flex: 1;
+  min-width: 0;
+}
+
+.sectionArrow {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-gray-text);
+  font-size: var(--icon-size-sm);
+}
+
+/* ---------- One section ---------- */
+.sectionGrid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.menu .blockTitle {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+/* «Популярне»: chips in one row that scrolls sideways on a phone. */
+.popular {
+  min-width: 0;
+}
+
+.popularList {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 0 var(--space-half);
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+}
+
+.popularList > li {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.menu .popularLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--icon-button-size);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-white);
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.menu .popularLink:hover {
+  border-color: var(--color-olive);
+  color: var(--color-olive-dark);
+}
+
+/* The groups: an accordion on a phone, two columns on a laptop. */
+.groups {
+  min-width: 0;
+}
+
+.accordion {
+  border-bottom: var(--border-width) solid var(--color-gray-border);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--icon-button-size);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
+.summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.accordionBody {
+  padding: 0 0 var(--space-1) var(--space-2);
+}
+
+.accordionAll {
+  margin: 0;
+}
+
+.count {
+  color: var(--color-gray-text);
+  font-weight: var(--font-weight-regular);
+}
+
+.itemList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu .groupLink,
+.menu .itemLink {
+  display: flex;
+  align-items: center;
+  min-height: var(--icon-button-size);
+  color: var(--color-black);
+  text-decoration: none;
+}
+
+.menu .groupLink {
+  gap: var(--space-half);
+  font-weight: var(--font-weight-bold);
+}
+
+.menu .itemLink {
+  font-size: var(--font-size-md);
+}
+
+.menu .groupLink:hover,
+.menu .itemLink:hover {
+  color: var(--color-olive);
+}
+
+.menu .groupTitle {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+}
+
+/* The right column: «Свайпати …» and the colours. */
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.menu .swipeTile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-olive-dark);
+  color: var(--color-white);
+  text-decoration: none;
+}
+
+.menu .swipeTile:hover {
+  background-color: var(--color-olive);
+  color: var(--color-white);
+}
+
+.swipeIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-gold);
+  font-size: var(--font-size-2xl);
+}
+
+.swipeText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.swipeTitle {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.swipeCount {
+  font-size: var(--font-size-sm);
+  opacity: 0.85;
+}
+
+.colorList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A circle of 32px inside a 44px target. */
+.menu .colorDot {
+  position: relative;
+  display: block;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  border: var(--space-1) solid var(--color-white);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-gray-border);
+  outline-offset: 0;
+}
+
+.menu .colorDot::after {
+  position: absolute;
+  inset: calc(-1 * var(--space-half));
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-pill);
+  content: "";
+}
+
+.menu .colorDot:hover::after {
+  border-color: var(--color-olive);
+}
+
+/* Brands: logos in a grid, the name under each; no logo = the name itself. */
+.brandGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.menu .brandLink {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-half);
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+  text-align: center;
+  text-decoration: none;
+}
+
+.brandLogo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-white);
+}
+
+.brandLogo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.brandText {
+  font-family: var(--font-heading);
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.brandName {
+  overflow-wrap: anywhere;
+}
+
+.menu .brandLink:hover .brandLogo {
+  border-color: var(--color-olive);
+}
+
+.menu .allLink {
+  color: var(--color-olive-dark);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.menu .allLink:hover {
+  text-decoration: underline;
+}
+
+/* Looks: photo tiles with the theme's title. */
+.looks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu .lookTile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--color-black);
+  text-decoration: none;
+}
+
+.lookPhoto {
+  display: block;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background-color: var(--color-offwhite);
+}
+
+.lookPhoto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lookTitle {
+  font-weight: var(--font-weight-semibold);
+}
+
+.menu .lookTile:hover .lookTitle {
+  color: var(--color-olive);
+}
+
+.status {
+  margin: var(--space-1) 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+}
+
+/* The keyboard ring of every link inside. */
+.menu .sectionButton:focus-visible,
+.menu .back:focus-visible,
+.menu .close:focus-visible,
+.menu .popularLink:focus-visible,
+.menu .groupLink:focus-visible,
+.menu .itemLink:focus-visible,
+.menu .swipeTile:focus-visible,
+.menu .colorDot:focus-visible,
+.menu .brandLink:focus-visible,
+.menu .allLink:focus-visible,
+.menu .lookTile:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* The panel's darkened page and the panel itself (laptop only, see below). */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--color-backdrop-soft);
+  animation: catalog-fade var(--transition-fast);
+}
+
+@keyframes catalog-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-1)));
+  }
+}
+
+@keyframes catalog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .panel,
+  .backdrop {
+    animation: none;
+  }
+
+  .menu .trigger,
+  .menu .trigger::after {
+    transition: none;
+  }
+}
+
+/* ---------- --bp-tablet: ⊞ «КАТАЛОГ» with the underline ---------- */
+@media (min-width: 768px) {
+  .menu .trigger::after {
+    display: block;
+  }
+
+  .triggerText {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .brandGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .looks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ---------- --bp-desktop: the panel under the header ---------- */
+@media (min-width: 1024px) {
+  /* «КАТАЛОГ» with a hanger in one rounded white frame instead of the underline; no taller than
+     the search field (24px icon + 2 × 13.5px + 2 × 1.5px = 54px, the field's height). Only mouse hover turns
+     the frame, icon and text gold (--color-gold); open and focus stay white. The transition (150ms) and its
+     prefers-reduced-motion switch-off stay in the rules above. */
+  /* As wide as its content: the hanger, the gap and the word between equal insets. */
+  .menu .trigger {
+    gap: var(--header-catalog-gap);
+    height: auto;
+    padding: var(--header-catalog-padding-block) var(--header-catalog-inset);
+    border: var(--header-catalog-border-width) solid
+      var(--header-catalog-border);
+    border-radius: var(--header-catalog-radius);
+    font-size: var(--header-catalog-font-size);
+    line-height: 1;
+  }
+
+  .triggerIcon {
+    font-size: var(--header-catalog-icon-size);
+  }
+
+  .gridIcon {
+    display: none;
+  }
+
+  .hangerIcon {
+    display: inline;
+  }
+
+  .menu .trigger::after {
+    display: none;
+  }
+
+  /* Open (✕), keyboard focus and a tap on a touch screen: white, as when closed. This undoes
+     the lighter colour of the hover / open rule above. */
+  .menu .trigger:hover:not(:disabled),
+  .menu .trigger[aria-expanded="true"],
+  .menu .trigger:focus-visible {
+    border: var(--header-catalog-border-width) solid
+      var(--header-catalog-border);
+    color: var(--header-link-color);
+  }
+
+  /* Keyboard: a white ring around the white frame, no green. */
+  .menu .trigger:focus-visible {
+    outline: var(--focus-ring-width) solid var(--header-catalog-border);
+    outline-offset: var(--focus-ring-width);
+  }
+
+  /* Gold only under the mouse, open or closed: the gold of «FULLA+» in the header
+     (--color-gold, the same in every theme); the header's other links stay moss green. White
+     again once the pointer leaves. Only where a real hover exists, so a tap never leaves it
+     gold. */
+  @media (hover: hover) {
+    .menu .trigger:hover:not(:disabled) {
+      border-color: var(--color-gold);
+      color: var(--color-gold);
+    }
+  }
+
+  .panel {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background-color: var(--color-white);
+    color: var(--color-black);
+    box-shadow: var(--shadow-lg);
+    animation: catalog-in var(--transition-fast);
+  }
+
+  /* The darkened page starts under the header (the panel's parent is the header's shell). */
+  .backdrop {
+    top: 100%;
+    position: absolute;
+    height: 100dvh;
+  }
+
+  /* The same column as the page's content: --container-wide (xwide from 1440px) + the gutter.
+     Sections 240px | the section's content. */
+  .inner {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: var(--space-4);
+    width: 100%;
+    max-width: calc(var(--container-wide) + 2 * var(--layout-gutter));
+    margin-inline: auto;
+    padding: var(--space-3) var(--layout-gutter);
+  }
+
+  .sections {
+    padding-right: var(--space-2);
+    border-right: var(--border-width) solid var(--color-gray-border);
+  }
+
+  .menu .sectionButton {
+    min-height: 40px;
+    font-size: var(--font-size-sm);
+  }
+
+  .content {
+    min-width: 0;
+  }
+
+  /* «Популярне» 220px | two columns of categories | the right column 260px. */
+  .sectionGrid {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr) 260px;
+    align-items: start;
+    gap: var(--space-4);
+  }
+
+  .popular {
+    padding: var(--space-2);
+    border-radius: var(--radius-md);
+    background-color: var(--color-offwhite);
+  }
+
+  .popularList {
+    flex-direction: column;
+    gap: 0;
+    overflow: visible;
+  }
+
+  .menu .popularLink {
+    min-height: 32px;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+  }
+
+  .menu .popularLink:hover {
+    color: var(--color-olive);
+    text-decoration: underline;
+  }
+
+  /* A popular-less section (Сезон): the categories start in the first column. */
+  .groups:first-child {
+    grid-column: 1 / 3;
+  }
+
+  .groups {
+    columns: 2;
+    column-gap: var(--space-4);
+  }
+
+  .group {
+    break-inside: avoid;
+    margin-bottom: var(--space-2);
+  }
+
+  .menu .groupLink,
+  .menu .itemLink {
+    min-height: 32px;
+    font-size: var(--font-size-sm);
+  }
+
+  .menu .groupLink {
+    font-size: var(--font-size-md);
+  }
+
+  .brandGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* As wide as the wide pages' container from 1440px (index.css .layout--wide). */
+@media (min-width: 1440px) {
+  .inner {
+    max-width: calc(var(--container-xwide) + 2 * var(--layout-gutter));
+  }
+}
+
+/* --bp-desktop: the underline (hidden there under the frame) a little higher. The button's
+   height comes from its padding (the rule above), no fixed height. */
+@media (min-width: 1024px) {
+  .menu .trigger::after {
+    bottom: 2px;
+  }
+}

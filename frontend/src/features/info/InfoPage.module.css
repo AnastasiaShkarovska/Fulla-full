@@ -1,0 +1,122 @@
+/* /info/*: a narrow text column on the milky page, mobile-first. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(100%, 720px);
+  margin: var(--space-3) auto var(--space-4);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-olive-dark);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-xl);
+}
+
+.text {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.contacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  font-style: normal;
+}
+
+.contacts a {
+  color: var(--color-olive-dark);
+}
+
+.balance {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: flex-end;
+}
+
+.label {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: var(--space-half);
+  font-size: var(--font-size-sm);
+}
+
+.input {
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+}
+
+.button {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-olive);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.input:focus-visible,
+.button:focus-visible,
+.contacts a:focus-visible {
+  outline: 2px solid var(--color-olive-dark);
+  outline-offset: 2px;
+}
+
+.status {
+  flex-basis: 100%;
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--color-olive-dark);
+}
+
+.soon {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* /info/bonuses: «Історія» of the bonus account. */
+.subtitle {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+}
+
+.history {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historyRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-1);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+/* «Увійти» of /info/bonuses: a link in the button's look. */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  text-decoration: none;
+}

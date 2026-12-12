@@ -273,7 +273,7 @@
   aspect-ratio: 1;
   max-width: 96px;
   border-radius: 50%;
-  background-color: var(--color-beige);
+  background-color: var(--color-avatar-bg);
   overflow: hidden;
 }
 
@@ -351,8 +351,8 @@
 .takeOffAllHintText {
   padding: 6px 10px;
   border-radius: 6px;
-  background: #2e2e2b;
-  color: #ffffff;
+  background: var(--color-flip-button);
+  color: var(--color-on-primary);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -364,7 +364,7 @@
   height: 0;
   border: 5px solid transparent;
   border-bottom: 0;
-  border-top-color: #2e2e2b;
+  border-top-color: var(--color-flip-button);
 }
 
 .takeOffAllWrap:hover .takeOffAllHint,
@@ -389,7 +389,7 @@
   .takeOffAllHintText {
     padding: 0;
     background: none;
-    color: #8a8a85;
+    color: var(--color-text-subtle);
     white-space: normal;
     text-align: center;
   }

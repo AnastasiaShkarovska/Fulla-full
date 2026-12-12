@@ -8,11 +8,7 @@ import { OrderDetailsView } from "../../shared/cart/OrderDetailsView";
 import styles from "../../shared/cart/shop.module.css";
 import success from "./OrderSuccess.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
-import {
-  cartTexts,
-  errorText,
-  paymentTexts as t,
-} from "../../shared/messages.uk";
+import { cartTexts, errorText, paymentTexts as t } from "../../shared/messages";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
 import {

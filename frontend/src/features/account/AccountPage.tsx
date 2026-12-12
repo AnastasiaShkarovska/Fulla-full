@@ -10,7 +10,7 @@ import { favoritesLimitFor } from "../../shared/favoritesLimit";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { useVocativeName } from "../../shared/vocative";
 import { ageFromBirthDate, knownBirthDate } from "../../shared/validation";
-import { buyerProfileTexts as t } from "../../shared/messages.uk";
+import { buyerProfileTexts as t } from "../../shared/messages";
 import { HangerIcon, PencilIcon } from "../../shared/icons";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { useBuyerLogout, type AccountLocationState } from "../buyer-auth/api";
@@ -18,10 +18,11 @@ import styles from "./AccountPage.module.css";
 import { DeliveryProfileBlock } from "./DeliveryProfileBlock";
 import { PlusAccountBlock } from "./PlusAccountBlock";
 import { StyleAccountBlock } from "./StyleAccountBlock";
+import { ThemeAccountBlock } from "./ThemeAccountBlock";
 
 /**
  * /account: the logged-in buyer's profile (US-03). Reached only through RequireBuyer. The big
- * hedgehog, «Привіт, <імʼя>!», the email or phone, «Вподобане» with «N з 100», and «Вийти»
+ * hedgehog, «Привіт, <імʼя>!» (the email is only under «Особисті дані»), «Вподобане» with «N з 100», and «Вийти»
  * behind a confirmation. After logout the home page opens and the local «Вподобане» is empty.
  */
 export function AccountPage() {
@@ -55,6 +56,7 @@ export function AccountPage() {
         delivery={<DeliveryProfileBlock initialBuyerName={buyer.name} />}
         plus={<PlusAccountBlock />}
         style={<StyleAccountBlock />}
+        settings={<ThemeAccountBlock />}
       />
       <ConfirmDialog
         open={confirming}
@@ -94,6 +96,8 @@ interface AccountViewProps {
   plus?: ReactNode;
   /** «Твій стиль»: the hint and «Налаштувати» (StyleAccountBlock). */
   style?: ReactNode;
+  /** «Налаштування»: «Тема сайту» (ThemeAccountBlock), under «Твій стиль». */
+  settings?: ReactNode;
 }
 
 /** Hook-free markup of /account (rendered by the tests without a DOM). */
@@ -110,6 +114,7 @@ export function AccountView({
   delivery = null,
   plus = null,
   style = null,
+  settings = null,
 }: AccountViewProps) {
   // 120, or 220 with FULLA+ (GET /api/buyer/me favoritesLimit).
   const favoritesLimit = favoritesLimitFor(true, buyer.favoritesLimit).limit;
@@ -150,7 +155,6 @@ export function AccountView({
             <p className={styles.hedgehogName}>{hedgehogName}</p>
           )}
           <h2 className={styles.title}>{t.hello(greetingName)}</h2>
-          <p className={styles.login}>{buyer.email ?? buyer.phone}</p>
         </div>
 
         <section
@@ -189,6 +193,8 @@ export function AccountView({
         {plus}
 
         {style}
+
+        {settings}
 
         {skipped > 0 && (
           <p className={styles.notice} role="status">

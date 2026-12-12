@@ -8,7 +8,7 @@ import type { StylePreferences } from "../../api/types";
 import { brandKey } from "../../features/catalog/catalog";
 import { StyleAccountBlock } from "../../features/account/StyleAccountBlock";
 import { StylePage } from "../../features/account/StylePage";
-import { styleTexts } from "../messages.uk";
+import { styleTexts } from "../messages";
 import type { KeyValueStorage } from "../storage";
 import {
   choiceCount,

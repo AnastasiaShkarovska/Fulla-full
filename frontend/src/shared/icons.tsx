@@ -37,6 +37,15 @@ export function HeartIcon(props: IconProps) {
   );
 }
 
+/** «Вподобане» in the buyer header: a round heart in a thicker line. */
+export function FavoritesIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={2} {...props}>
+      <path d="M12 20s-8-4.7-8-10.4C4 6.9 6 5 8.4 5c1.6 0 2.9.8 3.6 2 .7-1.2 2-2 3.6-2C18 5 20 6.9 20 9.6 20 15.3 12 20 12 20Z" />
+    </Icon>
+  );
+}
+
 /** A magnifier: the product search (ADR-0025). */
 export function SearchIcon(props: IconProps) {
   return (
@@ -50,9 +59,14 @@ export function SearchIcon(props: IconProps) {
 /** A card with arrows to both sides: the swipe mechanic. */
 export function SwipeIcon(props: IconProps) {
   return (
-    <Icon {...props}>
-      <rect x="8" y="4" width="8" height="12" rx="1.5" />
-      <path d="M5 20h14M5 20l2-2M5 20l2 2M19 20l-2-2M19 20l-2 2" />
+    <Icon strokeWidth={2} {...props}>
+      {/* A hand dragging (swiping) a card: the finger with two arcs of motion above it. */}
+      <path d="M8 13V4.5a1.5 1.5 0 0 1 3 0V12" />
+      <path d="M11 11.5v-2a1.5 1.5 0 0 1 3 0V12" />
+      <path d="M14 10.5a1.5 1.5 0 0 1 3 0V12" />
+      <path d="M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-1.79a6 6 0 0 1-5.01-2.7L7 19c-.31-.48-1.41-2.39-3.29-5.73a1.5 1.5 0 0 1 .54-2.02 1.87 1.87 0 0 1 2.28.28L8 13" />
+      <path d="M2.54 5.59A13.5 13.5 0 0 1 5 4.17" />
+      <path d="M14 3.46c1.32.35 2.56.9 3.69 1.61" />
     </Icon>
   );
 }
@@ -60,7 +74,7 @@ export function SwipeIcon(props: IconProps) {
 /** A hanger with a sparkle: FULLA+ and its virtual try-on (ADR-0030). */
 export function PlusTryOnIcon(props: IconProps) {
   return (
-    <Icon {...props}>
+    <Icon strokeWidth={1.9} {...props}>
       <path d="M10 7.5a2 2 0 1 1 2.6 1.9c-.4.1-.6.5-.6.9v1.2" />
       <path d="M12 11.5 3.5 17.2c-.8.5-.4 1.8.5 1.8h16c.9 0 1.3-1.3.5-1.8L12 11.5Z" />
       <path d="M19 3v4M17 5h4" />
@@ -115,6 +129,14 @@ export function ChevronLeftIcon(props: IconProps) {
   );
 }
 
+export function ChevronUpIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m7 14 5-5 5 5" />
+    </Icon>
+  );
+}
+
 export function ChevronDownIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -125,8 +147,9 @@ export function ChevronDownIcon(props: IconProps) {
 
 export function BurgerIcon(props: IconProps) {
   return (
-    <Icon {...props}>
-      <path d="M4 7h16M4 12h16M4 17h16" />
+    <Icon strokeWidth={2.4} {...props}>
+      {/* Three wide lines with even, roomy gaps. */}
+      <path d="M3 6h18M3 12h18M3 18h18" />
     </Icon>
   );
 }
@@ -238,6 +261,215 @@ export function BagIcon(props: IconProps) {
     <Icon {...props}>
       <path d="M5.5 8.5h13l-1 11.5h-11Z" />
       <path d="M9 10.5V7a3 3 0 0 1 6 0v3.5" />
+    </Icon>
+  );
+}
+
+/** 🛒 A shopping cart (trolley): «Кошик» in the header, the side menu and the feed hint. */
+export function CartIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={2} {...props}>
+      {/* A shopping bag with a round handle, as in a boutique; a thicker line, like «Вподобане». */}
+      <path d="M6.33 8h11.34a2 2 0 0 1 1.98 2.3l-1.26 8.16A3 3 0 0 1 15.43 21H8.57a3 3 0 0 1-2.96-2.54L4.35 10.3A2 2 0 0 1 6.33 8Z" />
+      <path d="M9 11V6a3 3 0 0 1 6 0v5" />
+    </Icon>
+  );
+}
+
+/** A coat hanger: «Каталог» in the buyer header on a laptop (≥1024px). The hook on top and the
+ *  triangle below; outline from Tabler Icons «hanger» (MIT). Not HangerIcon above: that one stays
+ *  on /account and in the catalogue's «Образи». */
+export function CatalogHangerIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={2} {...props}>
+      <path d="M14 6a2 2 0 1 0 -4 0c0 1.667 .67 3 2 4h-.008l7.971 4.428a2 2 0 0 1 1.029 1.749v.823a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-.823a2 2 0 0 1 1.029 -1.749l7.971 -4.428" />
+    </Icon>
+  );
+}
+
+/** ⊞ Four squares: «Каталог» in the side menu and in the header on a phone / tablet. */
+export function GridIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" />
+    </Icon>
+  );
+}
+
+/** A list with ticks: «Мої замовлення». */
+export function OrdersIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="5" y="3.5" width="14" height="17" rx="2" />
+      <path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" />
+    </Icon>
+  );
+}
+
+/** A box: «Відстежити посилку». */
+export function ParcelIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" />
+      <path d="m4 7.5 8 4.5 8-4.5M12 12v9" />
+    </Icon>
+  );
+}
+
+/** A coin: «Бонусний рахунок». */
+export function CoinIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M14.5 9.5c-.5-1-1.4-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.1 0-2-.5-2.5-1.5M12 6.5V8M12 16v1.5" />
+    </Icon>
+  );
+}
+
+/** A sparkle: «Для тебе». */
+export function SparkleIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3.5c.6 4.2 2.3 5.9 6.5 6.5-4.2.6-5.9 2.3-6.5 6.5-.6-4.2-2.3-5.9-6.5-6.5 4.2-.6 5.9-2.3 6.5-6.5Z" />
+      <path d="M18.5 15.5c.2 1.5.8 2.1 2.3 2.3-1.5.2-2.1.8-2.3 2.3-.2-1.5-.8-2.1-2.3-2.3 1.5-.2 2.1-.8 2.3-2.3Z" />
+    </Icon>
+  );
+}
+
+/** A shop front: «Продавати на FULLA». */
+export function StoreIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5c0 1.4 1.1 2.5 2.5 2.5S9 10.9 9 9.5c0 1.4 1.1 2.5 2.5 2.5S14 10.9 14 9.5c0 1.4 1.1 2.5 2.5 2.5S20 10.9 20 9.5" />
+      <path d="M5.5 12v8h13v-8M10 20v-4.5h4V20" />
+    </Icon>
+  );
+}
+
+/** An apple (App Store), filled. */
+export function AppleIcon(props: IconProps) {
+  return (
+    <Icon {...props} fill="currentColor" stroke="none">
+      <path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.8ZM14.1 5.8c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.2Z" />
+    </Icon>
+  );
+}
+
+/** A play triangle (Google Play), filled. */
+export function PlayStoreIcon(props: IconProps) {
+  return (
+    <Icon {...props} fill="currentColor" stroke="none">
+      <path d="M4.5 3.3c-.3.3-.5.7-.5 1.3v14.8c0 .6.2 1 .5 1.3l8.3-8.7-8.3-8.7Zm9.4 9.8-2.4-2.5L5.6 21c.4.2.9.1 1.4-.2l6.9-7.7Zm0-2.2L7 3.2c-.5-.3-1-.4-1.4-.2l5.9 10.4 2.4-2.5Zm1.1 1.1 2.9 3.1 3-1.7c.9-.5.9-1.4 0-1.9l-3-1.7-2.9 2.2Z" />
+    </Icon>
+  );
+}
+
+/** › A small arrow to the right: a row that opens more. */
+export function ChevronRightIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 5l7 7-7 7" />
+    </Icon>
+  );
+}
+
+/** A dress: «Жіноче». */
+export function DressIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 3h6l-1 5 4.5 12.5h-13L10 8 9 3Z" />
+    </Icon>
+  );
+}
+
+/** A shirt: «Чоловіче». */
+export function ShirtIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8.5 4 4 6.5l2 4 2-1V20h8V9.5l2 1 2-4L15.5 4a3.5 3.5 0 0 1-7 0Z" />
+    </Icon>
+  );
+}
+
+/** A tag: «Бренди». */
+export function TagIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9-8-8Z" />
+      <circle cx="8" cy="8" r="1.5" />
+    </Icon>
+  );
+}
+
+/** A sun over a snowflake line: «Сезон». */
+export function SeasonIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" />
+    </Icon>
+  );
+}
+
+/** A hand with a finger up: «Свайпати». */
+export function HandIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 11V5a1.5 1.5 0 0 1 3 0v5.5M12 10V9a1.5 1.5 0 0 1 3 0v2M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.5a6 6 0 0 1-5-2.7L4 14.5a1.5 1.5 0 0 1 2.4-1.8L9 15" />
+    </Icon>
+  );
+}
+
+/** A percent sign in a tag: «Акції» (cards on a brand's sale) in the menus. */
+export function PercentIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M18.5 5.5l-13 13" />
+      <circle cx="7" cy="7" r="2.5" />
+      <circle cx="17" cy="17" r="2.5" />
+    </Icon>
+  );
+}
+
+/** «Тема сайту: Світла»: a sun. */
+export function SunIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+    </Icon>
+  );
+}
+
+/** «Тема сайту: Темна»: a crescent moon. */
+export function MoonIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
+    </Icon>
+  );
+}
+
+/** «Тема сайту: Авто»: a circle half sun (rays), half moon (filled half). */
+export function AutoThemeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="5.5" />
+      <path d="M12 6.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" />
+      <path d="M12 2.5v1.5M12 20v1.5M2.5 12H4M4.9 4.9l1.1 1.1M4.9 19.1l1.1-1.1" />
+    </Icon>
+  );
+}
+
+/** «Пошук голосом» in the header search: a microphone. */
+export function MicIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" />
     </Icon>
   );
 }

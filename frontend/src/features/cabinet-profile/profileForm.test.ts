@@ -6,7 +6,7 @@ import {
   heroPhotoTexts,
   messages,
   websiteUrlInvalidMessage,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import {
   brandProfileFormSchema,
   CONSENT_TEXT,

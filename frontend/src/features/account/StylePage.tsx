@@ -13,7 +13,7 @@ import {
   categoryLabels,
   colorLabels,
   styleTexts as t,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import { useSession } from "../../shared/session";
 import {
   BOTTOM_SIZES,

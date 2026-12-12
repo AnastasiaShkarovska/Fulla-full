@@ -1,3 +1,4 @@
+import { recordProductLike } from "./productLikes";
 import { useSyncExternalStore } from "react";
 import type { FeedCard, PublicCard } from "../api/types";
 import {
@@ -36,7 +37,15 @@ export type SavedProduct = Pick<
 /** The details of an imported card (api.md §2.2); brand-made cards have none. */
 export type ProductDetails = Pick<
   FeedCard,
-  "sizes" | "colors" | "material" | "description" | "modelKey" | "modelColors"
+  | "sizes"
+  | "colors"
+  | "material"
+  | "description"
+  | "modelKey"
+  | "modelColors"
+  | "oldPriceUah"
+  | "discountPercent"
+  | "saleEndsAt"
 >;
 
 /** A saved product with the details it has in the feed right now. */
@@ -63,7 +72,14 @@ export function withCurrentDetails(
     // Colour switching on the open card (shared/modelColors.ts).
     if (card.modelKey !== undefined) details.modelKey = card.modelKey;
     if (card.modelColors !== undefined) details.modelColors = card.modelColors;
-    return { ...item, ...details };
+    // «Знижки й акції»: the brand's sale now. The list keeps the price of the like (a guest's
+    // «Подешевшало», shared/priceDrops.ts); the tile shows the current one.
+    if (card.oldPriceUah !== undefined) details.oldPriceUah = card.oldPriceUah;
+    if (card.discountPercent !== undefined) {
+      details.discountPercent = card.discountPercent;
+    }
+    if (card.saleEndsAt !== undefined) details.saleEndsAt = card.saleEndsAt;
+    return { ...item, ...details, priceUah: card.priceUah };
   });
 }
 
@@ -292,7 +308,11 @@ export function addToFavorites(
   limit: number = Number.POSITIVE_INFINITY,
 ): FavoriteAdd {
   const result = favoriteAddResult(list.read(), product.id, limit);
-  if (result === "added") list.add(product);
+  if (result === "added") {
+    list.add(product);
+    // «Популярне зараз» (ADR-0031 п. 6): an anonymous like, only for the real «Вподобане».
+    if (list === favoriteList) recordProductLike(product.id);
+  }
   return result;
 }
 

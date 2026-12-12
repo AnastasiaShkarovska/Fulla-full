@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FeedCard } from "../../api/types";
 import { feedQueryKey } from "../../features/feed/FeedPage";
 import { CatalogPage } from "../../features/catalog/CatalogPage";
-import { paginationTexts as t } from "../messages.uk";
+import { paginationTexts as t } from "../messages";
 import {
   clampPage,
   pageInUrl,
@@ -213,7 +213,7 @@ describe("the catalogue in pages", () => {
       new URL("../../features/search/SearchPage.tsx", import.meta.url),
       "utf8",
     );
-    expect(search).toMatch(/withoutPage\(withChosenSort\(params, next\)\)/);
+    expect(search).toMatch(/withoutPage\(withSearchSort\(params, next\)\)/);
   });
 });
 

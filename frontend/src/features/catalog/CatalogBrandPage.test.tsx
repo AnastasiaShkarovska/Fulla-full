@@ -128,8 +128,13 @@ describe("brand page (/?brand=<key>)", () => {
   it("shows the brand heading, «← Увесь каталог», only its products, no banner", () => {
     const markup = page("/?brand=mint");
     expect(markup).toMatch(/<a[^>]*href="\/"[^>]*>.*Увесь каталог<\/a>/);
-    // No «Бренд» caption any more: the name speaks for itself.
-    expect(markup).not.toMatch(/>Бренд</);
+    // No «Бренд» caption in the heading any more: the name speaks for itself (the row of
+    // filter chips under it has its own «Бренд»).
+    const heading = markup.slice(0, markup.indexOf("</header>"));
+    expect(heading).not.toMatch(/>Бренд</);
+    // The row of filter chips: the brand counted, «Бренд» dark.
+    expect(markup).toContain("Фільтри · 1");
+    expect(markup).toContain('aria-label="Бренд, вибрано"');
     expect(markup).toMatch(/<h1[^>]*>MINT<\/h1>/);
     expect(markup).toContain("2 товари");
     // The brand page keeps the server order (no shuffle).
@@ -147,8 +152,12 @@ describe("brand page (/?brand=<key>)", () => {
     expect(markup).not.toContain("Увесь каталог</a>");
     // The chips are in the filter panel («Застосовані фільтри»), not on the screen.
     expect(markup).not.toContain("Скинути фільтр:");
-    // «Фільтри» and its badge are in the header now (shared/headerFilters.ts), not here.
-    expect(markup).not.toContain('aria-controls="catalog-filters"');
+    // «Фільтри · 2» in the row of chips over the grid (shared/FiltersBar), not in the header.
+    expect(markup).toContain('aria-controls="catalog-filters"');
+    expect(markup).toContain("Фільтри · 2");
+    expect(markup).toMatch(
+      /Усі товари<span[^>]*>1 товар<\/span><\/h2><\/div><div data-filters-bar/,
+    );
     expect(
       countActiveFilters(
         parseFilters(new URLSearchParams("brand=mint&maxPrice=2000")),

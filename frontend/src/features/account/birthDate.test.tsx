@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api/client";
 import type { BuyerMe } from "../../api/types";
-import { buyerProfileTexts as t } from "../../shared/messages.uk";
+import { buyerProfileTexts as t } from "../../shared/messages";
 import examples from "../../shared/validation.examples.json";
 import {
   BIRTH_DATE_MIN,

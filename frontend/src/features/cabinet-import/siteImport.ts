@@ -1,5 +1,6 @@
 import type { BrandProfileResponse, ImportStatus } from "../../api/types";
-import { siteImportTexts as t } from "../../shared/messages.uk";
+import { siteImportTexts as t } from "../../shared/messages";
+import { APP_LOCALE } from "../../shared/locale";
 
 /** Which step of «Імпорт з сайту» the brand is on (ADR-0017). */
 export type ImportStep = "no-website" | "loading" | "verify" | "ready";
@@ -117,7 +118,7 @@ export function isSiteVerified(profile: BrandProfileResponse): boolean {
   );
 }
 
-const dateTime = new Intl.DateTimeFormat("uk-UA", {
+const dateTime = new Intl.DateTimeFormat(APP_LOCALE, {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
@@ -126,7 +127,7 @@ const dateTime = new Intl.DateTimeFormat("uk-UA", {
   timeZone: "Europe/Kyiv",
 });
 
-const time = new Intl.DateTimeFormat("uk-UA", {
+const time = new Intl.DateTimeFormat(APP_LOCALE, {
   hour: "2-digit",
   minute: "2-digit",
   timeZone: "Europe/Kyiv",
@@ -152,7 +153,7 @@ export function waitUntil(
   return new Date(next).getTime() > now ? next : null;
 }
 
-const kyivDay = new Intl.DateTimeFormat("uk-UA", {
+const kyivDay = new Intl.DateTimeFormat(APP_LOCALE, {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",

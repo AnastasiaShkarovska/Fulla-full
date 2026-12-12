@@ -17,7 +17,7 @@ import {
   queueGuestFavorites,
   syncAppFavorites,
 } from "../../shared/favoritesSync";
-import { buyerAuthTexts as t, messages } from "../../shared/messages.uk";
+import { buyerAuthTexts as t, messages } from "../../shared/messages";
 import { resetForNewSession } from "../../shared/session";
 
 /** Where a buyer lands after registration: the profile page (/account). */

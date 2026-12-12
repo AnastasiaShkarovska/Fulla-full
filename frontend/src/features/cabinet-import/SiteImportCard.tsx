@@ -8,7 +8,7 @@ import type {
 import { formatConsentDate } from "../../shared/consentDate";
 import { ChevronDownIcon, InfoIcon } from "../../shared/icons";
 import { errorCodeOf } from "../../shared/errors";
-import { messages, siteImportTexts as t } from "../../shared/messages.uk";
+import { messages, siteImportTexts as t } from "../../shared/messages";
 import {
   useClockUntil,
   useImportStatus,

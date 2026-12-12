@@ -40,6 +40,14 @@ class FavoritesController {
         this.service = service;
     }
 
+    record PriceDropsResponse(List<FavoritesService.PriceDrop> items) {}
+
+    /** «Вподобане подешевшало» (ROLE_BUYER, SecurityConfig). */
+    @GetMapping("/api/buyer/favorites/price-drops")
+    PriceDropsResponse priceDrops(@AuthenticationPrincipal SessionAccount buyer) {
+        return new PriceDropsResponse(service.priceDrops(buyer.accountId()));
+    }
+
     @GetMapping("/api/me/favorites")
     FavoritesResponse list(@AuthenticationPrincipal SessionAccount buyer) {
         return new FavoritesResponse(service.list(buyer.accountId()));

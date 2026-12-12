@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useReducer,
   useRef,
@@ -10,15 +11,17 @@ import {
 import { Link, useSearchParams } from "react-router";
 import { isFeedLoading, useFeed } from "../../shared/feedQuery";
 import { useHeaderFilters } from "../../shared/headerFilters";
+import { FiltersBar } from "../../shared/FiltersBar/FiltersBar";
 import type { FeedCard } from "../../api/types";
 import { errorMessage } from "../../shared/errors";
 import {
+  SparkleIcon,
   CloseIcon,
   HeartIcon,
   QuestionIcon,
   UndoIcon,
 } from "../../shared/icons";
-import { catalogTexts as ct, feedTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as ct, feedTexts as t } from "../../shared/messages";
 import { oneCardPerModel } from "../../shared/modelColors";
 import { OpenProductCard } from "../../shared/ProductCard/ProductCard";
 import { useColorChoice } from "../../shared/useColorChoice";
@@ -39,6 +42,7 @@ import {
   filterChips,
   filtersKey,
   priceRangeOf,
+  activeSections,
   sizeOptions,
   colorOptions,
   withoutColorFilter,
@@ -58,6 +62,8 @@ import { useCatalogFilters } from "../catalog/useCatalogFilters";
 import catalogStyles from "../catalog/CatalogPage.module.css";
 import { demoPictureNumber, withDemoFallback } from "./demoFeed";
 import { HintDialog } from "./HintDialog";
+import { LuckyBanner, useLuckySwipe } from "./LuckyBanner";
+import { useQuickCart } from "../../shared/cart/QuickCart";
 import { SectionOffer, SectionStep } from "./SectionStep";
 import { offerStepFirst, stepParams } from "./sectionChoice";
 import {
@@ -67,14 +73,36 @@ import {
 } from "../../shared/genders";
 import { useSection } from "../../shared/useSection";
 import { feedCommandForKey, openBrandSite } from "./keyboard";
-import { affinityKey, MAX_IN_A_ROW, scoresAfterSwipe } from "./brandAffinity";
+import { MAX_IN_A_ROW, scoresAfterSwipe } from "./brandAffinity";
 import {
   forgetViewed,
   loadBrandScores,
   loadFeedProgress,
+  loadSwipeMemory,
+  loadViewedAt,
+  mergeViewed,
   saveBrandScores,
   saveFeedProgress,
+  saveSwipeMemory,
 } from "./session";
+import { CollectionCard, CollectionDialog } from "./CollectionCard";
+import { buildCollection, type FeedCollection } from "./feedCollections";
+import type { CardReason } from "./feedRules";
+import {
+  forgetSwipe,
+  sendSwipe,
+  syncSwipes,
+  useFeedSignals,
+} from "./feedSignals";
+import { popularityFrom } from "./freshness";
+import { seasonalProfile } from "./season";
+import { REASON_ORDER, type DeckEntry, type RankContext } from "./smartDeck";
+import {
+  collectionDue,
+  recordCollection,
+  recordSwipe,
+  surpriseDue,
+} from "./swipeMemory";
 import {
   canUndo,
   deckAfterUndo,
@@ -86,7 +114,7 @@ import {
 import { arrangeFeed } from "./shuffle";
 import { arrangePersonalDeck } from "./personalDeck";
 import { brandKey } from "../catalog/catalog";
-import { styleTexts } from "../../shared/messages.uk";
+import { feedRankingTexts, styleTexts } from "../../shared/messages";
 import { useSession } from "../../shared/session";
 import {
   isEmptyStyle,
@@ -153,6 +181,11 @@ export function FeedPage() {
   useEffect(() => {
     saveBrandScores(brandScores);
   }, [brandScores]);
+  // Streaks, recent skips and what was seen (swipeMemory.ts, ADR-0031), kept next to them.
+  const [memory, setMemory] = useState(() => loadSwipeMemory());
+  useEffect(() => {
+    saveSwipeMemory(memory);
+  }, [memory]);
   const { limit: favoritesLimit } = useFavoritesLimit();
 
   // ---- The buyer's place (header): shops nearby first, the badge, «Лише бренди…» ----
@@ -223,7 +256,7 @@ export function FeedPage() {
   // «ЖІНОЧЕ» etc.: the page's section, or «Все» once chosen.
   const stepInitial = section ?? (sectionChoice === "all" ? "all" : null);
 
-  // «Фільтри» is in the header (shared/headerFilters.ts) and opens this page's drawer.
+  // «Фільтри · N» of the row of chips over the card (shared/FiltersBar) opens this page's drawer.
   const { open: filtersOpen, close: closeFilterPanel } = useHeaderFilters(
     PANEL_ID,
     activeCount,
@@ -280,7 +313,7 @@ export function FeedPage() {
         .slice(-MAX_IN_A_ROW)
         .map((id) => itemsById.get(id))
         .filter((card) => card !== undefined)
-        .map(affinityKey),
+        .map((card) => brandKey(card.brandName)),
     [itemsById],
   );
 
@@ -293,12 +326,40 @@ export function FeedPage() {
   // the cards on screen — a soft boost, never a filter; a change of them redraws it.
   const stylePrefs = useStylePreferences();
   const isBuyer = useSession().data?.accountType === "BUYER";
+  // «Щасливий свайп»: only for a logged-in buyer, never for a guest.
+  const { offer: luckyOffer, ask: askLucky } = useLuckySwipe(isBuyer);
+  // ADR-0031: the season / weather of the buyer's place and «Популярне» — one request per visit
+  // and place (cached on the server), never per swipe.
+  const signals = useFeedSignals(cityKey);
+  const popularity = useMemo(() => popularityFrom(signals?.popular), [signals]);
+  const seasonal = useMemo(
+    () => seasonalProfile(signals, new Date()),
+    [signals],
+  );
+  const rankContext = useCallback(
+    (scores: typeof brandScores, swipes: typeof memory): RankContext => ({
+      now: Date.now(),
+      scores,
+      prefs: stylePrefs,
+      seasonal,
+      popularity,
+      memory: swipes,
+    }),
+    [stylePrefs, seasonal, popularity],
+  );
   const [deck, setDeck] = useState<{
     source: readonly FeedCard[] | null;
     style: typeof stylePrefs | null;
+    signals: typeof signals | null;
     ids: readonly string[];
-  }>({ source: null, style: null, ids: [] });
-  if (deck.source !== queueItems || deck.style !== stylePrefs) {
+    /** Why each card is there (ADR-0031 п. 9). */
+    reasons: Readonly<Record<string, readonly CardReason[]>>;
+  }>({ source: null, style: null, signals: null, ids: [], reasons: {} });
+  if (
+    deck.source !== queueItems ||
+    deck.style !== stylePrefs ||
+    deck.signals !== (signals ?? null)
+  ) {
     const unviewed = pendingCards(queueItems, progress);
     const onScreen = deck.ids
       .filter((id) => unviewed.some((card) => card.id === id))
@@ -306,19 +367,42 @@ export function FeedPage() {
     setDeck({
       source: queueItems,
       style: stylePrefs,
-      ids: arrangePersonalDeck(
-        unviewed,
-        {
-          head: onScreen,
-          selection: city,
-          scores: brandScores,
-          random: Math.random,
-          recentKeys: recentKeys(progress.viewedIds),
-        },
-        stylePrefs,
-      ).map((card) => card.id),
+      signals: signals ?? null,
+      ...deckOf(
+        arrangePersonalDeck(
+          unviewed,
+          {
+            head: onScreen,
+            selection: city,
+            random: Math.random,
+            recentBrands: recentKeys(progress.viewedIds),
+          },
+          rankContext(brandScores, memory),
+        ),
+      ),
     });
   }
+  /** A collection card on top of the deck (ADR-0031 п. 8), and the side it flies off to. */
+  const [collection, setCollection] = useState<FeedCollection<FeedCard> | null>(
+    null,
+  );
+  const [collectionExit, setCollectionExit] = useState<SwipeDirection | null>(
+    null,
+  );
+  const [collectionOpen, setCollectionOpen] = useState(false);
+  // «Двічі натисніть на картку — одразу в кошик».
+  const quickCart = useQuickCart();
+  /**
+   * The collection just liked or skipped, so «Повернути» brings IT back (not the card before
+   * it): the collection, the memory and progress before it, and the products it added to
+   * «Вподобане». null after the next card's decision.
+   */
+  const [lastCollection, setLastCollection] = useState<{
+    collection: FeedCollection<FeedCard>;
+    memory: typeof memory;
+    progress: typeof progress;
+    added: string[];
+  } | null>(null);
   const pending = useMemo(() => {
     const queueById = new Map(queueItems.map((card) => [card.id, card]));
     const inDeck = new Set(deck.ids);
@@ -377,6 +461,11 @@ export function FeedPage() {
         current,
         direction,
       );
+      let nextMemory = recordSwipe(
+        memory,
+        current,
+        direction === "right" ? "like" : "skip",
+      );
       // The card under this one is already visible: it becomes the top card, only the rest
       // of the queue is drawn again with the new scores (without the model of this one).
       const rest = pending.filter(
@@ -386,22 +475,50 @@ export function FeedPage() {
           (current.modelKey === undefined ||
             card.modelKey !== current.modelKey),
       );
+      // A collection about every 25 cards (п. 8); none when fewer than 3 products fit.
+      let nextCollection: FeedCollection<FeedCard> | null = null;
+      if (collectionDue(nextMemory)) {
+        nextCollection = buildCollection(
+          rest,
+          rankContext(nextScores, nextMemory),
+        );
+        if (nextCollection === null) {
+          nextMemory = { ...nextMemory, sinceCollection: 0 };
+        }
+      }
       setDeck({
         source: queueItems,
         style: stylePrefs,
-        ids: arrangePersonalDeck(
-          rest,
-          {
-            head: rest[0] === undefined ? [] : [rest[0].id],
-            selection: city,
-            scores: nextScores,
-            random: Math.random,
-            recentKeys: recentKeys(outcome.progress.viewedIds),
-          },
-          stylePrefs,
-        ).map((card) => card.id),
+        signals: signals ?? null,
+        ...deckOf(
+          arrangePersonalDeck(
+            rest,
+            {
+              // After 10 «Не сьогодні» in a row the very next card is a surprise (п. 7).
+              head:
+                rest[0] === undefined || surpriseDue(nextMemory)
+                  ? []
+                  : [rest[0].id],
+              selection: city,
+              random: Math.random,
+              recentBrands: recentKeys(outcome.progress.viewedIds),
+            },
+            rankContext(nextScores, nextMemory),
+          ),
+        ),
       });
       setBrandScores(nextScores);
+      setMemory(nextMemory);
+      setCollection(nextCollection);
+      setLastCollection(null);
+      // A buyer's swipes are kept on the server for 14 days (п. 3).
+      if (isBuyer) sendSwipe(current.id, Date.now());
+      // «Щасливий свайп» (buyers only): the server may give an offer for the next card (the
+      // one under this one, which comes on top now).
+      const next = pending.find(
+        (card) => card.id !== current.id && card.id !== deckTop?.id,
+      );
+      if (isBuyer && next !== undefined) askLucky(next.id);
       dispatch({
         type: direction === "right" ? "like" : "skip",
         id: current.id,
@@ -420,6 +537,7 @@ export function FeedPage() {
           addedToFavorites: favorite === "added",
           progressBefore: progress,
           scoresBefore: brandScores,
+          memoryBefore: memory,
         }),
       );
       setFlying({ card: current, direction });
@@ -432,6 +550,7 @@ export function FeedPage() {
       progress,
       favoritesLimit,
       brandScores,
+      memory,
       pending,
       deckTop,
       queueItems,
@@ -439,14 +558,87 @@ export function FeedPage() {
       city,
       recentKeys,
       stylePrefs,
+      signals,
+      rankContext,
+      isBuyer,
+      askLucky,
     ],
   );
 
-  const undoAllowed = canUndo(undoable, {
-    flying: flying !== null,
-    returning: isReturning,
-    panelOpen: filtersOpen || hintOpen || stepOpen,
-  });
+  const collectionShown = collection !== null && flying === null;
+
+  /**
+   * A swipe or button on the collection card: «Сподобалось» adds its products to «Вподобане»
+   * (as far as the limit lets; the dialog explains a refusal) and counts them as liked;
+   * «Не сьогодні» only skips the collection. Either way the count of п. 8 starts again.
+   */
+  const decideCollection = useCallback(
+    (direction: SwipeDirection): boolean => {
+      if (collection === null || collectionExit !== null) return false;
+      const added: string[] = [];
+      if (direction === "right") {
+        for (const item of collection.items) {
+          const already = favoriteList.has(item.id);
+          const result = addToFavorites(item, favoriteList, favoritesLimit);
+          if (result === "limit") {
+            showFavoritesLimit();
+            break;
+          }
+          if (!already) added.push(item.id);
+          dispatch({ type: "like", id: item.id });
+          if (isBuyer) sendSwipe(item.id, Date.now());
+        }
+      }
+      setLastCollection({ collection, memory, progress, added });
+      setMemory((previous) => recordCollection(previous));
+      setCollectionExit(direction);
+      return true;
+    },
+    [collection, collectionExit, favoritesLimit, isBuyer, memory, progress],
+  );
+  const handleCollectionExited = useCallback(() => {
+    setCollection(null);
+    setCollectionExit(null);
+  }, []);
+  /** Every like / skip of the page: the collection card while it is on top, else the card. */
+  const act = useCallback(
+    (direction: SwipeDirection): boolean =>
+      collectionShown ? decideCollection(direction) : decide(direction),
+    [collectionShown, decideCollection, decide],
+  );
+
+  // A buyer's swipes of the last 14 days: this browser's and the server's, once per visit.
+  useEffect(() => {
+    if (!isBuyer) return;
+    let cancelled = false;
+    syncSwipes(loadViewedAt())
+      .then((items) => {
+        if (cancelled) return;
+        const viewedIds = mergeViewed(items);
+        dispatch({ type: "merge", viewedIds });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isBuyer]);
+
+  const undoBlocked =
+    flying !== null ||
+    isReturning ||
+    filtersOpen ||
+    hintOpen ||
+    stepOpen ||
+    collection !== null;
+  // Right after a collection the undo brings the collection back.
+  const undoAllowed =
+    lastCollection !== null
+      ? !undoBlocked
+      : canUndo(undoable, {
+          flying: flying !== null,
+          returning: isReturning,
+          panelOpen: undoBlocked,
+        });
 
   /**
    * «Повернути попередню»: the last decided card comes back on top (from the side it was swiped
@@ -456,6 +648,20 @@ export function FeedPage() {
    */
   const undo = useCallback(() => {
     if (!undoAllowed) return;
+    if (lastCollection !== null) {
+      // The collection comes back on top, as before its decision.
+      for (const id of lastCollection.added) {
+        favoriteList.remove(id);
+        if (isBuyer) forgetSwipe(id);
+      }
+      dispatch({ type: "restore", progress: lastCollection.progress });
+      setMemory(lastCollection.memory);
+      setCollectionExit(null);
+      setCollection(lastCollection.collection);
+      setLastCollection(null);
+      setUndoCount((count) => count + 1);
+      return;
+    }
     const result = undoLast(undoHistory, queueFilterKey, {
       favorites: favoriteList,
       forgetViewed: (cardId) => forgetViewed(cardId),
@@ -465,6 +671,8 @@ export function FeedPage() {
     setUndoHistory(result.history);
     dispatch({ type: "restore", progress: result.progress });
     setBrandScores(result.scores);
+    if (result.memory !== undefined) setMemory(result.memory);
+    if (isBuyer) forgetSwipe(entry.cardId);
     setDeck((previous) => ({
       ...previous,
       ids: deckAfterUndo(
@@ -475,7 +683,14 @@ export function FeedPage() {
     setFlipped(false);
     setReturning({ cardId: entry.cardId, from: entry.direction });
     setUndoCount((count) => count + 1);
-  }, [undoAllowed, undoHistory, queueFilterKey, pending]);
+  }, [
+    undoAllowed,
+    undoHistory,
+    queueFilterKey,
+    pending,
+    isBuyer,
+    lastCollection,
+  ]);
 
   const handleEntered = useCallback(() => setReturning(null), []);
 
@@ -496,7 +711,7 @@ export function FeedPage() {
 
   // Keyboard: ← not today, → like, space flips. Latest handlers via a ref.
   const keyHandlers = useRef({
-    decide,
+    decide: act,
     flip: () => setFlipped((value) => !value),
     open: () => openBrandSite(current),
     undo,
@@ -504,7 +719,7 @@ export function FeedPage() {
   });
   useEffect(() => {
     keyHandlers.current = {
-      decide,
+      decide: act,
       flip: () => setFlipped((value) => !value),
       // «O»: the current card's product page, like «На сайт бренду» (withUtm, new tab).
       open: () => openBrandSite(current),
@@ -513,7 +728,7 @@ export function FeedPage() {
       hasCard: current !== null && flying === null,
     };
   });
-  const canAct = !hintOpen && !filtersOpen && !stepOpen;
+  const canAct = !hintOpen && !filtersOpen && !stepOpen && !collectionOpen;
   useEffect(() => {
     if (!canAct) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -578,8 +793,19 @@ export function FeedPage() {
 
   // Top of the deck: the flying card, else the current one. Under it: the next card.
   const top = flying?.card ?? current;
-  const under = flying !== null ? current : (pending[1] ?? null);
-  const actionsDisabled = current === null || flying !== null || isReturning;
+  // Under the collection card: nothing while it is on top (a product card of another shape
+  // peeking out read as «two cards»); once it flies off the product card is on top under it.
+  const under =
+    flying !== null
+      ? current
+      : collectionShown && collectionExit === null
+        ? null
+        : (pending[1] ?? null);
+  const actionsDisabled =
+    current === null ||
+    flying !== null ||
+    isReturning ||
+    collectionExit !== null;
   const undoButton = (
     <UndoButton
       buttonRef={undoRef}
@@ -609,8 +835,21 @@ export function FeedPage() {
         ).toLocaleUpperCase("uk");
 
   // «?»: a small tooltip on hover and keyboard focus, the instruction on click.
+  const personalToggle = () =>
+    void saveStyle(
+      { ...stylePrefs, personalFeed: !stylePrefs.personalFeed },
+      isBuyer,
+    ).catch(() => undefined);
   const hintButton = (
     <span className={styles.hintWrap}>
+      {/* Laptop: «Персональна стрічка» left of «?», one line (PersonalRow hides its own). */}
+      <span className={styles.personalAboveHint}>
+        <PersonalButton
+          empty={isEmptyStyle(stylePrefs)}
+          on={stylePrefs.personalFeed}
+          onToggle={personalToggle}
+        />
+      </span>
       <button
         type="button"
         className={styles.hintButton}
@@ -728,22 +967,46 @@ export function FeedPage() {
               />
             </div>
           )}
-          <SwipeCard
-            // One key for every colour of a model: switching the colour keeps the card in place.
-            key={top.modelKey ?? top.id}
-            card={top}
-            onSelectColor={flying === null ? chooseColor : undefined}
-            exit={flying?.direction ?? null}
-            onSwipe={decide}
-            onExited={handleExited}
-            flipped={flipped}
-            onFlippedChange={setFlipped}
-            photoStub={photoStub(top)}
-            storeBadge={storeBadge(top, city)}
-            onPhotoError={() => reportBrokenPhoto(top.id)}
-            enterFrom={isReturning ? returning.from : null}
-            onEntered={handleEntered}
-          />
+          {/* The product card is already in place under a collection that flies off, so it
+              does not mount (and jump) once the collection is gone. */}
+          {(!collectionShown || collectionExit !== null) && (
+            <SwipeCard
+              // One key for every colour of a model: switching the colour keeps the card in place.
+              key={top.modelKey ?? top.id}
+              card={top}
+              onSelectColor={flying === null ? chooseColor : undefined}
+              exit={flying?.direction ?? null}
+              onSwipe={decide}
+              onExited={handleExited}
+              flipped={flipped}
+              onFlippedChange={setFlipped}
+              onDoubleTap={() => quickCart.start(top)}
+              photoStub={photoStub(top)}
+              storeBadge={storeBadge(top, city)}
+              onPhotoError={() => reportBrokenPhoto(top.id)}
+              enterFrom={isReturning ? returning.from : null}
+              onEntered={handleEntered}
+            />
+          )}
+          {/* «Щасливий свайп»: over the card it is for, outside the shared card. */}
+          {flying === null && !collectionShown && (
+            <LuckyBanner offer={luckyOffer} cardId={current?.id ?? null} />
+          )}
+          {collectionShown && (
+            <CollectionCard
+              // Not the count of collections: it grows at the decision, and a new key would
+              // mount a second card that flies off after the first («two cards»).
+              key={`collection-${collection.theme}-${collection.items
+                .map((item) => item.id)
+                .join(",")}`}
+              theme={collection.theme}
+              items={collection.items}
+              exit={collectionExit}
+              onSwipe={(direction) => void decideCollection(direction)}
+              onExited={handleCollectionExited}
+              onOpen={() => setCollectionOpen(true)}
+            />
+          )}
         </div>
 
         {/* Beside the card where there is room, under it on a phone and tablet.
@@ -751,9 +1014,11 @@ export function FeedPage() {
         <button
           type="button"
           className={`${styles.actionButton} ${styles.skipButton}`}
-          aria-label={t.skipLabel}
+          aria-label={
+            collectionShown ? feedRankingTexts.collectionSkipLabel : t.skipLabel
+          }
           disabled={actionsDisabled}
-          onClick={() => decide("left")}
+          onClick={() => act("left")}
         >
           <span className={styles.actionCircle}>
             <CloseIcon className={styles.actionIcon} />
@@ -768,9 +1033,11 @@ export function FeedPage() {
         <button
           type="button"
           className={`${styles.actionButton} ${styles.likeButton}`}
-          aria-label={t.likeLabel}
+          aria-label={
+            collectionShown ? feedRankingTexts.collectionLikeLabel : t.likeLabel
+          }
           disabled={actionsDisabled}
-          onClick={() => decide("right")}
+          onClick={() => act("right")}
         >
           <span className={styles.actionCircle}>
             <HeartIcon className={styles.actionIcon} />
@@ -816,8 +1083,15 @@ export function FeedPage() {
       {/* With a card, «?» is in the stage beside it (no row of its own above the card). */}
       {!cardShown && <div className={styles.topBar}>{hintButton}</div>}
 
-      {/* The active filters live in the panel («Застосовані фільтри»); the green count on
-          «Фільтри» says they are on. Remembered ones are offered back by a short toast. */}
+      {/* The row of filter chips over the card: «Фільтри · N» says how many are on (the
+          chips themselves live in the panel, «Застосовані фільтри»); its height is counted in
+          the card's (--feed-filters). Remembered filters are offered back by a short toast. */}
+      <FiltersBar
+        panelId={PANEL_ID}
+        count={activeCount}
+        active={activeSections(filters)}
+        className={styles.filtersBar}
+      />
       <RestoreFiltersToast
         filters={toRestore}
         label={toRestore === null ? "" : restoreLabel(toRestore, allOptions)}
@@ -848,14 +1122,10 @@ export function FeedPage() {
             isPersonalOn(stylePrefs) &&
             styleMatch(top, stylePrefs, undefined, brandKey).matched
           }
+          reasons={collectionShown ? [] : (deck.reasons[top.id] ?? [])}
           empty={isEmptyStyle(stylePrefs)}
           on={stylePrefs.personalFeed}
-          onToggle={() =>
-            void saveStyle(
-              { ...stylePrefs, personalFeed: !stylePrefs.personalFeed },
-              isBuyer,
-            ).catch(() => undefined)
-          }
+          onToggle={personalToggle}
         />
       )}
 
@@ -912,9 +1182,19 @@ export function FeedPage() {
         />
       )}
 
+      {collectionOpen && collection !== null && (
+        <CollectionDialog
+          theme={collection.theme}
+          items={collection.items}
+          favoritesLimit={favoritesLimit}
+          onClose={() => setCollectionOpen(false)}
+        />
+      )}
+
       <UndoNotice count={undoCount} />
 
       <HintDialog open={hintOpen} onClose={() => setHintOpen(false)} />
+      {quickCart.view}
     </section>
   );
 }
@@ -1006,40 +1286,148 @@ export function UndoNotice({ count }: { count: number }) {
  */
 function PersonalRow({
   matched,
+  reasons,
   empty,
   on,
   onToggle,
 }: {
   matched: boolean;
+  /** Why the card is there (ADR-0031 п. 9), from the deck. */
+  reasons: readonly CardReason[];
   empty: boolean;
   on: boolean;
   onToggle: () => void;
 }) {
+  const hints = reasonHints(reasons, matched);
   return (
     <div className={styles.personalRow}>
-      {matched ? (
-        <span className={styles.forYou}>{styleTexts.forYou}</span>
-      ) : (
-        <span />
-      )}
-      {empty ? (
-        <Link to="/account/style" className={styles.personalSetup}>
-          {styleTexts.personalFeed} · {styleTexts.personalFeedSetup}
-        </Link>
-      ) : (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          className={styles.personalSwitch}
-          onClick={onToggle}
-        >
-          <span className={styles.switchTrack} aria-hidden="true">
-            <span className={styles.switchThumb} />
+      <span className={styles.reasons}>
+        {matched && <span className={styles.forYou}>{styleTexts.forYou}</span>}
+        {hints.map((reason) => (
+          <span
+            key={reason}
+            className={styles.reason}
+            aria-label={feedRankingTexts.reasonLabel(
+              feedRankingTexts.reasons[reason],
+            )}
+          >
+            {feedRankingTexts.reasons[reason]}
           </span>
-          {styleTexts.personalFeed}
-        </button>
+        ))}
+      </span>
+      <span className={styles.personalInRow}>
+        <PersonalButton empty={empty} on={on} onToggle={onToggle} />
+      </span>
+    </div>
+  );
+}
+
+/**
+ * «Персональна стрічка» as a round button beside the card (like «?»): olive when it is on. A
+ * press opens a small panel: the on/off switch (once the style is filled in) and
+ * «Налаштувати стрічку →» (/account/style). Esc or a click outside closes it.
+ */
+function PersonalButton({
+  empty,
+  on,
+  onToggle,
+}: {
+  empty: boolean;
+  on: boolean;
+  onToggle: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: PointerEvent) => {
+      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const active = on && !empty;
+  return (
+    <div ref={wrapRef} className={styles.personalWrap}>
+      <button
+        type="button"
+        className={styles.personalButton}
+        data-on={active}
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={styleTexts.personalButtonLabel(active)}
+        title={styleTexts.personalFeed}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <SparkleIcon />
+      </button>
+      {/* Like «?»: on hover and keyboard focus, not while the panel is open. */}
+      {!open && (
+        <span className={styles.hintTooltip} aria-hidden="true">
+          {styleTexts.personalTooltip}
+        </span>
+      )}
+      {open && (
+        <div id={panelId} className={styles.personalPanel} role="group">
+          <p className={styles.personalPanelTitle}>{styleTexts.personalFeed}</p>
+          {empty ? (
+            <p className={styles.personalPanelText}>
+              {styleTexts.personalPanelEmpty}
+            </p>
+          ) : (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={on}
+              className={styles.personalSwitch}
+              onClick={onToggle}
+            >
+              <span className={styles.switchTrack} aria-hidden="true">
+                <span className={styles.switchThumb} />
+              </span>
+              {on ? styleTexts.personalOn : styleTexts.personalOff}
+            </button>
+          )}
+          <Link
+            to="/account/style"
+            className={styles.personalSetup}
+            onClick={() => setOpen(false)}
+          >
+            {styleTexts.personalPanelSetup}
+          </Link>
+        </div>
       )}
     </div>
   );
+}
+
+/** The deck's IDs and reasons from the drawn entries. */
+function deckOf(entries: readonly DeckEntry<FeedCard>[]): {
+  ids: string[];
+  reasons: Record<string, readonly CardReason[]>;
+} {
+  const reasons: Record<string, readonly CardReason[]> = {};
+  for (const entry of entries) reasons[entry.card.id] = entry.reasons;
+  return { ids: entries.map((entry) => entry.card.id), reasons };
+}
+
+/**
+ * The small hints over the card (ADR-0031 п. 9), besides «Під тебе»: at most two (one next to
+ * «Під тебе»), in REASON_ORDER.
+ */
+export function reasonHints(
+  reasons: readonly CardReason[],
+  matched: boolean,
+): CardReason[] {
+  return REASON_ORDER.filter(
+    (reason) => reason !== "forYou" && reasons.includes(reason),
+  ).slice(0, matched ? 1 : 2);
 }

@@ -16,7 +16,7 @@ import {
   buyerAuthTexts,
   buyerProfileTexts as t,
   messages,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import { sessionQueryKey } from "../../shared/session";
 import { birthDateValue, knownBirthDate } from "../../shared/validation";
 

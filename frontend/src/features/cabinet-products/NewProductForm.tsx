@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import { brandCabinetTexts } from "../../shared/messages";
 import { ProductForm } from "./ProductForm";
 import { useCreateBrandProduct } from "./queries";
 
@@ -8,8 +9,8 @@ export function NewProductForm() {
   const createProduct = useCreateBrandProduct();
   return (
     <ProductForm
-      title="Новий товар"
-      submitLabel="Зберегти чернетку"
+      title={brandCabinetTexts.newProduct}
+      submitLabel={brandCabinetTexts.saveDraft}
       // The category and «Для кого» follow the name until the brand picks them (ADR-0019).
       guessCategoryFromName
       defaultValues={{

@@ -2,7 +2,7 @@ import { CATEGORY_KEYS } from "../../shared/categories";
 import {
   categoryLabels,
   csvInstructionTexts as t,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 
 /**
  * The CSV template of the brand import (ADR-0017, addendum 2026-12-02 (3)): the columns in the
@@ -25,6 +25,8 @@ export const TEMPLATE_COLUMNS = [
   "Фото 3",
   "Фото 4",
   "Фото 5",
+  // Last, so older files keep their column positions.
+  "Акція до",
 ] as const;
 
 /** One filled example row, so the brand sees the formats. */
@@ -44,6 +46,7 @@ export const TEMPLATE_EXAMPLE = [
   "",
   "",
   "",
+  "2026-12-31",
 ] as const;
 
 /** A field as CSV: quoted when it has a separator, a quote or a line break. */

@@ -18,7 +18,7 @@ import {
   brandOrdersTexts as t,
   errorText,
   orderStatusTexts,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
 import {

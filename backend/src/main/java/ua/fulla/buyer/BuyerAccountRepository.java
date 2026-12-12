@@ -86,6 +86,21 @@ class BuyerAccountRepository {
             .update();
     }
 
+    /** «Тема сайту» (auto | light | dark | eye); "auto" for an unknown ID. */
+    String theme(UUID buyerId) {
+        return jdbc.sql("SELECT theme FROM buyer_accounts WHERE id = :id").param("id", buyerId)
+            .query((rs, rowNum) -> rs.getString("theme"))
+            .optional().orElse("auto");
+    }
+
+    /** Stores the theme, already checked by BuyerSettingsService (the CHECK guards it too). */
+    void updateTheme(UUID buyerId, String theme) {
+        jdbc.sql("UPDATE buyer_accounts SET theme = :theme WHERE id = :id")
+            .param("theme", theme)
+            .param("id", buyerId)
+            .update();
+    }
+
     /**
      * Replaces the whole set; the IDs are already checked against AvatarCatalog (no commas). Sent
      * as one comma-joined string: a Java array parameter would be expanded into a list of «?».

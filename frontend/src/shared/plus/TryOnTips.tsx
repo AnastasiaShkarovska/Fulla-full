@@ -1,4 +1,4 @@
-import { plusTexts as t } from "../messages.uk";
+import { plusTexts as t } from "../messages";
 import styles from "./TryOnTips.module.css";
 
 /**

@@ -10,7 +10,7 @@ import type {
 } from "../../api/types";
 import { brandProfileQueryKey } from "../../shared/brandProfile";
 import { importStatusKey } from "../cabinet-import/api";
-import { messages } from "../../shared/messages.uk";
+import { messages } from "../../shared/messages";
 import { productsDocumentTitle } from "./productsTitle";
 import { PUBLISH_CHUNK, publishInChunks } from "./queries";
 import {

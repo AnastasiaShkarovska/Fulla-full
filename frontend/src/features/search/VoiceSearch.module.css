@@ -1,0 +1,75 @@
+/* 🎤 of the header search: round, inside the field before «ЗНАЙТИ». Tokens only (every theme). */
+
+.mic {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: auto;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.mic:hover {
+  background-color: var(--color-hover-tint);
+}
+
+.mic:focus-visible {
+  outline: var(--focus-ring-width) solid currentColor;
+  outline-offset: 2px;
+}
+
+.icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* Listening: olive, with a ring that pulses outwards. */
+.mic[data-listening="true"] {
+  background-color: var(--color-voice-active);
+  color: var(--color-on-voice-active);
+}
+
+.mic[data-listening="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: var(--border-width-thick) solid var(--color-voice-active);
+  border-radius: 50%;
+  animation: voice-pulse 1.2s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes voice-pulse {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic[data-listening="true"]::after {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+.error {
+  margin: var(--space-half) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-error);
+}

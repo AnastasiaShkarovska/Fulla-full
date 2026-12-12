@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api/client";
-import { errorText } from "../../shared/messages.uk";
+import { errorText } from "../../shared/messages";
 import { cardFormSchema, type CardFormValues } from "../../shared/validation";
 import { toCardFormErrors } from "./cardForm";
 

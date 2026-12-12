@@ -4,7 +4,7 @@ import {
   brandNameInvalidMessage,
   buyerAuthTexts,
   messages,
-} from "./messages.uk";
+} from "./messages";
 import {
   brandLoginSchema,
   brandNameSchema,

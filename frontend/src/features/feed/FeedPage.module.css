@@ -9,9 +9,9 @@
    --swipe-card-* tokens. --feed-chrome is the sum of the named parts below; a breakpoint
    changes only the parts that differ. */
 .page {
-  /* The full buyer header (BuyerHeader .spacer) and its margin-bottom on /feed
-     (.header[data-feed]). Phone: logo row + search row, measured 180–185px (320–430px). */
-  --feed-header: 185px;
+  /* /feed is pinned (headerState isPinnedPath): it starts with the thin bar, so above the card
+     only the bar (--header-compact-offset, with the iPhone safe area) + a little room. */
+  --feed-header: calc(var(--header-compact-offset) + var(--space-half));
   --feed-header-gap: var(--space-2);
   /* «Не сьогодні» / «Сподобалось» under the card: circle + caption + paddings (0 on a laptop). */
   --feed-action-size: var(--swipe-action-size-compact);
@@ -25,12 +25,17 @@
   --feed-bottom: var(--space-1);
   /* «Що показати?» above the card on a first visit (.page[data-offer]); 0 without it. */
   --feed-offer: 0px;
+  /* The row of filter chips above the card (shared/FiltersBar, .filtersBar): its 44px (36px
+     chips + 4px around them) and the gap under it. */
+  --feed-filters-height: 44px;
+  --feed-filters: calc(var(--feed-filters-height) + var(--space-1));
   /* «Під тебе» / «Персональна стрічка» above the card (.personalRow). */
   --feed-personal: calc(var(--feed-personal-height) + var(--space-1));
   --feed-personal-height: 32px;
   --feed-chrome: calc(
     var(--feed-header) + var(--feed-header-gap) + var(--feed-offer) +
-      var(--feed-personal) + var(--feed-actions) + var(--feed-bottom)
+      var(--feed-filters) + var(--feed-personal) + var(--feed-actions) +
+      var(--feed-bottom)
   );
   /* Column for a side button with its caption (laptop). */
   --feed-side-width: var(--swipe-side-width);
@@ -123,7 +128,9 @@
 }
 
 .hintButton:hover + .hintTooltip,
-.hintButton:focus-visible + .hintTooltip {
+.hintButton:focus-visible + .hintTooltip,
+.personalButton:hover + .hintTooltip,
+.personalButton:focus-visible + .hintTooltip {
   display: block;
 }
 
@@ -272,8 +279,8 @@
 }
 
 .likeButton .actionCircle {
-  background-color: var(--color-black);
-  color: var(--color-offwhite);
+  background-color: var(--color-like);
+  color: var(--color-on-like);
 }
 
 .skipButton .actionCircle {
@@ -652,7 +659,6 @@
 /* --bp-tablet: a wider card; the buttons stay under it (no room beside it on a tablet). */
 @media (min-width: 768px) {
   .page {
-    --feed-header: 112px;
     --feed-action-size: var(--swipe-action-size);
   }
 
@@ -670,7 +676,6 @@
    Under the card only the row of «Повернути» (circle + caption + the --space-2 row gap). */
 @media (min-width: 1024px) {
   .page {
-    --feed-header: 142px;
     --feed-actions: calc(
       var(--feed-undo-size) + 1.2 * var(--font-size-sm) + 3 *
         var(--space-half) + var(--space-2)
@@ -747,7 +752,7 @@
 }
 
 .brandOnlyRemove:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--color-hover-tint);
 }
 
 .brandOnlyRemove:focus-visible {
@@ -761,6 +766,14 @@
 }
 
 /* ---------- «Під тебе» and «Персональна стрічка» above the card (shared/style) ---------- */
+/* «Фільтри · N» and the quick chips, the first row of the page, the card's width. The 4px
+   around the chips (room for the focus ring) hangs outside, so they line up with the card. */
+.filtersBar {
+  width: calc(100% + 8px);
+  height: var(--feed-filters-height);
+  margin: 0 -4px var(--space-1);
+}
+
 .personalRow {
   display: flex;
   align-items: center;
@@ -831,4 +844,459 @@
 
 .personalSwitch[aria-checked="true"] .switchThumb {
   transform: translateX(16px);
+}
+
+/* ---------- Why a card is there (ADR-0031 п. 9): small pills over the card ---------- */
+.reasons {
+  display: inline-flex;
+  gap: var(--space-half);
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* A light pill next to the olive «Під тебе»: black on the off-white is far above 4.5:1. */
+.reason {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--space-1);
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-offwhite);
+  color: var(--color-black);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* ---------- The collection card (ADR-0031 п. 8) ---------- */
+.collection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  max-width: var(--swipe-card-max-width);
+  min-height: var(--swipe-card-min-height);
+  margin: 0 auto;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-white);
+}
+
+.collectionKicker {
+  margin: 0;
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.collectionTitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  line-height: var(--line-height-tight);
+}
+
+.collectionCount {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.collectionGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-half);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.collectionItem {
+  min-width: 0;
+}
+
+/* One thing of the collection: its photo, brand and price; a click opens its card. */
+.collectionItemButton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.collectionItemButton:hover .collectionPhoto {
+  outline: 2px solid var(--color-olive-dark);
+  outline-offset: -2px;
+}
+
+.collectionItemButton:focus-visible {
+  outline: 2px solid var(--color-olive-dark);
+  outline-offset: 2px;
+}
+
+.collectionItemCaption {
+  display: flex;
+  gap: var(--space-1);
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+  font-size: var(--font-size-xs);
+}
+
+.collectionItemBrand {
+  overflow: hidden;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.collectionItemPrice {
+  flex: none;
+  font-weight: var(--font-weight-semibold);
+}
+
+.collectionPhoto {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-offwhite);
+  pointer-events: none;
+}
+
+/* «Переглянути добірку» and «Приміряти образ» side by side, the same height. */
+.collectionActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-1);
+}
+
+.collectionActions > button {
+  width: auto;
+  min-width: 220px;
+  height: 44px;
+  margin: 0;
+}
+
+/* «Переглянути добірку»: an outlined pill under the photos, like the card's buttons. */
+.collectionOpen {
+  align-self: center;
+  padding: var(--space-1) var(--space-3);
+  border: 1.5px solid var(--color-olive-dark);
+  border-radius: 999px;
+  background: var(--color-white);
+  color: var(--color-olive-dark);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.collectionOpen:hover {
+  background: var(--color-olive-dark);
+  color: var(--color-white);
+}
+
+.collectionOpen:focus-visible {
+  outline: 2px solid var(--color-olive-dark);
+  outline-offset: 2px;
+}
+
+/* Wider screens: the photos in one row, no taller than the screen leaves, so the whole
+   collection card is seen at once, like a product card. */
+@media (min-width: 768px) {
+  .collection {
+    gap: var(--space-2);
+  }
+
+  .collectionGrid {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: none;
+    gap: var(--space-1);
+  }
+
+  .collectionPhoto {
+    aspect-ratio: auto;
+    height: clamp(200px, calc(100dvh - 450px), 420px);
+  }
+}
+
+.collectionDialog {
+  width: min(960px, calc(100vw - 2 * var(--space-2)));
+  max-height: calc(100vh - 2 * var(--space-2));
+  padding: var(--space-3);
+  border: none;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-offwhite);
+}
+
+.collectionDialog::backdrop {
+  background-color: var(--color-backdrop);
+}
+
+.collectionDialogHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+/* «×» of the opened collection: a clear round button in the top right corner. */
+.collectionClose {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1.5px solid var(--color-text);
+  border-radius: 50%;
+  background: var(--color-white);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.collectionClose svg {
+  width: 22px;
+  height: 22px;
+}
+
+.collectionClose:hover {
+  background: var(--color-text);
+  color: var(--color-white);
+}
+
+.collectionClose:focus-visible {
+  outline: 2px solid var(--color-olive-dark);
+  outline-offset: 2px;
+}
+
+.collectionTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-2);
+}
+
+/* Laptop: «Персональна стрічка» and the card's hints go to the side columns, level with the
+   card's top, so the card starts right under the header (no row of their own above it). «?»
+   moves under the switch in the «Сподобалось» column. */
+@media (min-width: 1024px) {
+  .page {
+    --feed-personal: 0px;
+  }
+
+  /* The chips centred over the card (the window is wider than the row). */
+  .filtersBar {
+    justify-content: center;
+  }
+
+  .personalRow {
+    position: absolute;
+    /* Under the row of filter chips: level with the card's top. */
+    top: var(--feed-filters);
+    left: 50%;
+    z-index: 2;
+    align-items: flex-start;
+    width: min(
+      100%,
+      calc(
+        var(--swipe-card-max-width) + 2 * var(--feed-side-width) + 2 *
+          var(--space-3)
+      )
+    );
+    height: auto;
+    margin: 0;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .personalRow > * {
+    max-width: var(--feed-side-width);
+    pointer-events: auto;
+  }
+
+  .personalRow .reasons {
+    flex-wrap: wrap;
+  }
+
+  .personalRow .personalSetup,
+  .personalRow .personalSwitch {
+    justify-content: flex-end;
+    line-height: 1.35;
+    text-align: right;
+    white-space: normal;
+  }
+
+  .page:has(.personalRow) .stage > .hintWrap {
+    margin-top: 0;
+  }
+
+  /* With «Що показати?» above the card the row stays in its place (no overlap). */
+  .page[data-offer] {
+    --feed-personal: calc(var(--feed-personal-height) + var(--space-1));
+  }
+
+  .page[data-offer] .personalRow {
+    position: static;
+    width: 100%;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .page[data-offer] .personalRow > * {
+    max-width: none;
+  }
+
+  .page[data-offer] .stage > .hintWrap {
+    margin-top: 0;
+  }
+}
+
+/* The collection card moves as one layer while dragged: no repaint of its photos per frame. */
+.collection {
+  will-change: transform;
+  contain: layout paint;
+}
+
+/* «−25%» of a brand's sale on a collection's thumbnail (SaleBadge, top left of the photo). */
+.collectionItemButton {
+  position: relative;
+}
+
+/* «Персональна стрічка»: a round button like «?», olive while it is on; its small panel. */
+.personalWrap {
+  position: relative;
+  pointer-events: auto;
+}
+
+.personalButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--color-gray-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-offwhite);
+  color: var(--color-black);
+  font-size: var(--icon-size);
+  cursor: pointer;
+}
+
+.personalButton[data-on="true"] {
+  border-color: var(--color-olive-dark);
+  background-color: var(--color-olive-dark);
+  color: var(--color-white);
+}
+
+.personalButton:hover {
+  border-color: var(--color-olive-dark);
+}
+
+.personalButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: 2px;
+}
+
+.personalPanel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 240px;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-gray-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-white);
+  box-shadow: var(--shadow-lg);
+  text-align: left;
+}
+
+.personalPanelTitle {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.personalPanelText {
+  margin: 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+
+.personalPanel .personalSetup,
+.personalPanel .personalSwitch {
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+
+/* «Персональна стрічка»: above the card on a phone and tablet (in PersonalRow); on a laptop
+   left of «?» at the top of the «Сподобалось» column, on one horizontal line. */
+.personalAboveHint {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .personalInRow {
+    display: none;
+  }
+
+  /* Left of «?», on the same horizontal line. */
+  .stage > .hintWrap .personalAboveHint {
+    position: absolute;
+    top: 0;
+    right: calc(100% + var(--space-1));
+    display: block;
+  }
+
+  /* Its panel opens under it, over «?», aligned to the right like before. */
+  .personalAboveHint .personalPanel {
+    right: 0;
+  }
+}
+
+.personalButton {
+  min-height: 40px;
+  box-sizing: border-box;
+}
+
+/* The tooltip of ✨ starts under it and runs to the right, over «?», like the one of «?». */
+.personalWrap .hintTooltip {
+  top: calc(100% + var(--space-half));
+  right: auto;
+  left: 0;
+}
+
+@media (min-width: 1024px) {
+  .personalAboveHint .hintTooltip {
+    right: 0;
+    left: auto;
+  }
 }

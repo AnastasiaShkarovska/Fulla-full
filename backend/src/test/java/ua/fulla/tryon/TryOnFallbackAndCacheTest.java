@@ -51,6 +51,10 @@ class TryOnFallbackAndCacheTest {
         final AtomicBoolean busy = new AtomicBoolean();
         final java.util.List<GarmentType> types = new java.util.concurrent.CopyOnWriteArrayList<>();
         final java.util.List<String> descriptions = new java.util.concurrent.CopyOnWriteArrayList<>();
+        /** The «photo of the person» of each call: the buyer's photo, or a picture made before. */
+        final java.util.List<byte[]> persons = new java.util.concurrent.CopyOnWriteArrayList<>();
+        /** Fail only the calls with a person picture equal to this (step b of a pair). */
+        volatile byte[] busyOnPerson;
         volatile String version = "v1";
 
         @Override
@@ -73,7 +77,8 @@ class TryOnFallbackAndCacheTest {
             calls.incrementAndGet();
             types.add(garment.type());
             descriptions.add(garment.description());
-            if (busy.get()) {
+            persons.add(person.bytes());
+            if (busy.get() || (busyOnPerson != null && java.util.Arrays.equals(busyOnPerson, person.bytes()))) {
                 throw new TryOnFailedException("the Space's queue is full");
             }
             return new Result("image/png", REAL_PICTURE);
@@ -100,16 +105,21 @@ class TryOnFallbackAndCacheTest {
 
     UUID productId;
 
+    UUID brand;
+
     @BeforeEach
     void publishedProduct() {
         model.busy.set(false);
         model.calls.set(0);
         model.types.clear();
         model.descriptions.clear();
+        model.persons.clear();
+        model.busyOnPerson = null;
         model.version = "v1";
         UUID brandId = jdbc.sql("INSERT INTO brand_accounts (email, password_hash) VALUES (:email, 'x') RETURNING id")
             .param("email", "brand-" + UUID.randomUUID() + "@example.com").query(UUID.class).single();
         jdbc.sql("INSERT INTO brand_profiles (brand_id, name) VALUES (:id, 'Lileya')").param("id", brandId).update();
+        brand = brandId;
         productId = jdbc.sql("""
                 INSERT INTO products (brand_id, name, price_uah, photo_url, product_url, status, published_at,
                                       category)
@@ -231,7 +241,124 @@ class TryOnFallbackAndCacheTest {
         assertThat(model.calls.get()).isEqualTo(2);
     }
 
+    // ---------- «Доповни образ»: two products at once ----------
+
+    @Test
+    void aPairDressesTheBaseFirstThenPutsTheAddonOnThatPicture() throws Exception {
+        MockHttpSession buyer = buyerWithPhoto();
+        UUID addon = product("Жакет", "jackets", "published");
+
+        mvc.perform(tryOnPair(addon, productId).session(buyer))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Try-On-Mode", "external"))
+            .andExpect(content().bytes(REAL_PICTURE));
+        assertThat(model.calls.get()).isEqualTo(2);
+        assertThat(model.types).containsExactly(GarmentType.FULL, GarmentType.UPPER);
+        // Step (b): the picture of step (a) is the person.
+        assertThat(model.persons.get(1)).isEqualTo(REAL_PICTURE);
+        assertThat(model.persons.get(0)).isNotEqualTo(REAL_PICTURE);
+    }
+
+    @Test
+    void aPairUsesTheCachedBasePictureAndIsCachedUnderItsOwnKey() throws Exception {
+        MockHttpSession buyer = buyerWithPhoto();
+        UUID addon = product("Жакет", "jackets", "published");
+        UUID other = product("Сорочка", "shirts", "published");
+
+        mvc.perform(tryOn().session(buyer)).andExpect(status().isOk());
+        assertThat(model.calls.get()).isEqualTo(1);
+        // The base comes from the cache: only step (b) runs.
+        mvc.perform(tryOnPair(addon, productId).session(buyer)).andExpect(status().isOk());
+        assertThat(model.calls.get()).isEqualTo(2);
+        // The same pair again: from its own key, nothing runs.
+        mvc.perform(tryOnPair(addon, productId).session(buyer)).andExpect(status().isOk());
+        assertThat(model.calls.get()).isEqualTo(2);
+        // The base alone is still its own picture…
+        mvc.perform(tryOn().session(buyer)).andExpect(status().isOk());
+        assertThat(model.calls.get()).isEqualTo(2);
+        // …and another addon on the same base is another pair (step b only).
+        mvc.perform(tryOnPair(other, productId).session(buyer)).andExpect(status().isOk());
+        assertThat(model.calls.get()).isEqualTo(3);
+        // The addon alone was never made: a single try-on of it runs the model.
+        mvc.perform(post("/api/try-on").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productId\":\"" + addon + "\"}").session(buyer))
+            .andExpect(status().isOk());
+        assertThat(model.calls.get()).isEqualTo(4);
+    }
+
+    @Test
+    void aMissingOrUnpublishedBaseIs404AndRunsNothing() throws Exception {
+        MockHttpSession buyer = buyerWithPhoto();
+        UUID draft = product("Спідниця", "skirts", "draft");
+        mvc.perform(tryOnPair(productId, UUID.randomUUID()).session(buyer))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+        mvc.perform(tryOnPair(productId, draft).session(buyer))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+        // A missing addon is 404 too.
+        mvc.perform(tryOnPair(UUID.randomUUID(), productId).session(buyer))
+            .andExpect(status().isNotFound());
+        assertThat(model.calls.get()).isZero();
+    }
+
+    @Test
+    void anAddonNoModelHandlesIsRefusedLikeOneProduct() throws Exception {
+        MockHttpSession buyer = buyerWithPhoto();
+        UUID suit = product("Костюм", "suits", "published");
+        mvc.perform(tryOnPair(suit, productId).session(buyer))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("TRY_ON_GARMENT_UNSUPPORTED"));
+        mvc.perform(tryOnPair(productId, suit).session(buyer))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("TRY_ON_GARMENT_UNSUPPORTED"));
+        assertThat(model.calls.get()).isZero();
+    }
+
+    @Test
+    void aFailedSecondStepAnswersTheDemoFallbackAndIsNotCached() throws Exception {
+        MockHttpSession buyer = buyerWithPhoto();
+        UUID addon = product("Жакет", "jackets", "published");
+        model.busyOnPerson = REAL_PICTURE;
+
+        mvc.perform(tryOnPair(addon, productId).session(buyer))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("image/png"))
+            .andExpect(header().string("X-Try-On-Mode", "fallback"));
+        assertThat(model.calls.get()).isEqualTo(2);
+
+        // «Спробувати ще раз»: the base is cached, step (b) runs again and now works.
+        model.busyOnPerson = null;
+        mvc.perform(tryOnPair(addon, productId).session(buyer))
+            .andExpect(header().string("X-Try-On-Mode", "external"));
+        assertThat(model.calls.get()).isEqualTo(3);
+    }
+
+    @Test
+    void theSameProductAsBaseIsOneProduct() throws Exception {
+        MockHttpSession buyer = buyerWithPhoto();
+        mvc.perform(tryOnPair(productId, productId).session(buyer)).andExpect(status().isOk());
+        mvc.perform(tryOn().session(buyer)).andExpect(status().isOk());
+        assertThat(model.calls.get()).isEqualTo(1);
+    }
+
     // ---------- helpers ----------
+
+    private MockHttpServletRequestBuilder tryOnPair(UUID addon, UUID base) {
+        return post("/api/try-on").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"productId\":\"" + addon + "\",\"baseProductId\":\"" + base + "\"}");
+    }
+
+    private UUID product(String name, String category, String status) {
+        return jdbc.sql("""
+                INSERT INTO products (brand_id, name, price_uah, photo_url, product_url, status, published_at,
+                                      category)
+                VALUES (:brand, :name, 1800, 'https://cdn.example.com/b.jpg', 'https://shop.example.com/b',
+                        :status, CASE WHEN :status = 'published' THEN now() END, :category)
+                RETURNING id
+                """).param("brand", brand).param("name", name).param("status", status).param("category", category)
+            .query(UUID.class).single();
+    }
 
     private void category(String category) {
         jdbc.sql("UPDATE products SET category = :category WHERE id = :id")

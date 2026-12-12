@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -27,6 +28,7 @@ import ua.fulla.common.SearchText;
 import ua.fulla.feed.SearchRepository.BrandRow;
 import ua.fulla.feed.SearchRepository.Hit;
 import ua.fulla.products.ProductColor;
+import ua.fulla.products.ProductGender;
 import ua.fulla.products.ProductSize;
 
 /**
@@ -48,7 +50,7 @@ class SearchService {
     /** A brand word run this similar to a brand name (Latin skeletons) is that brand. */
     static final double BRAND_SIMILARITY = 0.5;
 
-    enum Sort { RELEVANCE, PRICE_ASC, PRICE_DESC, NEWEST, RANDOM }
+    enum Sort { RELEVANCE, PRICE_ASC, PRICE_DESC, NEWEST, RANDOM, DISCOUNT }
 
     /** {@code seed} of {@code sort=random}: an unsigned 32-bit integer (the client's random number). */
     static final long MAX_SEED = 0xFFFF_FFFFL;
@@ -58,7 +60,14 @@ class SearchService {
      * {@link ColorFamily}; empty = no filter.
      */
     record Filters(Set<String> categories, Set<String> brands, Set<String> sizes, Set<String> colors,
-            Integer minPrice, Integer maxPrice) {
+            Integer minPrice, Integer maxPrice,
+            /** {@code sale=1}: only cards whose brand sale is on («Зі знижкою», /sales). */
+            boolean sale) {
+
+        Filters(Set<String> categories, Set<String> brands, Set<String> sizes, Set<String> colors, Integer minPrice,
+                Integer maxPrice) {
+            this(categories, brands, sizes, colors, minPrice, maxPrice, false);
+        }
 
         static Filters none() {
             return new Filters(Set.of(), Set.of(), Set.of(), Set.of(), null, null);
@@ -93,7 +102,17 @@ class SearchService {
 
     record BrandSuggestion(String key, String name, String collection, int productCount) {}
 
-    record Suggestions(List<BrandSuggestion> brands, List<CategoryFacet> categories, List<FeedCard> products) {}
+    /**
+     * {@code GET /api/search/suggest}: {@code queries} = up to 5 completions of the typed text taken
+     * from the names of the best matches (lower case, «бежевий тренч»); {@code total} = all matches,
+     * for «Усі N результатів».
+     */
+    record Suggestions(List<String> queries, List<BrandSuggestion> brands, List<CategoryFacet> categories,
+            List<FeedCard> products, int total) {}
+
+    /** Completions in {@link Suggestions}: at most this many, each at most this many words. */
+    static final int MAX_QUERY_SUGGESTIONS = 5;
+    private static final int COMPLETION_WORDS = 3;
 
     private final SearchRepository repository;
     private final FeedRepository cards;
@@ -111,6 +130,18 @@ class SearchService {
      */
     @Transactional(readOnly = true)
     SearchPage search(String q, Filters filters, String sort, String seed, Integer page, Integer pageSize) {
+        return search(q, filters, sort, seed, page, pageSize, null);
+    }
+
+    /**
+     * Like {@link #search(String, Filters, String, String, Integer, Integer)} inside one section:
+     * {@code gender} «women» / «men» matches only that gender's cards (no unisex, as in the feed's
+     * sections), so the facets count only them too; null or empty = every card, anything else 400.
+     */
+    @Transactional(readOnly = true)
+    SearchPage search(String q, Filters filters, String sort, String seed, Integer page, Integer pageSize,
+            String gender) {
+        ProductGender section = FeedService.section(gender);
         int size = pageSize == null ? DEFAULT_PAGE_SIZE : pageSize;
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw invalid("pageSize", "pageSize must be 1…" + MAX_PAGE_SIZE);
@@ -122,7 +153,10 @@ class SearchService {
         Sort order = parseSort(sort);
         long shuffleSeed = order == Sort.RANDOM ? parseSeed(seed) : 0;
         long offset = (long) (number - 1) * size;
-        Matches matches = match(q);
+        // «Акції» (/sales = /search?sale=1&sort=discount): without a query, every card on sale.
+        Matches matches = (q == null || q.isBlank()) && filters.sale()
+            ? new Matches(repository.onSale(section == null ? "" : section.key()), List.of(), Set.of())
+            : match(q, section);
         List<Hit> passing = matches.hits().stream().filter(passes(filters)).toList();
         List<Hit> sorted = new ArrayList<>(passing);
         Comparator<Hit> within = order == Sort.RANDOM ? randomOrder(shuffleSeed) : comparator(order);
@@ -136,9 +170,17 @@ class SearchService {
             facets(matches.hits(), filters));
     }
 
+    /** {@code GET /api/sales/summary}: how many Published cards are on sale now. */
+    record SalesSummary(int count) {}
+
+    @Transactional(readOnly = true)
+    SalesSummary salesSummary() {
+        return new SalesSummary(repository.countOnSale());
+    }
+
     @Transactional(readOnly = true)
     Suggestions suggest(String q) {
-        Matches matches = match(q);
+        Matches matches = match(q, null);
         List<BrandSuggestion> brands = matches.brands().stream().limit(3).map(SearchService::suggestion).toList();
         Map<String, Integer> byCategory = new LinkedHashMap<>();
         for (Hit hit : matches.hits()) {
@@ -149,8 +191,61 @@ class SearchService {
         List<CategoryFacet> categories = byCategory.entrySet().stream()
             .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
             .limit(3).map(e -> new CategoryFacet(e.getKey(), e.getValue())).toList();
-        List<UUID> top = matches.hits().stream().limit(5).map(Hit::id).toList();
-        return new Suggestions(brands, categories, cards.publishedByIds(top));
+        List<UUID> top = matches.hits().stream().limit(3).map(Hit::id).toList();
+        List<String> queries = completions(q, matches.hits().stream().map(Hit::name).toList());
+        return new Suggestions(queries, brands, categories, cards.publishedByIds(top), matches.hits().size());
+    }
+
+    /**
+     * Completions of the typed text from product names, best match first: in each name the words
+     * from the one the query starts in, the query's words plus one or two more, lower case
+     * («беж» + «Тренч бежевий подовжений» → «бежевий подовжений»). Names where the typed words do
+     * not appear in a row are skipped; each completion once.
+     */
+    static List<String> completions(String raw, List<String> names) {
+        List<String> typed = SearchText.words(raw);
+        if (typed.isEmpty()) {
+            return List.of();
+        }
+        Set<String> result = new LinkedHashSet<>();
+        for (String name : names) {
+            if (name == null) {
+                continue;
+            }
+            String[] shown = name.strip().toLowerCase(Locale.forLanguageTag("uk")).split("\\s+");
+            for (int start = 0; start < shown.length; start++) {
+                if (!startsRun(shown, start, typed)) {
+                    continue;
+                }
+                int end = Math.min(shown.length, start + Math.max(typed.size() + 1, COMPLETION_WORDS - 1));
+                String completion = String.join(" ", Arrays.asList(shown).subList(start, end))
+                    .replaceAll("[\\p{Punct}«»“”]+$", "");
+                if (!completion.isBlank()) {
+                    result.add(completion);
+                }
+                break;
+            }
+            if (result.size() == MAX_QUERY_SUGGESTIONS) {
+                break;
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /** The typed words, in order, at {@code start}: all but the last whole, the last as a prefix. */
+    private static boolean startsRun(String[] shown, int start, List<String> typed) {
+        if (start + typed.size() > shown.length) {
+            return false;
+        }
+        for (int i = 0; i < typed.size(); i++) {
+            String word = SearchText.normalize(shown[start + i]);
+            String want = typed.get(i);
+            boolean last = i == typed.size() - 1;
+            if (last ? !word.startsWith(want) : !word.equals(want)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // ---------- the query ----------
@@ -163,7 +258,7 @@ class SearchService {
      */
     private record Matches(List<Hit> hits, List<ScoredBrand> brands, Set<UUID> uncertain) {}
 
-    private Matches match(String raw) {
+    private Matches match(String raw, ProductGender section) {
         if (raw == null || raw.isBlank()) {
             throw invalid("q", "q is required");
         }
@@ -214,7 +309,7 @@ class SearchService {
         SearchRepository.TextQuery text = new SearchRepository.TextQuery(tsquery(words), tsquery(rest),
             String.join(" ", words), String.join(" ", rest));
         List<Hit> hits = repository.match(text, ids(brands, BrandRow.Kind.ACCOUNT), ids(brands, BrandRow.Kind.SOURCE),
-            ids(brands, BrandRow.Kind.MARKETPLACE));
+            ids(brands, BrandRow.Kind.MARKETPLACE), section == null ? "" : section.key());
         return byMainColor(hits, brands, ColorFamily.named(raw));
     }
 
@@ -341,7 +436,8 @@ class SearchService {
             && (f.sizes().isEmpty() || inStockSizes(hit).stream().anyMatch(f.sizes()::contains))
             && (f.colors().isEmpty() || colorKeys(hit).stream().anyMatch(ColorFamily.expand(f.colors())::contains))
             && (f.minPrice() == null || hit.priceUah() >= f.minPrice())
-            && (f.maxPrice() == null || hit.priceUah() <= f.maxPrice());
+            && (f.maxPrice() == null || hit.priceUah() <= f.maxPrice())
+            && (!f.sale() || hit.discountPercent() > 0);
     }
 
     static Set<String> inStockSizes(Hit hit) {
@@ -385,7 +481,7 @@ class SearchService {
     /** Over every match; the colours over those that pass the other filters. */
     static Facets facets(List<Hit> hits, Filters filters) {
         Filters otherFilters = new Filters(filters.categories(), filters.brands(), filters.sizes(), Set.of(),
-            filters.minPrice(), filters.maxPrice());
+            filters.minPrice(), filters.maxPrice(), filters.sale());
         Map<String, Integer> colorCounts = new HashMap<>();
         hits.stream().filter(passes(otherFilters)).forEach(hit -> {
             Set<String> own = colorKeys(hit);
@@ -439,6 +535,9 @@ class SearchService {
             case PRICE_DESC -> Comparator.comparingInt(Hit::priceUah).reversed().thenComparing(byId);
             case NEWEST -> Comparator.comparing(Hit::publishedAt, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(byId);
+            // «Найбільша знижка»: the biggest sale first, then the newest.
+            case DISCOUNT -> Comparator.comparingInt(Hit::discountPercent).reversed()
+                .thenComparing(Hit::publishedAt, Comparator.nullsLast(Comparator.reverseOrder())).thenComparing(byId);
             case RANDOM -> throw new IllegalArgumentException("random needs a seed: randomOrder(seed)");
         };
     }
@@ -485,7 +584,9 @@ class SearchService {
             case "price_desc" -> Sort.PRICE_DESC;
             case "newest" -> Sort.NEWEST;
             case "random" -> Sort.RANDOM;
-            default -> throw invalid("sort", "sort must be relevance, price_asc, price_desc, newest or random");
+            case "discount" -> Sort.DISCOUNT;
+            default -> throw invalid("sort",
+                "sort must be relevance, price_asc, price_desc, newest, random or discount");
         };
     }
 

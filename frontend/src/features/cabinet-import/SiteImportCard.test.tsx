@@ -7,7 +7,7 @@ import type {
   ErrorCode,
   ImportStatus,
 } from "../../api/types";
-import { messages, siteImportTexts } from "../../shared/messages.uk";
+import { messages, siteImportTexts } from "../../shared/messages";
 import { SiteImportView, type SiteImportViewProps } from "./SiteImportCard";
 
 const TOKEN = "0123456789abcdef0123456789abcdef";

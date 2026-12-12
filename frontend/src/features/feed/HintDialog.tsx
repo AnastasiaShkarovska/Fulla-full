@@ -1,6 +1,12 @@
 import { useEffect, useRef, type ComponentType, type Ref } from "react";
-import { CloseIcon, HeartIcon, RotateIcon, UndoIcon } from "../../shared/icons";
-import { feedTexts as t } from "../../shared/messages.uk";
+import {
+  CartIcon,
+  CloseIcon,
+  HeartIcon,
+  RotateIcon,
+  UndoIcon,
+} from "../../shared/icons";
+import { feedTexts as t } from "../../shared/messages";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import styles from "./FeedPage.module.css";
 
@@ -22,6 +28,7 @@ const LINE_ICONS: readonly ComponentType<{ className?: string }>[] = [
   HeartIcon,
   CloseIcon,
   RotateIcon,
+  CartIcon,
   UndoIcon,
 ];
 

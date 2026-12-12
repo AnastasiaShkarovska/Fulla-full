@@ -12,7 +12,7 @@ import {
   loginTexts,
   messages,
   websiteUrlInvalidMessage,
-} from "./messages.uk";
+} from "./messages";
 
 // Form schemas that repeat the backend rules for instant feedback (ADR-0008, R-T17).
 // The API stays the authority: its error `fields` are shown on the form as well.
@@ -658,26 +658,86 @@ const photoSchema = photoObject.refine((photo) => isValidPhoto(photo, false), {
   message: PRICE_OR_PHOTO,
 });
 
+const OLD_PRICE_CODE: ErrorCode = "CARD_INVALID_OLD_PRICE";
+
+/** «Акція до»: a real calendar day "YYYY-MM-DD" (the backend's LocalDate.parse). */
+export function isSaleEndDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match === null) return false;
+  const [year, month, day] = [
+    Number(match[1]),
+    Number(match[2]),
+    Number(match[3]),
+  ];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+/**
+ * «Знижки й акції» (the backend's CardRequest): «Стара ціна» is optional, a whole number of UAH
+ * greater than the price; «Акція до» is optional and needs «Стара ціна». Both broken →
+ * CARD_INVALID_OLD_PRICE on `oldPriceUah`; a date that is not a day → on `saleEndsOn`.
+ */
+export function saleErrors(values: {
+  priceUah: string;
+  oldPriceUah?: string;
+  saleEndsOn?: string;
+}): { field: "oldPriceUah" | "saleEndsOn"; code: ErrorCode }[] {
+  const old = (values.oldPriceUah ?? "").trim();
+  const end = (values.saleEndsOn ?? "").trim();
+  const price = values.priceUah.trim();
+  const errors: { field: "oldPriceUah" | "saleEndsOn"; code: ErrorCode }[] = [];
+  if (old === "") {
+    if (end !== "") errors.push({ field: "oldPriceUah", code: OLD_PRICE_CODE });
+  } else if (
+    !isValidPrice(old) ||
+    (isValidPrice(price) && Number(old) <= Number(price))
+  ) {
+    errors.push({ field: "oldPriceUah", code: OLD_PRICE_CODE });
+  }
+  if (end !== "" && !isSaleEndDate(end)) {
+    errors.push({ field: "saleEndsOn", code: OLD_PRICE_CODE });
+  }
+  return errors;
+}
+
 /** The card form (US-25.1, US-26), fields in the order of the form. */
-export const cardFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .refine(
-      (name) => {
-        const length = codePointLength(name);
-        return length >= 1 && length <= CARD_NAME_MAX;
-      },
-      { message: NAME },
-    ),
-  /** ADR-0019: one key of the fixed list (backend: @Pattern on CardRequest.category). */
-  category: z.enum(CATEGORY_KEYS, { message: CATEGORY_CODE }),
-  /** «Для кого» (backend: @Pattern WOMEN|MEN|UNISEX on CardRequest.gender). */
-  gender: z.enum(GENDER_KEYS, { message: CATEGORY_CODE }),
-  priceUah: z.string().trim().refine(isValidPrice, { message: PRICE_OR_PHOTO }),
-  photo: photoSchema,
-  productUrl: z.string().trim().refine(isHttpUrl, { message: URL_CODE }),
-});
+export const cardFormSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .refine(
+        (name) => {
+          const length = codePointLength(name);
+          return length >= 1 && length <= CARD_NAME_MAX;
+        },
+        { message: NAME },
+      ),
+    /** ADR-0019: one key of the fixed list (backend: @Pattern on CardRequest.category). */
+    category: z.enum(CATEGORY_KEYS, { message: CATEGORY_CODE }),
+    /** «Для кого» (backend: @Pattern WOMEN|MEN|UNISEX on CardRequest.gender). */
+    gender: z.enum(GENDER_KEYS, { message: CATEGORY_CODE }),
+    priceUah: z
+      .string()
+      .trim()
+      .refine(isValidPrice, { message: PRICE_OR_PHOTO }),
+    /** «Стара ціна»: "" = no sale (optional for values made before it existed). */
+    oldPriceUah: z.string().trim().optional(),
+    /** «Акція до»: "" or "YYYY-MM-DD". */
+    saleEndsOn: z.string().trim().optional(),
+    photo: photoSchema,
+    productUrl: z.string().trim().refine(isHttpUrl, { message: URL_CODE }),
+  })
+  .superRefine((values, context) => {
+    for (const { field, code } of saleErrors(values)) {
+      context.addIssue({ code: "custom", path: [field], message: code });
+    }
+  });
 
 export type CardFormValues = z.infer<typeof cardFormSchema>;
 
@@ -686,7 +746,7 @@ export type CardFormValues = z.infer<typeof cardFormSchema>;
  * image may keep it (no new file, no URL).
  */
 export function editCardFormSchema(keepsUploadedPhoto: boolean) {
-  return cardFormSchema.extend({
+  return cardFormSchema.safeExtend({
     photo: photoObject.refine(
       (photo) => isValidPhoto(photo, keepsUploadedPhoto),
       { message: PRICE_OR_PHOTO },

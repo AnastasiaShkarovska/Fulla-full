@@ -1,6 +1,8 @@
 package ua.fulla.catalogimport;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -15,6 +17,7 @@ import ua.fulla.common.HttpsUrlValidator;
 import ua.fulla.products.ProductCategory;
 import ua.fulla.products.ProductColor;
 import ua.fulla.products.ProductSize;
+import ua.fulla.products.Sale;
 
 /**
  * The columns of the brand's CSV template and the rules of one row (ADR-0017, addendum
@@ -49,7 +52,9 @@ final class CsvProducts {
         PHOTO_2("Фото 2", false, "photo2"),
         PHOTO_3("Фото 3", false, "photo3"),
         PHOTO_4("Фото 4", false, "photo4"),
-        PHOTO_5("Фото 5", false, "photo5");
+        PHOTO_5("Фото 5", false, "photo5"),
+        /** The sale's last day: 2026-12-15 or 15.12.2026; needs «Стара ціна». Last, so old files still fit. */
+        SALE_ENDS_AT("Акція до", false, "saleendsat", "saleends");
 
         final String title;
         final boolean required;
@@ -83,6 +88,8 @@ final class CsvProducts {
         BAD_PRICE,
         BAD_OLD_PRICE,
         OLD_PRICE_NOT_HIGHER,
+        /** «Акція до» is not a date, or there is no «Стара ціна». */
+        BAD_SALE_END,
         NO_LINK,
         BAD_LINK,
         NO_PHOTO,
@@ -108,6 +115,8 @@ final class CsvProducts {
             String name,
             int priceUah,
             Integer oldPriceUah,
+            /** The end of the sale (the day after «Акція до», Kyiv); null when none. */
+            Instant saleEndsAt,
             /** Фото 1 first, then the others without repeats; each with its column. */
             List<Photo> photos,
             String productUrl,
@@ -237,6 +246,11 @@ final class CsvProducts {
         } else if (oldPrice != null && price != null && oldPrice <= price) {
             errors.add(RowError.of(number, Column.OLD_PRICE, Problem.OLD_PRICE_NOT_HIGHER));
         }
+        String saleEndText = oneLine(header.value(row, Column.SALE_ENDS_AT));
+        LocalDate saleLastDay = Sale.parseDay(saleEndText);
+        if (saleEndText != null && (saleLastDay == null || oldPriceText == null)) {
+            errors.add(RowError.of(number, Column.SALE_ENDS_AT, Problem.BAD_SALE_END));
+        }
 
         String link = productLink(oneLine(header.value(row, Column.LINK)));
         if (link == null) {
@@ -267,7 +281,8 @@ final class CsvProducts {
         List<ProductSize> sizes = sizes(header.value(row, Column.SIZES_IN_STOCK), header.value(row, Column.ALL_SIZES));
         List<ProductColor> colors = ImportText.colors(oneLine(header.value(row, Column.COLOR)));
         return new Result(
-            new ValidRow(number, sku, name, price, oldPrice, photos, link, sizes, colors, description, category.get()),
+            new ValidRow(number, sku, name, price, oldPrice,
+                saleLastDay == null ? null : Sale.endOf(saleLastDay), photos, link, sizes, colors, description, category.get()),
             List.of(), sku);
     }
 

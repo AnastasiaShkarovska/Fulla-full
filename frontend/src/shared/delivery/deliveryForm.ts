@@ -4,7 +4,7 @@ import type {
   DeliveryProfileRequest,
   ErrorCode,
 } from "../../api/types";
-import { deliveryProfileTexts as t } from "../messages.uk";
+import { deliveryProfileTexts as t } from "../messages";
 
 /**
  * The recipient and the Nova Poshta delivery as typed: shared by /checkout (ADR-0029) and

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /** The search box asks for suggestions this long after the last key. */
-export const SUGGEST_DEBOUNCE_MS = 250;
+export const SUGGEST_DEBOUNCE_MS = 200;
 
 /**
  * Calls `onSettle` with the last value pushed, once no new value came for `delayMs`; every

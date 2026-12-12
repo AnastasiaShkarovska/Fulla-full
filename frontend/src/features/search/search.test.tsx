@@ -14,7 +14,7 @@ import {
   headerTexts,
   paginationTexts,
   searchTexts as t,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import { pageInUrl, PAGE_SIZE } from "../../shared/pagination";
 import { brokenStorage, memoryStorage } from "../../shared/testStorage";
 import { BuyerHeaderView } from "../../shared/BuyerHeader";
@@ -25,15 +25,18 @@ import {
   removeRecent,
   RECENT_MAX,
 } from "./recentSearches";
-import { SearchBoxView } from "./SearchBox";
 import {
-  headerSearchKey,
+  headerSearchEscape,
   headerSearchTarget,
+  isOutside,
+  panelShown,
   shownQuery,
+  SuggestionsView,
 } from "./HeaderSearch";
 import {
   CLOSED,
   enterTarget,
+  isEmpty,
   recentQueryOf,
   searchBoxReducer,
   searchOptions,
@@ -46,7 +49,7 @@ import {
   chosenSortOf,
   withChosenSort,
 } from "./searchParams";
-import { createDebouncer } from "./useDebouncedValue";
+import { createDebouncer, SUGGEST_DEBOUNCE_MS } from "./useDebouncedValue";
 import {
   EmptyResults,
   facetOptions,
@@ -73,9 +76,11 @@ const card = (id: string, name = `Сукня ${id}`): FeedCard => ({
 });
 
 const SUGGESTIONS: SearchSuggestions = {
+  queries: ["сукня міді", "сукня плісе"],
   brands: [{ key: "gepur", name: "Gepur", collection: null, productCount: 12 }],
   categories: [{ key: "dresses", count: 7 }],
-  products: [card("a", "Сукня міді плісе"), card("b")],
+  products: [card("a", "Сукня міді плісе"), card("b"), card("c"), card("d")],
+  total: 42,
 };
 
 const open = (query: string): SearchBoxState => ({
@@ -84,17 +89,40 @@ const open = (query: string): SearchBoxState => ({
   active: -1,
 });
 
-describe("the search box: open, close, keys", () => {
-  it("opens empty and Escape (or ✕) closes it", () => {
-    const opened = searchBoxReducer(CLOSED, { type: "open" });
-    expect(opened).toEqual({ open: true, query: "", active: -1 });
+describe("the header search: suggestions, keys, Esc, click outside", () => {
+  it("focus opens the panel, Esc closes it and keeps the text; typing opens it again", () => {
+    const focused = searchBoxReducer(CLOSED, { type: "open" });
+    expect(focused).toEqual({ open: true, query: "", active: -1 });
+    const typed = searchBoxReducer(CLOSED, { type: "type", query: "сук" });
+    expect(typed).toEqual({ open: true, query: "сук", active: -1 });
     expect(
-      searchBoxReducer(
-        { ...opened, query: "сук" },
-        { type: "key", key: "Escape", count: 3 },
-      ),
-    ).toEqual(CLOSED);
-    expect(searchBoxReducer(opened, { type: "close" })).toEqual(CLOSED);
+      searchBoxReducer(typed, { type: "key", key: "Escape", count: 3 }),
+    ).toEqual({ open: false, query: "сук", active: -1 });
+    expect(searchBoxReducer(typed, { type: "close" })).toEqual({
+      open: false,
+      query: "сук",
+      active: -1,
+    });
+    // A new URL puts its query in the field, closed.
+    expect(searchBoxReducer(typed, { type: "set", query: "худі" })).toEqual({
+      open: false,
+      query: "худі",
+      active: -1,
+    });
+  });
+
+  it("Esc closes the panel first, then clears the field, then is left alone", () => {
+    expect(headerSearchEscape(open("сукня"))).toBe("close");
+    expect(headerSearchEscape({ ...open("сукня"), open: false })).toBe("clear");
+    expect(headerSearchEscape(CLOSED)).toBeNull();
+  });
+
+  it("a click outside closes the panel; a click inside (field, chips, «Назад») does not", () => {
+    const inside = { id: "chip" };
+    const root = { contains: (node: unknown) => node === inside };
+    expect(isOutside(root, inside)).toBe(false);
+    expect(isOutside(root, { id: "page" })).toBe(true);
+    expect(isOutside(null, { id: "page" })).toBe(true);
   });
 
   it("↓ and ↑ move through the rows and wrap; typing leaves the rows", () => {
@@ -122,10 +150,10 @@ describe("the search box: open, close, keys", () => {
     });
   });
 
-  it("Enter takes the highlighted row, else the results page; nothing for a too short query", () => {
+  it("Enter opens the highlighted row, else /search?q=…; nothing for a too short query", () => {
     const options = searchOptions("сукня", SUGGESTIONS, []);
     expect(enterTarget({ ...open("сукня"), active: 0 }, options)?.href).toBe(
-      "/?brand=gepur",
+      searchUrl("сукня міді"),
     );
     expect(enterTarget(open("сукня"), options)?.href).toBe(
       "/search?q=%D1%81%D1%83%D0%BA%D0%BD%D1%8F",
@@ -133,27 +161,41 @@ describe("the search box: open, close, keys", () => {
     expect(enterTarget(open("с"), [])).toBeNull();
   });
 
-  it("rows: brands, categories, products, then «show all»; a product opens its card on /search", () => {
+  it("rows: completions, «Категорії і бренди», 3 products, «Усі N результатів →»", () => {
     const options = searchOptions("  сукня  ", SUGGESTIONS, []);
     expect(options.map((o) => o.kind)).toEqual([
-      "brand",
+      "query",
+      "query",
       "category",
+      "brand",
+      "product",
       "product",
       "product",
       "all",
     ]);
-    expect(options[1]?.href).toBe("/?category=dresses");
+    // A category keeps the query on /search; a brand opens its page.
     expect(options[2]?.href).toBe(
+      "/search?q=%D1%81%D1%83%D0%BA%D0%BD%D1%8F&category=dresses",
+    );
+    expect(options[3]?.href).toBe("/?brand=gepur");
+    // A product opens its card on /search.
+    expect(options[4]?.href).toBe(
       "/search?q=%D1%81%D1%83%D0%BA%D0%BD%D1%8F&product=a",
     );
-    expect(recentQueryOf(options[2]!, "сукня")).toBe("сукня");
-    expect(recentQueryOf(options[0]!, "сукня")).toBeNull();
+    const all = options[7];
+    expect(all?.kind === "all" && all.total).toBe(42);
+    expect(t.allResults(42)).toBe("Усі 42 результати →");
+    expect(t.allResults(21)).toBe("Усі 21 результат →");
+    expect(recentQueryOf(options[0]!, "сукня")).toBe("сукня міді");
+    expect(recentQueryOf(options[4]!, "сукня")).toBe("сукня");
+    expect(recentQueryOf(options[3]!, "сукня")).toBeNull();
   });
 
   it("a collection of a marketplace opens its brand page with the collection", () => {
     const options = searchOptions(
       "minnim",
       {
+        queries: [],
         brands: [
           {
             key: "всі. свої",
@@ -164,91 +206,123 @@ describe("the search box: open, close, keys", () => {
         ],
         categories: [],
         products: [],
+        total: 4,
       },
       [],
     );
     expect(options[0]?.href).toContain("collection=minnim");
   });
 
-  it("an empty field shows the recent searches; one letter shows nothing", () => {
+  it("an empty field shows the recent searches; one letter shows nothing; nothing found shows no rows", () => {
     expect(
       searchOptions("", undefined, ["худі", "gepur"]).map((o) => o.kind),
     ).toEqual(["recent", "recent"]);
     expect(searchOptions("с", SUGGESTIONS, ["худі"])).toEqual([]);
+    const none = {
+      queries: [],
+      brands: [],
+      categories: [],
+      products: [],
+      total: 0,
+    };
+    expect(isEmpty(none)).toBe(true);
+    expect(searchOptions("ццц", none, [])).toEqual([]);
+    expect(panelShown(open("с"), [])).toBe(false);
+    expect(panelShown(open(""), ["худі"])).toBe(true);
+    expect(panelShown(open("ху"), [])).toBe(true);
+    expect(panelShown({ ...open("ху"), open: false }, [])).toBe(false);
   });
 
-  it("the markup is an ARIA combobox with a listbox of grouped options and the match marked", () => {
+  it("the panel is a listbox: grouped options, the completion in bold, chips, thumbnails", () => {
     const options = searchOptions("сукня", SUGGESTIONS, []);
     const html = renderToString(
-      <SearchBoxView
-        state={{ ...open("сукня"), active: 2 }}
+      <SuggestionsView
+        query="сукня"
+        active={2}
+        listId="l"
+        optionId={(index) => `o-${index}`}
         options={options}
         status="ready"
-        onType={vi.fn()}
-        onClear={vi.fn()}
-        onKey={vi.fn()}
         onHover={vi.fn()}
         onChoose={vi.fn()}
         onRemoveRecent={vi.fn()}
-        onClose={vi.fn()}
       />,
     );
-    expect(html).toMatch(/role="combobox"/);
-    expect(html).toMatch(/aria-expanded="true"/);
     expect(html).toMatch(/role="listbox"/);
-    expect(html).toMatch(/aria-activedescendant="[^"]*-option-2"/);
-    expect(html).toMatch(/role="option"[^>]*aria-selected="true"/);
-    expect(html).toContain(`aria-label="${t.brands}"`);
+    expect(html).toMatch(/id="o-2"[^>]*role="option"[^>]*aria-selected="true"/);
+    expect(html).toContain(`aria-label="${t.queries}"`);
+    expect(html).toContain(`aria-label="${t.chips}"`);
     expect(html).toContain(`aria-label="${t.products}"`);
-    expect(html).toContain("<mark");
-    expect(html).toContain(t.showAllFor("сукня"));
-    expect(html).toContain(`aria-label="${t.clear}"`);
-    expect(html).toContain('role="dialog"');
+    // «сукня» as typed, « міді» — what the suggestion adds — in bold.
+    expect(html).toMatch(/<span>сукня<\/span><strong[^>]*> міді<\/strong>/);
+    expect(html).toContain(t.allResults(42));
+    expect(html.match(/<img/g)).toHaveLength(3);
   });
 
-  it("the empty field lists the recent searches, each with ✕", () => {
+  it("nothing found: «Нічого не знайдено, спробуй інше слово»", () => {
     const html = renderToString(
-      <SearchBoxView
-        state={open("")}
-        options={searchOptions("", undefined, ["худі"])}
-        status="idle"
-        onType={vi.fn()}
-        onClear={vi.fn()}
-        onKey={vi.fn()}
+      <SuggestionsView
+        query="ццц"
+        active={-1}
+        listId="l"
+        optionId={(index) => `o-${index}`}
+        options={[]}
+        status="empty"
         onHover={vi.fn()}
         onChoose={vi.fn()}
         onRemoveRecent={vi.fn()}
-        onClose={vi.fn()}
+      />,
+    );
+    expect(t.nothingFound).toBe("Нічого не знайдено, спробуй інше слово");
+    expect(html).toContain(t.nothingFound);
+  });
+
+  it("the recent searches each have ✕", () => {
+    const html = renderToString(
+      <SuggestionsView
+        query=""
+        active={-1}
+        listId="l"
+        optionId={(index) => `o-${index}`}
+        options={searchOptions("", undefined, ["худі"])}
+        status="recent"
+        onHover={vi.fn()}
+        onChoose={vi.fn()}
+        onRemoveRecent={vi.fn()}
       />,
     );
     expect(html).toContain(t.recent);
     expect(html).toContain(t.removeRecent("худі"));
-    expect(html).not.toContain(`aria-label="${t.clear}"`);
   });
 
-  it("the header has a search field left of the logo and no magnifier next to «Вподобане»", () => {
+  it("the header: the search field under the logo, a combobox, «Знайти»; no magnifier by the icons", () => {
     const html = renderHeader("/");
-    // A real field on the header: <form role="search"> with <input type="search">.
     expect(html).toMatch(/<form[^>]*role="search"/);
     expect(html).toMatch(
       new RegExp(
-        `<input[^>]*type="search"[^>]*aria-label="${t.fieldLabel}"[^>]*placeholder="${t.fieldPlaceholder}"`,
+        `<input[^>]*type="search"[^>]*role="combobox"[^>]*aria-label="${t.fieldLabel}"[^>]*aria-expanded="false"[^>]*aria-controls="[^"]+"`,
       ),
     );
-    expect(t.fieldLabel).toBe("Пошук");
-    expect(t.fieldPlaceholder).toBe("Пошук одягу і брендів");
-    // Before the logo and «Категорії» in the markup (left column, above them).
+    expect(t.fieldPlaceholder).toBe("Пошук одягу чи бренду");
+    expect(html).toContain(`placeholder="${t.fieldPlaceholder}"`);
+    expect(html).toMatch(/<button type="submit"[^>]*>Знайти<\/button>/);
+    // After the logo and before the icons in the markup (centre, under the logo).
     const field = html.indexOf('role="search"');
-    expect(field).toBeLessThan(
+    expect(field).toBeGreaterThan(
       html.indexOf(`aria-label="${headerTexts.logoLabel}"`),
     );
-    expect(field).toBeLessThan(html.indexOf("_cats"));
-    // The old magnifier button that opened the search box is gone.
+    expect(field).toBeLessThan(
+      html.indexOf(`aria-label="${headerTexts.navLabel}"`),
+    );
+    // ☰ and «Каталог» stay left, before the logo, without the field.
+    const cats = html.indexOf("_cats");
+    expect(cats).toBeLessThan(
+      html.indexOf(`aria-label="${headerTexts.logoLabel}"`),
+    );
     expect(html).not.toContain('aria-haspopup="dialog"');
     const nav = html.slice(
       html.indexOf(`aria-label="${headerTexts.navLabel}"`),
     );
-    expect(nav).not.toContain(`aria-label="${t.open}"`);
     expect(nav).not.toContain(`aria-label="${t.submit}"`);
   });
 
@@ -265,7 +339,7 @@ describe("the search box: open, close, keys", () => {
     expect(shownQuery("/catalog", "?q=сукня")).toBe("");
   });
 
-  it("Enter goes to /search?q=…; an empty query goes nowhere", () => {
+  it("Enter or «Знайти» goes to /search?q=…; an empty query goes nowhere", () => {
     expect(headerSearchTarget("  лляна   сукня ")).toBe(
       "/search?q=%D0%BB%D0%BB%D1%8F%D0%BD%D0%B0+%D1%81%D1%83%D0%BA%D0%BD%D1%8F",
     );
@@ -274,65 +348,54 @@ describe("the search box: open, close, keys", () => {
     expect(headerSearchTarget("   ")).toBeNull();
   });
 
-  it("typing fills the field; Esc clears it; Enter with the typed text goes to /search?q=…", () => {
-    // The field is controlled: every typed character becomes its value (onChange); keys other
-    // than Esc are left to the browser.
-    let value = "";
-    for (const ch of "сукня") {
-      const key = headerSearchKey(value, ch);
-      expect(key.handled).toBe(false);
-      value += ch;
-    }
-    expect(headerSearchTarget(value)).toBe(
-      "/search?q=%D1%81%D1%83%D0%BA%D0%BD%D1%8F",
-    );
-    expect(headerSearchKey(value, "Escape")).toEqual({
-      value: "",
-      handled: true,
-    });
-    // Esc on an empty field is left alone (it may fold the expanded header).
-    expect(headerSearchKey("", "Escape").handled).toBe(false);
-  });
-
-  it("the field is visible: 40px high, never width 0, hidden, transparent or click-through", () => {
-    const fieldCss = readFileSync(
-      "src/features/search/HeaderSearch.module.css",
-      "utf8",
-    );
-    const headerCss = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
-    for (const css of [fieldCss, headerCss]) {
-      const search = [...css.matchAll(/\.search[^{]*\{([^}]*)\}/g)]
-        .map((m) => m[1])
-        .join("\n");
-      expect(search).not.toMatch(/(^|[^-])width: 0/);
-      expect(search).not.toMatch(/display: none/);
-      expect(search).not.toMatch(/opacity: 0;/);
-      expect(search).not.toMatch(/pointer-events: none/);
-    }
-    expect(fieldCss).toMatch(/\.search \{[^}]*height: 40px;/);
-    // As wide as «Категорії | Фільтри»: stretched across their column, no width of its own.
-    expect(headerCss).toMatch(
-      /\.search \{\s*align-self: stretch;\s*contain: inline-size;\s*\}/,
-    );
-  });
-
-  it("the field's look: gold underline like «Категорії», light text, gold caret, brighter on focus", () => {
+  it("the look: a light pill under the logo, olive «Знайти», full screen with «Назад» under 1024px", () => {
     const fieldCss = readFileSync(
       "src/features/search/HeaderSearch.module.css",
       "utf8",
     );
     expect(fieldCss).toMatch(
-      /border-bottom: var\(--border-width\) solid\s+color-mix\(in srgb, var\(--color-gold\) 45%, transparent\)/,
+      /\.root \{[^}]*width: min\(var\(--header-search-width\), 100%\);/,
     );
-    expect(fieldCss).toMatch(/\.input \{[^}]*color: #f7f4ee;/);
-    expect(fieldCss).toMatch(/caret-color: var\(--color-gold\);/);
-    expect(fieldCss).toMatch(/::placeholder \{[^}]*color: #9a958a;/);
+    // Laptop: taller, larger text and 🔍 (tokens.css --header-search-*).
     expect(fieldCss).toMatch(
-      /\.search:focus-within \{[^}]*border-bottom-color: var\(--color-gold\);[^}]*box-shadow:/,
+      /@media \(min-width: 1024px\) \{\s*\.search \{\s*height: var\(--header-search-height\);/,
     );
+    expect(fieldCss).toMatch(
+      /\.search \{[^}]*border-radius: 8px;[^}]*background-color: var\(--color-white\);/,
+    );
+    expect(fieldCss).toMatch(
+      /\.search \.find \{[^}]*border-radius: 6px;[^}]*background-color: var\(--search-find-background, var\(--color-olive\)\);/,
+    );
+    expect(fieldCss).toMatch(
+      /@media \(max-width: 1023px\)[\s\S]*\.root\[data-open\] \{[^}]*position: fixed;[^}]*inset: 0;/,
+    );
+    expect(fieldCss).toMatch(
+      /\.root\[data-open\] \.search \.back \{\s*display: inline-flex;/,
+    );
+    // Tokens only: no colour literals.
+    expect(fieldCss).not.toMatch(/#[0-9a-f]{3,6}\b/i);
     const headerCss = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
     expect(headerCss).toMatch(
       /"cats logo menu"\s+"search search search"\s+"nav nav nav"/,
+    );
+    expect(headerCss).toMatch(/"cats logo shop"\s+"search search search"/);
+    expect(headerCss).toMatch(
+      /"menu logo cats \. search \. prefs"\s+"menu logo cats \. search \. shop"/,
+    );
+  });
+
+  it("the logo is small: 48px on a phone and tablet, 66px on a laptop", () => {
+    const headerCss = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+    expect(headerCss).toMatch(/--header-logo-height: 48px;/);
+    expect(headerCss).toMatch(
+      /@media \(min-width: 1024px\) \{\s*\.header \{[^}]*--header-logo-height: 92px;/,
+    );
+    const feedCss = readFileSync(
+      "src/features/feed/FeedPage.module.css",
+      "utf8",
+    );
+    expect(feedCss).toMatch(
+      /--feed-header: calc\(var\(--header-compact-offset\) \+ var\(--space-half\)\);/,
     );
   });
 });
@@ -367,16 +430,17 @@ function renderHeader(url: string): string {
 describe("debounce: one request for a burst of keys", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("calls back once, 250 ms after the last key, with the last value", () => {
+  it("calls back once, 200 ms after the last key, with the last value", () => {
+    expect(SUGGEST_DEBOUNCE_MS).toBe(200);
     vi.useFakeTimers();
     const settle = vi.fn();
-    const debouncer = createDebouncer<string>(250, settle);
+    const debouncer = createDebouncer<string>(SUGGEST_DEBOUNCE_MS, settle);
     debouncer.push("с");
     vi.advanceTimersByTime(100);
     debouncer.push("су");
     vi.advanceTimersByTime(100);
     debouncer.push("сук");
-    vi.advanceTimersByTime(249);
+    vi.advanceTimersByTime(199);
     expect(settle).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(settle).toHaveBeenCalledTimes(1);
@@ -436,6 +500,18 @@ describe("/search: the query and the filters live in the URL", () => {
     expect(query.get("pageSize")).toBe("36");
     expect(query.has("cursor")).toBe(false);
     expect(query.get("product")).toBeNull();
+  });
+
+  it("?gender= of a «Каталог» link keeps the search in that section", () => {
+    const params = new URLSearchParams(
+      "gender=women&category=outerwear&q=пухов",
+    );
+    const query = apiQuery(params, 1, 36, SEED);
+    expect(query.get("gender")).toBe("women");
+    expect(query.getAll("category")).toEqual(["outerwear"]);
+    expect(
+      apiQuery(new URLSearchParams("q=пухов"), 1, 36, SEED).has("gender"),
+    ).toBe(false);
   });
 
   it("no ?sort= chosen: sort=random with the page load's seed, which never goes in the URL", () => {
@@ -676,20 +752,61 @@ describe("the page /search", () => {
     ).toContain(t.emptyCardText("x"));
   });
 
-  it("nothing found: the look (Unbounded, the gold query, the card)", () => {
+  it("nothing found: the look (the gold query, the card)", () => {
     const css = readFileSync(
       "src/features/search/SearchPage.module.css",
       "utf8",
     );
-    expect(css).toMatch(/\.emptyQuery \{[^}]*color: #8a6a1c;/);
     expect(css).toMatch(
-      /\.emptyCard \{[^}]*padding: 24px 32px;[^}]*border: [^;]*#e3ded3/,
+      /\.emptyQuery \{[^}]*color: var\(--color-search-accent-text\);/,
+    );
+    const tokenCss = readFileSync("src/shared/tokens.css", "utf8");
+    expect(tokenCss).toContain("--color-search-accent-text: #8a6a1c;");
+    expect(tokenCss).toContain("--color-border-warm: #e3ded3;");
+    expect(css).toMatch(
+      /\.emptyCard \{[^}]*padding: 24px 32px;[^}]*border: [^;]*var\(--color-border-warm\)/,
     );
     expect(css).toMatch(
       /\.hedgehog \{[^}]*width: 120px;[^}]*border-radius: 50%/,
     );
     expect(css).toMatch(/\.categoryLinks \{[^}]*gap: [^;]*28px;/);
     expect(css).toMatch(/\.empty \{[^}]*gap: 48px;/);
+  });
+
+  it("every heading of the page: one style, Montserrat 500, uppercase, 0.06em, 20–30px", () => {
+    const css = readFileSync(
+      "src/features/search/SearchPage.module.css",
+      "utf8",
+    );
+    expect(css).toMatch(
+      /\.heading \{[^}]*font-family: var\(--font-search-heading\);[^}]*font-size: var\(--font-size-search-heading\);[^}]*font-weight: 500;[^}]*letter-spacing: 0\.06em;[^}]*text-transform: uppercase;/,
+    );
+    // No second page-heading style (the empty state once had Unbounded of its own).
+    expect(css).not.toMatch(/\.emptyHeading \{/);
+    const tokenCss = readFileSync("src/shared/tokens.css", "utf8");
+    expect(tokenCss).toContain(
+      '@import "@fontsource/montserrat/cyrillic-500.css";',
+    );
+    expect(tokenCss).toContain(
+      '@import "@fontsource/montserrat/latin-500.css";',
+    );
+    expect(tokenCss).toMatch(/--font-search-heading:\s*"Montserrat", "Inter"/);
+    // Every <h1> of the page carries the class.
+    const page = readFileSync("src/features/search/SearchPage.tsx", "utf8");
+    const h1 = page.match(/<h1[^>]*>/g) ?? [];
+    expect(h1.length).toBeGreaterThan(0);
+    for (const tag of h1) expect(tag).toContain("styles.heading");
+  });
+
+  it("the heading sits --space-2 under the header: no header margin on /search", () => {
+    const header = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+    expect(header).toMatch(
+      /\.header\[data-search\] \{\s*margin-bottom: 0;\s*\}/,
+    );
+    const tsx = readFileSync("src/shared/BuyerHeader.tsx", "utf8");
+    expect(tsx).toContain(
+      'data-search={content.pathname === "/search" || undefined}',
+    );
   });
 
   it("nothing found: the text in the card is always one line, «…» at the end, full text on hover", () => {

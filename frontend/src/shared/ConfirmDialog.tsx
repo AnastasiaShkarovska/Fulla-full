@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type Ref } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { confirmTexts } from "./messages.uk";
+import { confirmTexts } from "./messages";
 import { handleCancelEvent, isBackdropClick, openModal } from "./modalControl";
 import styles from "./ConfirmDialog.module.css";
 

@@ -4,7 +4,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { wardrobeTexts as w } from "../../shared/messages.uk";
+import { wardrobeTexts as w } from "../../shared/messages";
 import {
   HEDGEHOG_NAME_MAX,
   hedgehogNameValue,

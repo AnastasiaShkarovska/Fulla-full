@@ -39,7 +39,9 @@ record ProductCard(
          * addendum (3)) or null for a hand-made card. For a {@code csv} card {@code missingSince}
          * means «Немає у файлі».
          */
-        String importKind) {
+        String importKind,
+        Integer oldPriceUah,
+        Instant saleEndsAt) {
 
     boolean notOnSite() {
         return missingSince != null;

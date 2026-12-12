@@ -18,7 +18,7 @@ import {
   type CitySelection,
 } from "./cities";
 import { CheckIcon, ChevronDownIcon } from "./icons";
-import { headerTexts as t } from "./messages.uk";
+import { headerTexts as t } from "./messages";
 import styles from "./CityPicker.module.css";
 
 /* ---------- The list: pure, so search and order are tested without a DOM ---------- */

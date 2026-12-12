@@ -1,4 +1,4 @@
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import { groupExtraSizes } from "../../shared/sizes";
 import type { SizeOption } from "./catalog";
 import styles from "./CatalogPage.module.css";

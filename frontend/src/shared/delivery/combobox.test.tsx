@@ -4,7 +4,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Found, NpCity } from "../../api/types";
-import { checkoutTexts as t } from "../messages.uk";
+import { checkoutTexts as t } from "../messages";
 import { ComboboxView } from "./Combobox";
 import { comboboxKey, splitMatch } from "./comboboxKeys";
 import { DeliveryFields } from "./DeliveryFields";

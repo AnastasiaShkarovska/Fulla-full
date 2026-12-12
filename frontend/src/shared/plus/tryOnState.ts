@@ -1,6 +1,6 @@
 import { ApiError } from "../../api/client";
 import type { TryOnMode } from "../../api/types";
-import { messages, plusTexts as t } from "../messages.uk";
+import { messages, plusTexts as t } from "../messages";
 
 /** The «Примірка» window: nothing asked yet, waiting, the picture, or an error. */
 export type TryOnState =

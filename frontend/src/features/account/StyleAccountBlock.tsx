@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { styleTexts as t } from "../../shared/messages.uk";
+import { styleTexts as t } from "../../shared/messages";
 import {
   choiceCount,
   useStylePreferences,

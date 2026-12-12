@@ -1,0 +1,35 @@
+# Roots of swear words for product reviews (ReviewTextFilter): one per line, lower case. A word
+# of the review that starts with a root rejects it (422 REVIEW_TEXT_REJECTED). Keep roots long
+# enough not to catch ordinary words («сук» would reject «сукня»).
+хуй
+хуя
+хуї
+хує
+хуе
+хуи
+пизд
+пізд
+блядь
+блять
+бляд
+єба
+їба
+ебан
+ебат
+йоба
+уєб
+уеб
+мудак
+мудил
+курва
+сука
+сучка
+підар
+пидар
+пидор
+залуп
+шлюх
+fuck
+shit
+bitch
+cunt

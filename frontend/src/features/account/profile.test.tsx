@@ -7,7 +7,7 @@ import { ApiError } from "../../api/client";
 import type { BuyerMe, BuyerProfileRequest } from "../../api/types";
 import { routes } from "../../routes";
 import { buyerMeQueryKey } from "../../shared/buyerSession";
-import { buyerProfileTexts as t, messages } from "../../shared/messages.uk";
+import { buyerProfileTexts as t, messages } from "../../shared/messages";
 import { RequireBuyer } from "../../shared/RequireBuyer";
 import examples from "../../shared/validation.examples.json";
 import {

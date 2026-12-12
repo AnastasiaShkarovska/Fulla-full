@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { BrandSummary, FeedCard } from "../../api/types";
 import { feedQueryKey } from "../../shared/feedQuery";
 import { BrandOnlyPlaque, brandFeedOf } from "../feed/FeedPage";
-import { feedTexts } from "../../shared/messages.uk";
+import { feedTexts } from "../../shared/messages";
 import { brandsQueryKey } from "./BrandTiles";
 import { HeroCarousel } from "./HeroCarousel";
 import {
@@ -112,11 +112,11 @@ describe("hero carousel: the six brands", () => {
       label: "Andre Tan",
       count: 300,
       background: "var(--brand-logo-dark-bg)",
-      foreground: "var(--color-white)",
+      foreground: "var(--color-fixed-white)",
     });
     expect(slides.at(-1)).toMatchObject({
       background: "#020106",
-      foreground: "var(--color-white)",
+      foreground: "var(--color-fixed-white)",
     });
     // No logo: the monogram colours, as on its tile.
     expect(slides[1]!.background).toMatch(/^var\(--monogram-/);
@@ -296,7 +296,7 @@ describe("hero carousel: the slides", () => {
     );
     // The same square as before: white, no rounding, the shadow; in the middle of the height.
     expect(css).toMatch(
-      /\.arrows \.arrow \{[^}]*position: absolute;[^}]*top: 50%;[^}]*width: var\(--arrow-size\);[^}]*height: var\(--arrow-size\);[^}]*border-radius: 0;[^}]*background: var\(--color-white\);[^}]*box-shadow: 0 2px 10px rgba\(0, 0, 0, 0\.12\);[^}]*transform: translateY\(-50%\);/,
+      /\.arrows \.arrow \{[^}]*position: absolute;[^}]*top: 50%;[^}]*width: var\(--arrow-size\);[^}]*height: var\(--arrow-size\);[^}]*border-radius: 0;[^}]*background: var\(--color-fixed-white\);[^}]*box-shadow: var\(--shadow-photo-button\);[^}]*transform: translateY\(-50%\);/,
     );
     // «‹» at the left edge, «›» at the right one, the same inset from each.
     expect(css).toMatch(
@@ -316,10 +316,10 @@ describe("hero carousel: the slides", () => {
     expect(css).not.toMatch(/\.arrows \{[^}]*display: none/);
     // The dots stay, white so they show on the photos: half see-through, the active one solid.
     expect(css).toMatch(
-      /\.dot::before \{[^}]*border: 1px solid var\(--color-white\);[^}]*background: rgba\(255, 255, 255, 0\.45\);/,
+      /\.dot::before \{[^}]*border: 1px solid var\(--color-fixed-white\);[^}]*background: var\(--color-photo-veil-light\);/,
     );
     expect(css).toMatch(
-      /\.dot\[data-active="true"\]::before \{\s*background: var\(--color-white\);\s*\}/,
+      /\.dot\[data-active="true"\]::before \{\s*background: var\(--color-fixed-white\);\s*\}/,
     );
     expect(css).not.toContain("--color-gold");
   });

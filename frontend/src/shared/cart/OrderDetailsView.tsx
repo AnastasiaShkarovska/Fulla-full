@@ -1,12 +1,13 @@
 import type { OrderDetails } from "../../api/types";
-import { myOrdersTexts as t, orderStatusTexts } from "../messages.uk";
+import { myOrdersTexts as t, orderStatusTexts } from "../messages";
 import { formatPrice } from "../price";
 import { sizeName } from "./cartView";
 import styles from "./shop.module.css";
+import { APP_LOCALE } from "../locale";
 
 /** «12.12.2026» in Kyiv time. */
 export function formatOrderDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("uk-UA", {
+  return new Date(iso).toLocaleDateString(APP_LOCALE, {
     timeZone: "Europe/Kyiv",
     day: "2-digit",
     month: "2-digit",

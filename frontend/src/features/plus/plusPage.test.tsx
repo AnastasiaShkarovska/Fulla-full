@@ -2,7 +2,7 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { SubscriptionStatus } from "../../api/types";
-import { plusTexts as t } from "../../shared/messages.uk";
+import { plusTexts as t } from "../../shared/messages";
 import { PlusAccountSection } from "../account/PlusAccountBlock";
 import { PlusPageView, type PlusPageViewProps } from "./PlusPage";
 

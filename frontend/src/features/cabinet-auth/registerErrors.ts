@@ -4,7 +4,7 @@ import {
   buyerAuthTexts,
   messages,
   websiteUrlInvalidMessage,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 
 /** The inputs of /brand/register, in form order (= the order of the request record). */
 export const REGISTER_FIELDS = [

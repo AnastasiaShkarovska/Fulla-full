@@ -1,5 +1,5 @@
 import { errorCodeOf } from "../../shared/errors";
-import { cabinetHomeTexts as t, messages } from "../../shared/messages.uk";
+import { cabinetHomeTexts as t, messages } from "../../shared/messages";
 import styles from "./LoadError.module.css";
 
 /** A failed cabinet query: the error text and «Спробувати ще раз». */

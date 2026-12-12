@@ -1,5 +1,5 @@
 import type { Section } from "../genders";
-import { genderTexts as t } from "../messages.uk";
+import { genderTexts as t } from "../messages";
 import styles from "./GenderTabs.module.css";
 
 interface Props {

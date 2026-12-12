@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import { Layout } from "./Layout";
-import { cabinetHeaderTexts, headerTexts } from "./messages.uk";
+import { cabinetHeaderTexts, headerTexts } from "./messages";
 import { sessionQueryKey } from "./session";
 
 // The brand cabinet's bar: the buyer's black header in its thin-bar form, with the same
@@ -83,8 +83,9 @@ describe("the brand cabinet's header", () => {
       expect(html).not.toContain(text);
     }
     expect(html).not.toContain("fulla-logo");
-    // Only the logo link, the three menu links and «Вийти».
-    expect(bar.match(/<a /g)).toHaveLength(4);
+    // Only the logo link, the three menu links, «Відгуки» and «Вийти».
+    expect(bar.match(/<a /g)).toHaveLength(5);
+    expect(bar).toContain('href="/brand/reviews"');
     expect(bar.match(/<button /g)).toHaveLength(1);
     expect(bar).not.toContain("<svg");
   });

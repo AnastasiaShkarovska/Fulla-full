@@ -11,7 +11,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { getBrands } from "../../api/client";
 import type { LogoBackground } from "../../api/types";
 import { Link, useLocation } from "react-router";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import { useContentHeight } from "../../shared/useContentHeight";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import { brandHref, type BrandOption } from "./catalog";

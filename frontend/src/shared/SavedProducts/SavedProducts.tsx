@@ -12,7 +12,7 @@ import { isNearLimit } from "../favoritesLimit";
 import {
   favoritesLimitTexts as limitTexts,
   savedProductsTexts as t,
-} from "../messages.uk";
+} from "../messages";
 import { ProductTile } from "../ProductCard/ProductTile";
 import type { DetailedProduct } from "../productLists";
 import { ClearAllButton } from "./ClearAllButton";
@@ -46,6 +46,12 @@ interface SavedProductsProps {
   limitHint?: ReactNode;
   /** «Очистити все» right of the title (/favorites), only while the list has products. */
   onClearAll?: () => void;
+  /** Above the grid (/favorites: «Подешевшало: 3 речі», a filter toggle). */
+  aboveGrid?: ReactNode;
+  /** Only these products are in the grid (a filter); null / omitted = all. */
+  only?: ReadonlySet<string> | null;
+  /** Under a tile, outside the shared card (/favorites: «Подешевшало на 300 грн»). */
+  itemNote?: (item: DetailedProduct) => ReactNode;
 }
 
 const NO_SEARCH = new URLSearchParams();
@@ -88,6 +94,9 @@ export function SavedProductsView({
   limit,
   limitHint,
   onClearAll,
+  aboveGrid,
+  only = null,
+  itemNote,
   state,
   dispatch,
   reduceMotion,
@@ -96,9 +105,11 @@ export function SavedProductsView({
   titleRef,
 }: SavedProductsViewProps) {
   // Up to 36 products: one grid, no pages. More: 36 a page, ?page= in the URL.
-  const totalPages = totalPagesOf(items.length);
+  const visible =
+    only === null ? items : items.filter((item) => only.has(item.id));
+  const totalPages = totalPagesOf(visible.length);
   const page = clampPage(pageInUrl(search), totalPages);
-  const shown = totalPages > 1 ? pageSlice(items, page) : items;
+  const shown = totalPages > 1 ? pageSlice(visible, page) : visible;
   const openItem = items.find((item) => item.id === state.openId) ?? null;
 
   const remove = (id: string) => {
@@ -147,6 +158,8 @@ export function SavedProductsView({
         <div className={styles.limitHint}>{limitHint}</div>
       )}
 
+      {items.length > 0 && aboveGrid}
+
       {items.length === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyText}>{emptyText}</p>
@@ -188,6 +201,7 @@ export function SavedProductsView({
                     }}
                     onOpen={open}
                   />
+                  {itemNote?.(item)}
                 </motion.li>
               );
             })}
@@ -198,7 +212,7 @@ export function SavedProductsView({
       <PaginationView
         page={page}
         totalPages={totalPages}
-        totalItems={items.length}
+        totalItems={visible.length}
         search={search}
       />
 

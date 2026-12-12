@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { brandCabinetTexts as bt } from "../../shared/messages";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "react-router";
@@ -7,10 +8,11 @@ import { CATEGORY_KEYS, guessCategory } from "../../shared/categories";
 import { GENDER_KEYS, guessGender } from "../../shared/genders";
 import {
   categoryLabels,
+  discountTexts,
   editProductTexts,
   errorText,
   genderTexts,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import {
   cardFormSchema,
   editCardFormSchema,
@@ -154,7 +156,8 @@ export function ProductForm({
       >
         <div className={styles.nameField}>
           <label htmlFor="card-name">
-            Назва товару <EditedMark show={edited.has("name")} />
+            {`${bt.productName} `}
+            <EditedMark show={edited.has("name")} />
           </label>
           <input
             id="card-name"
@@ -223,7 +226,8 @@ export function ProductForm({
 
         <div className={styles.priceField}>
           <label htmlFor="card-price">
-            Ціна в грн <EditedMark show={edited.has("priceUah")} />
+            {`${bt.price} `}
+            <EditedMark show={edited.has("priceUah")} />
           </label>
           <input
             id="card-price"
@@ -236,18 +240,58 @@ export function ProductForm({
           <FieldError id="card-price-error" code={errors.priceUah?.message} />
         </div>
 
+        {/* «Знижки й акції»: the price before the sale and its last day (both optional). */}
+        <div className={styles.priceField}>
+          <label htmlFor="card-old-price">{discountTexts.formOldPrice}</label>
+          <input
+            id="card-old-price"
+            type="text"
+            inputMode="numeric"
+            aria-invalid={errors.oldPriceUah ? true : undefined}
+            aria-describedby={
+              errors.oldPriceUah
+                ? "card-old-price-error"
+                : "card-old-price-hint"
+            }
+            {...register("oldPriceUah")}
+          />
+          <p id="card-old-price-hint" className={styles.photoHint}>
+            {discountTexts.formOldPriceHint}
+          </p>
+          <FieldError
+            id="card-old-price-error"
+            code={errors.oldPriceUah?.message}
+          />
+        </div>
+
+        <div className={styles.priceField}>
+          <label htmlFor="card-sale-ends">{discountTexts.formSaleEnds}</label>
+          <input
+            id="card-sale-ends"
+            type="date"
+            aria-invalid={errors.saleEndsOn ? true : undefined}
+            aria-describedby={
+              errors.saleEndsOn ? "card-sale-ends-error" : undefined
+            }
+            {...register("saleEndsOn")}
+          />
+          <FieldError
+            id="card-sale-ends-error"
+            code={errors.saleEndsOn?.message}
+          />
+        </div>
+
         <fieldset
           className={styles.photoGroup}
           aria-describedby={errors.photo ? "card-photo-error" : undefined}
         >
           <legend className={styles.legend}>
-            Фотографія товару <EditedMark show={edited.has("photo")} />
+            {`${bt.photo} `}
+            <EditedMark show={edited.has("photo")} />
           </legend>
           {photoHint && <p className={styles.photoHint}>{photoHint}</p>}
           <div>
-            <label htmlFor="card-photo-file">
-              Файл PNG, JPG або WEBP до 5 МБ
-            </label>
+            <label htmlFor="card-photo-file">{bt.photoFileHint}</label>
             <input
               id="card-photo-file"
               className={styles.fileInput}
@@ -261,9 +305,7 @@ export function ProductForm({
             />
           </div>
           <div>
-            <label htmlFor="card-photo-url">
-              або URL зображення, що починається з https://
-            </label>
+            <label htmlFor="card-photo-url">{bt.photoUrlHint}</label>
             <input id="card-photo-url" type="url" {...register("photo.url")} />
           </div>
           <FieldError id="card-photo-error" code={errors.photo?.message} />
@@ -271,7 +313,7 @@ export function ProductForm({
 
         <div className={styles.urlField}>
           <label htmlFor="card-product-url">
-            Посилання на товар на сайті бренду (URL){" "}
+            {`${bt.productUrl} `}
             <EditedMark show={edited.has("productUrl")} />
           </label>
           <div className={styles.urlRow}>
@@ -292,7 +334,7 @@ export function ProductForm({
                 window.open(productUrl, "_blank", "noopener,noreferrer")
               }
             >
-              Перевірити посилання
+              {bt.checkLink}
             </button>
           </div>
           <FieldError
@@ -307,7 +349,7 @@ export function ProductForm({
             {formError === "PROFILE_INCOMPLETE" && (
               <>
                 {" "}
-                <Link to="/brand/profile">Заповнити профіль бренду</Link>
+                <Link to="/brand/profile">{bt.fillProfile}</Link>
               </>
             )}
           </p>
@@ -319,7 +361,7 @@ export function ProductForm({
       </form>
 
       <Link className={styles.backLink} to="/brand/products">
-        До списку товарів
+        {bt.backToList}
       </Link>
     </section>
   );

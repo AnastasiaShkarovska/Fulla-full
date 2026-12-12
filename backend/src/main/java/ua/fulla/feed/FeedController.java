@@ -31,11 +31,13 @@ class FeedController {
     /**
      * «Доповни образ» in the try-on window (api.md §2.2): {@code { items: FeedCard[] }}, up to six
      * Published, in-stock cards that go with this one; 404 NOT_FOUND for an unknown or
-     * unpublished card.
+     * unpublished card. {@code gender=women|men}: the section the buyer is in, used when the card
+     * itself is unisex.
      */
     @GetMapping("/api/products/{id}/complete-the-look")
-    FeedService.LookPage completeTheLook(@PathVariable java.util.UUID id) {
-        return service.completeTheLook(id);
+    FeedService.LookPage completeTheLook(@PathVariable java.util.UUID id,
+            @RequestParam(required = false) String gender) {
+        return service.completeTheLook(id, gender);
     }
 
     /** {@code { women: ["dresses", …], men: [...] }}: the categories with cards in each section. */

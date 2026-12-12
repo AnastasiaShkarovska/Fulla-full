@@ -8,7 +8,7 @@
   justify-content: center;
   overflow: hidden;
   border-radius: 50%;
-  background-color: var(--color-beige);
+  background-color: var(--color-avatar-bg);
 }
 
 .image {

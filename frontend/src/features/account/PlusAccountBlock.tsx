@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import type { SubscriptionStatus } from "../../api/types";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
-import { messages, plusTexts as t } from "../../shared/messages.uk";
+import { messages, plusTexts as t } from "../../shared/messages";
 import {
   photoFileProblem,
   shrinkPhoto,

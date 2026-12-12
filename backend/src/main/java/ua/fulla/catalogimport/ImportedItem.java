@@ -38,7 +38,9 @@ record ImportedItem(
          * ({@link ColorVariants}). With them the item is stored as one card per colour
          * (CatalogSyncService); a colour without its own photo stays a plain colour of the cards.
          */
-        List<ColorVariant> colorVariants) {
+        List<ColorVariant> colorVariants,
+        /** The source's price before its sale (Shopify compare_at_price, a feed's old price); null when none. */
+        Integer oldPriceUah) {
 
     /** One colour of a product with its own photo at the source. */
     record ColorVariant(ProductColor color, String name, int priceUah, String photoUrl, String productUrl,
@@ -53,6 +55,23 @@ record ImportedItem(
         colors = List.copyOf(colors);
         sourceCategories = sourceCategories == null ? List.of() : List.copyOf(sourceCategories);
         colorVariants = colorVariants == null ? List.of() : List.copyOf(colorVariants);
+        // Only a real old price counts: higher than the price and within the price range.
+        if (oldPriceUah != null && (oldPriceUah <= priceUah || oldPriceUah > 1_000_000)) {
+            oldPriceUah = null;
+        }
+    }
+
+    ImportedItem(String externalId, String brandName, String name, int priceUah, String photoUrl,
+            String productUrl, boolean available, List<ProductSize> sizes, List<ProductColor> colors,
+            String material, String description, List<String> sourceCategories, List<ColorVariant> colorVariants) {
+        this(externalId, brandName, name, priceUah, photoUrl, productUrl, available, sizes, colors, material,
+            description, sourceCategories, colorVariants, null);
+    }
+
+    /** This item with the source's old price (ignored unless it is higher than the price). */
+    ImportedItem withOldPrice(Integer old) {
+        return new ImportedItem(externalId, brandName, name, priceUah, photoUrl, productUrl, available, sizes,
+            colors, material, description, sourceCategories, colorVariants, old);
     }
 
     /** An item without colour variants. */
@@ -66,7 +85,8 @@ record ImportedItem(
     /** This item with these colour variants (fewer than two = none). */
     ImportedItem withColorVariants(List<ColorVariant> variants) {
         return new ImportedItem(externalId, brandName, name, priceUah, photoUrl, productUrl, available, sizes,
-            colors, material, description, sourceCategories, variants.size() < 2 ? List.of() : variants);
+            colors, material, description, sourceCategories, variants.size() < 2 ? List.of() : variants,
+            oldPriceUah);
     }
 
     /** An item without category data from the source: the name alone decides. */

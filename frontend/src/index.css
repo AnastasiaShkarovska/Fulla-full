@@ -1,5 +1,7 @@
 /* Global styles. All values come from the design tokens. */
 @import "./shared/tokens.css";
+/* After the tokens: the dark and «Для очей» themes re-point them (data-theme on <html>). */
+@import "./shared/themes.css";
 
 *,
 *::before,

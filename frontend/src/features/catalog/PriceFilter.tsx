@@ -1,5 +1,5 @@
 import { useReducer, type Dispatch } from "react";
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import {
   committedRange,
   hasPriceRange,

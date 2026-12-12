@@ -55,6 +55,9 @@
   width: min(720px, calc(100vw - 2 * var(--space-2)));
   max-width: none;
   max-height: calc(100dvh - 2 * var(--space-2));
+  /* Taller than the screen: the window scrolls inside, from its very top (never clipped). */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -74,15 +77,21 @@
   padding: var(--space-3);
 }
 
-/* The title centred over the window; «×» in the top right corner, out of the centring. */
+/* The title centred over the window; «×» in the top right corner, out of the centring. It
+   stays at the top while the window scrolls, on its own white band, so «Приміряй річ на собі»
+   with the hedgehog is always seen whole (1280×800, 1440×900, a phone). */
 .head {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 40px;
-  padding-inline: 48px;
+  min-height: 48px;
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0;
+  padding: var(--space-3) 56px var(--space-1);
+  background-color: var(--color-surface);
 }
 
 .title {
@@ -93,6 +102,7 @@
   gap: var(--space-1);
   margin: 0;
   font-size: var(--font-size-lg);
+  line-height: 1.25;
 }
 
 /* Our hedgehog, small, before «Приміряй річ на собі». */
@@ -105,9 +115,9 @@
 
 .close {
   position: absolute;
-  top: 50%;
-  right: 0;
-  transform: translateY(-50%);
+  /* Level with the title's middle, inside the band's paddings. */
+  top: calc(var(--space-3) + 4px);
+  right: var(--space-2);
   display: inline-grid;
   place-items: center;
   width: 40px;
@@ -179,9 +189,16 @@
     grid-area: head;
   }
 
+  /* minmax(0, …) and min-width: 0 — a long name or a wide photo never makes the left column
+     wider than its share, so it never runs under the picture on the right. */
   .sources {
     grid-area: sources;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .sources > * {
+    min-width: 0;
   }
 
   /* One photo (the product) with its caption and the tips under it fit the height left. */
@@ -191,10 +208,12 @@
 
   .result {
     grid-area: result;
+    min-width: 0;
   }
 
   .resultImg {
-    max-height: calc(100dvh - 190px);
+    /* The band of the title, the window's margins and «Відкрити картку» under it. */
+    max-height: calc(100dvh - 260px);
   }
 }
 
@@ -324,4 +343,161 @@
     min-width: 120px;
     max-width: 160px;
   }
+}
+
+/* A thing's photo with its badge («1 · основна», «2 · доповнення») over the bottom edge and, on
+   the addon, «×» in the top right corner; never wider than its column. */
+.sourcePhoto {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+/* The addon: a dark frame, so the two things are told apart at a glance. */
+.addOnPhoto .sourceImg {
+  border: 3px solid var(--color-olive-dark);
+}
+
+.thingBadge {
+  position: absolute;
+  bottom: var(--space-1);
+  left: var(--space-1);
+  max-width: calc(100% - 2 * var(--space-1));
+  overflow: hidden;
+  padding: 2px var(--space-1);
+  border-radius: 999px;
+  background: var(--color-olive-dark);
+  color: var(--color-white);
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* «×» on the addon: a round button in the top right corner of its photo. */
+.removeAddOn {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-olive-dark);
+  color: var(--color-white);
+  cursor: pointer;
+}
+
+.removeAddOn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.removeAddOn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: 2px;
+}
+
+/* The thing's name under its photo: one line, «…» when longer. */
+.thingName {
+  margin-top: var(--space-half);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Two things on a phone: a little smaller, one under the other. */
+.sources[data-things="2"] .sourceImg {
+  height: 150px;
+}
+
+/* «Приміряти образ»: three things, two in a row, the third under them. */
+.sources[data-things="3"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sources[data-things="3"] > :not(figure) {
+  grid-column: 1 / -1;
+}
+
+.sources[data-things="3"] .sourceImg {
+  height: 130px;
+}
+
+@media (min-width: 1024px) {
+  /* Two things one under the other still fit a 1280×800 laptop with the tips under them. */
+  .sources[data-things="2"] .sourceImg {
+    height: clamp(120px, calc((100dvh - 420px) / 2), 220px);
+  }
+
+  .sources[data-things="3"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sources[data-things="3"] .sourceImg {
+    height: clamp(110px, calc((100dvh - 440px) / 2), 200px);
+  }
+}
+
+.openCard:focus-visible,
+.resultLike:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: 2px;
+}
+
+/* Under the picture: «Відкрити картку» and ♥ «Сподобалось», side by side. */
+.resultActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+
+.openCard {
+  composes: tryOn;
+  width: auto;
+  margin-bottom: 0;
+}
+
+.resultLike {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1.5px solid var(--color-olive-dark);
+  border-radius: 999px;
+  background: var(--color-white);
+  color: var(--color-olive-dark);
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.resultLikeIcon {
+  width: 18px;
+  height: 18px;
+}
+
+.resultLike[aria-pressed="true"] .resultLikeIcon {
+  fill: currentColor;
+}
+
+/* The suggestion tried on now: framed in olive. */
+.lookItem[data-selected] {
+  padding: var(--space-half);
+  border: 2px solid var(--color-olive-dark);
+  border-radius: var(--radius-md);
+}
+
+.lookTryOn[aria-pressed="true"] {
+  background: var(--color-white);
+  color: var(--color-olive-dark);
 }

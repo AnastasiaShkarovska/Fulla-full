@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { AppConfig, Cart } from "../../api/types";
 import { appConfigQueryKey } from "../../shared/appConfig";
 import { cartQueryKey } from "../../shared/cart/cartApi";
-import { cartTexts, checkoutTexts as t } from "../../shared/messages.uk";
+import { cartTexts, checkoutTexts as t } from "../../shared/messages";
 import type { ReactElement } from "react";
 import { PageHeading } from "../../shared/PageHeading/PageHeading";
 import { CheckoutHead, CheckoutPage } from "./CheckoutPage";

@@ -150,6 +150,11 @@ export function toCardFormValues(card: BrandCard): CardFormValues {
     // A card from an older backend has no gender: the one its name gives.
     gender: card.gender ?? guessGender(card.name, card.category),
     priceUah: String(card.priceUah),
+    oldPriceUah:
+      card.oldPriceUah === undefined || card.oldPriceUah === null
+        ? ""
+        : String(card.oldPriceUah),
+    saleEndsOn: card.saleEndsOn ?? "",
     photo: {
       file: null,
       url: card.photoImageId === null ? card.photoUrl : "",

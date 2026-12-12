@@ -3,7 +3,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { Link, MemoryRouter } from "react-router";
 import { CompactBarView, HeaderToggle, isBarToggleClick } from "./BuyerHeader";
-import { headerTexts as t } from "./messages.uk";
+import { headerTexts as t } from "./messages";
 import { headerReducer, INITIAL_HEADER_STATE } from "./headerState";
 
 type AnyProps = Record<string, unknown> & { children?: ReactNode };

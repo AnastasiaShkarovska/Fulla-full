@@ -15,7 +15,7 @@ import {
   buyerAuthTexts,
   forgotPasswordTexts as t,
   messages,
-} from "../../shared/messages.uk";
+} from "../../shared/messages";
 import {
   PASSWORD_MIN,
   forgotPasswordSchemas,

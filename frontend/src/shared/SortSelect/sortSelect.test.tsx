@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { sortTexts } from "../messages.uk";
+import { sortTexts } from "../messages";
 import { SortSelect } from "./SortSelect";
 
 // «Сортування»: one native list for the filter panel and the search's toolbar.

@@ -7,7 +7,7 @@ import {
   type SyntheticEvent,
 } from "react";
 import type { ProductSize } from "../../api/types";
-import { productCardTexts as t } from "../messages.uk";
+import { productCardTexts as t } from "../messages";
 import { lowStockQuantity, uniqueSizes } from "../sizes";
 import styles from "./SizeRow.module.css";
 

@@ -9,7 +9,7 @@ import {
   type FavoritesTier,
 } from "./favoritesLimit";
 import { favoritesUpsell } from "./FavoritesUpsell";
-import { favoritesLimitTexts as t } from "./messages.uk";
+import { favoritesLimitTexts as t } from "./messages";
 import { handleCancelEvent, isBackdropClick, openModal } from "./modalControl";
 import styles from "./FavoritesLimitDialog.module.css";
 

@@ -230,6 +230,39 @@ class PlusTest {
             .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void theDemoPutsBothProductsOfAPairOnOnePicture() throws Exception {
+        MockHttpSession buyer = buyer();
+        subscribe(buyer);
+        upload(buyer, png(), true).andExpect(status().isCreated());
+        UUID addon = jdbc.sql("""
+                INSERT INTO products (brand_id, name, price_uah, photo_url, product_url, status, published_at)
+                SELECT brand_id, 'Жакет', 1800, 'https://cdn.example.com/b.jpg', 'https://shop.example.com/b',
+                       'published', now()
+                FROM products WHERE id = :id
+                RETURNING id
+                """).param("id", productId).query(UUID.class).single();
+
+        BufferedImage one = ImageIO.read(new ByteArrayInputStream(mvc.perform(tryOn(addon).session(buyer))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()));
+        BufferedImage both = ImageIO.read(new ByteArrayInputStream(mvc.perform(post("/api/try-on").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productId\":\"" + addon + "\",\"baseProductId\":\"" + productId + "\"}")
+                .session(buyer))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Try-On-Mode", "demo"))
+            .andReturn().getResponse().getContentAsByteArray()));
+        // The photo, then the main product, then the addon: one panel more than one product.
+        assertThat(both.getHeight()).isEqualTo(one.getHeight());
+        assertThat(both.getWidth()).isGreaterThan(one.getWidth());
+
+        mvc.perform(post("/api/try-on").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productId\":\"" + addon + "\",\"baseProductId\":\"" + UUID.randomUUID() + "\"}")
+                .session(buyer))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
     // ---------- helpers ----------
 
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder tryOn(UUID id) {

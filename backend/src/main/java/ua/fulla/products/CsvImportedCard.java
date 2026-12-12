@@ -16,6 +16,8 @@ public record CsvImportedCard(
         String name,
         int priceUah,
         Integer oldPriceUah,
+        /** The end of the brand's sale; null when none (or without an old price). */
+        java.time.Instant saleEndsAt,
         String photoUrl,
         List<String> extraPhotoUrls,
         String productUrl,

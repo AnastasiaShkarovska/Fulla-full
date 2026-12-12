@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   FieldError,
   LiveMessage,
@@ -8,7 +8,7 @@ import {
   describedBy,
 } from "../../shared/auth/FormMessage";
 import { PasswordInput } from "../../shared/auth/PasswordInput";
-import { buyerAuthTexts as t, loginTexts } from "../../shared/messages.uk";
+import { buyerAuthTexts as t, loginTexts } from "../../shared/messages";
 import {
   buyerLoginSchema,
   type BuyerLoginForm as BuyerLoginValues,
@@ -18,6 +18,7 @@ import {
   useBuyerLogin,
   type AccountLocationState,
 } from "./api";
+import { parseNextPath } from "../../shared/loginNext";
 import { forgotPasswordPath, registerPath, showLoginError } from "./loginTabs";
 import styles from "../../shared/auth/AuthForm.module.css";
 
@@ -29,6 +30,9 @@ import styles from "../../shared/auth/AuthForm.module.css";
 export function BuyerLoginForm() {
   const login = useBuyerLogin();
   const navigate = useNavigate();
+  // /login?next=…: back to the page the login was asked from («Залишити відгук»).
+  const [search] = useSearchParams();
+  const nextPath = parseNextPath(search);
   const {
     register,
     handleSubmit,
@@ -43,7 +47,7 @@ export function BuyerLoginForm() {
     try {
       const { skipped } = await login.mutateAsync(credentials);
       const state: AccountLocationState = { skippedFavorites: skipped };
-      await navigate(PATH_AFTER_LOGIN, { state });
+      await navigate(nextPath ?? PATH_AFTER_LOGIN, { state });
     } catch (error) {
       // The entered data stays in the form (US-03 S2); the error goes under its field with
       // the focus there (ADR-0018).

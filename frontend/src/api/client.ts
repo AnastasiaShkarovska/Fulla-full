@@ -1,3 +1,5 @@
+import { htmlLang } from "../shared/language";
+import { APP_LANGUAGE } from "../shared/locale";
 import type {
   CsvImportReport,
   ApiErrorBody,
@@ -9,13 +11,28 @@ import type {
   UpdateProductRequest,
   BrandClickRequest,
   BrandSummary,
+  CatalogCounts,
+  SectionCategories,
   CreateProductRequest,
   ErrorCode,
   CompleteTheLookResponse,
+  RecommendationsGuestRequest,
+  RecommendationsResponse,
   FeedPageResponse,
+  FeedSignals,
+  ProductLikeRequest,
+  SwipeItem,
+  SwipesResponse,
   SearchPageResponse,
   SearchSuggestions,
   ImageUploadResponse,
+  BonusAccount,
+  LuckyOfferResponse,
+  PriceDropsResponse,
+  PromoRequest,
+  Quote,
+  QuoteRequest,
+  SalesSummary,
 } from "./types";
 
 /** Any non-2xx answer from /api, reduced to what the UI needs. */
@@ -83,7 +100,11 @@ async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    // UA / EN: the few human texts the server writes (e.g. «For you» row titles) follow it.
+    "Accept-Language": htmlLang(APP_LANGUAGE),
+  };
   if (method !== "GET") {
     const token = csrfToken();
     if (token !== null) headers["X-XSRF-TOKEN"] = token;
@@ -148,6 +169,7 @@ export async function apiPostForBlob(
 ): Promise<{ blob: Blob; mode: string | null }> {
   const headers: Record<string, string> = {
     Accept: "image/png, image/jpeg, image/webp, application/json",
+    "Accept-Language": htmlLang(APP_LANGUAGE),
     "Content-Type": "application/json",
   };
   const token = csrfToken();
@@ -197,12 +219,60 @@ export function getFeedPage(
   return apiGet<FeedPageResponse>(`/api/feed?${query.toString()}`);
 }
 
+/** The «сезонний профіль» and the popular products for the feed (ADR-0031); `place` as cities.ts stores it. */
+export function getFeedSignals(place: string): Promise<FeedSignals> {
+  const query = new URLSearchParams({ place });
+  return apiGet<FeedSignals>(`/api/feed/signals?${query.toString()}`);
+}
+
+/** One anonymous like for «Популярне зараз» (ADR-0031 п. 6). */
+export function postProductLike(body: ProductLikeRequest): Promise<void> {
+  return apiPost<void>("/api/feed/likes", body);
+}
+
+/** The buyer's swipes of the last 14 days (ADR-0031 п. 3). */
+export function getSwipes(): Promise<SwipesResponse> {
+  return apiGet<SwipesResponse>("/api/me/swipes");
+}
+
+/** Adds swipes (idempotent; a later time wins) and returns all of the last 14 days. */
+export function postSwipes(items: SwipeItem[]): Promise<SwipesResponse> {
+  return apiPost<SwipesResponse>("/api/me/swipes", { items });
+}
+
+/** «Повернути попередню» of a buyer: the swipe is forgotten on the server too. */
+export function deleteSwipe(productId: string): Promise<void> {
+  return apiDelete<void>(`/api/me/swipes/${encodeURIComponent(productId)}`);
+}
+
 /** «Доповни образ»: the cards that go with a product (api.md §2.2). */
+/** «Для тебе» of a logged-in buyer: from the account's likes, purchases and swipes. */
+export function getRecommendations(
+  gender?: "women" | "men" | null,
+): Promise<RecommendationsResponse> {
+  const section = gender ? `?gender=${gender}` : "";
+  return apiGet<RecommendationsResponse>(`/api/recommendations${section}`);
+}
+
+/** «Для тебе» of a guest: the likes and skips kept in this browser. */
+export function postRecommendations(
+  body: RecommendationsGuestRequest,
+  gender?: "women" | "men" | null,
+): Promise<RecommendationsResponse> {
+  const section = gender ? `?gender=${gender}` : "";
+  return apiPost<RecommendationsResponse>(
+    `/api/recommendations${section}`,
+    body,
+  );
+}
+
 export function getCompleteTheLook(
   productId: string,
+  gender?: "women" | "men" | null,
 ): Promise<CompleteTheLookResponse> {
+  const section = gender ? `?gender=${gender}` : "";
   return apiGet<CompleteTheLookResponse>(
-    `/api/products/${encodeURIComponent(productId)}/complete-the-look`,
+    `/api/products/${encodeURIComponent(productId)}/complete-the-look${section}`,
   );
 }
 
@@ -223,6 +293,16 @@ export function getSearchSuggestions(q: string): Promise<SearchSuggestions> {
 /** Brands of the catalogue with their logos (api.md §2.2, ADR-0015). */
 export function getBrands(): Promise<BrandSummary[]> {
   return apiGet<BrandSummary[]>("/api/brands");
+}
+
+/** The categories with Published cards in each section («Каталог» in the header). */
+export function getFeedCategories(): Promise<SectionCategories> {
+  return apiGet<SectionCategories>("/api/feed/categories");
+}
+
+/** The Published cards per category in each section («Каталог»: «Верхній одяг · 12»). */
+export function getCatalogCounts(): Promise<CatalogCounts> {
+  return apiGet<CatalogCounts>("/api/catalog/counts");
 }
 
 /** One click on a brand for the order of the «Бренди» tiles (api.md §2.2); 204, no body. */
@@ -307,4 +387,44 @@ export function uploadImage(file: File): Promise<ImageUploadResponse> {
   const form = new FormData();
   form.append("file", file);
   return apiUpload<ImageUploadResponse>("/api/images", form);
+}
+
+/* ---------- «Знижки й акції» ---------- */
+
+/** GET /api/sales/summary: Published cards on sale now (public). */
+export function getSalesSummary(): Promise<SalesSummary> {
+  return apiGet<SalesSummary>("/api/sales/summary");
+}
+
+/** POST /api/checkout/quote: the server's price of the cart with every discount. */
+export function postCheckoutQuote(body: QuoteRequest): Promise<Quote> {
+  return apiPost<Quote>("/api/checkout/quote", body);
+}
+
+/** POST /api/checkout/promo: checks a code and answers with the quote (404 / 409 PROMO_…). */
+export function postCheckoutPromo(body: PromoRequest): Promise<Quote> {
+  return apiPost<Quote>("/api/checkout/promo", body);
+}
+
+/** GET /api/buyer/favorites/price-drops: a buyer's favourites that got cheaper (401 for guests). */
+export function getPriceDrops(): Promise<PriceDropsResponse> {
+  return apiGet<PriceDropsResponse>("/api/buyer/favorites/price-drops");
+}
+
+/**
+ * POST /api/feed/lucky after a like / skip of a logged-in buyer, with the next card's id: the
+ * server may give a «Щасливий свайп» offer. Never called for guests (401).
+ */
+export function postLuckySwipe(productId: string): Promise<LuckyOfferResponse> {
+  return apiPost<LuckyOfferResponse>("/api/feed/lucky", { productId });
+}
+
+/** GET /api/feed/lucky: the buyer's active offer, or null. */
+export function getLuckyOffer(): Promise<LuckyOfferResponse> {
+  return apiGet<LuckyOfferResponse>("/api/feed/lucky");
+}
+
+/** GET /api/buyer/bonuses: the balance and the history, newest first (401 for guests). */
+export function getBonuses(): Promise<BonusAccount> {
+  return apiGet<BonusAccount>("/api/buyer/bonuses");
 }

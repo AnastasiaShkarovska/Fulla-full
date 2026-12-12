@@ -1,10 +1,28 @@
 /**
- * «Новинки», «Всі товари» or a category chosen in the header menu (shared/CategoryMenu): the
+ * «Новинки», «Всі товари» or a category chosen in the header menu (shared/CatalogMenu): the
  * catalogue (/) scrolls to its results and moves the focus to their heading, so the buyer sees
  * (and a screen reader says) what was chosen. The menu link carries this navigation state; the
  * catalogue reads it once per history entry (location.key), from any page.
  */
 export const RESULTS_SCROLL_STATE = { scrollToResults: true } as const;
+
+/**
+ * «Фільтри» of the side menu on a page without filters (the cart, the checkout …): the
+ * catalogue's «Усі товари» with its filter panel open and the focus on «Фільтри · N».
+ */
+export const OPEN_FILTERS_STATE = {
+  ...RESULTS_SCROLL_STATE,
+  openFilters: true,
+} as const;
+
+/** Whether a navigation asked for the catalogue's filter panel to open (OPEN_FILTERS_STATE). */
+export function wantsOpenFilters(state: unknown): boolean {
+  return (
+    typeof state === "object" &&
+    state !== null &&
+    (state as { openFilters?: unknown }).openFilters === true
+  );
+}
 
 /** Whether a navigation asked for the scroll to the results (the menu's links). */
 export function wantsResultsScroll(state: unknown): boolean {
@@ -79,6 +97,9 @@ function layoutTop(element: HTMLElement): number {
 export function scrollToResultsWhenReady(
   target: HTMLElement,
   reduceMotion: boolean,
+  /** Takes the focus once scrolled; the heading itself by default («Фільтри · N» for
+   *  OPEN_FILTERS_STATE). */
+  focusTarget: HTMLElement = target,
 ): () => void {
   const root = document.documentElement;
   const top = () =>
@@ -100,7 +121,7 @@ export function scrollToResultsWhenReady(
   };
   const first = (place: number) => {
     scroll(place);
-    target.focus({ preventScroll: true });
+    focusTarget.focus({ preventScroll: true });
   };
   const update = () => {
     const place = top();

@@ -271,7 +271,10 @@ final class MerchantFeed {
                 ImportText.plainText(descriptionHtml, ImportText.DESCRIPTION_MAX),
                 ImportedItem.categories(ImportText.clean(first.get("product_type")),
                     ImportText.clean(first.get("google_product_category"))))
-                .withColorVariants(variants.build());
+                .withColorVariants(variants.build())
+                // With a sale price, g:price is the price before the sale.
+                .withOldPrice(first.get("sale_price") != null && ImportText.isUahPrice(first.get("price"))
+                    ? ImportText.priceUah(first.get("price")) : null);
         }
     }
 

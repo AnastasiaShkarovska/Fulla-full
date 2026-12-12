@@ -18,6 +18,7 @@ import ua.fulla.common.ErrorCode;
 import ua.fulla.common.GuestToken;
 import ua.fulla.common.SessionAccount;
 import ua.fulla.common.SessionAccount.AccountType;
+import ua.fulla.products.Sale;
 import ua.fulla.products.VariantOffer;
 import ua.fulla.products.VariantService;
 
@@ -46,7 +47,10 @@ public class CartService {
             int quantity,
             int lineTotalUah,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer stock,
-            @JsonInclude(JsonInclude.Include.NON_NULL) ErrorCode problem) {}
+            @JsonInclude(JsonInclude.Include.NON_NULL) ErrorCode problem,
+            /** The price before the brand's sale while it is on (products.Sale); left out otherwise. */
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer oldPriceUah,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer discountPercent) {}
 
     /** The lines of one brand: each brand ships its own parcel. */
     public record BrandGroup(String brandName, List<CartLine> items, int subtotalUah) {}
@@ -181,7 +185,9 @@ public class CartService {
             }
             byBrand.computeIfAbsent(offer.brandName(), k -> new ArrayList<>()).add(new CartLine(
                 offer.variantId(), offer.productId(), offer.productName(), offer.brandName(), offer.photoUrl(),
-                offer.productUrl(), offer.size(), offer.color(), offer.priceUah(), line.quantity(), lineTotal, offer.stock(), problem));
+                offer.productUrl(), offer.size(), offer.color(), offer.priceUah(), line.quantity(), lineTotal, offer.stock(), problem,
+                offer.oldPriceUah(),
+                offer.oldPriceUah() == null ? null : Sale.percent(offer.oldPriceUah(), offer.priceUah())));
         }
         List<BrandGroup> groups = byBrand.entrySet().stream()
             .map(e -> new BrandGroup(e.getKey(), e.getValue(), e.getValue().stream()

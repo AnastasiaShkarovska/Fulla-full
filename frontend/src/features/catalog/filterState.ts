@@ -3,7 +3,7 @@
  * truth (?minPrice=&maxPrice=&brand=…); the last applied filters are also remembered in
  * localStorage, only to OFFER them back («Повернути фільтри: …») — never applied by themselves.
  */
-import { catalogTexts as t } from "../../shared/messages.uk";
+import { catalogTexts as t } from "../../shared/messages";
 import {
   safeGet,
   safeRemove,

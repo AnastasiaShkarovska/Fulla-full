@@ -3,14 +3,22 @@ import { useId } from "react";
 import { getCompleteTheLook } from "../../api/client";
 import type { FeedCard } from "../../api/types";
 import { showFavoritesLimit, useFavoritesLimit } from "../favoritesLimit";
-import { plusTexts as t } from "../messages.uk";
+import { plusTexts as t } from "../messages";
 import { ProductTile } from "../ProductCard/ProductTile";
 import { favoriteList, toggleFavorite, useProductList } from "../productLists";
 import styles from "./TryOn.module.css";
 
 /** The query of «Доповни образ» for one product: kept for 5 minutes, the row never jumps. */
-export const completeTheLookKey = (productId: string) =>
-  ["complete-the-look", productId] as const;
+export const completeTheLookKey = (
+  productId: string,
+  gender: "women" | "men" | null = null,
+) => ["complete-the-look", productId, gender] as const;
+
+/** The section the buyer is in (?gender=women|men of the page): decides for a unisex thing. */
+function pageSection(): "women" | "men" | null {
+  const gender = new URLSearchParams(window.location.search).get("gender");
+  return gender === "women" || gender === "men" ? gender : null;
+}
 
 /**
  * «Доповни образ» under the try-on picture: things that go with the one tried on
@@ -19,28 +27,43 @@ export const completeTheLookKey = (productId: string) =>
  */
 export function CompleteTheLook({
   product,
-  onTryOn,
-  onOpen,
+  extra = [],
+  selectedId,
+  onPick,
 }: {
+  /** Things shown first, before the suggestions (the outfit of «Приміряти образ»). */
+  extra?: readonly FeedCard[];
+  /** The first thing of the window: the row is always what goes with IT. */
   product: FeedCard;
-  /** «Приміряти» on a suggestion: the window tries that one on with the same photo. */
-  onTryOn: (card: FeedCard) => void;
-  /** A click on a suggestion: its open card (?product=). */
-  onOpen: (card: FeedCard) => void;
+  /** The suggestion tried on now (framed); null while the first thing is shown. */
+  selectedId: string | null;
+  /**
+   * A click on a suggestion (its card or «Приміряти»): the window tries it on with the same
+   * photo. Never a navigation: the page under the window stays as it is.
+   */
+  onPick: (card: FeedCard) => void;
 }) {
+  const gender =
+    product.gender === "WOMEN"
+      ? "women"
+      : product.gender === "MEN"
+        ? "men"
+        : pageSection();
   const query = useQuery({
-    queryKey: completeTheLookKey(product.id),
-    queryFn: () => getCompleteTheLook(product.id),
+    queryKey: completeTheLookKey(product.id, gender),
+    queryFn: () => getCompleteTheLook(product.id, gender),
     staleTime: 5 * 60_000,
     retry: false,
   });
   const favorites = useProductList(favoriteList);
   const { limit } = useFavoritesLimit();
   const favoriteIds = new Set(favorites.map((item) => item.id));
+  const titleId = useId();
   return (
     <CompleteTheLookView
+      titleId={titleId}
       productName={product.name}
-      items={query.data?.items ?? []}
+      items={withExtra(product.id, extra, query.data?.items ?? [])}
       favoriteIds={favoriteIds}
       onLike={(card) => {
         // Like the catalogue's ♥: a second click unlikes; over the limit the dialog explains.
@@ -48,8 +71,8 @@ export function CompleteTheLook({
           showFavoritesLimit();
         }
       }}
-      onTryOn={onTryOn}
-      onOpen={onOpen}
+      selectedId={selectedId}
+      onPick={onPick}
     />
   );
 }
@@ -57,27 +80,27 @@ export function CompleteTheLook({
 /**
  * Hook-free markup of «Доповни образ» (the tests call it in node): the title and a row of the
  * ONE small card (ProductTile, ♥ «Сподобалось» on its photo), each with «Приміряти» under it.
- * The row scrolls sideways on a phone.
+ * The card and «Приміряти» both pick it; the picked one is framed. The row scrolls sideways on
+ * a phone.
  */
 export function CompleteTheLookView({
   productName,
   items,
   favoriteIds,
   onLike,
-  onTryOn,
-  onOpen,
-  titleId: givenTitleId,
+  selectedId = null,
+  onPick,
+  titleId,
 }: {
   productName: string;
   items: readonly FeedCard[];
   favoriteIds: ReadonlySet<string>;
   onLike: (card: FeedCard) => void;
-  onTryOn: (card: FeedCard) => void;
-  onOpen: (card: FeedCard) => void;
-  titleId?: string;
+  selectedId?: string | null;
+  onPick: (card: FeedCard) => void;
+  /** The id of the title (CompleteTheLook gives useId()): the view has no hooks. */
+  titleId: string;
 }) {
-  const ownId = useId();
-  const titleId = givenTitleId ?? ownId;
   if (items.length === 0) return null;
   return (
     <section className={styles.look} aria-labelledby={titleId}>
@@ -89,7 +112,11 @@ export function CompleteTheLookView({
         aria-label={t.completeLookListLabel(productName)}
       >
         {items.map((card) => (
-          <li key={card.id} className={styles.lookItem}>
+          <li
+            key={card.id}
+            className={styles.lookItem}
+            data-selected={card.id === selectedId || undefined}
+          >
             <ProductTile
               card={card}
               heart={{
@@ -97,20 +124,34 @@ export function CompleteTheLookView({
                 label: t.completeLookLike(card.name),
                 onToggle: () => onLike(card),
               }}
-              onOpen={() => onOpen(card)}
+              onOpen={() => onPick(card)}
             />
             <button
               type="button"
               className={styles.lookTryOn}
               aria-label={t.completeLookTryOnLabel(card.name)}
+              aria-pressed={card.id === selectedId}
               data-look-try-on={card.id}
-              onClick={() => onTryOn(card)}
+              onClick={() => onPick(card)}
             >
-              {t.completeLookTryOn}
+              {card.id === selectedId
+                ? t.completeLookPicked
+                : t.completeLookTryOn}
             </button>
           </li>
         ))}
       </ul>
     </section>
   );
+}
+
+/** `extra` first (without the window's first thing), then the suggestions not among them. */
+function withExtra(
+  firstId: string,
+  extra: readonly FeedCard[],
+  items: readonly FeedCard[],
+): FeedCard[] {
+  const head = extra.filter((item) => item.id !== firstId);
+  const ids = new Set([firstId, ...head.map((item) => item.id)]);
+  return [...head, ...items.filter((item) => !ids.has(item.id))];
 }

@@ -84,7 +84,7 @@ describe("HintDialog", () => {
     expect(html).not.toContain("<kbd");
   });
 
-  it("has the short title and four rows with hidden icons", () => {
+  it("has the short title and five rows with hidden icons", () => {
     const { all, html } = renderOn("phone");
     expect(html).toContain(">Як це працює</h2>");
     const rows = all.filter(
@@ -101,6 +101,7 @@ describe("HintDialog", () => {
       "Вправо — подобається",
       "Вліво — не сьогодні",
       "Натисніть на картку — подробиці",
+      "Двічі натисніть на картку — одразу в кошик",
       "Стрілка назад — повернути попередню",
     ]);
     for (const row of rows) {

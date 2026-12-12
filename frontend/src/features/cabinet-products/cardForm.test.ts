@@ -19,6 +19,9 @@ describe("toCreateProductRequest", () => {
       category: "dresses",
       gender: "WOMEN",
       priceUah: 2400,
+      // «Знижки й акції»: always sent, null = no sale.
+      oldPriceUah: null,
+      saleEndsOn: null,
       photoImageId: null,
       photoUrl: "https://cdn.brand-site.ua/dress.webp",
       productUrl: "https://brand-site.ua/linen-dress",
@@ -33,6 +36,9 @@ describe("toCreateProductRequest", () => {
       category: "dresses",
       gender: "WOMEN",
       priceUah: 2400,
+      // «Знижки й акції»: always sent, null = no sale.
+      oldPriceUah: null,
+      saleEndsOn: null,
       photoImageId: "6f1c2b0e",
       photoUrl: null,
       productUrl: "https://brand-site.ua/linen-dress",
@@ -45,6 +51,21 @@ describe("toCreateProductRequest", () => {
       null,
     );
     expect(request.priceUah).toBe(1_000_000);
+  });
+
+  it("sends the sale: the old price as a number and its last day, or null for both", () => {
+    const request = toCreateProductRequest(
+      { ...values, oldPriceUah: "2900", saleEndsOn: "2026-12-31" },
+      null,
+    );
+    expect(request.oldPriceUah).toBe(2900);
+    expect(request.saleEndsOn).toBe("2026-12-31");
+    const cleared = toCreateProductRequest(
+      { ...values, oldPriceUah: "", saleEndsOn: "" },
+      null,
+    );
+    expect(cleared.oldPriceUah).toBeNull();
+    expect(cleared.saleEndsOn).toBeNull();
   });
 });
 

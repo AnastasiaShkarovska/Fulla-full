@@ -20,8 +20,8 @@
 }
 
 .slide[data-photo] {
-  --slide-fg: var(--color-white);
-  --slide-fg-inverse: var(--color-black);
+  --slide-fg: var(--color-fixed-white);
+  --slide-fg-inverse: var(--color-fixed-black);
 }
 
 /* ---------- The photo and its shade ---------- */
@@ -44,8 +44,8 @@
   inset: 0;
   background: linear-gradient(
     0deg,
-    rgba(0, 0, 0, 0.55) 0%,
-    rgba(0, 0, 0, 0.25) 45%,
+    var(--color-photo-shade-strong) 0%,
+    var(--color-photo-shade) 45%,
     transparent 70%
   );
   pointer-events: none;
@@ -99,7 +99,7 @@
 
 .slide[data-photo] .name,
 .slide[data-photo] .collection {
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 12px var(--color-photo-text-shadow);
 }
 
 /* One line; a long name ends in «…». */
@@ -162,8 +162,8 @@
   .shade {
     background: linear-gradient(
       90deg,
-      rgba(0, 0, 0, 0.55) 0%,
-      rgba(0, 0, 0, 0.25) 45%,
+      var(--color-photo-shade-strong) 0%,
+      var(--color-photo-shade) 45%,
       transparent 70%
     );
   }

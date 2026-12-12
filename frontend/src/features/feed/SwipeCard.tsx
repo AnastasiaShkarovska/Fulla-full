@@ -8,7 +8,7 @@ import {
   type PanInfo,
 } from "motion/react";
 import type { FeedCard } from "../../api/types";
-import { feedTexts as t } from "../../shared/messages.uk";
+import { feedTexts as t } from "../../shared/messages";
 import { OpenProductCard } from "../../shared/ProductCard/ProductCard";
 import styles from "./FeedPage.module.css";
 
@@ -27,6 +27,8 @@ interface SwipeCardProps {
   onExited: () => void;
   flipped: boolean;
   onFlippedChange: (flipped: boolean) => void;
+  /** A double tap on the card: it goes to the cart (FeedPage, useQuickCart). */
+  onDoubleTap?: () => void;
   /** Passed to ProductCard: the demo stub text. */
   photoStub?: string;
   /** «Магазин у Львові» on the front (ProductCard). */
@@ -53,6 +55,7 @@ export function SwipeCard({
   onSwipe,
   onExited,
   flipped,
+  onDoubleTap,
   onFlippedChange,
   photoStub,
   storeBadge,
@@ -161,6 +164,7 @@ export function SwipeCard({
         // A tap anywhere flips it (ProductCard + cardTap); a swipe moves further than a tap
         // and never flips. Not while it flies off.
         flipOnClick={exit === null}
+        onDoubleTap={exit === null ? onDoubleTap : undefined}
         onSelectColor={onSelectColor}
       />
       <motion.span

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { uploadProductsCsv } from "../../api/client";
 import type { CsvImportReport, CsvRowError, ErrorCode } from "../../api/types";
-import { csvImportTexts as t, messages } from "../../shared/messages.uk";
+import { csvImportTexts as t, messages } from "../../shared/messages";
 import { refreshAfterPublishChange } from "../cabinet-products/queries";
 
 /** «рядок 12: немає ціни» for one problem of the file. */

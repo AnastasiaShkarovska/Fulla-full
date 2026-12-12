@@ -1,11 +1,11 @@
 import { cityNames } from "../../shared/cities";
-import { storeCitiesTexts } from "../../shared/messages.uk";
+import { storeCitiesTexts } from "../../shared/messages";
 import { useId, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import type { BrandProfileResponse } from "../../api/types";
 import { useBrandProfile } from "../../shared/brandProfile";
 import { formatConsentDate } from "../../shared/consentDate";
-import { cabinetHomeTexts as t } from "../../shared/messages.uk";
+import { cabinetHomeTexts as t } from "../../shared/messages";
 import { brandKey } from "../catalog/catalog";
 import { monogram, monogramStyle } from "../catalog/brandGrid";
 import { CsvImportCard } from "../cabinet-import/CsvImportCard";

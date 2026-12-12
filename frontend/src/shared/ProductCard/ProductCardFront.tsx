@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { FeedCard } from "../../api/types";
-import { productCardTexts as t, savedProductsTexts } from "../messages.uk";
+import { productCardTexts as t, savedProductsTexts } from "../messages";
 import { modelColorsOf } from "../modelColors";
-import { formatPrice } from "../price";
+import { SalePrice } from "../SalePrice/SalePrice";
 import { StoreBadge } from "../StoreBadge";
 import { TryOnButton } from "../plus/TryOn";
 import { FlipButton } from "./FlipButton";
@@ -16,6 +16,7 @@ import {
   type CardCornerAction,
   type CardHeart,
 } from "./parts";
+import { RatingBadge } from "../reviews/RatingBadge";
 import styles from "./ProductCard.module.css";
 import { SizeRow } from "./SizeRow";
 
@@ -157,6 +158,8 @@ function openCardInfo({
       >
         {card.name}
       </h2>
+      {/* «★ 4.6 · 12», small, only with reviews. */}
+      <RatingBadge card={card} />
       <ColorList colors={card.colors} model={colorSwitch} />
       <div className={styles.divider} aria-hidden="true" />
       {hasSizes && (
@@ -169,7 +172,8 @@ function openCardInfo({
         </div>
       )}
       {!hasSizes && soldOut && <AvailabilityLine sizes={[]} soldOut />}
-      <p className={styles.price}>{formatPrice(card.priceUah)}</p>
+      {/* The price; on sale: red, the old one struck through, «Акція до …» under them. */}
+      <SalePrice card={card} className={styles.price} />
       {/* FULLA+ (ADR-0030): «Приміряти», or the way to /plus; nothing when it can't be used. */}
       <TryOnButton card={card} />
       {onFlip !== undefined && <FlipButton side="front" onFlip={onFlip} />}
@@ -207,7 +211,7 @@ function tileInfo({ card, titleId, storeBadge }: InfoProps) {
       <AvailabilityLine sizes={card.sizes} />
       {/* The line and the price at the bottom: on one level across the row. */}
       <div className={styles.tileFoot}>
-        <p className={styles.price}>{formatPrice(card.priceUah)}</p>
+        <SalePrice card={card} className={styles.price} />
       </div>
     </div>
   );

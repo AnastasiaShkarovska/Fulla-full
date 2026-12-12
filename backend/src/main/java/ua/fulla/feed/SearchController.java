@@ -1,6 +1,7 @@
 package ua.fulla.feed;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,17 +39,32 @@ class SearchController {
             @RequestParam(required = false) List<String> size,
             @RequestParam(required = false) List<String> color,
             @RequestParam(required = false) Integer minPrice,
-            @RequestParam(required = false) Integer maxPrice) {
+            @RequestParam(required = false) Integer maxPrice,
+            @RequestParam(required = false) String gender,
+            @RequestParam(required = false) String sale) {
         limiter.check(request);
         SearchService.Filters filters = new SearchService.Filters(SearchService.set(category), SearchService.set(brand),
-            SearchService.set(size), SearchService.colors(color), minPrice, maxPrice);
-        return service.search(q, filters, sort, seed, page, pageSize);
+            SearchService.set(size), SearchService.colors(color), minPrice, maxPrice,
+            "1".equals(sale) || "true".equals(sale));
+        return service.search(q, filters, sort, seed, page, pageSize, gender);
     }
 
-    /** {@code { brands: [≤ 3], categories: [≤ 3], products: [≤ 5] }} while the buyer types. */
+    /** «Акції» in the menus is shown only when {@code count > 0}. */
+    @GetMapping("/api/sales/summary")
+    SearchService.SalesSummary salesSummary() {
+        return service.salesSummary();
+    }
+
+    /**
+     * {@code { queries: [≤ 5], brands: [≤ 3], categories: [≤ 3], products: [≤ 3], total }} while the
+     * buyer types. The browser may keep an answer for 30 s (the same letters typed again, ⌫).
+     */
     @GetMapping("/api/search/suggest")
-    SearchService.Suggestions suggest(HttpServletRequest request, @RequestParam(required = false) String q) {
+    SearchService.Suggestions suggest(HttpServletRequest request, HttpServletResponse response,
+            @RequestParam(required = false) String q) {
         limiter.check(request);
-        return service.suggest(q);
+        SearchService.Suggestions suggestions = service.suggest(q);
+        response.setHeader("Cache-Control", "private, max-age=30");
+        return suggestions;
     }
 }

@@ -168,7 +168,7 @@ class VariantRepository {
         return jdbc.sql("""
                 SELECT v.id AS variant_id, p.id AS product_id, p.brand_id,
                        COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
-                       p.name, p.price_uah, p.photo_image_id, p.photo_url, p.product_url,
+                       p.name, %s AS price_uah, %s AS old_price_uah, p.photo_image_id, p.photo_url, p.product_url,
                        v.size_label, v.color, v.sku, v.stock,
                        (v.active AND p.status = 'published' AND p.missing_since IS NULL
                         AND ((p.brand_id IS NOT NULL AND bp.consent_given_at IS NOT NULL)
@@ -179,7 +179,7 @@ class VariantRepository {
                 LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
                 LEFT JOIN catalog_sources cs ON cs.id = p.source_id
                 WHERE v.id = ANY(:ids)
-                """)
+                """.formatted(Sale.priceSql("p"), Sale.oldPriceSql("p")))
             .param("ids", variantIds.toArray(new UUID[0]))
             .param("demoImport", demoImport)
             .query((rs, n) -> new VariantOffer(
@@ -195,7 +195,8 @@ class VariantRepository {
                 rs.getString("color"),
                 rs.getString("sku"),
                 (Integer) rs.getObject("stock"),
-                rs.getBoolean("purchasable")))
+                rs.getBoolean("purchasable"),
+                (Integer) rs.getObject("old_price_uah")))
             .list();
     }
 

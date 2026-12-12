@@ -433,7 +433,11 @@ describe("logo background (logoBackground of GET /api/brands)", () => {
       "utf8",
     );
     const rule = /\.logoBox \{[^}]*\}/.exec(css)?.[0] ?? "";
-    expect(rule).toContain("background-color: var(--color-surface);");
+    // The logo plate: --color-surface (white) in light, a light plate in every theme.
+    expect(rule).toContain("background-color: var(--color-logo-plate);");
+    expect(readFileSync("src/shared/tokens.css", "utf8")).toContain(
+      "--color-logo-plate: var(--color-white);",
+    );
     expect(rule).not.toContain("offwhite");
   });
 

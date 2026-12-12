@@ -1,4 +1,4 @@
-import { brandProductsTexts as t } from "../../shared/messages.uk";
+import { brandProductsTexts as t } from "../../shared/messages";
 
 /** The heading of /brand/products: «Товари бренду» and the brand name, when there is one. */
 export function productsTitle(brandName: string | null | undefined): {

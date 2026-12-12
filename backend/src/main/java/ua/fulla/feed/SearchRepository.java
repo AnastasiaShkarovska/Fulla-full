@@ -12,6 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 import ua.fulla.common.Timestamps;
 import ua.fulla.products.ProductColor;
 import ua.fulla.products.ProductSize;
+import ua.fulla.products.Sale;
 
 /**
  * SQL of the product search (ADR-0025, api.md §2.2 «Search»). Only Published cards, like
@@ -40,7 +41,15 @@ class SearchRepository {
 
     /** One matching card, light: what ranking, filters, facets and sorting need. */
     record Hit(UUID id, double score, int priceUah, Instant publishedAt, String category, String brandName,
-            String collectionName, List<ProductSize> sizes, List<ProductColor> colors, String name) {}
+            String collectionName, List<ProductSize> sizes, List<ProductColor> colors, String name,
+            /** The brand's sale in whole percent while it is on, else 0 (products.Sale). */
+            int discountPercent) {
+
+        Hit(UUID id, double score, int priceUah, Instant publishedAt, String category, String brandName,
+                String collectionName, List<ProductSize> sizes, List<ProductColor> colors, String name) {
+            this(id, score, priceUah, publishedAt, category, brandName, collectionName, sizes, colors, name, 0);
+        }
+    }
 
     /** The text side of a query; empty strings mean «none». */
     record TextQuery(String tsqAll, String tsqRest, String text, String rest) {}
@@ -78,12 +87,14 @@ class SearchRepository {
      * the card belongs to a matched brand/collection and the other words match. Best first.
      */
     List<Hit> match(TextQuery q, Collection<UUID> accountBrands, Collection<UUID> sourceBrands,
-            Collection<UUID> marketplaces) {
+            Collection<UUID> marketplaces, String gender) {
         // Only for this transaction (SearchService is @Transactional): the threshold of «<%».
         jdbc.sql("SELECT set_config('pg_trgm.word_similarity_threshold', '" + WORD_SIMILARITY + "', true)")
             .query().singleRow();
         return jdbc.sql("""
-                SELECT p.id, p.name, p.price_uah, p.published_at, p.category, p.sizes::text AS sizes, p.colors::text AS colors,
+                SELECT p.id, p.name, """ + Sale.priceSql("p") + """
+                        AS price_uah, """ + Sale.percentSql("p") + """
+                        AS discount_percent, p.published_at, p.category, p.sizes::text AS sizes, p.colors::text AS colors,
                        COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
                        CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
                             THEN sb.name END AS collection_name,
@@ -100,6 +111,7 @@ class SearchRepository {
                                             OR p.source_brand_id = ANY(CAST(:sourceBrands AS uuid[]))
                                             OR p.source_id = ANY(CAST(:marketplaces AS uuid[]))) IS TRUE AS matched) brand
                 WHERE p.status = 'published'
+                  AND (:gender = '' OR p.gender = :gender)
                   AND ( (:tsqAll <> '' AND p.search_vector @@ to_tsquery('simple', CASE WHEN :tsqAll = '' THEN 'x' ELSE :tsqAll END))
                         OR (:text <> '' AND :text <% p.search_text)
                         OR (brand.matched AND (:tsqRest = ''
@@ -115,6 +127,7 @@ class SearchRepository {
             .param("accountBrands", array(accountBrands))
             .param("sourceBrands", array(sourceBrands))
             .param("marketplaces", array(marketplaces))
+            .param("gender", gender)
             .param("max", MAX_MATCHES)
             .query((rs, rowNum) -> {
                 String sizes = rs.getString("sizes");
@@ -123,9 +136,51 @@ class SearchRepository {
                     Timestamps.instant(rs, "published_at"), rs.getString("category"), rs.getString("brand_name"),
                     rs.getString("collection_name"),
                     sizes == null ? List.of() : JSON.readValue(sizes, SIZES),
-                    colors == null ? List.of() : JSON.readValue(colors, COLORS), rs.getString("name"));
+                    colors == null ? List.of() : JSON.readValue(colors, COLORS), rs.getString("name"),
+                    rs.getInt("discount_percent"));
             })
             .list();
+    }
+
+    /** Every Published card whose brand sale is on («Акції»), in the shape of a match. */
+    List<Hit> onSale(String gender) {
+        return jdbc.sql("""
+                SELECT p.id, p.name, """ + Sale.priceSql("p") + """
+                        AS price_uah, """ + Sale.percentSql("p") + """
+                        AS discount_percent, p.published_at, p.category, p.sizes::text AS sizes,
+                       p.colors::text AS colors,
+                       COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
+                       CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
+                            THEN sb.name END AS collection_name
+                FROM products p
+                LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
+                LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
+                LEFT JOIN catalog_sources cs ON cs.id = p.source_id
+                WHERE p.status = 'published' AND (:gender = '' OR p.gender = :gender)
+                  AND """ + Sale.activeSql("p") + """
+
+                LIMIT :max
+                """)
+            .param("gender", gender)
+            .param("max", MAX_MATCHES)
+            .query((rs, rowNum) -> {
+                String sizes = rs.getString("sizes");
+                String colors = rs.getString("colors");
+                return new Hit(rs.getObject("id", UUID.class), 0, rs.getInt("price_uah"),
+                    Timestamps.instant(rs, "published_at"), rs.getString("category"), rs.getString("brand_name"),
+                    rs.getString("collection_name"),
+                    sizes == null ? List.of() : JSON.readValue(sizes, SIZES),
+                    colors == null ? List.of() : JSON.readValue(colors, COLORS), rs.getString("name"),
+                    rs.getInt("discount_percent"));
+            })
+            .list();
+    }
+
+    /** Published cards whose brand sale is on now: whether «Акції» is shown in the menus. */
+    int countOnSale() {
+        return jdbc.sql("SELECT count(*) FROM products p WHERE p.status = 'published' AND " + Sale.activeSql("p"))
+            .query(Integer.class)
+            .single();
     }
 
     /** A PostgreSQL array literal of UUIDs (only UUIDs: nothing from the user reaches it). */

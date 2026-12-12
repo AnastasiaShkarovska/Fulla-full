@@ -12,10 +12,7 @@ import {
 import { PasswordInput } from "../../shared/auth/PasswordInput";
 import { useBuyerSession } from "../../shared/buyerSession";
 import { useDocumentTitle } from "../../shared/documentTitle";
-import {
-  buyerAuthTexts,
-  buyerProfileTexts as t,
-} from "../../shared/messages.uk";
+import { buyerAuthTexts, buyerProfileTexts as t } from "../../shared/messages";
 import {
   BIRTH_DATE_MIN,
   PASSWORD_MIN,

@@ -1,35 +1,44 @@
-/* The search field on the black header (HeaderSearch.tsx), in the header's own style: no frame,
-   no fill; a gold magnifier on the left and the same thin half-transparent gold underline as
-   «Категорії» / «Фільтри» (shared/CategoryMenu, HeaderFiltersButton), fully gold on hover and
-   while typing. Placeholder #9a958a (7.0:1 on the black header), text #f7f4ee, gold caret,
-   the header's body font. Always visible, also when empty.
+/* The search field of the buyer header (HeaderSearch.tsx), centred under the logo: a light
+   pill (--color-offwhite, fully rounded), 🔍 on the left, the olive pill «ЗНАЙТИ» on the right.
+   The suggestions hang under it at the field's width; on a phone and tablet (< 1024px) they
+   take the whole screen with «Назад». Tokens only, so it works in every theme.
    Selectors are doubled so they win over the global input / button styles in index.css. */
 
-.search {
+.root {
   position: relative;
+  width: min(var(--header-search-width), 100%);
+  justify-self: center;
+}
+
+.search {
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  width: 100%;
   min-width: 0;
-  height: 40px;
-  border-bottom: var(--border-width) solid
-    color-mix(in srgb, var(--color-gold) 45%, transparent);
-  background-color: transparent;
+  height: 48px;
+  padding-inline: var(--space-2) 3px;
+  /* A white field with softly rounded corners; «Знайти» fills its right end inside a thin
+     white frame (3px). */
+  border-radius: 8px;
+  background-color: var(--color-white);
+  color: var(--color-black);
   cursor: text;
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast);
+  transition: box-shadow var(--transition-fast);
 }
 
-.search:hover {
-  border-bottom-color: var(--color-gold);
-}
-
-/* Typing: the line fully gold and twice as thick (the extra pixel is a shadow, so nothing
-   moves). */
 .search:focus-within {
-  border-bottom-color: var(--color-gold);
-  box-shadow: 0 var(--border-width) 0 var(--color-gold);
+  box-shadow: 0 0 0 var(--focus-ring-width) var(--color-olive-light);
+}
+
+.icon {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.lens {
+  color: var(--color-gray-text);
 }
 
 .search .input {
@@ -37,8 +46,6 @@
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
-  opacity: 1;
-  pointer-events: auto;
   height: 100%;
   min-height: 0;
   padding: 0;
@@ -46,20 +53,20 @@
   border-radius: 0;
   background-color: transparent;
   box-shadow: none;
-  color: #f7f4ee;
-  caret-color: var(--color-gold);
+  color: var(--color-black);
+  caret-color: var(--color-olive);
   font-family: var(--font-body);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
+  text-overflow: ellipsis;
   appearance: none;
 }
 
 .search .input::placeholder {
-  color: #9a958a;
+  color: var(--color-gray-text);
   opacity: 1;
 }
 
-/* The focus shows on the whole field (the brighter, thicker line above), not as a ring
-   around the text only. */
+/* The focus shows on the whole pill (the ring above), not around the text only. */
 .search .input:hover,
 .search .input:focus,
 .search .input:focus-visible {
@@ -74,8 +81,221 @@
   appearance: none;
 }
 
-.search .submit,
-.search .clear {
+.search .clear,
+.search .back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-gray-text);
+}
+
+.search .clear:hover,
+.search .back:hover {
+  border: none;
+  background-color: var(--color-hover-tint);
+  color: var(--color-black);
+}
+
+.search .clear:focus-visible,
+.search .back:focus-visible,
+.search .find:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive);
+  outline-offset: 2px;
+}
+
+/* «Назад»: only on the full-screen panel of a phone and tablet. */
+.search .back {
+  display: none;
+}
+
+.clearIcon {
+  width: 14px;
+  height: 14px;
+}
+
+.search .find {
+  flex: none;
+  min-height: 0;
+  height: calc(100% - 6px);
+  padding-inline: var(--space-3);
+  border: none;
+  border-radius: 6px;
+  background-color: var(--search-find-background, var(--color-olive));
+  color: var(--color-white);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.search .find:hover {
+  border: none;
+  background-color: var(
+    --search-find-background-hover,
+    var(--color-olive-dark)
+  );
+  color: var(--color-white);
+}
+
+/* ---------- The suggestions ---------- */
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  left: 0;
+  z-index: var(--z-search);
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text);
+  text-align: left;
+}
+
+.hint {
+  margin: 0 0 var(--space-1);
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+}
+
+.list,
+.groupList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group + .group {
+  margin-top: var(--space-2);
+}
+
+.groupTitle {
+  margin: 0 0 var(--space-1);
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.option[aria-selected="true"],
+.option:hover {
+  background-color: var(--color-hover-tint);
+}
+
+.text {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.smallIcon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--color-gray-text);
+}
+
+/* What the completion adds to the typed text. */
+.completion {
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--color-gray-text);
+}
+
+/* «Категорії і бренди»: chips in a wrapping row. */
+.group[data-group="chips"] .groupList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.group[data-group="chips"] .option {
+  padding: 0;
+  border-radius: var(--radius-pill);
+}
+
+.chip {
+  display: inline-block;
+  padding: var(--space-half) var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
+}
+
+.option[aria-selected="true"] .chip {
+  border-color: var(--color-olive);
+}
+
+/* 3 products side by side. */
+.group[data-group="product"] .groupList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.group[data-group="product"] .option {
+  align-items: stretch;
+}
+
+.product {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+  font-size: var(--font-size-xs);
+}
+
+.thumb {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-2);
+}
+
+.productName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.price {
+  font-weight: 600;
+}
+
+.all {
+  color: var(--color-olive-dark);
+  font-weight: 600;
+}
+
+.remove {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -85,34 +305,69 @@
   min-height: 0;
   padding: 0;
   border: none;
-  border-radius: var(--radius-sm);
   background-color: transparent;
-  color: var(--color-gold);
+  color: var(--color-gray-text);
 }
 
-.search .submit:hover:not(:disabled),
-.search .clear:hover:not(:disabled) {
-  border: none;
-  background-color: transparent;
-  color: color-mix(in srgb, var(--color-gold) 80%, var(--color-white));
+/* ---------- Phone and tablet: the open panel takes the whole screen ---------- */
+
+/* Laptop (≥1024px): a bigger field (tokens.css --header-search-*): taller, larger text and 🔍,
+   🎤 a little larger; «Знайти» as high as the field inside its 3px white frame. */
+@media (min-width: 1024px) {
+  .search {
+    height: var(--header-search-height);
+  }
+
+  .search .input,
+  .search .find {
+    font-size: var(--header-search-font-size);
+  }
+
+  .lens {
+    width: var(--header-search-icon-size);
+    height: var(--header-search-icon-size);
+  }
 }
 
-.search .submit:focus-visible,
-.search .clear:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-gold);
-  outline-offset: 0;
-}
+@media (max-width: 1023px) {
+  .root {
+    width: 100%;
+  }
 
-.search .clear {
-  color: var(--color-on-header);
-}
+  .root[data-open] {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-search);
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    padding: calc(env(safe-area-inset-top, 0px) + var(--space-2)) var(--space-2)
+      var(--space-2);
+    background-color: var(--color-background);
+  }
 
-.icon {
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
-}
+  .root[data-open] .search {
+    flex: none;
+    border: var(--border-width) solid var(--color-border);
+  }
 
-.clearIcon {
-  width: 14px;
-  height: 14px;
+  .root[data-open] .search .back {
+    display: inline-flex;
+  }
+
+  .root[data-open] .lens {
+    display: none;
+  }
+
+  .root[data-open] .panel {
+    position: static;
+    flex: 1 1 auto;
+    max-height: none;
+    margin-top: var(--space-2);
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
+  }
 }

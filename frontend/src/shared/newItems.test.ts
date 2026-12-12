@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createProductList, type SavedProduct } from "./productLists";
 import { createSeenTracker } from "./newItems";
-import { headerTexts } from "./messages.uk";
+import { headerTexts } from "./messages";
 import { brokenStorage, memoryStorage } from "./testStorage";
 import type { KeyValueStorage } from "./storage";
 

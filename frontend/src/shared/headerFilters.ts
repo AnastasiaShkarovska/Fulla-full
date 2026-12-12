@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 /**
- * «Фільтри» in the buyer header (BuyerHeader → HeaderFiltersButton.tsx) and the filter panel of the
- * page under it (the catalogue and a brand page, /search, /feed). The page owns the panel; the
- * header only shows the button while such a page is mounted, with its count, and toggles it.
+ * «Фільтри · N» of the row of filter chips (shared/FiltersBar) and the filter panel of the page
+ * (the catalogue and a brand page, /search, /feed). The page owns the panel and renders the row
+ * over its content; the store keeps the panel's open state and its count, so the row, the
+ * panel and the page agree.
  * A tiny module store on useSyncExternalStore (like cities.ts): no library, no persistence —
  * the panel starts closed on every page.
  */
 export interface HeaderFiltersState {
-  /** id of the panel of the page that offers filters (aria-controls); null = no button. */
+  /** id of the panel of the page that offers filters (aria-controls); null = none mounted. */
   panelId: string | null;
-  /** Active filters of that page: the badge on the button. */
+  /** Active filters of that page: «Фільтри · N». */
   count: number;
   open: boolean;
 }
 
-/** One id for the button in the full header and in the compact bar (only one is shown). */
-export const HEADER_FILTERS_BUTTON_ID = "header-filters";
+/** «Фільтри · N», the first chip of the row (one page with filters at a time). */
+export const FILTERS_BUTTON_ID = "filters-bar-toggle";
+
+/** Marks the whole row of chips: a press on any chip is not «outside» the panel. */
+export const FILTERS_BAR_ATTRIBUTE = "data-filters-bar";
 
 const CLOSED: HeaderFiltersState = { panelId: null, count: 0, open: false };
 let state: HeaderFiltersState = CLOSED;
@@ -42,11 +46,11 @@ function subscribe(listener: () => void) {
 
 export const headerFilters = {
   get: (): HeaderFiltersState => state,
-  /** A page with filters is mounted: the header shows «Фільтри» for its panel, closed. */
+  /** A page with filters is mounted: its panel, closed. */
   register(panelId: string) {
     set({ panelId, open: false });
   },
-  /** Only the page that registered can take the button away (a new page may already be in). */
+  /** Only the page that registered can take its panel away (a new page may already be in). */
   unregister(panelId: string) {
     if (state.panelId === panelId) set(CLOSED);
   },
@@ -55,6 +59,10 @@ export const headerFilters = {
   },
   toggle() {
     if (state.panelId !== null) set({ open: !state.open });
+  },
+  /** A quick chip of the row («Розмір», «Ціна» …): the panel opens (stays open). */
+  open() {
+    if (state.panelId !== null) set({ open: true });
   },
   close() {
     set({ open: false });
@@ -65,17 +73,29 @@ export const headerFilters = {
   },
 };
 
-/** The header's view of the store. */
+/** The row's and the page's view of the store. */
 export function useHeaderFiltersState(): HeaderFiltersState {
   return useSyncExternalStore(subscribe, headerFilters.get, () => CLOSED);
 }
 
-/** The focus goes back to «Фільтри» in the header after the panel closes. */
-export function focusHeaderFilters(options?: FocusOptions) {
-  document.getElementById(HEADER_FILTERS_BUTTON_ID)?.focus(options);
+/** The focus goes back to «Фільтри · N» of the row after the panel closes. */
+export function focusFiltersButton(options?: FocusOptions) {
+  document.getElementById(FILTERS_BUTTON_ID)?.focus(options);
 }
 
-/** True when a pointer-down landed outside the panel and outside the header's button. */
+/**
+ * «Фільтри» from outside the row (the side menu ☰): opens the page's panel as «Фільтри · N»
+ * would and puts the focus on that button, as after a press on it; Esc then brings it back
+ * there too. False when the page has no filters (the caller goes to the catalogue).
+ */
+export function openPageFilters(): boolean {
+  if (headerFilters.get().panelId === null) return false;
+  headerFilters.open();
+  focusFiltersButton();
+  return true;
+}
+
+/** True when a pointer-down landed outside the panel and outside the row of chips. */
 export function isOutsideFilters(
   target: EventTarget | null,
   panelId: string,
@@ -86,14 +106,14 @@ export function isOutsideFilters(
   if (typeof element?.closest !== "function") return false;
   return (
     element.closest(`#${panelId}`) === null &&
-    element.closest(`#${HEADER_FILTERS_BUTTON_ID}`) === null
+    element.closest(`[${FILTERS_BAR_ATTRIBUTE}]`) === null
   );
 }
 
 /**
- * A page's filter panel, opened from the header: registers the page (the button appears),
- * keeps the badge in step with `count`, and closes the panel on Esc (focus back on the button)
- * and on a click outside it. The open state is the store's, so the header and the page agree.
+ * A page's filter panel, opened from its row of chips: registers the page, keeps
+ * «Фільтри · N» in step with `count`, and closes the panel on Esc (focus back on the button)
+ * and on a click outside it. The open state is the store's, so the row and the page agree.
  * `closeOnOutside` is off while something above the panel (a modal) takes the clicks.
  */
 export function useHeaderFilters(
@@ -115,7 +135,7 @@ export function useHeaderFilters(
 
   const close = useCallback(() => {
     headerFilters.close();
-    focusHeaderFilters();
+    focusFiltersButton();
   }, []);
 
   useEffect(() => {
@@ -123,7 +143,7 @@ export function useHeaderFilters(
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       headerFilters.close();
-      focusHeaderFilters();
+      focusFiltersButton();
     }
     function onPointerDown(event: PointerEvent) {
       if (closeOnOutside && isOutsideFilters(event.target, panelId)) {
