@@ -167,13 +167,14 @@
   font-size: var(--font-size-sm);
 }
 
-/* «✓ Товар додано до кошика · Перейти до кошика»: green, the tick inline. */
+/* «✓ Товар додано до кошика · Перейти до кошика»: sage (the header's «Знайти»), the tick
+   inline. */
 .added {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-half);
-  color: var(--color-cart-added);
+  color: var(--color-sage-text);
   font-weight: var(--font-weight-semibold);
 }
 

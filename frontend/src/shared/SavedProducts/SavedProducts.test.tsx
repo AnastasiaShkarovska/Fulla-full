@@ -8,7 +8,11 @@ import type { CardCornerAction } from "../ProductCard/ProductCard";
 import { ProductTile } from "../ProductCard/ProductTile";
 import { CornerActionButtonView } from "../ProductCard/parts";
 import { ProductModal, ProductModalView } from "./ProductModal";
-import { SavedProductsView, type FocusTarget } from "./SavedProducts";
+import {
+  SavedProductsTitle,
+  SavedProductsView,
+  type FocusTarget,
+} from "./SavedProducts";
 import {
   initialSavedProductsState,
   savedProductsReducer,
@@ -22,6 +26,13 @@ type AnyProps = Record<string, unknown> & { children?: ReactNode };
 function elements(node: ReactNode): ReactElement<AnyProps>[] {
   if (Array.isArray(node)) return node.flatMap(elements);
   if (!isValidElement<AnyProps>(node)) return [];
+  // The title is its own (hook-free) component: look into what it draws.
+  if (node.type === SavedProductsTitle) {
+    const render = SavedProductsTitle as unknown as (
+      props: AnyProps,
+    ) => ReactNode;
+    return [node, ...elements(render(node.props))];
+  }
   return [node, ...elements(node.props.children)];
 }
 

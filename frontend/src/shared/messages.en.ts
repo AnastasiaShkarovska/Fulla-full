@@ -282,11 +282,17 @@ export const searchTexts: Widen<typeof uk.searchTexts> = {
   sortLabel: sortTexts.label,
   sorts: sortTexts.options,
   emptyTitle: (query: string) => `Nothing found for “${query}”`,
-  emptyHeadingLabel: "Search:",
-  emptyHeadingQuery: (query: string) => `“${query}”`,
-  emptyHeadingNote: "Nothing found",
   emptyCardTitle: "The hedgehog found nothing",
   emptyCardText: (query: string) => `Nothing found for “${query}”`,
+  /** 0 results because of the filters (the query itself finds cards). */
+  emptyFilteredText: (query: string) =>
+    `Nothing found for “${query}” with these filters`,
+  resetFilters: "Reset filters",
+  /** The cherry button of the hedgehog's card: the whole catalogue. */
+  allItems: "See all items",
+  youMayLike: "You may also like",
+  allProducts: "All products →",
+  allProductsLabel: "All products of the catalogue",
   popularBrands: "Popular brands",
   allBrands: "All brands →",
   allBrandsLabel: "All brands on the home page",
@@ -307,7 +313,9 @@ export const headerTexts: Widen<typeof uk.headerTexts> = {
   city: "City",
   cityAll: "All of Ukraine",
   cityWholeRegion: (region: string) => `All of ${region}`,
-  citySearch: "Search for a city or region",
+  citySearch: "Find a city",
+  cityPopular: "Popular",
+  cityRegions: "Regions",
   cityEmpty: "Nothing found",
   cityListLabel: "Cities and regions",
   language: "Language",
@@ -368,6 +376,9 @@ export const catalogMenuTexts: Widen<typeof uk.catalogMenuTexts> = {
   groupCount: (count: number) => `· ${count}`,
   groupCountLabel: (group: string, count: number) =>
     `${group}, ${count} ${pluralUk(count, ["item", "items", "items"])}`,
+  /** The gold link at the bottom of a group's card: the whole group. */
+  groupAll: "View all →",
+  groupAllLabel: (group: string) => `View all: ${group}`,
   groups: {
     outer: "Outerwear",
     top: "Tops",
@@ -560,7 +571,7 @@ export const catalogTexts: Widen<typeof uk.catalogTexts> = {
   storeIn: (place: string) => `Store in ${place}`,
   nearbyChipLabel: (label: string) => `Reset filter: ${label}`,
   nearbySwitch: "Only brands with a store in my city",
-  nearbySwitchPlace: (place: string) => `Only brands with a store in ${place}`,
+  nearbySwitchPlace: (place: string) => `Store in ${place}`,
   priceGroup: "Price",
   brandGroup: "Brand",
   sizeGroup: "Size",
@@ -597,7 +608,7 @@ export const catalogTexts: Widen<typeof uk.catalogTexts> = {
   brandCount: (count: number) => `(${count})`,
   brandShowAll: (count: number) => `Show all (${count})`,
   brandCollapse: "Collapse",
-  brandSearchLabel: "Search brands",
+  brandSearchLabel: "Find a brand",
   brandSearchEmpty: "Nothing found",
   brandsFound: (count: number) => `Brands found: ${count}`,
   brandChipLabel: (name: string) => `Reset filter: brand ${name}`,
@@ -626,6 +637,15 @@ export const catalogTexts: Widen<typeof uk.catalogTexts> = {
   collectionChipLabel: (name: string) => `Reset filter: collection ${name}`,
   resetAll: "Reset all",
   showResults: (count: number) => `Show ${productsCount(count)}`,
+  showResultsPending: "Show…",
+  resetFilters: "Reset",
+  summaryAnyMasculine: "Any",
+  summaryAnyFeminine: "Any",
+  summaryAll: "All",
+  summaryMore: (count: number) => `+${count}`,
+  priceSummaryBetween: (min: string, max: string) => `${min}–${max} UAH`,
+  priceSummaryFrom: (min: string) => `from ${min} UAH`,
+  priceSummaryTo: (max: string) => `up to ${max} UAH`,
   found: (count: number) => `Found ${productsCount(count)}`,
   soon: "Coming soon",
   activeFilters: (count: number) => `active filters: ${count}`,
@@ -712,12 +732,58 @@ export const brandRegisterTexts: Widen<typeof uk.brandRegisterTexts> = {
   login: "Sign in",
 };
 
-export const heroPhotoTexts: Widen<typeof uk.heroPhotoTexts> = {
-  label: "Banner photo",
-  hint: "An https:// link to a landscape collection photo for the home page banner. If you leave it empty, we'll use photos of your products",
-  placeholder: "https://brand.com.ua/banner.jpg",
+export const heroBannerTexts: Widen<typeof uk.heroBannerTexts> = {
+  title: "Home page banner",
+  subtitle:
+    "How your brand will look in the big carousel on the FULLA home page",
+  modesLabel: "Slide layout",
+  modes: {
+    AUTO: {
+      name: "Let FULLA choose",
+      caption: "Two photos of your products in calm colours",
+    },
+    WIDE: {
+      name: "One landscape",
+      caption: "Your shot over the whole right part, from 1800×1200 px",
+    },
+    PAIR: {
+      name: "Two portraits",
+      caption:
+        "Upload 2 photos or pick them from your products, from 900×1200 px",
+    },
+  },
+  autoHint:
+    "FULLA will pick two photos of your published products in colours that suit the banner. Your own photos are kept, so you can go back to them any time.",
+  slotWide: "Landscape photo",
+  slotPair: (n: number) => `Photo ${n}`,
+  slotEmpty: "No photo chosen yet",
+  upload: "Upload photo",
+  uploadShort: "Upload",
+  pickFromProducts: "Pick from my products",
+  replace: "Replace",
+  remove: "Remove",
+  removeLabel: (slot: string) => `Remove: ${slot}`,
+  photoAlt: (slot: string) => `Preview: ${slot}`,
+  pickerTitle: "Pick a photo of your products",
+  pickerEmpty: "No published products with a photo yet",
+  pickerClose: "Close",
+  pickerPhotoLabel: (name: string) => `Pick the photo of “${name}”`,
+  previewTitle: "Preview",
+  previewHint: "This is how the slide will look on the home page",
+  save: "Save",
+  saving: "Saving…",
+  saved: "Banner saved. The home page already shows it",
+  needPhoto: "Add a photo for this layout",
+  wideTooSmall: (width: number, height: number) =>
+    `The photo is too small: ${width}×${height} px. It needs at least 1800×1200 px`,
+  wideNotLandscape: "A landscape photo is needed: wider than it is tall",
+  pairTooSmall: (width: number, height: number) =>
+    `The photo is too small: ${width}×${height} px. It needs at least 900×1200 px`,
+  pairNotPortrait: "A portrait photo is needed: taller than it is wide",
+  loadFailed: "This photo could not be opened. Try another one",
+  samePhoto: "Choose two different photos",
   invalid:
-    "Enter a photo link starting with https://, e.g. https://brand.com.ua/banner.jpg",
+    "This photo can't be used. Upload another one or pick one of your products",
 };
 
 export const storeCitiesTexts: Widen<typeof uk.storeCitiesTexts> = {
@@ -741,7 +807,22 @@ export const buyerProfileTexts: Widen<typeof uk.buyerProfileTexts> = {
   hello: (name: string) => `Hi, ${name}!`,
   favoritesTitle: "Favourites",
   favoritesCount: (count: number, limit: number) => `${count} of ${limit}`,
+  favoritesOf: (limit: number) => `of ${limit}`,
   toFavorites: "Go to favourites",
+  sectionsNav: "Account sections",
+  navProfile: "Profile",
+  navOrders: "My orders",
+  navFavorites: "Favourites",
+  navDelivery: "Delivery",
+  plusBadgeActive: "FULLA+ · active",
+  plusGet: "Get FULLA+",
+  ordersTitle: "My orders",
+  ordersWord: (count: number) => plural(count, "order", "orders"),
+  ordersLast: (status: string) => `Latest: ${status}`,
+  ordersEmpty: "No orders yet",
+  allOrders: "All orders",
+  toCatalog: "To the catalogue",
+  plusManage: "Manage",
   logout: "Sign out",
   loggingOut: "Signing out…",
   logoutConfirmTitle: "Are you sure you want to sign out?",
@@ -938,13 +1019,21 @@ export const publishTexts: Widen<typeof uk.publishTexts> = {
   actions: "Actions",
 };
 
-export const routeErrorTexts: Widen<typeof uk.routeErrorTexts> = {
-  title: "Something went wrong",
-  text: "This page couldn't open. Try again — that usually helps.",
+export const hedgehogScreenTexts: Widen<typeof uk.hedgehogScreenTexts> = {
+  phrases: [
+    "The hedgehog is trying on a few more looks…",
+    "Smoothing out the creases…",
+    "Looking for your size among the quills…",
+    "The hedgehog is running to the warehouse, hold on!",
+    "Picking what will suit you best…",
+  ],
+  loadingText: "Just a second, everything's almost here",
+  errorTitle: "Oops, the hedgehog got tangled in the threads",
+  errorText:
+    "Something went wrong, but he's already untangling. Try again in a moment.",
+  offlineTitle: "The hedgehog can't see the internet",
+  offlineText: "Check your connection — and we'll try again",
   retry: "Try again",
-  home: "Go to home",
-  cabinet: "Go to dashboard",
-  details: "Error details (visible in development mode only)",
 };
 
 export const confirmTexts: Widen<typeof uk.confirmTexts> = {
@@ -1568,8 +1657,12 @@ export const styleTexts: Widen<typeof uk.styleTexts> = {
   accountTitle: "Your style",
   accountHintEmpty:
     "Pick your favourite brands, colours and sizes, and the feed will show what suits you first.",
-  accountHint: (count: number) => `Selected: ${count}. The feed adapts to you.`,
   configure: "Set up",
+  configureStyle: "Set up your style",
+  accountBrands: "Brands",
+  accountColors: "Colours",
+  accountSizes: "Sizes",
+  accountNotChosen: "Not chosen",
   offerTitle: "Tailor the feed to you in 30 seconds",
   offerText:
     "Favourite brands, colours, sizes and budget, and the feed will show your things first.",
@@ -1683,7 +1776,6 @@ export const sideMenuTexts: Widen<typeof uk.sideMenuTexts> = {
   plusManage: "Manage",
   guestText: "Sign in to see “For you” picks, orders and bonuses",
   signIn: "Sign in",
-  hello: (name: string) => `Hi, ${name}!`,
   favorites: "Favourites",
   cart: "Cart",
   orders: "My orders",
@@ -2060,9 +2152,4 @@ export const filtersBarTexts: Widen<typeof uk.filtersBarTexts> = {
   filters: "Filters",
   filtersCount: (count: number) => `Filters · ${count}`,
   activeFilters: (count: number) => `active filters: ${count}`,
-  size: "Size",
-  color: "Colour",
-  price: "Price",
-  brand: "Brand",
-  chosen: "selected",
 };

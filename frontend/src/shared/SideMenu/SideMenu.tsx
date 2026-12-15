@@ -42,6 +42,7 @@ import {
   StoreIcon,
 } from "../icons";
 import {
+  buyerProfileTexts,
   discountTexts,
   filtersBarTexts,
   INFO_MENU_SLUGS,
@@ -54,6 +55,7 @@ import { isBackdropClick, lockPageScroll, openModal } from "../modalControl";
 import { usePlus } from "../plus/plusApi";
 import { favoriteList, useProductList } from "../productLists";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
+import { useVocativeName } from "../vocative";
 import styles from "./SideMenu.module.css";
 
 /** Where «Мої замовлення» leads: the buyer's orders, a guest to /login first. */
@@ -146,6 +148,8 @@ function SideMenuDialog({
   const city = useCitySelection();
   const salesCount = useSalesCount();
   const bonuses = useBonuses();
+  // «Привіт, Анастасіє!», as on /account; the name as it is while the vocative loads.
+  const greetingName = useVocativeName(buyer?.name ?? "");
   const filters = useHeaderFiltersState();
 
   useEffect(() => {
@@ -189,7 +193,14 @@ function SideMenuDialog({
       onFilters={openFilters}
       filtersCount={filters.panelId === null ? 0 : filters.count}
       buyerName={buyer?.name ?? null}
-      avatar={<BuyerAvatar size={44} decorative items={avatar.items} />}
+      greetingName={greetingName}
+      avatar={
+        <BuyerAvatar
+          size="var(--side-menu-hello-avatar-size)"
+          decorative
+          items={avatar.items}
+        />
+      }
       plusActive={plus.status?.active === true}
       favoritesCount={favorites.length}
       cartCount={cartEnabled ? cartCount : null}
@@ -235,6 +246,8 @@ export interface SideMenuViewProps {
   filtersCount?: number;
   /** The logged-in buyer's name; null = a guest («Увійти»). */
   buyerName: string | null;
+  /** The name in the vocative for «Привіт, …!» (useVocativeName); the name itself without it. */
+  greetingName?: string;
   /** The buyer's hedgehog (BuyerAvatar). */
   avatar?: ReactNode;
   plusActive: boolean;
@@ -261,6 +274,7 @@ export function SideMenuView({
   onFilters,
   filtersCount = 0,
   buyerName,
+  greetingName,
   avatar = null,
   plusActive,
   favoritesCount,
@@ -315,6 +329,29 @@ export function SideMenuView({
         </div>
 
         <nav className={styles.body} aria-label={t.navLabel}>
+          {/* The buyer first (or «Увійти» for a guest), above «Каталог» | «Фільтри». */}
+          <div
+            className={
+              loggedIn ? `${styles.block} ${styles.helloBlock}` : styles.block
+            }
+          >
+            {loggedIn ? (
+              <Link to="/account" className={styles.hello}>
+                {avatar}
+                <span>
+                  {buyerProfileTexts.hello(greetingName ?? buyerName)}
+                </span>
+              </Link>
+            ) : (
+              <div className={styles.guest}>
+                <p className={styles.guestText}>{t.guestText}</p>
+                <Link to="/login" className={styles.signIn}>
+                  {t.signIn}
+                </Link>
+              </div>
+            )}
+          </div>
+
           {/* «Каталог» and «Фільтри» side by side (one under the other in a very narrow menu). */}
           <div className={styles.menuButtons}>
             <button
@@ -367,22 +404,6 @@ export function SideMenuView({
               </>
             )}
           </Link>
-
-          <div className={styles.block}>
-            {loggedIn ? (
-              <Link to="/account" className={styles.hello}>
-                {avatar}
-                <span>{t.hello(buyerName)}</span>
-              </Link>
-            ) : (
-              <div className={styles.guest}>
-                <p className={styles.guestText}>{t.guestText}</p>
-                <Link to="/login" className={styles.signIn}>
-                  {t.signIn}
-                </Link>
-              </div>
-            )}
-          </div>
 
           <ul className={`${styles.block} ${styles.rows}`}>
             {/* «Знижки й акції»: only while some card is on a brand's sale. */}

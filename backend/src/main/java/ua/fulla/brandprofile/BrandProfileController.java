@@ -39,8 +39,15 @@ class BrandProfileController {
             Boolean consentGiven,
             /** Store cities (data-model.md §2.7): keys of the city directory; null keeps the stored ones. */
             List<String> storeCities,
-            /** The hero slide's photo: https://; null keeps the stored one, "" clears it (the service checks it). */
-            String heroPhotoUrl) {}
+            /**
+             * The hero slide's (first) photo: https:// or /api/images/<id> of the brand's own upload;
+             * null keeps the stored one, "" clears it (the service checks it, ADR-0032).
+             */
+            String heroPhotoUrl,
+            /** ADR-0032: AUTO | WIDE | PAIR; null keeps the stored mode. */
+            String heroMode,
+            /** ADR-0032: the second photo of PAIR, like heroPhotoUrl. */
+            String heroPhotoUrl2) {}
 
     record ProfileResponse(
             String contactName,
@@ -59,8 +66,12 @@ class BrandProfileController {
             String verificationToken,
             /** Store cities in directory order; [] = online only. */
             List<String> storeCities,
-            /** The photo of the brand's slide in the hero carousel, or null. */
-            String heroPhotoUrl) {
+            /** The (first) photo of the brand's slide in the hero carousel, or null. */
+            String heroPhotoUrl,
+            /** ADR-0032: how the slide looks, AUTO | WIDE | PAIR. */
+            String heroMode,
+            /** ADR-0032: the second photo of PAIR, or null. */
+            String heroPhotoUrl2) {
 
         static ProfileResponse of(BrandProfile profile, List<String> storeCities) {
             String logoDisplayUrl = profile.logoImageId() != null
@@ -83,7 +94,9 @@ class BrandProfileController {
                 profile.siteVerified() ? profile.siteVerifiedAt() : null,
                 profile.verificationToken(),
                 storeCities,
-                profile.heroPhotoUrl());
+                profile.heroPhotoUrl(),
+                profile.heroMode(),
+                profile.heroPhotoUrl2());
         }
     }
 
@@ -102,7 +115,7 @@ class BrandProfileController {
     ProfileResponse save(@AuthenticationPrincipal SessionAccount brand, @Valid @RequestBody ProfileRequest request) {
         BrandProfile saved = service.save(brand.accountId(), request.contactName(), request.name(),
             request.websiteUrl(), request.feedUrl(), request.logoImageId(), request.logoUrl(), request.consentGiven(),
-            request.storeCities(), request.heroPhotoUrl());
+            request.storeCities(), request.heroPhotoUrl(), request.heroMode(), request.heroPhotoUrl2());
         return ProfileResponse.of(saved, service.storeCities(brand.accountId()));
     }
 }

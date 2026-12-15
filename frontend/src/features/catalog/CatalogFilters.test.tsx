@@ -8,7 +8,7 @@ import { BrandFilterView } from "./BrandFilter";
 import { CatalogResults } from "./CatalogPage";
 import { FilterGroupView } from "./FilterGroup";
 import { AppliedFilters } from "./AppliedFilters";
-import { FilterPanel } from "./FilterPanel";
+import { FilterPanel, FilterPanelFooter } from "./FilterPanel";
 import { PriceFilterView } from "./PriceFilter";
 import {
   brandOptions,
@@ -85,6 +85,7 @@ function panel(
     selectedSizes?: string[];
     chips?: readonly FilterChip[];
     isDrawer?: boolean;
+    resultsPending?: boolean;
   } = {},
 ) {
   return renderToString(
@@ -103,6 +104,7 @@ function panel(
       onToggleSize={() => {}}
       onResetAll={() => {}}
       resultCount={12}
+      resultsPending={extra.resultsPending}
       announcement={null}
       applied={{ chips: extra.chips ?? [], onRemove: () => {} }}
     />,
@@ -149,16 +151,14 @@ function results(items: FeedCard[], filters: CatalogFilters) {
 /** «Застосовані фільтри» of the panel for these filters (the chips are never on the screen). */
 function applied(filters: CatalogFilters) {
   const onRemoveChip = vi.fn();
-  const onResetAll = vi.fn();
   const tree = (
     <AppliedFilters
       id="f"
       chips={filterChips(filters, BRANDS)}
       onRemove={onRemoveChip}
-      onResetAll={onResetAll}
     />
   );
-  return { tree, markup: renderToString(tree), onRemoveChip, onResetAll };
+  return { tree, markup: renderToString(tree), onRemoveChip };
 }
 
 const price = (min: number | null, max: number | null): CatalogFilters => ({
@@ -177,13 +177,20 @@ describe("filter panel groups", () => {
     expect(markup).not.toContain("Колір");
   });
 
-  it("all groups, «Ціна» included, are collapsed with «+» by default", () => {
+  it("nothing chosen: only «Розмір» is open; each card says «Будь-який» / «Будь-яка» / «Усі»", () => {
     const markup = panel(NO_PRICE_RANGE);
-    expect(markup.match(/aria-expanded="false"/g)).toHaveLength(3);
-    expect(markup).not.toContain('aria-expanded="true"');
+    expect(markup).toMatch(/id="f-size-button"[^>]*aria-expanded="true"/);
+    expect(markup).toMatch(/id="f-price-button"[^>]*aria-expanded="false"/);
+    expect(markup).toMatch(/id="f-brand-button"[^>]*aria-expanded="false"/);
     expect(markup).not.toContain("Скоро");
     expect(markup).not.toContain('role="slider"');
-    expect(markup.match(/>\+</g)).toHaveLength(3);
+    // The summaries, grey (data-empty), and no card has the gold border (data-active).
+    for (const empty of ["Будь-який", "Будь-яка", "Усі"]) {
+      expect(markup).toMatch(
+        new RegExp(`data-empty=""><span[^>]*>${empty}</span>`),
+      );
+    }
+    expect(markup).not.toContain("data-active");
   });
 
   it("«Ціна» opens expanded when a price filter is applied", () => {
@@ -192,7 +199,13 @@ describe("filter panel groups", () => {
       /id="f-price-button"[^>]*aria-expanded="true"[^>]*aria-controls="f-price-body"/,
     );
     expect(markup).toContain('id="f-price-body"');
-    expect(markup).toContain("500 – 2500 грн");
+    // The summary on the card's heading row, and its gold border.
+    expect(plain(markup)).toContain(">500–2 500 грн<");
+    expect(markup).toMatch(
+      /<section[^>]*data-active=""[^>]*><h3[^>]*><button id="f-price-button"/,
+    );
+    // Something is chosen elsewhere: «Розмір» no longer opens by itself.
+    expect(markup).toMatch(/id="f-size-button"[^>]*aria-expanded="false"/);
     expect(markup.match(/role="slider"/g)).toHaveLength(2);
     expect(markup).toContain('value="500"');
     expect(markup).toContain('value="2\u00a0500"');
@@ -205,6 +218,9 @@ describe("a collapsible group", () => {
     const props = {
       id: "g",
       title: "Ціна",
+      icon: <svg data-icon="" />,
+      summary: open ? "800–3 500 грн" : null,
+      empty: "Будь-яка",
       open,
       onToggle,
       reduceMotion: true,
@@ -217,21 +233,26 @@ describe("a collapsible group", () => {
     };
   }
 
-  it("collapsed: «+», aria-expanded=false, no content; a click toggles", () => {
+  it("collapsed: icon, title, grey «Будь-яка», a chevron; aria-expanded=false, no content; a click toggles", () => {
     const { tree, markup, onToggle } = group(false);
     expect(markup).toMatch(
       /<button id="g-button" type="button"[^>]*aria-expanded="false" aria-controls="g-body"/,
     );
-    expect(markup).toContain(">+<");
+    expect(markup).toMatch(/aria-hidden="true"><svg data-icon=""/);
+    expect(markup).toMatch(/data-empty=""><span[^>]*>Будь-яка<\/span>/);
+    expect(markup).not.toContain("data-active");
+    expect(markup).not.toContain("data-open");
     expect(markup).not.toContain("вміст");
     (byId(tree, "g-button").props.onClick as () => void)();
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  it("expanded: «−» and the content in a region named by the heading", () => {
+  it("expanded with a choice: the summary, the gold border, the turned chevron and the content in a region named by the heading", () => {
     const { markup } = group(true);
     expect(markup).toContain('aria-expanded="true"');
-    expect(markup).toContain(">−<");
+    expect(markup).toMatch(/<section[^>]*data-active=""[^>]*data-open=""/);
+    expect(markup).toContain(">800–3 500 грн<");
+    expect(markup).not.toContain("data-empty");
     expect(markup).toMatch(
       /id="g-body" role="region" aria-labelledby="g-button"/,
     );
@@ -384,23 +405,21 @@ describe("applied filters: in the panel, never on the screen", () => {
     expect(text(chips(applied(price(null, 2500)).tree)[0])).toBe("до 2500 грн");
   });
 
-  it("a chip per brand; ✕ removes only that brand; «Скинути все» under the chips", () => {
+  it("a chip per brand; ✕ removes only that brand («Скинути» for all is at the panel's bottom)", () => {
     const filters = { ...price(null, 2000), brands: ["gunia", "barricade"] };
-    const { tree, onRemoveChip, onResetAll } = applied(filters);
+    const { tree, onRemoveChip } = applied(filters);
     const all = chips(tree);
     expect(all.map(text)).toEqual(["Gunia", "Barricade", "до 2000 грн"]);
     (all[1]?.props.onClick as () => void)();
     expect(onRemoveChip).toHaveBeenCalledWith("brand:barricade");
     expect(onRemoveChip).toHaveBeenCalledTimes(1);
-    (buttonByText(tree, "Скинути все").props.onClick as () => void)();
-    expect(onResetAll).toHaveBeenCalled();
+    expect(() => buttonByText(tree, "Скинути все")).toThrow();
   });
 
-  it("one active filter: its chip and «Скинути все», under «Застосовані фільтри»", () => {
+  it("one active filter: its chip under «Застосовані фільтри»", () => {
     const { tree, markup } = applied({ ...NO_FILTERS, brands: ["gunia"] });
     expect(chips(tree)).toHaveLength(1);
     expect(markup).toContain("Застосовані фільтри");
-    expect(() => buttonByText(tree, "Скинути все")).not.toThrow();
   });
 
   it("no block without filters", () => {
@@ -433,7 +452,7 @@ describe("applied filters: in the panel, never on the screen", () => {
 });
 
 describe("brand group", () => {
-  it("collapsed with «+» by default; opens with the selected count", () => {
+  it("collapsed by default («Усі»); opens with the chosen brands named on its heading row", () => {
     const closed = panel(NO_PRICE_RANGE);
     expect(closed).toMatch(
       /id="f-brand-button"[^>]*aria-expanded="false"[^>]*aria-controls="f-brand-body"/,
@@ -442,15 +461,20 @@ describe("brand group", () => {
 
     const open = panel(NO_PRICE_RANGE, { selected: ["gunia", "barricade"] });
     expect(open).toMatch(/id="f-brand-button"[^>]*aria-expanded="true"/);
-    expect(open).toMatch(/Бренд<span[^>]*>· 2<\/span>/);
+    expect(open).toMatch(
+      /Бренд<\/span><span[^>]*><span[^>]*>Gunia, Barricade<\/span>/,
+    );
     expect(open.match(/type="checkbox"/g)).toHaveLength(2);
   });
 
-  it("the toggle of the group is the «+» button", () => {
+  it("the toggle of the group is its heading row", () => {
     const onToggle = vi.fn();
     const tree = FilterGroupView({
       id: "b",
       title: "Бренд",
+      icon: null,
+      summary: null,
+      empty: "Усі",
       open: false,
       onToggle,
       reduceMotion: true,
@@ -582,9 +606,12 @@ describe("brand group", () => {
     expect(checkboxes(list(true, { selected: [key] }).markup)).toBe(15);
   });
 
-  it("more than 12 brands: a labelled «Пошук бренду» field", () => {
+  it("more than 12 brands: a labelled «Знайти бренд» field with a magnifier", () => {
     const { markup } = list(false);
-    expect(markup).toMatch(/<label for="b-search"[^>]*>Пошук бренду<\/label>/);
+    expect(markup).toMatch(/<label for="b-search"[^>]*>Знайти бренд<\/label>/);
+    expect(markup).toMatch(
+      /<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*<label for="b-search"/,
+    );
     expect(markup).toMatch(/id="b-search" type="search"/);
     // 12 or fewer: no search.
     const few = renderToString(
@@ -596,7 +623,7 @@ describe("brand group", () => {
         {...LIST_STATE}
       />,
     );
-    expect(few).not.toContain("Пошук бренду");
+    expect(few).not.toContain("Знайти бренд");
   });
 
   it("search filters the whole list, ignoring case, and announces the count", () => {
@@ -616,17 +643,48 @@ describe("brand group", () => {
 });
 
 describe("panel header and footer", () => {
-  it("«Застосовані фільтри» with «Скинути все» at the top only when something is active", () => {
-    expect(panel(NO_PRICE_RANGE)).not.toContain("Скинути все");
-    expect(panel(NO_PRICE_RANGE)).not.toContain("Застосовані фільтри");
+  it("«ФІЛЬТРИ · N» and «Застосовані фільтри» at the top only when something is active", () => {
+    const none = panel(NO_PRICE_RANGE);
+    expect(none).not.toContain("Застосовані фільтри");
+    expect(none).toMatch(/<h2 id="f-title"[^>]*>Фільтри<\/h2>/);
     const withChip = panel(NO_PRICE_RANGE, {
-      chips: filterChips({ ...NO_FILTERS, brands: ["gunia"] }, BRANDS),
+      chips: filterChips(
+        { ...NO_FILTERS, brands: ["gunia"], minPrice: 500, maxPrice: null },
+        BRANDS,
+      ),
     });
+    expect(withChip).toMatch(
+      /<h2 id="f-title"[^>]*>Фільтри<span[^>]*> <!-- -->· 2<\/span><\/h2>/,
+    );
     expect(withChip).toContain("Застосовані фільтри");
-    expect(withChip).toContain("Скинути все");
     expect(withChip.indexOf("Застосовані фільтри")).toBeLessThan(
       withChip.indexOf("Ціна"),
     );
+  });
+
+  it("«Скинути» (every filter off, the panel stays open) and «Показати N» (closes it) at the bottom", () => {
+    const onClose = vi.fn();
+    const onResetAll = vi.fn();
+    const tree = FilterPanelFooter({
+      resultCount: 12,
+      resultsPending: false,
+      onReset: onResetAll,
+      onShow: onClose,
+    });
+    (buttonByText(tree, "Скинути").props.onClick as () => void)();
+    expect(onResetAll).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    (buttonByText(tree, "Показати 12 товарів").props.onClick as () => void)();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onResetAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("while the count is worked out: «Показати…» with a spinner, aria-busy", () => {
+    const pending = panel(NO_PRICE_RANGE, { resultsPending: true });
+    expect(pending).toMatch(
+      /aria-busy="true"[^>]*><span class="[^"]*" aria-hidden="true"><\/span>Показати…<\/button>/,
+    );
+    expect(pending).not.toContain("Показати 12 товарів");
   });
 
   it("«Показати 12 товарів» at the bottom on every size (drawer and column)", () => {

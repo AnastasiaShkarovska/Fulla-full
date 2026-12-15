@@ -5,23 +5,31 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { CloseIcon } from "../../shared/icons";
-import { catalogTexts as t } from "../../shared/messages";
 import {
-  formatPriceRange,
+  BanknotesIcon,
+  CloseIcon,
+  PaletteIcon,
+  PercentIcon,
+  PinIcon,
+  RulerIcon,
+  TagIcon,
+} from "../../shared/icons";
+import { catalogTexts as t, colorLabels } from "../../shared/messages";
+import {
   hasPriceRange,
   type BrandOption,
   type ColorOption,
   type PriceRange,
   type SizeOption,
 } from "./catalog";
-import type { ColorKey } from "../../shared/colors";
+import { COLOR_SWATCHES, type ColorKey } from "../../shared/colors";
 import { ColorFilter } from "./ColorFilter";
 import { SizeFilter } from "./SizeFilter";
 import { BrandFilter } from "./BrandFilter";
 import { FilterGroup } from "./FilterGroup";
 import { PriceFilter } from "./PriceFilter";
 import { AppliedFilters } from "./AppliedFilters";
+import { chosenLabels, listSummary, priceSummary } from "./filterSummary";
 import type { FilterChip } from "./catalog";
 import { DEFAULT_SORT, type ResultsSort } from "../../shared/productSort";
 import { SortSelect } from "../../shared/SortSelect/SortSelect";
@@ -57,14 +65,21 @@ interface FilterPanelProps {
     onToggle: (key: ColorKey) => void;
   } | null;
   /**
-   * «Лише бренди з магазином у моєму місті» (?nearby=1). null / omitted while «Уся Україна» is
-   * chosen in the header: the switch is not shown.
+   * The switch card under the sections: «Магазин у Києві» (?nearby=1; null / omitted while
+   * «Уся Україна» is chosen in the header) or, on the search, «Зі знижкою» (icon "sale").
    */
-  nearby?: { label: string; on: boolean; onToggle: () => void } | null;
-  /** «Скинути все» of «Застосовані фільтри». */
+  nearby?: {
+    label: string;
+    on: boolean;
+    onToggle: () => void;
+    icon?: "pin" | "sale";
+  } | null;
+  /** «Скинути» at the bottom: every filter off; the panel stays open. */
   onResetAll: () => void;
-  /** Products that pass the filters now: the drawer's «Показати N товарів». */
+  /** Products that pass the filters now: «Показати N товарів». */
   resultCount: number;
+  /** The count is still being worked out (the search asks the server): «Показати…» + spinner. */
+  resultsPending?: boolean;
   /** «Знайдено N товарів» after a change; inside the dialog so screen readers hear it. */
   announcement: ReactNode;
   /** More groups after the catalogue's own. */
@@ -83,10 +98,8 @@ interface FilterPanelProps {
     sorts?: readonly ResultsSort[];
   } | null;
   /**
-   * «Застосовані фільтри» at the top of the panel, on every page with filters (the catalogue,
-   * a brand or category page, the search, the swipe feed — none shows chips on the screen): the
-   * chips with ✕, «Скинути все» under them (it calls `onResetAll`) and a thin line. Nothing
-   * while no filter is applied.
+   * The applied filters as chips with ✕ under the panel's heading (every page with filters),
+   * and their number in it: «ФІЛЬТРИ · 3». Nothing while no filter is applied.
    */
   applied: {
     chips: readonly FilterChip[];
@@ -94,12 +107,21 @@ interface FilterPanelProps {
   };
 }
 
+/** The panel's sections, each a card with an icon (variant C «картки з іконками»). */
+const SECTION_ICONS = {
+  size: <RulerIcon />,
+  price: <BanknotesIcon />,
+  brand: <TagIcon />,
+  color: <PaletteIcon />,
+} as const;
+
 /**
- * Filter groups of the catalogue, all collapsed behind «+» (a group with an active filter
- * opens expanded). Every group works on the client over the full list of GET /api/feed (all
- * published cards in one response), kept in the URL: ?category=<key>&category=<key2>
- * (ADR-0019), ?size=, ?minPrice=A&maxPrice=B, ?brand=<key>&brand=<key2> and
- * ?color=<key>&color=<key2> (the search page: the same values, filtered on the server).
+ * Filter panel of the catalogue, the search and the swipe feed: a light cream panel with a
+ * white card per section (Розмір, Ціна, Бренд, Колір), the «Магазин у …» switch card and a
+ * bar at the bottom with «Скинути» and «Показати N товарів». Sections with a choice open
+ * when the panel appears (with none, «Розмір»); several may be open at once. Every group
+ * works on the URL: ?category=, ?size=, ?minPrice=A&maxPrice=B, ?brand=, ?color= (ADR-0019;
+ * the search page: the same values, filtered on the server).
  */
 export function FilterPanel({
   id,
@@ -118,6 +140,7 @@ export function FilterPanel({
   nearby = null,
   onResetAll,
   resultCount,
+  resultsPending = false,
   announcement,
   extraGroups = null,
   sort = null,
@@ -152,7 +175,7 @@ export function FilterPanel({
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (!isDrawer || event.key !== "Tab" || panelRef.current === null) return;
     const focusable = panelRef.current.querySelectorAll<HTMLElement>(
-      'button, input, [role="slider"]',
+      'button:not(:disabled), input, [role="slider"]',
     );
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
@@ -165,6 +188,25 @@ export function FilterPanel({
       first.focus();
     }
   }
+
+  const priceChosen = hasPriceRange(appliedPrice);
+  const sortChosen =
+    sort !== null &&
+    sort.value !== null &&
+    (sort.noneLabel !== undefined || sort.value !== DEFAULT_SORT);
+  const colorsChosen = color !== null && color.selected.length > 0;
+  // With nothing chosen anywhere, «Розмір» opens so the panel never starts as a closed list.
+  const nothingChosen =
+    selectedSizes.length === 0 &&
+    !priceChosen &&
+    !sortChosen &&
+    selectedBrands.length === 0 &&
+    !colorsChosen;
+
+  const sizeSummary = listSummary(chosenLabels(selectedSizes, sizeOptions));
+  const brandSummary = listSummary(chosenLabels(selectedBrands, brandOptions));
+  const colorSummary = color === null ? null : colorSummaryOf(color);
+  const appliedCount = applied.chips.length;
 
   return (
     <>
@@ -186,156 +228,229 @@ export function FilterPanel({
         <div className={styles.panelHeader}>
           <h2 id={`${id}-title`} className={styles.panelTitle}>
             {t.filters}
+            {appliedCount > 0 && (
+              <span className={styles.panelCount}>
+                {" "}
+                {t.brandSelected(appliedCount)}
+              </span>
+            )}
           </h2>
           <button
             ref={closeRef}
             type="button"
-            className={styles.iconButton}
+            className={styles.panelClose}
             aria-label={t.filtersClose}
+            title={t.filtersClose}
             onClick={onClose}
           >
             <CloseIcon />
           </button>
         </div>
-        <AppliedFilters
-          id={id}
-          chips={applied.chips}
-          onRemove={applied.onRemove}
-          onResetAll={onResetAll}
-        />
-        {t.filterGroups.map((group, index) =>
-          group === t.priceGroup ? (
-            <FilterGroup
-              key={group}
-              id={`${id}-price`}
-              title={group}
-              summary={formatPriceRange(appliedPrice)}
-              initialOpen={
-                hasPriceRange(appliedPrice) ||
-                (sort !== null &&
-                  sort.value !== null &&
-                  (sort.noneLabel !== undefined || sort.value !== DEFAULT_SORT))
-              }
-            >
-              <PriceFilter
-                key={`${appliedPrice.min}-${appliedPrice.max}`}
+
+        <div className={styles.panelBody}>
+          <AppliedFilters
+            id={id}
+            chips={applied.chips}
+            onRemove={applied.onRemove}
+          />
+          {t.filterGroups.map((group, index) =>
+            group === t.priceGroup ? (
+              <FilterGroup
+                key={group}
                 id={`${id}-price`}
-                applied={appliedPrice}
-                onApply={onApplyPrice}
-                onReset={onResetPrice}
-              />
-              {sort !== null && (
-                <SortSelect
-                  value={sort.value}
-                  onChange={sort.onChange}
-                  noneLabel={sort.noneLabel}
-                  sorts={sort.sorts}
-                />
-              )}
-            </FilterGroup>
-          ) : group === t.brandGroup ? (
-            brandOptions !== null && brandOptions.length === 0 ? null : (
-              <FilterGroup
-                key={group}
-                id={`${id}-brand`}
                 title={group}
-                summary={
-                  selectedBrands.length > 0
-                    ? t.brandSelected(selectedBrands.length)
-                    : undefined
-                }
-                initialOpen={selectedBrands.length > 0}
+                icon={SECTION_ICONS.price}
+                summary={priceSummary(appliedPrice)}
+                empty={t.summaryAnyFeminine}
+                initialOpen={priceChosen || sortChosen}
               >
-                <BrandFilter
+                <PriceFilter
+                  key={`${appliedPrice.min}-${appliedPrice.max}`}
+                  id={`${id}-price`}
+                  applied={appliedPrice}
+                  onApply={onApplyPrice}
+                  onReset={onResetPrice}
+                />
+                {sort !== null && (
+                  <SortSelect
+                    value={sort.value}
+                    onChange={sort.onChange}
+                    noneLabel={sort.noneLabel}
+                    sorts={sort.sorts}
+                  />
+                )}
+              </FilterGroup>
+            ) : group === t.brandGroup ? (
+              brandOptions !== null && brandOptions.length === 0 ? null : (
+                <FilterGroup
+                  key={group}
                   id={`${id}-brand`}
-                  options={brandOptions}
-                  selected={selectedBrands}
-                  onToggle={onToggleBrand}
-                  expanded={brandsExpanded}
-                  onToggleExpanded={() => setBrandsExpanded((value) => !value)}
-                />
-              </FilterGroup>
-            )
-          ) : group === t.sizeGroup ? (
-            <FilterGroup
-              key={group}
-              id={`${id}-size`}
-              title={group}
-              summary={
-                selectedSizes.length > 0
-                  ? t.brandSelected(selectedSizes.length)
-                  : undefined
-              }
-              initialOpen={selectedSizes.length > 0}
-            >
-              <SizeFilter
-                id={`${id}-size`}
-                options={sizeOptions}
-                selected={selectedSizes}
-                onToggle={onToggleSize}
-                expanded={sizesExpanded}
-                onToggleExpanded={() => setSizesExpanded((value) => !value)}
-              />
-            </FilterGroup>
-          ) : group === t.colorGroup ? (
-            color === null ? null : (
+                  title={group}
+                  icon={SECTION_ICONS.brand}
+                  summary={brandSummary}
+                  empty={t.summaryAll}
+                  initialOpen={selectedBrands.length > 0}
+                >
+                  <BrandFilter
+                    id={`${id}-brand`}
+                    options={brandOptions}
+                    selected={selectedBrands}
+                    onToggle={onToggleBrand}
+                    expanded={brandsExpanded}
+                    onToggleExpanded={() =>
+                      setBrandsExpanded((value) => !value)
+                    }
+                  />
+                </FilterGroup>
+              )
+            ) : group === t.sizeGroup ? (
               <FilterGroup
                 key={group}
-                id={`${id}-color`}
+                id={`${id}-size`}
                 title={group}
-                summary={
-                  color.selected.length > 0
-                    ? t.brandSelected(color.selected.length)
-                    : undefined
-                }
-                initialOpen={color.selected.length > 0}
+                icon={SECTION_ICONS.size}
+                summary={sizeSummary}
+                empty={t.summaryAnyMasculine}
+                initialOpen={selectedSizes.length > 0 || nothingChosen}
               >
-                <ColorFilter
-                  id={`${id}-color`}
-                  options={color.options}
-                  selected={color.selected}
-                  onToggle={color.onToggle}
-                  expanded={colorsExpanded}
-                  onToggleExpanded={() => setColorsExpanded((value) => !value)}
+                <SizeFilter
+                  id={`${id}-size`}
+                  options={sizeOptions}
+                  selected={selectedSizes}
+                  onToggle={onToggleSize}
+                  expanded={sizesExpanded}
+                  onToggleExpanded={() => setSizesExpanded((value) => !value)}
                 />
               </FilterGroup>
-            )
-          ) : (
-            <FilterGroup key={group} id={`${id}-group-${index}`} title={group}>
-              <p className={styles.groupSoon}>{t.soon}</p>
-            </FilterGroup>
-          ),
-        )}
-        {extraGroups}
-        {/* Last, under every group and before «Показати»: the same thin line over it. */}
-        {nearby !== null && (
-          <div className={styles.nearbyRow}>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={nearby.on}
-              className={styles.nearbySwitch}
-              onClick={nearby.onToggle}
+            ) : group === t.colorGroup ? (
+              color === null ? null : (
+                <FilterGroup
+                  key={group}
+                  id={`${id}-color`}
+                  title={group}
+                  icon={SECTION_ICONS.color}
+                  summary={colorSummary}
+                  empty={t.summaryAnyMasculine}
+                  initialOpen={colorsChosen}
+                >
+                  <ColorFilter
+                    id={`${id}-color`}
+                    options={color.options}
+                    selected={color.selected}
+                    onToggle={color.onToggle}
+                    expanded={colorsExpanded}
+                    onToggleExpanded={() =>
+                      setColorsExpanded((value) => !value)
+                    }
+                  />
+                </FilterGroup>
+              )
+            ) : (
+              <FilterGroup
+                key={group}
+                id={`${id}-group-${index}`}
+                title={group}
+                icon={null}
+                summary={null}
+                empty=""
+              >
+                <p className={styles.groupSoon}>{t.soon}</p>
+              </FilterGroup>
+            ),
+          )}
+          {extraGroups}
+          {nearby !== null && (
+            <div
+              className={`${styles.group} ${styles.nearbyCard}`}
+              data-active={nearby.on ? "" : undefined}
             >
-              <span className={styles.nearbyTrack} aria-hidden="true">
-                <span className={styles.nearbyThumb} />
-              </span>
-              <span className={styles.nearbyLabel}>{nearby.label}</span>
-            </button>
-          </div>
-        )}
-        {announcement}
-        {/* Sticky at the bottom on every size; the groups scroll between it and the header. */}
-        <div className={styles.panelFooter}>
-          <button
-            type="button"
-            className={styles.showResultsButton}
-            onClick={onClose}
-          >
-            {t.showResults(resultCount)}
-          </button>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={nearby.on}
+                className={styles.nearbySwitch}
+                onClick={nearby.onToggle}
+              >
+                <span className={styles.groupIcon} aria-hidden="true">
+                  {nearby.icon === "sale" ? <PercentIcon /> : <PinIcon />}
+                </span>
+                <span className={styles.nearbyLabel}>{nearby.label}</span>
+                <span className={styles.nearbyTrack} aria-hidden="true">
+                  <span className={styles.nearbyThumb} />
+                </span>
+              </button>
+            </div>
+          )}
+          {announcement}
         </div>
+
+        <FilterPanelFooter
+          resultCount={resultCount}
+          resultsPending={resultsPending}
+          onReset={onResetAll}
+          onShow={onClose}
+        />
       </aside>
     </>
+  );
+}
+
+/**
+ * The bar at the bottom of the panel (hook-free, for the tests): «Скинути» (1/3) turns every
+ * filter off and leaves the panel open; «Показати N товарів» (2/3) closes it — «Показати…» with
+ * a spinner while the count is still being worked out. Stuck to the bottom on every size; the
+ * sections scroll between it and the heading.
+ */
+export function FilterPanelFooter({
+  resultCount,
+  resultsPending,
+  onReset,
+  onShow,
+}: {
+  resultCount: number;
+  resultsPending: boolean;
+  onReset: () => void;
+  onShow: () => void;
+}) {
+  return (
+    <div className={styles.panelFooter}>
+      <button type="button" className={styles.resetButton} onClick={onReset}>
+        {t.resetFilters}
+      </button>
+      <button
+        type="button"
+        className={styles.showResultsButton}
+        aria-busy={resultsPending || undefined}
+        onClick={onShow}
+      >
+        {resultsPending ? (
+          <>
+            <span className={styles.spinner} aria-hidden="true" />
+            {t.showResultsPending}
+          </>
+        ) : (
+          t.showResults(resultCount)
+        )}
+      </button>
+    </div>
+  );
+}
+
+/** «Бежевий» with its dot; «Бежевий +1» with more colours chosen; null with none. */
+function colorSummaryOf(color: { selected: readonly ColorKey[] }): ReactNode {
+  const first = color.selected[0];
+  if (first === undefined) return null;
+  const name = colorLabels[first];
+  const rest = color.selected.length - 1;
+  return (
+    <span className={styles.summaryColor}>
+      <span
+        className={styles.summaryDot}
+        data-color={first}
+        style={{ background: COLOR_SWATCHES[first] }}
+        aria-hidden="true"
+      />
+      {rest > 0 ? `${name} ${t.summaryMore(rest)}` : name}
+    </span>
   );
 }

@@ -271,7 +271,9 @@ describe("price group details", () => {
   };
 
   it("«Показати всі ціни» fits one line: normal letter spacing", () => {
-    expect(rule(".applyButton")).toMatch(/letter-spacing:\s*normal;/);
+    expect(rule(".applyButton,\n.applyButton:hover:not(:disabled)")).toMatch(
+      /letter-spacing:\s*normal;/,
+    );
   });
 
   it("the focus ring of «Ціна» is drawn outside the row, so it never covers the first letter", () => {

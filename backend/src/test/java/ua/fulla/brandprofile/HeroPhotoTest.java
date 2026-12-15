@@ -72,7 +72,8 @@ class HeroPhotoTest {
     void theBrandListCarriesItOnlyWithConsent() throws Exception {
         String name = unique();
         MockHttpSession brand = brand(name);
-        save(brand, name, "\"" + PHOTO + "\"").andExpect(status().isOk());
+        // ADR-0032: the list shows the photo of a WIDE (or PAIR) slide; AUTO shows none.
+        save(brand, name, "\"" + PHOTO + "\",\"heroMode\":\"WIDE\"").andExpect(status().isOk());
         publishACard(brand);
         mvc.perform(get("/api/brands"))
             .andExpect(jsonPath("$[?(@.name == '" + name + "')].heroPhotoUrl").value(contains(PHOTO)));

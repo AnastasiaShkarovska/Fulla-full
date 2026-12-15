@@ -84,18 +84,15 @@ describe("/brand/profile without «Контактна особа» (2026-12-02)"
   });
 });
 
-describe("/brand/profile «Фото для банера» (heroPhotoUrl)", () => {
-  it("an optional https field with its hint", () => {
-    const empty = render(activeProfile);
-    expect(empty).toContain(
-      '<label for="heroPhotoUrl">Фото для банера</label>',
+describe("/brand/profile «Банер на головній» (ADR-0032)", () => {
+  it("replaces the old URL field: a block of its own under the profile card", () => {
+    const html = render(activeProfile);
+    expect(html).not.toContain('id="heroPhotoUrl"');
+    expect(html).toContain("Банер на головній");
+    expect(html).toContain('role="radiogroup"');
+    // After the profile form, not inside it (its own «Зберегти»).
+    expect(html.indexOf("</form>")).toBeLessThan(
+      html.indexOf("Банер на головній"),
     );
-    const input = (html: string) =>
-      html.match(/<input[^>]*id="heroPhotoUrl"[^>]*>/)?.[0] ?? "";
-    expect(input(empty)).toContain('type="url"');
-    expect(input(empty)).toContain('aria-describedby="heroPhotoUrl-hint"');
-    expect(input(empty)).not.toContain("required");
-    // The value is set by react-hook-form after mounting (uncontrolled): the stored photo
-    // comes from toBrandProfileFormValues (profileForm.test.ts).
   });
 });

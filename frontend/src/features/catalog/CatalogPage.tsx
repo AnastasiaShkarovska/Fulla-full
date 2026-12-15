@@ -46,7 +46,6 @@ import {
   isSingleBrandView,
   parseFilters,
   priceRangeOf,
-  activeSections,
   type FilterChip,
   type PriceRange,
 } from "./catalog";
@@ -101,6 +100,7 @@ import {
   withChosenSort,
   type ProductSort,
 } from "../../shared/productSort";
+import { useBlockingQuery } from "../../shared/HedgehogScreen/blockingLoad";
 
 const PANEL_ID = "catalog-filters";
 /** Below --bp-desktop (1024px) the filter panel is a drawer over the page. */
@@ -127,6 +127,8 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
   const isCategories = view === "categories";
   // Same query as the swipe feed: one cache, read page by page (shared/feedQuery.ts).
   const feed = useFeed();
+  // The page's main data: the full-screen hedgehog on a long first load or a failure.
+  useBlockingQuery(feed);
   const allItems = feed.data?.items ?? NO_ITEMS;
   // More pages on their way: «N товарів» says the server's total, a line says how far it is.
   const loadingMore = isFeedLoading(feed.data);
@@ -540,7 +542,6 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
         <FiltersBar
           panelId={PANEL_ID}
           count={activeCount}
-          active={activeSections(filters)}
           className={styles.filtersBar}
         />
         {loadingMore && (
@@ -596,6 +597,7 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
               }}
               onResetAll={resetAllHere}
               resultCount={items.length}
+              resultsPending={feed.isPending}
               applied={{ chips, onRemove: removeChip }}
               announcement={announceInPanel ? announcement : null}
               sort={{

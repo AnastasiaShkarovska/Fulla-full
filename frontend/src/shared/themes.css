@@ -19,6 +19,16 @@
 
   /* Spec values */
   --color-offwhite: #141414; /* background */
+  /* The chosen city of the city picker: the colour of «Почати свайпати», lightened to read on
+     the dark card. */
+  --city-selected-text: color-mix(
+    in srgb,
+    var(--hero-cta-background) 40%,
+    var(--color-fixed-white)
+  );
+  --city-focus-ring: var(--city-selected-text);
+  /* The filter panel's fill: the page's background under the cards (FilterPanel). */
+  --filters-panel-background: #181818;
   --color-white: #1e1e1e; /* surface */
   --color-surface-2: #262626;
   --color-black: #e8e6e1; /* text 14.4:1 on the background */
@@ -48,6 +58,11 @@
   --color-success: #9db07f;
   --color-error: #e5626a;
   --color-cart-added: #7cc47f;
+  /* Sage: the button keeps its green (white text ≈ 6:1); as text it is lightened for the dark
+     surface. */
+  --color-sage: #3f6b3a;
+  --color-sage-hover: #335a2f;
+  --color-sage-text: #a9b99c;
   --color-gold-text: #c9b27a;
   --color-rating-star: #c9b27a;
   --color-voice-active: #a9ab86;
@@ -68,7 +83,7 @@
   --color-cream-border: #3d372a;
   --color-gold-tint: #2c2619;
   --color-warm-gray: #4a4740;
-  --color-hero-placeholder: #262626;
+  --hero-hedgehog-bg: #262626;
   /* A muted light plate, not a white spot: dark logos stay readable. */
   --color-logo-plate: #e4e1da;
   /* Warm light blocks (FULLA+ in ☰): a dark warm block under gold text. */
@@ -91,6 +106,7 @@
 
   /* Spec values: warm paper, low contrast (still ≥ 4.5:1) */
   --color-offwhite: #efe6d2; /* background */
+  --filters-panel-background: #f3ecdc;
   --color-white: #f7f0e1; /* surface */
   --color-surface-2: #ede3cc;
   --color-black: #3b3226; /* text 10.2:1 on the background */
@@ -100,8 +116,6 @@
   --color-header-bg: #3a3428;
   /* «Для очей»: the warm brown header stays one calm colour. */
   --header-gradient: none;
-  --search-find-background: var(--color-olive);
-  --search-find-background-hover: var(--color-olive-dark);
   --header-menu-hover: var(--color-header-hover);
   --color-header-text: #efe2c4; /* 10.4:1 */
   --color-header-highlight: #fff8e8;
@@ -124,6 +138,10 @@
   --color-success: #4a6236;
   --color-error: #8f2f22;
   --color-cart-added: #2f6a32;
+  /* Sage: the button as in light; as text a little darker for the warm paper (≥ 4.5:1). */
+  --color-sage: #3f6b3a;
+  --color-sage-hover: #335a2f;
+  --color-sage-text: #56684c;
   --color-gold-text: #6e5500;
   --color-rating-star: #6e5500;
   --color-voice-active: #5b5a3e;
@@ -142,7 +160,7 @@
   --color-cream: #f3ead6;
   --color-cream-border: #d6c59c;
   --color-gold-tint: #e8dabb;
-  --color-hero-placeholder: #e4d9c0;
+  --hero-hedgehog-bg: #e4d9c0;
   --color-like: var(--color-accent);
   --color-on-like: var(--color-accent-text);
   --color-hover-tint: rgb(59 50 38 / 0.06);
@@ -182,6 +200,26 @@
   --color-on-photo-overlay: var(--color-fixed-offwhite);
   --color-brand-link-focus: var(--color-fixed-offwhite);
   --color-hero-title: #141414;
+  /* «Почати свайпати» and the brands' panels: the site's one cherry in every theme
+     (tokens.css --color-cherry). */
+  --hero-cta-background: var(--color-cherry);
+  --hero-cta-background-hover: var(--color-cherry-hover);
+  /* The buyer pages keep the theme's own dark page (the warm milky is the light theme's). */
+  --color-page-buyer: var(--color-background);
+  /* The hero's «‹ ›» on hover and their keyboard ring: the cherry lightened to read on the
+     dark arrow (in «Для очей» the light theme's cherry, tokens.css). */
+  --hero-arrow-icon-hover: color-mix(
+    in srgb,
+    var(--color-cherry) 40%,
+    var(--color-fixed-white)
+  );
+  --hero-arrow-ring: var(--hero-arrow-icon-hover);
+  /* The brand slides' warm veil: weaker, the photo stays itself next to the dark page. */
+  --hero-photo-warm-opacity: 0.3;
+  --hero-cta-text: var(--color-fixed-white);
+  /* The brands' slides: the panel stays cherry (--hero-cta-background above); the ground under
+     the photo a little darker, so it does not dazzle. */
+  --hero-photo-bg: #e6dfd7;
 }
 
 /* A switch of the theme: the colours cross-fade for 0.2 s (theme.ts adds the class for that
@@ -198,4 +236,11 @@
       fill var(--theme-transition),
       stroke var(--theme-transition) !important;
   }
+}
+
+/* «Для очей» is light: the hero's «‹ ›» keep the light theme's cherry on hover and in the
+   keyboard ring (the block above lightens it for the dark theme). */
+[data-theme="eye"] {
+  --hero-arrow-icon-hover: var(--color-cherry);
+  --hero-arrow-ring: var(--color-cherry);
 }

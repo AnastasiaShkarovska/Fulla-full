@@ -58,7 +58,7 @@ class BrandListTest {
             .andReturn().getResponse().getContentAsString();
 
         assertThat(entry(json, name)).containsOnlyKeys("key", "name", "logoUrl", "productCount", "storeCities",
-                "logoBackground", "clicks30d", "firstSeenAt", "heroPhotoUrl")
+                "logoBackground", "clicks30d", "firstSeenAt", "heroPhotoUrl", "heroMode", "heroPhotoUrls")
             .containsEntry("key", name.toLowerCase())
             .containsEntry("logoBackground", "light")
             .containsEntry("logoUrl", "https://brand-site.ua/logo.png")

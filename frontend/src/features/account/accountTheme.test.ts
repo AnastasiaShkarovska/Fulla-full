@@ -106,10 +106,14 @@ describe("«Вийти»: light gold on hover and focus", () => {
 describe("block titles «Особисті дані» and «Вподобане»", () => {
   it("in the gold of «Мій кабінет», weight unchanged", () => {
     const title = rule(accountCss, ".favoritesTitle");
-    expect(title).toMatch(/color:\s*var\(--color-gold-text\);/);
+    expect(title).toMatch(/color:\s*var\(--account-heading-color\);/);
     expect(title).toMatch(/font-weight:\s*var\(--font-weight-semibold\);/);
     expect(rule(accountCss, ".pageHeading")).toMatch(
-      /color:\s*var\(--color-gold-text\);/,
+      /color:\s*var\(--account-heading-color\);/,
+    );
+    // The token is the gold of «Мій кабінет», so the themes recolour it with the palette.
+    expect(tokens).toMatch(
+      /--account-heading-color:\s*var\(--color-gold-text\);/,
     );
   });
 });

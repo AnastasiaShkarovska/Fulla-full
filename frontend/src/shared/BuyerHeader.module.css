@@ -713,6 +713,26 @@
     width: var(--space-4);
   }
 
+  /* The expanded header: ⌃ «Згорнути меню» at the very bottom of the black header, in the same
+     right gutter (beside the icons, never over them); the 44px target stays inside it. */
+  .shell[data-mode="expanded"] .toggle {
+    top: auto;
+    bottom: var(--header-toggle-bottom);
+    /* As wide as the gutter allows, up to the 44px target: the whole gutter from 1024px
+       (≈33px; wider would cover the profile icon's button), 44px from ≈1375px. */
+    right: max(
+      0px,
+      calc(
+        (
+            var(--header-gutter) -
+              min(var(--icon-button-size), var(--header-gutter))
+          ) /
+          2
+      )
+    );
+    width: min(var(--icon-button-size), var(--header-gutter));
+  }
+
   /* The header opened from the thin bar has ⌃ «Згорнути меню» in the right gutter: there the
      right block stays out of it, at the gutter (both rows still flush right). */
   .shell[data-mode="expanded"] .groupShop,
@@ -742,8 +762,9 @@
   display: none;
 }
 
-/* On a laptop FULLA+ is a small gold outlined pill at the start of the icon row (before the
-   swipe icon), instead of the hanger. */
+/* On a laptop FULLA+ is a small filled gold pill at the start of the icon row (before the
+   swipe icon), instead of the hanger: always gold with black text (8.2:1), a little darker on
+   hover; on /plus a thin gold ring around it, clear of the pill by the header's colour. */
 @media (min-width: 1024px) {
   .plusTop {
     display: none;
@@ -766,9 +787,11 @@
   .plusLabel {
     display: inline-block;
     padding: 7px 16px;
+    /* The frame is the fill's colour: the same size as before, filled or not. */
     border: 1.5px solid var(--header-plus-color);
     border-radius: var(--radius-pill);
-    color: var(--header-plus-color);
+    background-color: var(--header-plus-color);
+    color: var(--header-plus-text);
     font-family: var(--font-body);
     font-size: 14px;
     font-weight: 700;
@@ -777,16 +800,24 @@
     line-height: 1;
     transition:
       background-color var(--transition-fast),
+      border-color var(--transition-fast),
       color var(--transition-fast);
   }
 
-  .header .plusInNav .iconLink:hover .plusLabel,
-  .header .plusInNav .iconLink[aria-current] .plusLabel {
-    background-color: var(--header-plus-color);
-    color: var(--color-black);
+  .header .plusInNav .iconLink:hover .plusLabel {
+    border-color: var(--header-plus-hover);
+    background-color: var(--header-plus-hover);
+    color: var(--header-plus-text);
   }
 
-  /* The pill marks the open page itself (filled gold): no underline under it, and no square
+  /* The open page: the same fill, and a thin gold ring 2px out (the header's colour between). */
+  .header .plusInNav .iconLink[aria-current] .plusLabel {
+    box-shadow:
+      0 0 0 2px var(--color-header-background),
+      0 0 0 4px var(--header-plus-color);
+  }
+
+  /* The pill marks the open page itself (the gold ring): no underline under it, and no square
      focus frame around the link — the keyboard ring goes round the pill instead. */
   .header .plusInNav .iconLink::after {
     display: none;

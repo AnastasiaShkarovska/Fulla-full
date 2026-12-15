@@ -43,48 +43,27 @@
 
 /* ---------- Nothing found (0 results) ---------- */
 
-/* The query in quotes: the deep gold of the site (#8a6a1c, 5.3:1 on white). Plain colours here:
-   the gold tokens belong to the cabinets (cabinetStyles.test.ts). */
-/* «ПОШУК: «запит»» and «Нічого не знайдено» on one line. */
-.emptyHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-2);
-  row-gap: var(--space-half);
-}
-
-.emptyHeader > h1 {
-  margin-bottom: 0;
-}
-
-.emptyQuery {
-  color: var(--color-search-accent-text);
-  text-transform: none;
-}
-
-.emptyNote {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-/* The card, then the brands, then the categories, ~48px apart. */
+/* Top to bottom, one rhythm of ~40px: the hedgehog's block, «Можливо, тобі сподобається», the
+   brands, the categories. ~32px under the header (with .page's own 16px) and ~48px at the
+   bottom of the page (with .page's 32px). */
 .empty {
+  --empty-rhythm: 40px;
   display: flex;
   flex-direction: column;
-  gap: 48px;
+  gap: var(--empty-rhythm);
+  min-width: 0;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
 }
 
-/* A white card across the page: the hedgehog left, the text right. */
-.emptyCard {
+/* The hedgehog's compact block in the middle, on the page's own background (no card). */
+.emptyHero {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 28px;
-  padding: 24px 32px;
-  border: var(--border-width) solid var(--color-border-warm);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-white);
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: center;
 }
 
 .hedgehog {
@@ -92,8 +71,8 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 120px;
-  height: 120px;
+  width: 88px;
+  height: 88px;
   overflow: hidden;
   border-radius: 50%;
   background-color: var(--color-avatar-bg);
@@ -107,21 +86,59 @@
   user-select: none;
 }
 
-.emptyBody {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .emptyCardTitle {
-  margin: 0;
-  font-size: 22px;
+  margin: var(--space-1) 0 0;
+  font-size: 28px;
   line-height: var(--line-height-tight);
 }
 
+/* «Дивитися всі речі» in the middle; «Скинути фільтри» (the catalogue's secondary button, only
+   when the filters left nothing) beside it. */
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.emptyReset {
+  white-space: nowrap;
+}
+
+/* The site's cherry button (--hero-cta-*, as the hero's «Почати свайпати»). */
+.emptyAll {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--hero-cta-background);
+  border-radius: var(--hero-cta-radius);
+  background-color: var(--hero-cta-background);
+  color: var(--hero-cta-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.emptyAll:hover {
+  border-color: var(--hero-cta-background-hover);
+  background-color: var(--hero-cta-background-hover);
+  color: var(--hero-cta-text);
+}
+
+.emptyAll:focus-visible {
+  outline: var(--focus-ring-width) solid var(--hero-cta-background);
+  outline-offset: 3px;
+}
+
 .emptyTitle {
+  max-width: 100%;
   margin: 0;
   color: var(--color-primary);
   font-family: var(--font-body, inherit);
@@ -137,36 +154,109 @@
   white-space: nowrap;
 }
 
+@media (max-width: 767px) {
+  .emptyCardTitle {
+    font-size: 22px;
+  }
+
+  .emptyTitle {
+    font-size: 16px;
+  }
+}
+
+/* ---------- «Можливо, тобі сподобається»: one row of the catalogue's tiles ---------- */
+
+/* Desktop: 5 equal columns across the content (the first 5 cards); from 1600px 6; a tablet
+   4 / 3; a phone scrolls the whole row sideways, ~2.2 cards in view, snapping, no scrollbar. */
+.productRow {
+  --row-columns: 5;
+  display: grid;
+  grid-template-columns: repeat(var(--row-columns), minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-3) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.productRow > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.productRow > li:nth-child(n + 6) {
+  display: none;
+}
+
+@media (min-width: 1600px) {
+  .productRow {
+    --row-columns: 6;
+  }
+
+  .productRow > li:nth-child(6) {
+    display: flex;
+  }
+}
+
+@media (max-width: 1279px) {
+  .productRow {
+    --row-columns: 4;
+  }
+
+  .productRow > li:nth-child(5) {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .productRow {
+    --row-columns: 3;
+  }
+
+  .productRow > li:nth-child(4) {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .productRow {
+    --row-gap: var(--space-2);
+    display: flex;
+    gap: var(--row-gap);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .productRow::-webkit-scrollbar {
+    display: none;
+  }
+
+  .productRow > li,
+  .productRow > li:nth-child(n) {
+    display: flex;
+    flex: 0 0 calc((100% - 2 * var(--row-gap)) / 2.2);
+    scroll-snap-align: start;
+  }
+}
+
 .emptyText {
   margin: 0;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 
-/* Phone: the hedgehog over the text, in the centre. */
-@media (max-width: 767px) {
-  .emptyCard {
-    flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-4) var(--space-3);
-    text-align: center;
-  }
-
-  /* The text column takes the card's whole width, so the one-line title ends in «…» inside it. */
-  .emptyBody {
-    align-self: stretch;
-    width: 100%;
-  }
-
-  .hints {
-    justify-content: center;
-  }
-}
-
 .popular {
   display: flex;
   flex-direction: column;
-  gap: 48px;
+  gap: var(--empty-rhythm, 40px);
+}
+
+/* The categories closer to the brands (~32px). */
+.categoriesBlock {
+  margin-top: calc(var(--space-4) - var(--empty-rhythm, 40px));
 }
 
 .popularBlock {
@@ -175,13 +265,14 @@
   gap: var(--space-2);
 }
 
-/* «ПОПУЛЯРНІ БРЕНДИ» with «УСІ БРЕНДИ →» on the right of the same line. */
+/* «ПОПУЛЯРНІ БРЕНДИ» with «УСІ БРЕНДИ →» right after it (~16px), on the same baseline; under
+   the heading on the left when the line is too narrow. */
 .popularHead {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
+  justify-content: flex-start;
+  gap: var(--space-1) var(--space-2);
 }
 
 .popularTitle {
@@ -207,10 +298,11 @@
   text-decoration-thickness: 2px;
 }
 
-/* Up to 6 small logo tiles (~160×64) in one row; they wrap on a narrow screen. */
+/* The 6 logo tiles across the whole width: 6 equal columns on a desktop; narrower, as many
+   equal columns of ≥ 140px as fit (2 on a phone), never an empty strip on the right. */
 .brandTiles {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -221,7 +313,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 160px;
   height: 64px;
   padding: var(--space-1) var(--space-2);
   overflow: hidden;
@@ -267,9 +358,9 @@
   white-space: nowrap;
 }
 
-@media (max-width: 479px) {
-  .brandTile {
-    width: calc(50vw - 2 * var(--space-2));
+@media (max-width: 1023px) {
+  .brandTiles {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   }
 }
 

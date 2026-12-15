@@ -18,7 +18,16 @@ record BrandSummary(String key, String name, String logoUrl, int productCount,
         /** When the brand appeared in FULLA (registration / first import), ISO-8601 UTC. */
         java.time.Instant firstSeenAt,
         /**
-         * The photo of the brand's slide in the hero carousel: a registered brand's own
-         * ({@code brand_profiles.hero_photo_url}, {@code https://}), only with consent; else null.
+         * Kept for older clients: the first of {@code heroPhotoUrls}, or null (AUTO).
          */
-        String heroPhotoUrl) {}
+        String heroPhotoUrl,
+        /**
+         * ADR-0032: how the brand's hero slide looks, {@code AUTO | WIDE | PAIR}. Only a consented
+         * registered brand with the photos its mode needs gets WIDE / PAIR; everyone else AUTO.
+         */
+        String heroMode,
+        /**
+         * ADR-0032: the brand's own hero photos in its order ({@code https://} or
+         * {@code /api/images/<id>}): one for WIDE, two for PAIR, none for AUTO.
+         */
+        java.util.List<String> heroPhotoUrls) {}

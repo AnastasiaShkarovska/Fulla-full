@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckIcon } from "../../shared/icons";
+import { CheckIcon, SearchIcon } from "../../shared/icons";
 import { catalogTexts as t } from "../../shared/messages";
 import {
   BRAND_LIST_LIMIT,
@@ -68,6 +68,7 @@ export function BrandFilterView({
 
       {options.length > BRAND_SEARCH_MIN && (
         <div className={styles.brandSearch}>
+          <SearchIcon className={styles.brandSearchIcon} aria-hidden="true" />
           <label htmlFor={searchId} className={styles.visuallyHidden}>
             {t.brandSearchLabel}
           </label>

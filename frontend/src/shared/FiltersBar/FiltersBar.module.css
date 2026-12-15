@@ -1,9 +1,7 @@
-/* The row of filter chips over a page's content (FiltersBar.tsx): «Фільтри · N» dark, then the
-   quick chips «Розмір ⌄», «Колір ⌄», «Ціна ⌄», «Бренд ⌄» as white pills with a thin grey frame
-   (dark while their section has a choice). One line, never wrapped: on a phone it scrolls
-   sideways (no scrollbar). The chips are --filters-chip-height high; the row adds 4px around
-   them, so the focus ring is not cut off by the scrolling (its height: 44px, which /feed counts
-   in the card's height, FeedPage.module.css --feed-filters). Tokens only (tokens.css, themes.css).
+/* The row over a page's content (FiltersBar.tsx): only the dark «Фільтри · N» pill. The button
+   is --filters-chip-height high; the row adds 4px around it, so the focus ring is not cut off
+   (its height: 44px, which /feed counts in the card's height, FeedPage.module.css
+   --feed-filters). Tokens only (tokens.css, themes.css).
    Selectors are doubled so they win over the global <button> styles of index.css. */
 
 .bar {
@@ -47,12 +45,6 @@
     color var(--transition-fast);
 }
 
-.chip.chip:hover:not(:disabled) {
-  border-color: var(--color-chip-active);
-  background-color: var(--color-chip);
-  color: var(--color-chip-text);
-}
-
 .chip.chip[data-active],
 .chip.chip[data-active]:hover:not(:disabled) {
   border-color: var(--color-chip-active);
@@ -68,9 +60,4 @@
 .icon {
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
-}
-
-.chevron {
-  width: 16px;
-  height: 16px;
 }

@@ -55,6 +55,7 @@ import {
   useUnpublishingIds,
 } from "./queries";
 import styles from "./BrandProductsPage.module.css";
+import { useBlockingQuery } from "../../shared/HedgehogScreen/blockingLoad";
 
 const statusText: Record<DisplayStatus, string> = {
   DRAFT: t.statusDraft,
@@ -488,6 +489,7 @@ export function ProductsTitle({ brandName }: { brandName: string | null }) {
 
 export function BrandProductsPage() {
   const products = useBrandProducts();
+  useBlockingQuery(products);
   const profile = useBrandProfile();
   const publishMany = usePublishBrandProducts();
   const publishOne = usePublishBrandProduct();

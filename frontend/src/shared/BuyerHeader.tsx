@@ -747,10 +747,13 @@ export function spacerStyle(
   return height === null ? undefined : { height };
 }
 
+/** Laptop: CSS puts ⌃ «Згорнути меню» at the bottom of the expanded header (no inline top). */
+const TOGGLE_AT_BOTTOM_QUERY = "(min-width: 1024px)";
+
 /**
- * The arrow's vertical place in the expanded header: level with the top row — the burger on a
- * phone and tablet, the city / language row on a laptop. Set on the element itself (no state),
- * again when the shell changes size. In the bar, CSS centres it.
+ * The arrow's vertical place in the expanded header on a phone and tablet: level with the top
+ * row (the burger). Set on the element itself (no state), again when the shell changes size.
+ * In the bar, and on a laptop at the bottom of the expanded header, CSS places it.
  */
 function useToggleRow(
   mode: HeaderMode,
@@ -763,7 +766,10 @@ function useToggleRow(
     if (shell === null || toggle === null) return;
     function place() {
       if (shell === null || toggle === null) return;
-      if (mode !== "expanded") {
+      if (
+        mode !== "expanded" ||
+        window.matchMedia?.(TOGGLE_AT_BOTTOM_QUERY).matches === true
+      ) {
         toggle.style.removeProperty("top");
         return;
       }

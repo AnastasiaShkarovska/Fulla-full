@@ -106,41 +106,7 @@
   transform: scale(1.12);
 }
 
-.hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  text-align: center;
-}
-
-/* «Мій кабінет»: the page's h1, centred inside the card above the avatar, in the style of the
-   home page's section titles («Бренди», «Усі товари»: CatalogPage.module.css .title) but
-   larger: 20px on a phone (one line from 320px: never wraps), 24px (+20%) from the tablet
-   breakpoint. */
-.pageHeading {
-  margin: 0 0 var(--space-1);
-  /* Deep gold of the gold palette: 5.0:1 on the white card (WCAG AA). */
-  color: var(--color-gold-text);
-  font-size: var(--font-size-lg);
-  letter-spacing: var(--letter-spacing-wide);
-  text-align: center;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-@media (min-width: 768px) {
-  .pageHeading {
-    font-size: var(--font-size-xl);
-  }
-}
-
-/* /account: the avatar starts close to the card's top edge (no empty band above it). */
-.accountCard {
-  padding-top: var(--space-3);
-}
-
-/* «Привіт, <імʼя>!» (an h2 on /account, the h1 of /account/hedgehog): the h1 size either way. */
+/* «Привіт, <імʼя>!» on /account/hedgehog (its h1): the h1 size. */
 .title {
   margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
@@ -162,81 +128,475 @@
   font-size: var(--font-size-sm);
 }
 
-/* «Вподобане»: a light inner card with the count and the button to /favorites. */
-.favorites {
+/* ---------- /account: the dashboard ----------
+   Phone and tablet: one column — the profile card, then the cards one under another. Laptop
+   (≥ 1024px): the profile card on the left (--account-profile-width, sticky), the cards on the
+   right. The page's own width is the layout's wide container (Layout.tsx), as the catalogue's. */
+.dashboard {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
+  gap: var(--account-gap);
+  width: 100%;
+  min-width: 0;
+  padding-bottom: var(--space-4);
 }
 
-/* The titles of «Особисті дані» and «Вподобане»: centred, semibold body font (not the
-   extra-bold display face), in the deep gold of «Мій кабінет» (5.0:1 on white). */
-.favoritesTitle {
-  margin: 0;
-  color: var(--color-gold-text);
-  font-family: var(--font-body);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-semibold);
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--account-gap);
+  min-width: 0;
+}
+
+/* The rows of cards: one column first, side by side from the laptop. Cards of a row are equally
+   tall (stretch), their links pressed to the bottom (.cardLink). */
+.rowTwo,
+.rowThree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--account-gap);
+  align-items: stretch;
+}
+
+/* «Дані для доставки» sits in a wrapper (the menu's anchor): the card fills it. */
+.cell {
+  display: flex;
+  min-width: 0;
+  scroll-margin-top: calc(var(--header-compact-offset) + var(--space-2));
+}
+
+.cell > .favorites {
+  flex: 1 1 auto;
+}
+
+/* ---------- The profile card ---------- */
+.profileCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--account-card-padding);
+  border: var(--border-width) solid var(--account-card-border);
+  border-radius: var(--account-card-radius);
+  background-color: var(--account-card-background);
   text-align: center;
 }
 
-/* «Особисті дані»: the fields closer to the title than the gap of the other blocks. */
-.personalBlock {
-  gap: var(--space-half);
+/* «Привіт, Анастасіє!»: the heading font, smaller than a page title. */
+.hello {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-heading);
+  font-size: var(--account-hello-font-size);
+  line-height: var(--line-height-tight);
 }
 
-/* The fields, then «Редагувати». Phone: one column, the button full width under the fields.
-   From --bp-tablet: the fields on the left, the button on the right at their height,
-   --space-3 in from the block's padding (40px from the frame). */
+/* The email (or the phone of a phone account), grey. */
+.contact {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--account-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* «FULLA+ · АКТИВНА» / «Отримати FULLA+»: the gold outlined pill of the header's FULLA+. */
+.plusBadge {
+  display: inline-block;
+  margin-top: var(--space-half);
+  padding: 6px 14px;
+  border: 1.5px solid var(--account-plus-border);
+  border-radius: var(--radius-pill);
+  color: var(--account-plus-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+a.plusBadge:hover {
+  background-color: var(--account-plus-background);
+}
+
+a.plusBadge:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
+  outline-offset: 2px;
+}
+
+/* The menu of sections, under a thin line: hidden on a phone and tablet (the cards follow
+   right under the profile card there). */
+.sections {
+  display: none;
+  align-self: stretch;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--account-card-border);
+}
+
+.sectionList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sectionLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--icon-button-size);
+  padding: 0 var(--space-1);
+  border-radius: var(--account-thumb-radius);
+  color: var(--account-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+  text-decoration: none;
+}
+
+.sectionLink:hover,
+.sectionLink[aria-current] {
+  color: var(--color-text);
+}
+
+.sectionLink[aria-current] {
+  font-weight: var(--font-weight-semibold);
+}
+
+.sectionLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.sectionIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--account-icon-color);
+  font-size: var(--icon-size-sm);
+}
+
+/* «Вийти»: the whole width of the card, under the menu. */
+.profileCard > .secondary {
+  margin-top: var(--space-2);
+}
+
+/* «Мій кабінет»: the page's h1, deep gold, on the left above the cards. */
+.pageHeading {
+  margin: 0;
+  /* Deep gold of the gold palette: 5.0:1 on the page (WCAG AA). */
+  color: var(--account-heading-color);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-wide);
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .pageHeading {
+    font-size: var(--font-size-xl);
+  }
+}
+
+/* ---------- A card ---------- */
+.favorites {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--account-card-padding);
+  border: var(--border-width) solid var(--account-card-border);
+  border-radius: var(--account-card-radius);
+  background-color: var(--account-card-background);
+  scroll-margin-top: calc(var(--header-compact-offset) + var(--space-2));
+  /* Its fields follow the card's own width (@container account-card below). */
+  container: account-card / inline-size;
+}
+
+/* The title on the left, «✎ Редагувати» on the right. */
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-height: var(--icon-button-size);
+}
+
+/* The card titles: small, uppercase, spaced, deep gold. */
+.favoritesTitle {
+  margin: 0;
+  color: var(--account-heading-color);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+/* Kept for the blocks that still name it (style, settings, photo): the card's own gap. */
+.personalBlock {
+  gap: var(--space-2);
+}
+
+/* «✎ Редагувати»: a small text link, not a button to the eye (also a <button> in «Дані для
+   доставки»: the global button look is overridden, hover included). */
+.editLink,
+.editLink:hover:not(:disabled) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-half);
+  min-height: var(--icon-button-size);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--account-link-color);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-decoration: none;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.editLink:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+}
+
+.editLink:focus-visible,
+.cardLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* The fields: a 2 × 2 grid — the label grey, the value under it; long emails wrap. */
+.personal {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  margin: 0;
+}
+
+/* A long value (the delivery address) takes the whole row. */
+.personal .wide {
+  grid-column: 1 / -1;
+}
+
+.personal dt {
+  color: var(--account-muted);
+  font-size: var(--font-size-sm);
+}
+
+.personal dd {
+  margin: var(--space-half) 0 0;
+  overflow-wrap: anywhere;
+}
+
+/* «Не вказано»: muted and in italics, so it reads as a hint, not a value. */
+.personal .notSet {
+  color: var(--account-muted);
+  font-style: italic;
+}
+
+/* The way on from a card («Перейти у вподобане →»), pressed to the card's bottom. */
+.cardLink {
+  margin-top: auto;
+  align-self: flex-start;
+  color: var(--account-link-color);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.cardLink:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+}
+
+/* «10 з 100», «3 замовлення»: the big number, the rest grey. */
+.bigCount {
+  margin: 0;
+  color: var(--account-muted);
+}
+
+.bigNumber {
+  color: var(--color-text);
+  font-family: var(--font-heading);
+  font-size: var(--account-big-number-size);
+  line-height: 1;
+}
+
+.of {
+  font-size: var(--font-size-sm);
+}
+
+/* The last 4 liked products: square photos in a row. */
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--account-thumb-radius);
+  background-color: var(--color-gold-tint);
+  object-fit: cover;
+}
+
+/* FULLA+: cream with the gold frame. */
+.plusCard {
+  border-color: var(--account-plus-border);
+  background-color: var(--account-plus-background);
+}
+
+.plusStatus {
+  margin: 0;
+  color: var(--account-plus-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.benefits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  margin: 0;
+  padding-left: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+/* The fields or the empty text, then its buttons (the empty and failed «Дані для доставки»). */
 .personalBody {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.personalBody > .edit {
-  width: 100%;
+/* «Дані для доставки» while edited takes the whole row (the form needs the room). */
+.rowTwo > .cell:has(form) {
+  grid-column: 1 / -1;
 }
 
-@media (min-width: 768px) {
-  .personalBody {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .personalBody > .edit {
-    width: auto;
-    margin-inline-end: var(--space-3);
-  }
+/* The last row: «Твій стиль», then «Фото для примірки» (FULLA+), one under the other, each as
+   tall as its content. Side by side the short style card was stretched to the photo's height
+   with a hole under its button. */
+.rowStack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--account-gap);
+  align-items: start;
 }
 
-/* Label above value, muted label, long emails wrap. */
-.personal {
+/* ---------- «Твій стиль» ---------- */
+
+/* Only its content: never stretched to a neighbour. */
+.styleCard {
+  align-self: start;
+}
+
+/* Brands across, then colours | sizes (the «Особисті дані» fields). */
+.styleChosen dd {
+  margin-top: var(--space-1);
+}
+
+.styleSwatches,
+.styleSizes {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: var(--space-1);
-  min-width: 0;
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.personal dt {
-  color: var(--color-text-muted);
+.styleSwatch {
+  width: var(--account-style-swatch-size);
+  height: var(--account-style-swatch-size);
+  border: var(--border-width) solid var(--account-style-swatch-border);
+  border-radius: 50%;
+}
+
+.styleSize {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--account-style-chip-height);
+  padding: 0 var(--space-1);
+  border: var(--border-width) solid var(--account-card-border);
+  border-radius: var(--radius-pill);
   font-size: var(--font-size-sm);
 }
 
-.personal dd {
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  overflow-wrap: anywhere;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-/* «Не вказано»: muted (5.4:1 on white) and in italics, so it reads as a hint, not a value. */
-.personal .notSet {
-  color: var(--color-text-muted);
-  font-style: italic;
+/* Tablet: two cards in a row; laptop: the dashboard's two columns, rows of 2 and 3 cards. */
+@media (min-width: 768px) {
+  .rowTwo,
+  .rowThree {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .dashboard {
+    display: grid;
+    grid-template-columns: var(--account-profile-width) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* Stuck under the header's thin bar while the cards scroll. */
+  .profileCard {
+    position: sticky;
+    top: calc(var(--header-compact-offset) + var(--space-2));
+  }
+
+  .sections {
+    display: block;
+  }
+}
+
+/* Three cards in a row once they are wide enough for the four photos. */
+@media (min-width: 1280px) {
+  .rowThree {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* A narrow card (a phone, or two cards in a row at 1024px): the fields one under another, so
+   a long email is not broken mid-word. */
+@container account-card (width < 360px) {
+  .personal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 359px) {
+  .profileCard,
+  .favorites {
+    padding: var(--space-2);
+  }
 }
 
 /* «Редагувати»: the cabinet's gold button (shared/goldButton.module.css) with a pencil,

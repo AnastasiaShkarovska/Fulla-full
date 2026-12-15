@@ -46,6 +46,11 @@ interface SavedProductsProps {
   limitHint?: ReactNode;
   /** «Очистити все» right of the title (/favorites), only while the list has products. */
   onClearAll?: () => void;
+  /**
+   * /favorites: the page draws the title itself (SavedProductsTitle) above its tabs; here only
+   * «Очистити все» is left, on its own row, right-aligned.
+   */
+  titleOutside?: boolean;
   /** Above the grid (/favorites: «Подешевшало: 3 речі», a filter toggle). */
   aboveGrid?: ReactNode;
   /** Only these products are in the grid (a filter); null / omitted = all. */
@@ -94,6 +99,7 @@ export function SavedProductsView({
   limit,
   limitHint,
   onClearAll,
+  titleOutside = false,
   aboveGrid,
   only = null,
   itemNote,
@@ -125,35 +131,32 @@ export function SavedProductsView({
     );
   };
 
+  const clearAll = onClearAll !== undefined && items.length > 0 && (
+    <ClearAllButton
+      onClear={() => {
+        onClearAll();
+        if (state.openId !== null) dispatch({ type: "close" });
+        requestFocus({ kind: "title" });
+      }}
+    />
+  );
+
   return (
     <section className={styles.page} aria-labelledby={titleId}>
-      <div className={styles.head}>
-        <h1 id={titleId} ref={titleRef} className={styles.title} tabIndex={-1}>
-          {title}
-          {limit !== undefined ? (
-            <span
-              className={styles.count}
-              data-warning={isNearLimit(items.length, limit) || undefined}
-              aria-label={limitTexts.counterLabel(items.length, limit)}
-            >
-              {limitTexts.counter(items.length, limit)}
-            </span>
-          ) : (
-            items.length > 0 && (
-              <span className={styles.count}>{t.count(items.length)}</span>
-            )
-          )}
-        </h1>
-        {onClearAll !== undefined && items.length > 0 && (
-          <ClearAllButton
-            onClear={() => {
-              onClearAll();
-              if (state.openId !== null) dispatch({ type: "close" });
-              requestFocus({ kind: "title" });
-            }}
+      {titleOutside ? (
+        clearAll && <div className={styles.head}>{clearAll}</div>
+      ) : (
+        <div className={styles.head}>
+          <SavedProductsTitle
+            titleId={titleId}
+            title={title}
+            count={items.length}
+            limit={limit}
+            titleRef={titleRef}
           />
-        )}
-      </div>
+          {clearAll}
+        </div>
+      )}
       {limitHint !== undefined && limitHint !== null && (
         <div className={styles.limitHint}>{limitHint}</div>
       )}
@@ -230,6 +233,42 @@ export function SavedProductsView({
  * OpenProductCard over the page; «✕» removes the product at once, without asking. Phone: 2 in a row; tablet: 3; laptop: 4 — as in the
  * catalogue.
  */
+/**
+ * The page title with its count: «Вподобане 18 з 50» (with a limit) or «Кошик 3». Drawn by
+ * SavedProductsView, or by the page itself when it puts something between the title and the
+ * list (/favorites: the tabs), with the same look.
+ */
+export function SavedProductsTitle({
+  titleId,
+  title,
+  count,
+  limit,
+  titleRef,
+}: {
+  titleId: string;
+  title: string;
+  count: number;
+  limit?: number;
+  titleRef?: Ref<HTMLHeadingElement>;
+}) {
+  return (
+    <h1 id={titleId} ref={titleRef} className={styles.title} tabIndex={-1}>
+      {title}
+      {limit !== undefined ? (
+        <span
+          className={styles.count}
+          data-warning={isNearLimit(count, limit) || undefined}
+          aria-label={limitTexts.counterLabel(count, limit)}
+        >
+          {limitTexts.counter(count, limit)}
+        </span>
+      ) : (
+        count > 0 && <span className={styles.count}>{t.count(count)}</span>
+      )}
+    </h1>
+  );
+}
+
 export function SavedProducts(props: SavedProductsProps) {
   const [state, dispatch] = useReducer(
     savedProductsReducer,

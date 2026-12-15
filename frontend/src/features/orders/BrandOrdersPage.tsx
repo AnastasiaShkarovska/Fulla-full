@@ -31,6 +31,7 @@ import {
   normalizeTtn,
   type BrandOrderAction,
 } from "./api";
+import { useBlockingQuery } from "../../shared/HedgehogScreen/blockingLoad";
 
 /** «Замовлення (N нових)» in the cabinet menu; nothing while checkout is off (ADR-0029). */
 export function BrandOrdersNavLink() {
@@ -75,6 +76,7 @@ export function BrandOrdersPage() {
     queryFn: getBrandOrders,
     enabled,
   });
+  useBlockingQuery(orders);
   const [openId, setOpenId] = useState<string | null>(null);
 
   if (config.isPending) return <p role="status">{t.loading}</p>;

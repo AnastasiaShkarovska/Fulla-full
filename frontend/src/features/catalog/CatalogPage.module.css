@@ -55,9 +55,9 @@
   overflow: hidden;
   /* The heading's size is capped by the banner's width (cqi), see .bannerTitle. */
   container-type: inline-size;
-  /* The photo's edge colour: fills the block while the photo loads and hides the corners the
-     tilting photo uncovers (.bannerPhotoSway). */
-  background-color: var(--color-hero-placeholder);
+  /* The photo's own cream ground (--hero-hedgehog-bg): fills the block while the photo loads
+     and the corners the tilting photo uncovers (.bannerPhotoSway), with no seam. */
+  background-color: var(--hero-hedgehog-bg);
   cursor: pointer;
 }
 
@@ -132,6 +132,14 @@
   user-select: none;
 }
 
+/* Phone: the narrow slide crops the wide picture (hero-hedgehog, 2.7:1); keep its left part,
+   where the hedgehog stands, in view instead of the empty middle. */
+@media (max-width: 767px) {
+  .bannerCardImage {
+    object-position: 10% center;
+  }
+}
+
 /* ---------- Text over the photo: right of the hedgehog's nose, centred vertically ----------
    The hedgehog fills the left part of the photo; the heading and the button start at
    --banner-text-start of the banner's width (41%, 34% up to 1100px) and keep free space on
@@ -204,7 +212,8 @@
   margin-top: clamp(48px, 5vw, 96px);
   margin-left: clamp(50px, 6.5vw, 150px);
   padding: 32px 84px;
-  border-radius: 0;
+  /* As «Знайти» in the header and the brands' «Переглянути» (tokens.css --hero-cta-radius). */
+  border-radius: var(--hero-cta-radius);
   background-color: var(--color-hero-button);
   color: var(--color-hero-button-text);
   font-family: var(--font-body);
@@ -216,6 +225,13 @@
   /* .bannerContent lets clicks through; the button itself must catch :hover. A click on it
      still lands on the banner link around it. */
   pointer-events: auto;
+}
+
+/* The banner is the link: when it has the keyboard focus, the button shows a ring too, in
+   its own blue on the light slide (the banner keeps its own outline as well). */
+.banner:focus-visible .bannerButton {
+  outline: var(--focus-ring-width) solid var(--hero-cta-background);
+  outline-offset: 3px;
 }
 
 /* Up to 1100px a little more room for the text: it starts at 34%. */
@@ -274,9 +290,10 @@
       box-shadow 0.25s ease;
   }
 
+  /* Flat like the other cherry buttons: no shadow. */
   .banner:hover .bannerButton {
     background-color: var(--color-hero-button-active);
-    box-shadow: var(--shadow-hero-button);
+    box-shadow: none;
     transform: translateY(-2px);
   }
 
@@ -586,7 +603,11 @@
   white-space: nowrap;
 }
 
-/* ---------- Filter panel: drawer by default (phone, tablet) ---------- */
+/* ---------- Filter panel (variant C «картки з іконками»): drawer by default ----------
+   A light cream panel (--filters-panel-background) with the heading «ФІЛЬТРИ · N» and a thin
+   round ✕ on top, a white card per section in the middle (they scroll) and «Скинути» |
+   «Показати N товарів» stuck to the bottom. Tokens only (tokens.css --filters-*; the dark and
+   «Для очей» values in themes.css). */
 .backdrop {
   position: fixed;
   inset: 0;
@@ -603,13 +624,20 @@
   display: flex;
   flex-direction: column;
   width: min(var(--drawer-width), 85vw);
-  /* No vertical padding: the sticky header and «Показати N товарів» bar take the edges, and
-     the groups scroll between them. */
-  padding: 0 var(--space-3);
+  /* No vertical padding: the sticky heading and the bottom bar take the edges, and the cards
+     scroll between them. */
+  padding: 0 var(--filters-padding);
   overflow-y: auto;
-  background-color: var(--color-white);
+  background-color: var(--filters-panel-background);
   color: var(--color-black);
   animation: slideIn 200ms ease-out;
+}
+
+/* Phone: the whole screen. */
+@media (max-width: 767px) {
+  .panel[data-layout="drawer"] {
+    width: 100%;
+  }
 }
 
 @keyframes slideIn {
@@ -618,7 +646,7 @@
   }
 }
 
-/* «Фільтри», «Скинути все», ✕: stuck to the top of the panel while the groups scroll. */
+/* «ФІЛЬТРИ · 3» and ✕: stuck to the top of the panel while the cards scroll. */
 .panelHeader {
   position: sticky;
   top: 0;
@@ -627,25 +655,72 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin: 0 calc(-1 * var(--space-3)) var(--space-1);
-  padding: var(--space-2) var(--space-3) var(--space-1);
-  background-color: var(--color-white);
+  margin: 0 calc(-1 * var(--filters-padding));
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--filters-padding);
+  background-color: var(--filters-panel-background);
 }
 
-/* «Застосовані фільтри» (AppliedFilters.tsx, the swipe feed's panel): chips, «Скинути все»,
-   then a thin line before the groups. */
+.panelTitle {
+  margin: 0;
+  white-space: nowrap;
+  color: var(--color-black);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+/* «· 3»: grey, the number of applied filters (not shown at 0). */
+.panelCount {
+  color: var(--filters-muted);
+}
+
+/* A thin ✕ without a frame in a 44px round button; a light grey circle on hover. */
+.panelClose,
+.panelClose:hover:not(:disabled) {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--icon-button-size);
+  min-height: 0;
+  height: var(--icon-button-size);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--color-black);
+  font-size: 20px;
+  transition: background-color var(--transition-fast);
+}
+
+.panelClose:hover:not(:disabled) {
+  background-color: var(--filters-close-hover);
+}
+
+.panelClose:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+/* The cards, --filters-gap apart. */
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--filters-gap);
+  padding-bottom: var(--filters-gap);
+}
+
+/* «Застосовані фільтри» (AppliedFilters.tsx): small chips with ✕ under the heading. */
 .applied {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-1);
-  padding-bottom: var(--space-2);
-  border-bottom: var(--border-width) solid var(--color-gray-border);
 }
 
 .appliedTitle {
   margin: 0;
-  color: var(--color-text-muted);
+  color: var(--filters-muted);
   font-family: var(--font-body);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
@@ -662,18 +737,17 @@
   list-style: none;
 }
 
-/* «× 3XL»: the cross on the left, a light gray fill, square corners; ≥ 40px to tap. Black text
-   on --color-offwhite 18:1; hover: the darker border gray under black text. */
+/* «× 3XL»: a white pill with the card's border; dark gold text on cream on hover. */
 .appliedChip,
 .appliedChip:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: var(--space-half);
-  min-height: var(--control-height);
+  min-height: 36px;
   padding: 0 var(--space-2) 0 var(--space-1);
-  border: none;
-  border-radius: 0;
-  background-color: var(--color-offwhite);
+  border: var(--border-width) solid var(--filters-card-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--filters-card-background);
   color: var(--color-black);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
@@ -682,7 +756,9 @@
 }
 
 .appliedChip:hover:not(:disabled) {
-  background-color: var(--color-gray-border);
+  border-color: var(--filters-card-border-active);
+  background-color: var(--filters-selected-background);
+  color: var(--filters-selected-text);
 }
 
 .appliedChip:focus-visible {
@@ -695,45 +771,34 @@
   font-size: var(--icon-size-sm);
 }
 
-.appliedReset {
-  margin-left: calc(-1 * var(--space-1));
-}
-
-.panelTitle {
-  margin: 0;
-  white-space: nowrap;
-  color: var(--color-black);
-  font-size: var(--font-size-md);
-  letter-spacing: var(--letter-spacing-wide);
-  text-transform: uppercase;
-}
-
-.iconButton {
-  width: var(--icon-button-size);
-  min-height: var(--icon-button-size);
-  padding: 0;
-  border-color: transparent;
-  font-size: var(--icon-size);
-}
-
+/* ---------- A section: a white card ---------- */
 .group {
-  border-bottom: var(--border-width) solid var(--color-gray-border);
+  border: var(--border-width) solid var(--filters-card-border);
+  border-radius: var(--filters-card-radius);
+  background-color: var(--filters-card-background);
+  transition: border-color var(--transition-fast);
 }
 
-/* Heading row of a group: the whole row is the toggle; «+» closed, «−» open. */
+/* Something in it is chosen: the gold border of «FULLA+». */
+.group[data-active] {
+  border-color: var(--filters-card-border-active);
+}
+
 .groupHeading {
   margin: 0;
 }
 
-.groupToggle {
+/* The heading row is the toggle: icon, TITLE, the summary of the choice, a chevron. */
+.groupToggle,
+.groupToggle:hover:not(:disabled) {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-1);
   width: 100%;
-  min-height: var(--control-height);
-  padding: 0;
+  min-height: 52px;
+  padding: 0 var(--space-2);
   border: 0;
+  border-radius: var(--filters-card-radius);
   background: none;
   color: var(--color-black);
   font-family: var(--font-body);
@@ -744,22 +809,86 @@
   text-transform: uppercase;
 }
 
-/* Overrides the global black hover of buttons: the row stays white, only the icon darkens. */
-/* Focus ring drawn inside the row, so the panel's edge or an animating group never clips it. */
 .groupToggle:focus-visible {
-  /* Outside the row (the panel's side padding has room): drawn inside, the ring ran over the
-     first letter of «Ціна». */
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
   outline-offset: var(--focus-ring-width);
 }
 
-/* Group headings are black; on hover the title and «+/−» turn green (5.4:1 on white). */
-.groupToggle:hover:not(:disabled) {
-  border-color: transparent;
-  background: none;
-  color: var(--color-green);
+.groupIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--filters-icon);
+  font-size: var(--filters-icon-size);
 }
 
-/* ---------- «Розмір»: round toggles, a pill for long sizes ---------- */
+.groupIcon svg {
+  stroke-width: 2;
+}
+
+.groupTitle {
+  flex: none;
+}
+
+/* The choice on the right: dark gold; «Будь-який» / «Усі» in grey while nothing is chosen. */
+.groupCurrent {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-half);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--filters-selected-text);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: normal;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* The text itself: cut with «…» on the right when the column is narrow. */
+.groupCurrentText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.summaryColor {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+}
+
+.groupCurrent[data-empty] {
+  color: var(--filters-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+/* The chosen colour's dot in the summary. */
+.summaryDot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--color-swatch-ring);
+  border-radius: 50%;
+}
+
+.groupChevron {
+  flex: none;
+  color: var(--filters-muted);
+  font-size: var(--icon-size-sm);
+  transition: transform var(--filters-chevron-duration) ease;
+}
+
+.group[data-open] .groupChevron {
+  transform: rotate(180deg);
+}
+
+.groupBodyInner {
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+/* ---------- «Розмір»: 40px chips ---------- */
 .sizeFieldset {
   min-width: 0;
   margin: 0;
@@ -771,23 +900,22 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-1);
   padding: 0;
   list-style: none;
 }
 
-/* ≥ 44 px circle; longer text («One size», «XS/S») widens it into a pill, never cut. Default:
-   black ring and text on white (19:1); hover: green ring and text (5.4:1); chosen: green fill,
-   white text (5.4:1). */
+/* 40px wide chips with an 8px radius; longer text («One size», «XS/S») widens them. Chosen:
+   cream fill, gold border, dark gold text. Out of stock: grey and crossed out. */
 .size,
 .size:hover:not(:disabled) {
-  min-width: var(--icon-button-size);
-  min-height: var(--icon-button-size);
-  height: var(--icon-button-size);
+  min-width: var(--filters-chip-size);
+  min-height: var(--filters-chip-size);
+  height: var(--filters-chip-size);
   padding: 0 var(--space-1);
-  border: var(--border-width) solid var(--color-black);
-  border-radius: var(--radius-pill);
-  background-color: transparent;
+  border: var(--border-width) solid var(--filters-card-border);
+  border-radius: var(--filters-chip-radius);
+  background-color: var(--filters-card-background);
   color: var(--color-black);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
@@ -801,20 +929,27 @@
 }
 
 .size:hover:not(:disabled) {
-  border-color: var(--color-green);
-  color: var(--color-green);
+  border-color: var(--filters-card-border-active);
 }
 
 .size[aria-pressed="true"],
 .size[aria-pressed="true"]:hover:not(:disabled) {
-  border-color: var(--color-green);
-  background-color: var(--color-green);
-  color: var(--color-white);
+  border-color: var(--filters-card-border-active);
+  background-color: var(--filters-selected-background);
+  color: var(--filters-selected-text);
+  font-weight: var(--font-weight-semibold);
 }
 
-.size[aria-pressed="true"]:hover:not(:disabled) {
-  border-color: var(--color-green-hover);
-  background-color: var(--color-green-hover);
+.size[data-out],
+.size:disabled {
+  color: var(--filters-muted);
+  text-decoration: line-through;
+}
+
+.size:disabled {
+  border-color: var(--filters-card-border);
+  background-color: transparent;
+  cursor: not-allowed;
 }
 
 .size:focus-visible {
@@ -827,7 +962,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin: calc(-1 * var(--space-1)) 0 var(--space-2);
+  margin: 0 0 var(--space-1);
 }
 
 .sizeGroup {
@@ -836,7 +971,6 @@
   gap: var(--space-1);
 }
 
-/* Like the panel's other small titles («Застосовані фільтри»). */
 .sizeGroupTitle {
   composes: appliedTitle;
 }
@@ -845,7 +979,7 @@
   margin: 0;
 }
 
-/* Its sizes: the same toggles one step smaller (the card's size dot, the small font). */
+/* Its sizes: the same chips one step smaller. */
 .size.sizeSmall,
 .size.sizeSmall:hover:not(:disabled) {
   min-width: var(--size-dot-card);
@@ -854,24 +988,22 @@
   font-size: var(--font-size-xs);
 }
 
-/* «Інші розміри (14) ▾» / «Згорнути ▴»: small muted text, underlined on hover; not a pill. */
+/* «Інші розміри (14) ▾» / «Згорнути ▴»: small muted text, underlined on hover. */
 .sizeMore,
 .sizeMore:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
+  gap: var(--space-half);
   min-height: var(--icon-button-size);
-  margin-top: calc(-1 * var(--space-1));
-  margin-bottom: var(--space-1);
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-text-muted);
+  color: var(--filters-muted);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
   letter-spacing: normal;
   text-transform: none;
-  gap: var(--space-half);
 }
 
 .sizeMore:hover:not(:disabled) {
@@ -885,99 +1017,60 @@
   outline-offset: var(--focus-ring-width);
 }
 
-/* «Колір»: two columns of colours (one on a narrow phone); each a row «swatch, name, (count)».
-   The swatch: a 22 px circle with a thin ring (white gets the grey border, so it shows on
-   white); multicolor and metallic are gradients (shared/colors.ts). Chosen: a ✓ on the swatch
-   and the name underlined in green (--color-green, #5E7046). */
+/* ---------- «Колір»: 28px circles ----------
+   The name on hover (title) and in the accessible name with the count. White and the light
+   creams get the grey border, so they show on white. Chosen: a double ring (white, then dark). */
 .colorList {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 0 var(--space-2);
-  margin: 0 0 var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-1);
   padding: 0;
   list-style: none;
 }
 
 .color,
 .color:hover:not(:disabled) {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-1);
-  width: 100%;
-  min-height: var(--icon-button-size);
+  display: inline-grid;
+  place-items: center;
+  width: calc(var(--filters-swatch-size) + 12px);
+  min-height: 0;
+  height: calc(var(--filters-swatch-size) + 12px);
   padding: 0;
   border: 0;
+  border-radius: 50%;
   background: none;
-  color: var(--color-black);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-regular);
-  text-align: left;
-  text-transform: none;
-  letter-spacing: normal;
 }
 
 .colorSwatch {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
+  display: block;
+  width: var(--filters-swatch-size);
+  height: var(--filters-swatch-size);
   border: 1px solid var(--color-swatch-ring);
   border-radius: 50%;
-  color: var(--color-fixed-white);
-  font-size: 14px;
+  transition: box-shadow var(--transition-fast);
 }
 
 .colorSwatch[data-color="white"],
 .colorSwatch[data-color="milky"],
 .colorSwatch[data-color="cream"] {
   border-color: var(--color-gray-border);
-  color: var(--color-swatch-check-on-light);
 }
 
-.colorSwatch svg {
-  visibility: hidden;
-  filter: drop-shadow(0 0 1px var(--color-swatch-ring-strong));
+.color:hover:not(:disabled) .colorSwatch {
+  box-shadow: 0 0 0 2px var(--filters-card-border);
 }
 
-.color[aria-pressed="true"] .colorSwatch svg {
-  visibility: visible;
-}
-
-.color[aria-pressed="true"] .colorSwatch {
+.color[aria-pressed="true"] .colorSwatch,
+.color[aria-pressed="true"]:hover:not(:disabled) .colorSwatch {
   box-shadow:
-    0 0 0 2px var(--color-white),
-    0 0 0 3px var(--color-green);
-}
-
-.colorName {
-  min-width: 0;
-}
-
-.color:hover:not(:disabled) .colorName,
-.color[aria-pressed="true"] .colorName {
-  text-decoration: underline;
-  text-decoration-color: var(--color-green);
-  text-decoration-thickness: 2px;
-  text-underline-offset: var(--underline-offset);
-}
-
-.color[aria-pressed="true"] .colorName {
-  color: var(--color-green);
-  font-weight: var(--font-weight-medium);
-}
-
-.colorCount {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  white-space: nowrap;
+    0 0 0 2px var(--filters-card-background),
+    0 0 0 4px var(--color-black);
 }
 
 .color:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-olive-dark);
-  outline-offset: var(--focus-ring-width);
+  outline-offset: 0;
 }
 
 /* «Категорія одягу» (ADR-0019): the same toggles as the sizes (black ring, green on hover,
@@ -996,47 +1089,22 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .size {
+  .size,
+  .group,
+  .groupChevron,
+  .colorSwatch,
+  .panelClose {
     transition: none;
   }
 }
 
-.groupTitle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1);
-}
-
-/* The applied value next to «Ціна»: dark olive (10:1 on white). */
-.groupCurrent {
-  color: var(--color-olive-dark);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.groupIcon {
-  flex: none;
-  width: var(--icon-size);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-regular);
-  line-height: 1;
-  text-align: center;
-}
-
-.groupToggle:hover:not(:disabled) .groupIcon {
-  color: var(--color-green);
-}
-
-/* Expanded group: dark olive text on white (10:1). */
 .groupSoon {
-  margin: 0 0 var(--space-2);
-  color: var(--color-olive-dark);
+  margin: 0 0 var(--space-1);
+  color: var(--filters-muted);
   font-size: var(--font-size-sm);
 }
 
-/* Quiet text actions: «Скинути», «Скинути все», «Показати всі (N)». */
+/* Quiet text actions: «Скинути» of the price, «Показати всі (N)». */
 .textButton {
   min-height: var(--icon-button-size);
   padding: 0 var(--space-1);
@@ -1058,36 +1126,135 @@
   color: var(--color-black);
 }
 
-/* «Показати N товарів» stays at the bottom of the panel (every size) while it scrolls. */
+.textButton:focus-visible {
+  outline-color: var(--color-olive-dark);
+}
+
+/* «Скинути» (1/3) | «Показати N товарів» (2/3), stuck to the bottom of the panel on every
+   size (always visible on a phone), over the iPhone's home bar. */
 .panelFooter {
   position: sticky;
   bottom: 0;
   z-index: 1;
-  margin: auto calc(-1 * var(--space-3)) 0;
-  padding: var(--space-2) var(--space-3)
-    calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
-  border-top: var(--border-width) solid var(--color-gray-border);
-  background-color: var(--color-white);
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: var(--space-1);
+  margin: auto calc(-1 * var(--filters-padding)) 0;
+  padding: var(--space-1) var(--filters-padding)
+    calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
+  border-top: var(--border-width) solid var(--filters-card-border);
+  background-color: var(--filters-panel-background);
 }
 
-.showResultsButton {
-  width: 100%;
+.resetButton,
+.resetButton:hover:not(:disabled),
+.showResultsButton,
+.showResultsButton:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
 }
 
-/* ---------- «Бренд» group: a checkbox per brand ---------- */
+/* «Скинути»: an outlined pill; every filter off, the panel stays open. */
+.resetButton,
+.resetButton:hover:not(:disabled) {
+  border: var(--border-width) solid var(--color-black);
+  background-color: transparent;
+  color: var(--color-black);
+}
+
+.resetButton:hover:not(:disabled) {
+  background-color: var(--filters-close-hover);
+}
+
+/* «Показати N товарів»: a black pill; closes the panel. */
+.showResultsButton,
+.showResultsButton:hover:not(:disabled) {
+  border: var(--border-width) solid var(--filters-show-background);
+  background-color: var(--filters-show-background);
+  color: var(--filters-show-text);
+}
+
+.showResultsButton:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.resetButton:focus-visible,
+.showResultsButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* A narrow panel (the catalogue's 240px column on a laptop): the two buttons one under the
+   other, «Показати» first, so neither is cut. */
+@container filters (width < 260px) {
+  .panelFooter {
+    grid-template-columns: 1fr;
+  }
+
+  .showResultsButton {
+    order: -1;
+  }
+}
+
+/* While the count is worked out: a small ring turning next to «Показати…». */
+.spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: filtersSpin 700ms linear infinite;
+}
+
+@keyframes filtersSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+/* ---------- «Бренд»: «Знайти бренд» with a magnifier, a checkbox per brand ---------- */
 .brandList {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   min-width: 0;
   margin: 0;
-  padding: 0 0 var(--space-1);
+  padding: 0;
   border: 0;
 }
 
 .brandSearch {
+  position: relative;
   width: 100%;
   margin-bottom: var(--space-1);
+}
+
+.brandSearchIcon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-1);
+  color: var(--filters-muted);
+  font-size: var(--icon-size-sm);
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
 /* 16px text so iOS does not zoom into the field. */
@@ -1095,17 +1262,18 @@
   box-sizing: border-box;
   width: 100%;
   min-height: var(--icon-button-size);
-  padding: 0 var(--space-1);
-  border: var(--border-width) solid var(--color-gray-border);
-  border-radius: 0;
-  background-color: var(--color-white);
+  padding: 0 var(--space-1) 0
+    calc(var(--space-1) + var(--icon-size-sm) + var(--space-1));
+  border: var(--border-width) solid var(--filters-card-border);
+  border-radius: var(--filters-chip-radius);
+  background-color: var(--filters-panel-background);
   color: var(--color-black);
   font-family: var(--font-body);
   font-size: var(--font-size-md);
 }
 
 .brandSearchInput:hover {
-  border-color: var(--color-olive-light);
+  border-color: var(--filters-card-border-active);
 }
 
 .brandSearchInput:focus-visible {
@@ -1145,28 +1313,32 @@
   cursor: pointer;
 }
 
+/* A rounded box; checked: cream with the gold border and a dark gold ✓, like a chosen size. */
 .checkboxBox {
   display: grid;
   flex: none;
   place-items: center;
   width: var(--checkbox-size);
   height: var(--checkbox-size);
-  border: var(--border-width-thick) solid var(--color-black);
-  background-color: var(--color-white);
+  border: var(--border-width-thick) solid var(--filters-card-border);
+  border-radius: 4px;
+  background-color: var(--filters-card-background);
   color: transparent;
   font-size: var(--icon-size-sm);
   transition:
     background-color var(--transition-fast),
+    border-color var(--transition-fast),
     color var(--transition-fast);
 }
 
 .checkboxInput:checked + .checkboxBox {
-  background-color: var(--color-black);
-  color: var(--color-white);
+  border-color: var(--filters-card-border-active);
+  background-color: var(--filters-selected-background);
+  color: var(--filters-selected-text);
 }
 
 .brandOption:hover .checkboxBox {
-  border-color: var(--color-olive-dark);
+  border-color: var(--filters-card-border-active);
 }
 
 .checkboxInput:focus-visible + .checkboxBox {
@@ -1180,7 +1352,7 @@
 }
 
 .brandCount {
-  color: var(--color-gray-text);
+  color: var(--filters-muted);
 }
 
 /* ---------- «Ціна» group: [Від … грн] – [До … грн], the slider, «Показати …» ----------
@@ -1233,9 +1405,9 @@
   min-width: 0;
   min-height: var(--icon-button-size);
   padding: 0 calc(var(--space-1) + var(--price-suffix-width)) 0 var(--space-1);
-  border: var(--border-width) solid var(--color-gray-border);
-  border-radius: 0;
-  background-color: var(--color-white);
+  border: var(--border-width) solid var(--filters-card-border);
+  border-radius: var(--filters-chip-radius);
+  background-color: var(--filters-panel-background);
   color: var(--color-black);
   font-family: var(--font-body);
   font-size: var(--font-size-md);
@@ -1243,7 +1415,11 @@
 }
 
 .priceInput:hover {
-  border-color: var(--color-olive-light);
+  border-color: var(--filters-card-border-active);
+}
+
+.priceInput:focus-visible {
+  outline-color: var(--color-olive-dark);
 }
 
 /* «грн» inside the field, on the right; clicks go through to the input. */
@@ -1282,32 +1458,36 @@
   }
 }
 
-/* «Показати …»: full width, green with white text (5.4:1), wraps instead of clipping. */
-.applyButton {
+/* «Показати …» of the price: a black pill over the full width, wraps instead of clipping. */
+.applyButton,
+.applyButton:hover:not(:disabled) {
   width: 100%;
   min-height: var(--control-height);
   height: auto;
   padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--color-green);
-  border-radius: 0;
-  background-color: var(--color-green);
-  color: var(--color-white);
+  border: var(--border-width) solid var(--filters-show-background);
+  border-radius: var(--radius-pill);
+  background-color: var(--filters-show-background);
+  color: var(--filters-show-text);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-  /* Normal letter spacing: with the buttons' wide spacing «ПОКАЗАТИ ВСІ ЦІНИ» took two lines
-     in the laptop column (192px of text); a long range («Показати від 1 000 до 5 000 грн»)
-     still wraps inside the button, never cut. */
+  /* Normal letter spacing: a long range («Показати від 1 000 до 5 000 грн») still wraps
+     inside the button, never cut. */
   letter-spacing: normal;
   line-height: var(--line-height-tight);
   text-align: center;
+  text-transform: none;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
 .applyButton:hover:not(:disabled) {
-  border-color: var(--color-green-hover);
-  background-color: var(--color-green-hover);
-  color: var(--color-white);
+  opacity: 0.88;
+}
+
+.applyButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: var(--focus-ring-width);
 }
 
 /* Nothing to apply: the global disabled look (light gray, muted text). */
@@ -1420,9 +1600,9 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* A white column beside the grid, as tall as the window at most: the groups scroll inside
-     it between the sticky header and the sticky «Показати N товарів». Only the catalogue's
-     column (data-layout); the /feed drawer stays a drawer. */
+  /* A cream column beside the grid, as tall as the window at most: the cards scroll inside
+     it between the sticky heading and the sticky bottom bar. Only the catalogue's column
+     (data-layout); the /feed drawer stays a drawer. */
   .panel[data-layout="column"] {
     position: sticky;
     /* `inset` first: after `top` it would reset it to auto and the column would not stick.
@@ -1435,8 +1615,9 @@
     max-height: calc(
       100dvh - var(--header-compact-offset) - 2 * var(--space-2)
     );
-    padding: 0 var(--space-3);
-    border: var(--border-width) solid var(--color-gray-border);
+    padding: 0 var(--filters-padding);
+    border: var(--border-width) solid var(--filters-card-border);
+    border-radius: var(--filters-card-radius);
     animation: none;
   }
 
@@ -1467,29 +1648,26 @@
   }
 }
 
-/* «Лише бренди з магазином у моєму місті»: a switch row under all the groups, before
-   «Показати N товарів» (only with a city or region chosen in the header). The thin line over it
-   is the groups' divider; it lies on the last group's bottom line, so there is one line, not two.
-   Off: grey track; on: green track, the thumb on the right. */
-.nearbyRow {
-  margin-top: calc(-1 * var(--border-width));
-  padding: var(--space-1) 0;
-  border-top: var(--border-width) solid var(--color-gray-border);
+/* «Магазин у Києві» (or «Зі знижкою» on the search): a card of its own under the sections —
+   the pin, the text and a switch on the right (green when on; the card's border gold). */
+.nearbyCard {
+  display: flex;
 }
 
 .nearbySwitch,
 .nearbySwitch:hover:not(:disabled) {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   width: 100%;
-  min-height: var(--icon-button-size);
-  padding: 0;
+  min-height: 52px;
+  padding: 0 var(--space-2);
   border: none;
+  border-radius: var(--filters-card-radius);
   background: none;
-  color: var(--color-text);
+  color: var(--color-black);
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: normal;
   text-align: left;
   text-transform: none;
@@ -1497,7 +1675,13 @@
 
 .nearbySwitch:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-olive-dark);
-  outline-offset: var(--focus-ring-width);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.nearbyLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .nearbyTrack {
@@ -1506,7 +1690,7 @@
   width: 44px;
   height: 24px;
   border-radius: var(--radius-pill);
-  background-color: var(--color-gray-border);
+  background-color: var(--filters-card-border);
   transition: background-color var(--transition-fast);
 }
 
@@ -1517,22 +1701,17 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background-color: var(--color-white);
+  background-color: var(--color-fixed-white);
   box-shadow: var(--shadow-sm);
   transition: transform var(--transition-fast);
 }
 
 .nearbySwitch[aria-checked="true"] .nearbyTrack {
-  background-color: var(--color-green);
+  background-color: var(--filters-switch-on);
 }
 
 .nearbySwitch[aria-checked="true"] .nearbyThumb {
   transform: translateX(20px);
-}
-
-.nearbyLabel {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {

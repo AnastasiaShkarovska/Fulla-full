@@ -128,8 +128,8 @@
   padding-inline: var(--space-3);
   border: none;
   border-radius: 6px;
-  background-color: var(--search-find-background, var(--color-olive));
-  color: var(--color-white);
+  background-color: var(--search-find-background, var(--color-sage));
+  color: var(--color-on-sage);
   font-family: var(--font-body);
   font-size: var(--font-size-md);
   font-weight: 600;
@@ -142,9 +142,9 @@
   border: none;
   background-color: var(
     --search-find-background-hover,
-    var(--color-olive-dark)
+    var(--color-sage-hover)
   );
-  color: var(--color-white);
+  color: var(--color-on-sage);
 }
 
 /* ---------- The suggestions ---------- */

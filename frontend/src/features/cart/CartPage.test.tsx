@@ -207,7 +207,9 @@ describe("/cart: «← Продовжити покупки»", () => {
 
 describe("/cart: responsive layout", () => {
   it("has the catalogue's wide container", () => {
-    expect(layoutClassName("/cart", true)).toBe("layout layout--wide");
+    expect(layoutClassName("/cart", true)).toBe(
+      "layout layout--wide layout--buyer",
+    );
     const layout = readFileSync("src/shared/Layout.tsx", "utf8");
     expect(layout).toMatch(/pathname === "\/cart"/);
     // No narrower column of its own inside it: the heading starts at the container's edge.

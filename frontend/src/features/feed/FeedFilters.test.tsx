@@ -101,13 +101,16 @@ describe("/feed with the catalogue filters", () => {
 
   it("«Фільтри · N» is over the card (shared/FiltersBar); the applied chips are in the panel, not on the screen", () => {
     const html = render("/feed?maxPrice=2500&brand=mint");
-    // The row of chips opens this page's drawer and shows the count; «Ціна» and «Бренд» dark.
+    // The row opens this page's drawer and shows the count: only «Фільтри · N», no quick chips.
     expect(html).toContain('id="filters-bar-toggle"');
     expect(html).toContain('aria-controls="feed-filters"');
     expect(html).toContain("Фільтри · 2");
-    expect(html).toContain('aria-label="Ціна, вибрано"');
-    expect(html).toContain('aria-label="Бренд, вибрано"');
-    expect(html).not.toContain('aria-label="Розмір, вибрано"');
+    expect(html).not.toContain('aria-label="Ціна, вибрано"');
+    expect(html).not.toContain('aria-label="Бренд, вибрано"');
+    const bar = html.slice(html.indexOf("data-filters-bar"));
+    expect(bar.slice(0, bar.indexOf("</div>"))).not.toMatch(
+      />(Розмір|Колір|Ціна|Бренд)</,
+    );
     // The panel is closed: no chips and no «Скинути все» around the card.
     expect(html).not.toContain('aria-label="Скинути фільтр: бренд MINT"');
     expect(html).not.toContain(">Скинути все<");
@@ -584,7 +587,7 @@ describe("«Застосовані фільтри» at the top of the panel", ()
       />,
     );
 
-  it("chips «× 3XL», «× 0 – 999 грн», «× Сукні» first, then «Скинути все», before the groups", () => {
+  it("chips «× 3XL», «× 0 – 999 грн», «× Сукні» first, before the groups; «Скинути» only at the bottom", () => {
     const html = panel({
       chips: [
         {
@@ -614,11 +617,14 @@ describe("«Застосовані фільтри» at the top of the panel", ()
     );
     expect(html).toContain("<span>0 – 999 грн</span>");
     expect(html).toContain("<span>Сукні</span>");
-    const reset = html.indexOf(">Скинути все<");
-    expect(reset).toBeGreaterThan(html.indexOf("<span>Сукні</span>"));
-    // Only one «Скинути все» (not also in the panel's header), and before the groups.
-    expect(html.match(/>Скинути все</g)).toHaveLength(1);
-    expect(reset).toBeLessThan(html.indexOf(">Розмір<"));
+    expect(html.indexOf("<span>Сукні</span>")).toBeLessThan(
+      html.indexOf(">Розмір<"),
+    );
+    // No «Скинути все» under the chips: one «Скинути» in the bar at the bottom, after the groups.
+    expect(html).not.toContain(">Скинути все<");
+    const footer = html.search(/class="[^"]*_panelFooter_/);
+    expect(footer).toBeGreaterThan(html.indexOf(">Розмір<"));
+    expect(html.slice(footer)).toMatch(/_resetButton_[^"]*">Скинути</);
   });
 
   it("no block without active filters", () => {

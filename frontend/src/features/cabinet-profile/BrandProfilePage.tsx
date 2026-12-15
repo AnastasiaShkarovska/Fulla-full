@@ -8,12 +8,13 @@ import { useBrandProfile } from "../../shared/brandProfile";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { formatConsentDate } from "../../shared/consentDate";
 import { errorCodeOf, errorMessage } from "../../shared/errors";
-import { confirmTexts, heroPhotoTexts, messages } from "../../shared/messages";
+import { confirmTexts, messages } from "../../shared/messages";
 import { cleanWebsiteUrl } from "../../shared/validation";
 import { uploadImage } from "../../api/client";
 import { useSaveBrandProfile } from "./api";
 import { LogoField, type LogoChoice } from "./LogoField";
 import { StoreCitiesField } from "./StoreCitiesField";
+import { HeroBannerField } from "./HeroBannerField";
 import styles from "./BrandProfilePage.module.css";
 import {
   consentCheckbox,
@@ -35,12 +36,16 @@ export function BrandProfilePage() {
   const profile = useBrandProfile();
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>{brandCabinetTexts.profileTitle}</h1>
-      {profile.isPending && <p>{commonTexts.loading}</p>}
-      {profile.isError && <LoadError error={profile.error} />}
-      {profile.isSuccess && <BrandProfileForm profile={profile.data} />}
-    </div>
+    <>
+      <div className={styles.page}>
+        <h1 className={styles.title}>{brandCabinetTexts.profileTitle}</h1>
+        {profile.isPending && <p>{commonTexts.loading}</p>}
+        {profile.isError && <LoadError error={profile.error} />}
+        {profile.isSuccess && <BrandProfileForm profile={profile.data} />}
+      </div>
+      {/* ADR-0032: wider than the profile card, so the preview shows the desktop slide. */}
+      {profile.isSuccess && <HeroBannerField profile={profile.data} />}
+    </>
   );
 }
 
@@ -103,9 +108,6 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
     if (texts.storeCities) {
       setError("storeCities", { message: texts.storeCities });
     }
-    if (texts.heroPhotoUrl) {
-      setError("heroPhotoUrl", { message: texts.heroPhotoUrl });
-    }
     if (texts.consentGiven) {
       setError("consentGiven", { message: texts.consentGiven });
     }
@@ -154,30 +156,6 @@ function BrandProfileForm({ profile }: { profile: BrandProfileResponse }) {
         {errors.websiteUrl && (
           <p id="websiteUrl-error" role="alert">
             {errors.websiteUrl.message}
-          </p>
-        )}
-      </div>
-      <div>
-        <label htmlFor="heroPhotoUrl">{heroPhotoTexts.label}</label>
-        <input
-          id="heroPhotoUrl"
-          type="url"
-          inputMode="url"
-          placeholder={heroPhotoTexts.placeholder}
-          aria-invalid={errors.heroPhotoUrl ? true : undefined}
-          aria-describedby={
-            errors.heroPhotoUrl
-              ? "heroPhotoUrl-hint heroPhotoUrl-error"
-              : "heroPhotoUrl-hint"
-          }
-          {...register("heroPhotoUrl")}
-        />
-        <p id="heroPhotoUrl-hint" className={styles.logoHint}>
-          {heroPhotoTexts.hint}
-        </p>
-        {errors.heroPhotoUrl && (
-          <p id="heroPhotoUrl-error" role="alert">
-            {errors.heroPhotoUrl.message}
           </p>
         )}
       </div>

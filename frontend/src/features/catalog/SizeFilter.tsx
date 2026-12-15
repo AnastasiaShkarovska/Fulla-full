@@ -58,11 +58,15 @@ export function SizeFilter({
   const showExtra = extra.length > 0 && (expanded || extraChosen);
   const extraId = `${id}-more`;
 
+  // Out of stock (a size kept in the URL that has no cards now): grey and crossed out, not
+  // clickable — unless it is chosen, so it can still be taken off.
   const sizeButton = (option: SizeOption, className: string | undefined) => (
     <li key={option.key}>
       <button
         type="button"
         className={className}
+        disabled={option.count === 0 && !chosen.has(option.key)}
+        data-out={option.count === 0 ? "" : undefined}
         aria-pressed={chosen.has(option.key)}
         aria-label={t.sizeLabel(option.label, option.count)}
         title={t.sizeLabel(option.label, option.count)}

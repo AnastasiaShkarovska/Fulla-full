@@ -35,7 +35,7 @@ describe("/account: no horizontal overflow", () => {
     expect(indexCss).not.toMatch(/overflow-x:\s*hidden/);
   });
 
-  it("the card is never wider than its container and is centred", () => {
+  it("the shared card (/account/hedgehog) is never wider than its container and is centred", () => {
     const page = ruleBody(accountCss, ".page");
     expect(page).toMatch(
       /width:\s*min\(100%,\s*var\(--account-card-width\)\);/,
@@ -44,8 +44,34 @@ describe("/account: no horizontal overflow", () => {
     // No viewport units or negative offsets on /account: the card follows its container.
     expect(accountCss).not.toMatch(/\d(vw|vi)\b/);
     expect(accountCss).not.toMatch(/margin[^;]*:\s*-/);
-    // One column only: no grid that could reserve an empty second column on the right.
-    expect(accountCss).not.toMatch(/grid-template-columns/);
+    // The dashboard's grids never overflow: every column may shrink (minmax(0, …)), and the
+    // profile column is a fixed token.
+    const columns = [
+      ...accountCss.matchAll(/grid-template-columns:\s*([^;]+);/g),
+    ].map((match) => match[1] ?? "");
+    expect(columns.length).toBeGreaterThan(0);
+    for (const value of columns) {
+      expect(value).toMatch(
+        /^(repeat\(\d, )?minmax\(0, 1fr\)\)?$|^var\(--account-profile-width\) minmax\(0, 1fr\)$/,
+      );
+    }
+  });
+
+  it("/account: the profile card on the left (sticky) only from the laptop; one column before", () => {
+    expect(ruleBody(accountCss, ".dashboard")).toMatch(
+      /flex-direction:\s*column;/,
+    );
+    expect(accountCss).toMatch(
+      /@media \(min-width: 1024px\) \{\s*\.dashboard \{\s*display: grid;\s*grid-template-columns: var\(--account-profile-width\) minmax\(0, 1fr\);/,
+    );
+    expect(accountCss).toMatch(
+      /@media \(min-width: 1024px\) \{[\s\S]*?\.profileCard \{\s*position: sticky;/,
+    );
+    expect(ruleBody(accountCss, ".profileCard")).not.toMatch(/position/);
+    // The menu of sections only on a laptop.
+    expect(ruleBody(accountCss, ".sections")).toMatch(/display:\s*none;/);
+    expect(tokensCss).toMatch(/--account-profile-width:\s*280px;/);
+    expect(tokensCss).toMatch(/--account-gap:\s*var\(--space-3\);/);
   });
 
   it("the account card is capped ~20% above the old narrow column", () => {

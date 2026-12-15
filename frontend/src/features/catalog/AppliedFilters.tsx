@@ -9,20 +9,14 @@ interface AppliedFiltersProps {
   chips: readonly FilterChip[];
   /** ✕ of a chip: removes only that filter, at once. */
   onRemove: (chipId: string) => void;
-  onResetAll: () => void;
 }
 
 /**
- * «Застосовані фільтри» at the top of the filter panel (the swipe feed): one chip per active
- * filter — «×» on the left, the value on the right («× 3XL», «× 0 – 999 грн», «× Сукні») — in
- * rows that wrap, then «Скинути все» and a thin line. Nothing without active filters.
+ * «Застосовані фільтри» at the top of the filter panel: one chip per active filter — «×» on
+ * the left, the value on the right («× 3XL», «× 0 – 999 грн», «× Сукні») — in rows that wrap.
+ * Nothing without active filters. «Скинути» for all of them is at the panel's bottom.
  */
-export function AppliedFilters({
-  id,
-  chips,
-  onRemove,
-  onResetAll,
-}: AppliedFiltersProps) {
+export function AppliedFilters({ id, chips, onRemove }: AppliedFiltersProps) {
   if (chips.length === 0) return null;
   const titleId = `${id}-applied`;
   return (
@@ -45,13 +39,6 @@ export function AppliedFilters({
           </li>
         ))}
       </ul>
-      <button
-        type="button"
-        className={`${styles.textButton} ${styles.appliedReset}`}
-        onClick={onResetAll}
-      >
-        {t.resetAll}
-      </button>
     </section>
   );
 }

@@ -1,10 +1,18 @@
 /* A brand's slide (BrandBannerSlide.tsx). It fills its parent (the hero carousel sets the
-   height) and lays itself out by its own width:
-   wide (≥ 560px): one photo over the whole slide, a shade from the left, the text white on
-   the left, vertically centred, ~8% from the edge;
-   narrow (a phone): the same photo, the shade from the bottom up, the text at the bottom.
+   height) and lays itself out by its own width. With a photo («вишнева панель зліва»):
+   wide (≥ 560px): a solid cherry panel on the left, --panel-width of the slide, the text white
+   on it, vertically centred, ~8% from the edge; ALL the rest, from the panel's edge to the
+   slide's, is a flat warm cream (--hero-photo-bg, the hedgehog slide's ground) with two photo
+   cards side by side in the middle (.photoArea / .card): ~3% from the area's edges and the
+   panel, 14px apart, 3:4, as tall as the room allows, rounded 10px, a hairline shadow; each
+   photo covers its card (center 20%: faces kept in, the product in the middle) under its own
+   warm cream veil (.photoWarm, --hero-photo-warm, multiply). One photo: one card of the same
+   size in the middle. No blur, no glow, no shade, no gradient, no text shadow;
+   narrow (a phone): the cards' area above (~60%; 10px from its edges, 8px apart), the cherry
+   strip with the text under it (~40%, more when the text needs it), 36px clear of the
+   carousel's dots. Cards narrower than 120px: only the first, in the middle.
    Without a photo: the brand's colour (--banner-bg) with the text in --banner-fg (white or
-   black by contrast, brandBanner.ts). */
+   black by contrast, brandBanner.ts). Colours: tokens.css --hero-panel-*, --hero-photo-bg. */
 
 .slide {
   container-type: inline-size;
@@ -24,31 +32,125 @@
   --slide-fg-inverse: var(--color-fixed-black);
 }
 
-/* ---------- The photo and its shade ---------- */
+/* With a photo, narrow: the photo above (~60%), the cherry strip under it (~40%, or as tall
+   as its text). The ground behind the photo is light and warm. */
+.slide[data-photo] {
+  --panel-width: 42cqw;
+  /* Its height is the carousel row's (the hedgehog banner's), never its content's. */
+  contain: size;
+  display: grid;
+  grid-template-rows: minmax(0, 3fr) minmax(max-content, 2fr);
+  background-color: var(--hero-photo-bg);
+}
 
+/* ---------- The photo cards ---------- */
+
+/* The cards' area: the flat cream ground, the cards in its middle. A size container, so a
+   card is sized by the room it has (cqw / cqh: the area less its padding). */
+.photoArea {
+  --cards-pad: 10px;
+  --cards-gap: 8px;
+  position: relative;
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cards-gap);
+  box-sizing: border-box;
+  min-height: 0;
+  padding: var(--cards-pad);
+  container-type: size;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* A card: 3:4, the widest that fits two of them side by side and the full height. Its own
+   layer (isolation), so the warm veil tints only its photo. */
+.card {
+  position: relative;
+  flex: none;
+  width: min(calc((100cqw - var(--cards-gap)) / 2), calc(100cqh * 3 / 4));
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+/* The photo covers its card; center 20%: a face never cut at the top, the product in the
+   middle. */
 .photo {
-  position: absolute;
-  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 70% center;
-  user-select: none;
+  object-position: center 20%;
+  /* Makes up for the warm veil's slight darkening. */
+  filter: brightness(1.04);
+}
+
+/* The warm veil over the card's photo, under the panel and the text (.inner, z-index 1). */
+.photoWarm {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background-color: var(--hero-photo-warm);
+  mix-blend-mode: multiply;
+  opacity: var(--hero-photo-warm-opacity);
   pointer-events: none;
 }
 
-/* Narrow: from the bottom up, under the text. */
-.shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    0deg,
-    var(--color-photo-shade-strong) 0%,
-    var(--color-photo-shade) 45%,
-    transparent 70%
+/* The brand's own photos (ADR-0032 PAIR): its true colours, no brightening for the veil. */
+.photo.photoTrue {
+  filter: none;
+}
+
+/* ADR-0032 WIDE: the brand's one landscape photo over its whole part, edge to edge (on a phone
+   the whole width above the cherry strip; wide, from the panel's edge to the slide's), centred,
+   in its true colours (no veil, no filter, no frame). */
+.photoArea[data-layout="wide"] {
+  padding: 0;
+}
+
+.widePhoto {
+  display: block;
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Two cards would be narrower than 120px (the room under 2 × 120 + the gap wide, or under
+   160px tall for a 3:4 card): only the first, in the middle. */
+@container (max-width: 247px) or (max-height: 159px) {
+  .card + .card {
+    display: none;
+  }
+}
+
+/* ---------- The cherry panel ---------- */
+
+.slide[data-photo] .inner {
+  grid-row: 2;
+  grid-column: 1;
+  height: auto;
+  background-color: var(--hero-panel-bg);
+}
+
+.slide[data-photo] .text {
+  padding-top: var(--space-2);
+}
+
+/* The strip on a phone is short: the name at most 30px, so the photo keeps most of the slide. */
+.slide[data-photo] .name {
+  font-size: min(
+    30px,
+    calc(var(--text-width) / (var(--name-longest, 8) * 1.05))
   );
-  pointer-events: none;
 }
 
 /* ---------- The text ---------- */
@@ -73,7 +175,7 @@
   flex-direction: column;
   align-items: flex-start;
   width: 100%;
-  padding: 0 var(--space-3) 56px var(--text-left);
+  padding: 0 var(--space-3) 36px var(--text-left);
 }
 
 /* --name-longest: the longest word, in letters. The size keeps that word on one line (this
@@ -95,11 +197,6 @@
   overflow-wrap: normal;
   word-break: keep-all;
   hyphens: none;
-}
-
-.slide[data-photo] .name,
-.slide[data-photo] .collection {
-  text-shadow: 0 1px 12px var(--color-photo-text-shadow);
 }
 
 /* One line; a long name ends in «…». */
@@ -125,10 +222,11 @@
   height: 48px;
   margin-top: var(--space-2);
   padding: 0 var(--space-3);
-  border: 2px solid var(--slide-fg);
-  border-radius: 0;
-  background-color: transparent;
-  color: var(--slide-fg);
+  /* The blue of the hedgehog slide's button: the whole carousel in one colour. */
+  border: 2px solid var(--hero-cta-background);
+  border-radius: var(--hero-cta-radius);
+  background-color: var(--hero-cta-background);
+  color: var(--hero-cta-text);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.12em;
@@ -141,13 +239,27 @@
 }
 
 .cta:hover {
-  background-color: var(--slide-fg);
-  color: var(--slide-fg-inverse);
+  border-color: var(--hero-cta-background-hover);
+  background-color: var(--hero-cta-background-hover);
+  color: var(--hero-cta-text);
 }
 
 .cta:focus-visible {
   outline: 2px solid var(--slide-fg);
   outline-offset: 4px;
+}
+
+/* On the cherry panel: a light button with cherry text, no frame; white on hover. */
+.slide[data-photo] .cta,
+.slide[data-photo] .cta:visited {
+  border: none;
+  background-color: var(--hero-panel-cta-bg);
+  color: var(--hero-panel-cta-fg);
+}
+
+.slide[data-photo] .cta:hover {
+  background-color: var(--hero-panel-cta-hover-bg);
+  color: var(--hero-panel-cta-fg);
 }
 
 /* ---------- Wide slide ---------- */
@@ -159,13 +271,44 @@
     align-items: center;
   }
 
-  .shade {
-    background: linear-gradient(
-      90deg,
-      var(--color-photo-shade-strong) 0%,
-      var(--color-photo-shade) 45%,
-      transparent 70%
+  /* The panel on the left, the full height; the name is sized for its width less the left
+     (clear of «‹») and right room. */
+  .slide[data-photo] .inner {
+    /* Out of the narrow grid's rows: placed against the whole slide. */
+    grid-row: auto;
+    grid-column: auto;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--panel-width);
+    height: 100%;
+    --text-width: calc(var(--panel-width) - var(--text-left) - var(--space-4));
+  }
+
+  .slide[data-photo] .text {
+    padding-top: 0;
+  }
+
+  .slide[data-photo] .name {
+    font-size: min(
+      120px,
+      calc(var(--text-width) / (var(--name-longest, 8) * 1.05))
     );
+  }
+
+  /* The cards' area in all the rest: from the panel's edge to the slide's, top to bottom;
+     ~3% of its width from its edges and the panel (cqw here: the slide's), 14px between. */
+  .photoArea {
+    --cards-pad: calc((100cqw - var(--panel-width)) * 0.03);
+    --cards-gap: 14px;
+    grid-row: auto;
+    grid-column: auto;
+    position: absolute;
+    top: 0;
+    left: var(--panel-width);
+    width: calc(100% - var(--panel-width));
+    height: 100%;
   }
 
   .text {

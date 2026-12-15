@@ -138,14 +138,27 @@ export function DeliveryProfileSection({
   editor?: ReactNode;
 }) {
   if (profile === undefined && !loadFailed) return null;
+  // «✎ Редагувати» on the title row, only over the saved data (not over the form or the
+  // empty state, which has its own «Заповнити»).
+  const canEdit = editor === null && !loadFailed && Boolean(profile);
   return (
-    <section
-      className={`${styles.favorites} ${styles.personalBlock}`}
-      aria-labelledby="account-delivery"
-    >
-      <h2 id="account-delivery" className={styles.favoritesTitle}>
-        {t.title}
-      </h2>
+    <section className={styles.favorites} aria-labelledby="account-delivery">
+      <div className={styles.cardHead}>
+        <h2 id="account-delivery" className={styles.favoritesTitle}>
+          {t.title}
+        </h2>
+        {canEdit && (
+          <button
+            type="button"
+            className={styles.editLink}
+            title={t.edit}
+            onClick={onEdit}
+          >
+            <PencilIcon className={styles.editIcon} />
+            <span>{t.edit}</span>
+          </button>
+        )}
+      </div>
       {editor ??
         (loadFailed ? (
           <div className={styles.personalBody}>
@@ -168,31 +181,20 @@ export function DeliveryProfileSection({
             </div>
           </div>
         ) : profile ? (
-          <div className={styles.personalBody}>
-            <dl className={styles.personal}>
-              <div>
-                <dt>{t.recipientLabel}</dt>
-                <dd>{`${profile.firstName} ${profile.lastName}`}</dd>
-              </div>
-              <div>
-                <dt>{t.phoneLabel}</dt>
-                <dd>{formatPhone(profile.phone)}</dd>
-              </div>
-              <div>
-                <dt>{t.deliveryLabel}</dt>
-                <dd>{deliveryText(profile)}</dd>
-              </div>
-            </dl>
-            <button
-              type="button"
-              className={styles.edit}
-              title={t.edit}
-              onClick={onEdit}
-            >
-              <PencilIcon className={styles.editIcon} />
-              <span>{t.edit}</span>
-            </button>
-          </div>
+          <dl className={styles.personal}>
+            <div>
+              <dt>{t.recipientLabel}</dt>
+              <dd>{`${profile.firstName} ${profile.lastName}`}</dd>
+            </div>
+            <div>
+              <dt>{t.phoneLabel}</dt>
+              <dd>{formatPhone(profile.phone)}</dd>
+            </div>
+            <div className={styles.wide}>
+              <dt>{t.deliveryLabel}</dt>
+              <dd>{deliveryText(profile)}</dd>
+            </div>
+          </dl>
         ) : (
           <div className={styles.personalBody}>
             <p className={styles.count}>{t.empty}</p>

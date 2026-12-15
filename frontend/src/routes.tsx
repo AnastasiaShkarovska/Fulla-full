@@ -37,18 +37,17 @@ import { StylePage } from "./features/account/StylePage";
 import { InfoPage } from "./features/info/InfoPage";
 
 /**
- * Routes from ADR-0008 and overview.md §5. A page that throws shows «Щось пішло не так»
- * (RouteError) in place of that page only: the header stays and the rest of the site works.
- * The cabinet has its own boundary, which leads back to the cabinet.
+ * Routes from ADR-0008 and overview.md §5. A page that throws shows the hedgehog's full-screen
+ * error (RouteError → shared/HedgehogScreen); «Спробувати ще» reloads the page.
  */
 export const routes: RouteObject[] = [
   {
     element: <Layout />,
     // Only when the header itself fails: the page without it.
-    errorElement: <RouteError area="site" />,
+    errorElement: <RouteError />,
     children: [
       {
-        errorElement: <RouteError area="site" />,
+        errorElement: <RouteError />,
         children: [
           { path: "/", element: <CatalogPage /> },
           // «Категорії»: the only place to choose «Жіноче» / «Чоловіче» and categories.
@@ -91,7 +90,7 @@ export const routes: RouteObject[] = [
           {
             // Cabinet pages need a brand session (US-21.1 CL).
             element: <RequireBrand />,
-            errorElement: <RouteError area="cabinet" />,
+            errorElement: <RouteError />,
             children: [
               { path: "/brand", element: <BrandHomePage /> },
               { path: "/brand/profile", element: <BrandProfilePage /> },

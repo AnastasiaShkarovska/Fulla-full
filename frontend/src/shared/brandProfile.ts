@@ -1,6 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "../api/client";
-import type { BrandProfileResponse, ProfileState } from "../api/types";
+import type {
+  BrandProfileResponse,
+  HeroMode,
+  ProfileState,
+} from "../api/types";
 
 export const brandProfileQueryKey = ["brand", "profile"] as const;
 
@@ -17,6 +21,7 @@ export function useBrandProfile() {
 }
 
 const STATES: readonly ProfileState[] = ["INCOMPLETE", "ACTIVE", "CONSENTED"];
+const HERO_MODES: readonly HeroMode[] = ["AUTO", "WIDE", "PAIR"];
 
 /** A string field of the answer, or null when it is missing, null or not a string. */
 function text(value: unknown): string | null {
@@ -50,6 +55,16 @@ export function toBrandProfile(raw: unknown): BrandProfileResponse {
     siteDomain: text(data.siteDomain),
     siteVerifiedAt: text(data.siteVerifiedAt),
     verificationToken: text(data.verificationToken),
+    ...(Array.isArray(data.storeCities)
+      ? {
+          storeCities: data.storeCities.filter(
+            (key): key is string => typeof key === "string",
+          ),
+        }
+      : {}),
+    heroPhotoUrl: text(data.heroPhotoUrl),
+    heroMode: HERO_MODES.find((mode) => mode === data.heroMode) ?? "AUTO",
+    heroPhotoUrl2: text(data.heroPhotoUrl2),
     // Derived like the server does (domain-model.md §4.1) when the answer has no state.
     state:
       state ??

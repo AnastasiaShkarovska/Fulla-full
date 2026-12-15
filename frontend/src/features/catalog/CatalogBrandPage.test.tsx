@@ -128,13 +128,12 @@ describe("brand page (/?brand=<key>)", () => {
   it("shows the brand heading, «← Увесь каталог», only its products, no banner", () => {
     const markup = page("/?brand=mint");
     expect(markup).toMatch(/<a[^>]*href="\/"[^>]*>.*Увесь каталог<\/a>/);
-    // No «Бренд» caption in the heading any more: the name speaks for itself (the row of
-    // filter chips under it has its own «Бренд»).
+    // No «Бренд» caption in the heading any more: the name speaks for itself.
     const heading = markup.slice(0, markup.indexOf("</header>"));
     expect(heading).not.toMatch(/>Бренд</);
-    // The row of filter chips: the brand counted, «Бренд» dark.
+    // The row over the page: only «Фільтри · N», the brand counted; no quick chips.
     expect(markup).toContain("Фільтри · 1");
-    expect(markup).toContain('aria-label="Бренд, вибрано"');
+    expect(markup).not.toContain('aria-label="Бренд, вибрано"');
     expect(markup).toMatch(/<h1[^>]*>MINT<\/h1>/);
     expect(markup).toContain("2 товари");
     // The brand page keeps the server order (no shuffle).

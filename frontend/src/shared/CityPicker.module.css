@@ -1,7 +1,8 @@
 /* City picker of the buyer header: the same button look as Dropdown (from the consumer's
-   buttonClassName), a popup with a search field over a grouped, scrolling list. Phone: the popup
-   takes the screen width minus the gutters; from --bp-tablet it is a 320 px panel under the
-   button, right-aligned to it. The list scrolls inside, never past the screen. */
+   buttonClassName). The open picker is a white card ~300px wide under the button, its right edge
+   on the button's (it opens to the left), never wider than the screen minus 16px each side. The
+   search field, the popular chips and «Уся Україна» stay put; only the regions (or the search
+   results) scroll. Phone: a sheet across the bottom of the screen. */
 
 .root {
   position: relative;
@@ -32,97 +33,277 @@
   transform: rotate(180deg);
 }
 
-/* Phone: fixed to the gutters, vertically where it would be (top: auto = its static place). */
+/* Phone: a sheet across the bottom of the screen. */
 .popup {
   position: fixed;
-  right: var(--layout-gutter);
-  left: var(--layout-gutter);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: var(--z-dropdown);
   display: flex;
   flex-direction: column;
-  gap: var(--space-half);
-  margin-top: calc(var(--icon-button-size) + var(--space-half));
-  padding: var(--space-half);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-surface);
+  max-height: var(--city-popup-max-height);
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  border-radius: var(--city-popup-radius) var(--city-popup-radius) 0 0;
+  background-color: var(--city-popup-background);
   color: var(--color-text);
-  box-shadow: var(--shadow-md);
+  /* Not the header's uppercase labels: city names as written. */
+  font-weight: var(--font-weight-regular);
+  letter-spacing: normal;
+  text-transform: none;
+  box-shadow: var(--city-popup-shadow);
 }
 
 @media (min-width: 768px) {
   .popup {
     position: absolute;
-    top: calc(100% + var(--space-half));
+    top: calc(100% + var(--city-popup-offset));
     right: 0;
+    bottom: auto;
     left: auto;
-    width: min(320px, calc(100vw - 2 * var(--layout-gutter)));
-    margin-top: 0;
+    width: min(var(--city-popup-width), calc(100vw - 32px));
+    border-radius: var(--city-popup-radius);
   }
+}
+
+/* ---------- 1. Search ---------- */
+
+.searchBox {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-1);
+  color: var(--city-caption);
+  font-size: var(--icon-size-sm);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .search {
   width: 100%;
-  min-height: var(--icon-button-size);
+  min-height: 40px;
+  padding: 0 var(--space-1) 0 calc(var(--space-1) + var(--icon-size-sm) + 8px);
+  border: 0;
+  border-radius: var(--city-search-radius);
+  background-color: var(--city-search-background);
+  color: var(--color-text);
+  font-family: var(--font-body);
   font-size: var(--font-size-md);
 }
 
-.list {
-  max-height: min(60vh, 360px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.search::placeholder {
+  color: var(--city-caption);
 }
 
-.groupHeader {
-  padding: var(--space-1) var(--space-1) var(--space-half);
-  color: var(--color-text-muted);
+.search:focus-visible {
+  outline: var(--focus-ring-width) solid var(--city-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---------- 2–3. Popular chips and «Уся Україна»: they stay put ---------- */
+
+.fixed {
+  flex-shrink: 0;
+  padding-bottom: var(--space-1);
+  border-bottom: var(--border-width) solid var(--city-divider);
+}
+
+.caption {
+  margin: var(--space-2) 0 var(--space-1);
+  color: var(--city-caption);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
 }
 
-.option {
+.chips {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  min-height: var(--icon-button-size);
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: var(--border-width) solid var(--city-chip-border);
+  border-radius: 999px;
+  background-color: var(--city-chip-background);
+  color: var(--city-chip-text);
   font-family: var(--font-body);
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
-.nested {
-  padding-left: var(--space-3);
+.chip:hover {
+  border-color: var(--city-chip-selected-background);
 }
 
-/* Hover and the keyboard highlight look the same (as in Dropdown). */
-.active {
-  background-color: var(--color-background);
-  box-shadow: inset var(--indicator-width) 0 0 var(--color-accent);
+.chip[aria-pressed="true"] {
+  border-color: var(--city-chip-selected-background);
+  background-color: var(--city-chip-selected-background);
+  color: var(--city-chip-selected-text);
 }
 
-.option[aria-selected="true"] {
+.chipCheck {
+  flex-shrink: 0;
+  font-size: 0.9em;
+}
+
+/* Not the global button look (index.css: uppercase, wide letters, semibold). */
+.chip,
+.row,
+.regionRow,
+.cityRow {
+  font-weight: var(--font-weight-regular);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* «Уся Україна», a region, a city: one row look. */
+.row,
+.regionRow,
+.cityRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.row {
+  margin-top: var(--space-1);
+}
+
+.row:hover,
+.regionRow:hover,
+.cityRow:hover {
+  background-color: var(--city-row-hover);
+}
+
+.chip:focus-visible,
+.row:focus-visible,
+.regionRow:focus-visible,
+.cityRow:focus-visible {
+  outline: var(--focus-ring-width) solid var(--city-focus-ring);
+  outline-offset: -2px;
+}
+
+.chip:focus-visible {
+  outline-offset: 2px;
+}
+
+.row[aria-pressed="true"],
+.cityRow[aria-pressed="true"] {
+  color: var(--city-selected-text);
   font-weight: var(--font-weight-semibold);
 }
 
-.optionLabel {
+.rowIcon {
+  flex-shrink: 0;
+  font-size: var(--icon-size-sm);
+}
+
+/* ---------- 4. Regions (or the search results): the only part that scrolls ---------- */
+
+.scroll {
   flex: 1 1 auto;
+  min-height: 0;
+  margin-top: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.regions,
+.regionCities {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.regionChevron {
+  flex-shrink: 0;
+  color: var(--city-caption);
+  font-size: var(--icon-size-sm);
+}
+
+.regionRow[aria-expanded="true"] {
+  font-weight: var(--font-weight-semibold);
+}
+
+.regionRow[aria-expanded="true"] .regionChevron {
+  transform: rotate(90deg);
+}
+
+.cityRow {
+  padding-left: var(--space-3);
+}
+
+.optionLabel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .check {
   flex-shrink: 0;
+  color: var(--city-selected-text);
   font-size: var(--icon-size-sm);
+}
+
+/* Search results: the place, its region in grey under it. */
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 40px;
+  padding: 6px var(--space-1);
+  border-radius: 6px;
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+
+.active {
+  background-color: var(--city-row-hover);
+}
+
+.option[aria-selected="true"] {
+  color: var(--city-selected-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.optionRegion {
+  color: var(--city-caption);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
 }
 
 .empty {
   margin: 0;
   padding: var(--space-1);
-  color: var(--color-text-muted);
+  color: var(--city-caption);
 }
 
 .visuallyHidden {
@@ -138,8 +319,11 @@
 }
 
 @media (min-width: 1024px) {
-  .option,
-  .search {
+  .search,
+  .row,
+  .regionRow,
+  .cityRow,
+  .option {
     font-size: var(--font-size-sm);
   }
 }

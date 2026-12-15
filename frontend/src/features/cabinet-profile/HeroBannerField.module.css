@@ -1,0 +1,394 @@
+/* «БАНЕР НА ГОЛОВНІЙ» of /brand/profile (HeroBannerField.tsx, ADR-0032). A cabinet card: white,
+   a thin gold frame, the gold title in spaced capitals. Desktop-first (ADR-0002): wider than the
+   profile card (--cabinet-hero-banner-width), so the preview shows the desktop slide; one
+   column down to 320 px. Colours only from tokens.css. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--cabinet-hero-banner-width);
+  margin: var(--space-4) auto 0;
+  padding: var(--space-4) var(--space-3);
+  box-sizing: border-box;
+  border: var(--border-width) solid var(--color-gold);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-gold-text);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.subtitle,
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* ---------- The three mode cards ---------- */
+.modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 600px) {
+  .modes {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-gold);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  cursor: pointer;
+  /* The 2px frame of the chosen card never moves the content. */
+  outline: var(--border-width) solid transparent;
+}
+
+.mode:hover {
+  background-color: var(--color-gold-tint);
+}
+
+.mode[data-checked] {
+  border-color: var(--cabinet-choice-border);
+  outline-color: var(--cabinet-choice-border);
+}
+
+.mode:focus-visible {
+  box-shadow: 0 0 0 calc(var(--focus-ring-width) + 2px) var(--color-gold-text);
+}
+
+.modeName {
+  font-weight: var(--font-weight-semibold);
+}
+
+.modeCaption {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* The mini slide: the cherry panel on the left, the photo part on the right. */
+.scheme {
+  display: flex;
+  height: 56px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background-color: var(--hero-photo-bg);
+}
+
+.schemePanel {
+  flex: 0 0 42%;
+  background-color: var(--hero-panel-bg);
+}
+
+.schemePhotos {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+}
+
+.scheme[data-mode="WIDE"] .schemePhotos {
+  padding: 0;
+}
+
+.schemeWide {
+  align-self: stretch;
+  flex: 1;
+  background-color: var(--color-gold);
+}
+
+.schemeCard {
+  height: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 2px;
+  background-color: var(--color-gold);
+}
+
+/* AUTO: FULLA's pick, drawn lighter. */
+.scheme[data-mode="AUTO"] .schemeCard {
+  background-color: var(--color-cream-border);
+}
+
+/* ---------- The photo slots ---------- */
+.slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.slots[data-mode="WIDE"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 600px) {
+  .slots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.slotLabel {
+  font-weight: var(--font-weight-semibold);
+}
+
+.slotPreview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: var(--border-width) dashed var(--color-cream-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-gold-tint);
+}
+
+.slot[data-shape="landscape"] .slotPreview {
+  aspect-ratio: 3 / 2;
+  max-height: 320px;
+}
+
+.slot[data-shape="portrait"] .slotPreview {
+  aspect-ratio: 3 / 4;
+  max-height: 360px;
+}
+
+.slotPreview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.slotEmpty {
+  padding: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+/* «×» in the corner of the preview. */
+.slotRemove {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-width: 0;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: 50%;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  line-height: 1;
+  text-transform: none;
+}
+
+.slotActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* «Завантажити» / «Замінити» / «Обрати з моїх товарів»: light gold outline buttons. */
+.slotButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--auth-control-height);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-gold);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-gold-text-deep);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.slotButton:hover {
+  background-color: var(--color-gold-tint);
+}
+
+/* The file input stays in the tab order (its label is the visible button). */
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.slotButton:has(+ .fileInput:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-gold-text);
+  outline-offset: 2px;
+}
+
+/* ---------- The preview: the real slide, static ---------- */
+.previewBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.previewTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.preview {
+  width: 100%;
+  aspect-ratio: 12 / 5;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+}
+
+/* Narrow: the phone's slide (photos above, the cherry strip under them). */
+@media (max-width: 600px) {
+  .preview {
+    aspect-ratio: 4 / 5;
+  }
+}
+
+/* ---------- Save ---------- */
+.submit {
+  composes: gold from "../../shared/goldButton.module.css";
+  align-self: flex-start;
+  min-width: 200px;
+  min-height: var(--auth-control-height);
+  font-size: var(--font-size-sm);
+}
+
+.submit:disabled {
+  border-color: var(--color-gold);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  cursor: progress;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--font-size-sm);
+}
+
+.success {
+  margin: 0;
+  color: var(--color-gold-text-deep);
+  font-size: var(--font-size-sm);
+}
+
+/* ---------- «Обрати з моїх товарів» ---------- */
+.pickerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+  background-color: var(--color-backdrop);
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(720px, 100%);
+  max-height: 85vh;
+  overflow: auto;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-gold);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.pickerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pickerClose {
+  width: 40px;
+  min-width: 0;
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: 50%;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  line-height: 1;
+}
+
+.pickerGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pickerItem {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-gold-tint);
+  cursor: pointer;
+}
+
+.pickerItem:hover,
+.pickerItem:focus-visible {
+  border-color: var(--cabinet-choice-border);
+  outline: var(--border-width) solid var(--cabinet-choice-border);
+}
+
+.pickerItem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

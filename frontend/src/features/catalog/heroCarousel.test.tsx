@@ -10,8 +10,19 @@ import { feedTexts } from "../../shared/messages";
 import { brandsQueryKey } from "./BrandTiles";
 import { HeroCarousel } from "./HeroCarousel";
 import {
+  byHeroColor,
   HERO_AUTOPLAY_MS,
+  HERO_BRAND_PHOTOS,
+  HERO_CARDS_LOOKED_AT,
+  HERO_COLOR_EXCLUDED,
+  HERO_COLOR_PRIORITY,
+  HERO_RANK_EXCLUDED,
+  HERO_RANK_UNKNOWN,
+  heroPhotoCards,
   heroBannerSlides,
+  heroColorKeys,
+  nameColorKey,
+  heroColorRank,
   heroBrandSlides,
   nextSlide,
   previousSlide,
@@ -124,12 +135,20 @@ describe("hero carousel: the six brands", () => {
     expect(JSON.stringify(slides)).not.toContain("/api/images/andre");
   });
 
-  it("the photo: the brand's heroPhotoUrl, else its card photos; only the first brand slide loads at once", () => {
+  it("the photos: AUTO's card photos; the brand's own WIDE / PAIR choice beside them; only the first brand slide loads at once", () => {
     const withHero = brands.map((summary) =>
       summary.name === "Всі. Свої"
-        ? { ...summary, heroPhotoUrl: "https://vsisvoi.example/hero.jpg" }
+        ? {
+            ...summary,
+            heroMode: "WIDE" as const,
+            heroPhotoUrls: ["https://vsisvoi.example/hero.jpg"],
+          }
         : summary.name === "Andre Tan"
-          ? { ...summary, heroPhotoUrl: "javascript:alert(1)" }
+          ? {
+              ...summary,
+              heroMode: "PAIR" as const,
+              heroPhotoUrls: ["javascript:alert(1)", "https://x.example/b.jpg"],
+            }
           : summary,
     );
     const slides = heroBannerSlides(withHero, items);
@@ -137,14 +156,16 @@ describe("hero carousel: the six brands", () => {
       heroBrandSlides(brands, items)
         .find((brand) => brand.name === name)!
         .photos.map((photo) => photo.photoUrl);
-    // Andre Tan: an unsafe heroPhotoUrl is dropped, its 3 card photos stay in feed order.
+    // Andre Tan: an unsafe photo of PAIR → AUTO, its 4 card photos in feed order.
+    expect(slides[0]!.own).toBeNull();
     expect(slides[0]!.photos).toEqual(photosOf("Andre Tan"));
-    expect(slides[0]!.photos).toHaveLength(3);
-    // Всі. Свої: its banner photo first, then its card photos as stand-ins.
-    expect(slides[1]!.photos).toEqual([
-      "https://vsisvoi.example/hero.jpg",
-      ...photosOf("Всі. Свої"),
-    ]);
+    expect(slides[0]!.photos).toHaveLength(HERO_BRAND_PHOTOS);
+    // Всі. Свої: its WIDE photo; the card photos stay as AUTO's fallback.
+    expect(slides[1]!.own).toEqual({
+      layout: "wide",
+      photos: ["https://vsisvoi.example/hero.jpg"],
+    });
+    expect(slides[1]!.photos).toEqual(photosOf("Всі. Свої"));
     expect(slides.map((slide) => slide.eagerPhoto)).toEqual([
       true,
       false,
@@ -153,6 +174,25 @@ describe("hero carousel: the six brands", () => {
       false,
       false,
     ]);
+  });
+
+  it("the three modes from GET /api/brands; other brands (AUTO) as before", () => {
+    const plain = heroBannerSlides(brands, items);
+    const pair = ["https://p.example/1.jpg", "https://p.example/2.jpg"];
+    const chosen = heroBannerSlides(
+      brands.map((summary) =>
+        summary.name === "Всі. Свої"
+          ? { ...summary, heroMode: "PAIR" as const, heroPhotoUrls: pair }
+          : { ...summary, heroMode: "AUTO" as const, heroPhotoUrls: [] },
+      ),
+      items,
+    );
+    expect(chosen[1]!.own).toEqual({ layout: "pair", photos: pair });
+    // Every other slide is exactly what it was without the field.
+    chosen.forEach((slide, index) => {
+      if (index !== 1) expect(slide).toEqual(plain[index]);
+    });
+    expect(plain.every((slide) => slide.own === null)).toBe(true);
   });
 
   it("the collection line comes from campaignCollection, else none", () => {
@@ -263,7 +303,10 @@ describe("hero carousel: the slides", () => {
     expect(html).toContain("--banner-bg:var(--monogram-");
     // One photo per brand slide, the first of its cards; only slide 2 loads it at once.
     const ownSlide = slide2.slice(0, slide2.indexOf('data-hero-slide="3"'));
-    const photos = ownSlide.match(/<img[^>]*>/g) ?? [];
+    // Its blurred copy behind it is the same photo, hidden from screen readers.
+    const photos = (ownSlide.match(/<img[^>]*>/g) ?? []).filter(
+      (img) => !img.includes('aria-hidden="true"'),
+    );
     expect(photos).toHaveLength(1);
     expect(photos[0]).toContain('alt="Andre Tan — фото колекції"');
     expect(photos[0]).not.toContain("loading=");
@@ -282,7 +325,7 @@ describe("hero carousel: the slides", () => {
     );
   });
 
-  it("the look: a row with a piece of the next slide, a 500ms slide, white square arrows at both edges", () => {
+  it("the look: only the current slide, edge to edge; the same 500ms slide; rounded cream arrows at both edges", () => {
     const css = readFileSync(
       "src/features/catalog/HeroCarousel.module.css",
       "utf8",
@@ -290,14 +333,32 @@ describe("hero carousel: the slides", () => {
     expect(css).toMatch(
       /\.track \{[^}]*transform: translateX\(calc\(var\(--index, 0\) \* -1 \* \(100% - var\(--peek\)\)\)\);[^}]*transition: transform 500ms ease;/,
     );
-    expect(css).toMatch(/--peek: 40px;/);
+    // No piece of the next slide: --peek is minus the gap everywhere, so a slide fills the
+    // row and one step is the slide + the gap (the same formula and transition as before).
+    expect(css).toMatch(/--peek: calc\(-1 \* var\(--slide-gap\)\);/);
+    expect([...css.matchAll(/--peek:/g)]).toHaveLength(1);
     expect(css).toMatch(
-      /min-width: 1024px\) \{\s*\.carousel \{\s*--peek: 180px;/,
+      /\.slide \{\s*flex: 0 0 calc\(100% - var\(--peek\) - var\(--slide-gap\)\);/,
     );
-    // The same square as before: white, no rounding, the shadow; in the middle of the height.
+    expect(css).toMatch(/\.dots \{[^}]*left: 50%;/);
+    // Rounded cream squares, a thin warm frame, a dark chevron; in the middle of the height.
     expect(css).toMatch(
-      /\.arrows \.arrow \{[^}]*position: absolute;[^}]*top: 50%;[^}]*width: var\(--arrow-size\);[^}]*height: var\(--arrow-size\);[^}]*border-radius: 0;[^}]*background: var\(--color-fixed-white\);[^}]*box-shadow: var\(--shadow-photo-button\);[^}]*transform: translateY\(-50%\);/,
+      /\.arrows \.arrow \{[^}]*position: absolute;[^}]*top: 50%;[^}]*width: var\(--arrow-size\);[^}]*height: var\(--arrow-size\);[^}]*border: var\(--border-width\) solid var\(--hero-arrow-border\);[^}]*border-radius: var\(--arrow-radius\);[^}]*background: var\(--hero-arrow-bg\);[^}]*color: var\(--hero-arrow-icon\);[^}]*box-shadow: var\(--hero-arrow-shadow\);[^}]*transform: translateY\(-50%\);/,
     );
+    // Hover: solid cream, a cherry chevron; the keyboard ring follows the rounding.
+    expect(css).toMatch(
+      /\.arrows \.arrow:hover:not\(:disabled\) \{[^}]*background: var\(--hero-arrow-bg-hover\);[^}]*color: var\(--hero-arrow-icon-hover\);/,
+    );
+    expect(css).toMatch(
+      /\.arrows \.arrow:focus-visible \{\s*outline: 2px solid var\(--hero-arrow-ring\);/,
+    );
+    const tokens = readFileSync("src/shared/tokens.css", "utf8");
+    expect(tokens).toContain(
+      "--hero-arrow-bg: color-mix(in srgb, var(--color-cream) 88%, transparent);",
+    );
+    expect(tokens).toContain("--hero-arrow-icon-hover: var(--color-cherry);");
+    // Every rule is valid CSS: no selector glued to an @media.
+    expect(css).not.toMatch(/,\s*@media/);
     // «‹» at the left edge, «›» at the right one, the same inset from each.
     expect(css).toMatch(
       /\.arrows \.arrow\[data-side="left"\] \{\s*left: var\(--arrow-inset\);/,
@@ -306,20 +367,35 @@ describe("hero carousel: the slides", () => {
       /\.arrows \.arrow\[data-side="right"\] \{\s*right: var\(--arrow-inset\);/,
     );
     expect(css).not.toMatch(/flex-direction: column/);
-    // 44px 8px from the edges on a phone (never hidden there), 56px 16px from them from 768px.
+    // 36px (radius 10px) 8px from the edges on a phone (never hidden there), 44px (radius
+    // 12px) 16px from them from 768px.
     expect(css).toMatch(
-      /\.carousel \{[^}]*--arrow-size: 44px;\s*--arrow-inset: var\(--space-1\);/,
+      /\.carousel \{[^}]*--arrow-size: 36px;\s*--arrow-radius: 10px;\s*--arrow-inset: var\(--space-1\);/,
     );
     expect(css).toMatch(
-      /min-width: 768px\) \{\s*\.carousel \{[^}]*--arrow-size: 56px;\s*--arrow-inset: var\(--space-2\);/,
+      /min-width: 768px\) \{\s*\.carousel \{[^}]*--arrow-size: 44px;\s*--arrow-radius: 12px;\s*--arrow-inset: var\(--space-2\);/,
     );
     expect(css).not.toMatch(/\.arrows \{[^}]*display: none/);
-    // The dots stay, white so they show on the photos: half see-through, the active one solid.
+    // The dots near the bottom edge: the visible dot 12px above it on a phone, 16px from 560px.
+    expect(css).toMatch(/\.dots \{[^}]*bottom: var\(--dots-bottom\);/);
+    expect(css).toMatch(/\.dot \{[^}]*height: 24px;\s*min-height: 0;/);
+    expect(css).toMatch(/\.carousel \{[^}]*--dots-bottom: calc\(12px - 7px\);/);
+    expect(css).toMatch(
+      /@media \(min-width: 560px\) \{\s*\.carousel \{\s*--dots-bottom: calc\(16px - 7px\);/,
+    );
+    // The dots stay, white so they show on the photos: half see-through; the active one the
+    // sage of «Знайти». No square fill under a dot; the keyboard ring round, sage.
     expect(css).toMatch(
       /\.dot::before \{[^}]*border: 1px solid var\(--color-fixed-white\);[^}]*background: var\(--color-photo-veil-light\);/,
     );
     expect(css).toMatch(
-      /\.dot\[data-active="true"\]::before \{\s*background: var\(--color-fixed-white\);\s*\}/,
+      /\.dot\[data-active="true"\]::before \{\s*border-color: var\(--color-sage\);\s*background: var\(--color-sage\);\s*\}/,
+    );
+    expect(css).toMatch(
+      /\.dot:hover:not\(:disabled\),\s*\.dot:active,\s*\.dot:focus \{[^}]*background: transparent;[^}]*outline: none;/,
+    );
+    expect(css).toMatch(
+      /\.dot:focus-visible::before \{[^}]*0 0 0 4px var\(--color-sage\);/,
     );
     expect(css).not.toContain("--color-gold");
   });
@@ -342,7 +418,7 @@ describe("hero carousel: the slides", () => {
       /--text-left: max\(8cqw, var\(--hero-arrow-clearance, 0px\)\);/,
     );
     expect(brand).toMatch(
-      /padding: 0 var\(--space-3\) 56px var\(--text-left\);/,
+      /padding: 0 var\(--space-3\) 36px var\(--text-left\);/,
     );
     expect(brand).toMatch(/padding: 0 0 0 var\(--text-left\);/);
     // The hedgehog banner on a phone (centred text): its left side clears «‹» too.
@@ -494,5 +570,186 @@ describe("/feed?brand=<key>", () => {
     );
     expect(feedTexts.swipeAll).toBe("Свайпати все");
     expect(feedTexts.toHome).toBe("На головну");
+  });
+});
+
+describe("hero carousel: the photo of a brand slide follows the hedgehog slide's warm cherry", () => {
+  const card = (id: string, colour: string | null): FeedCard =>
+    ({
+      id,
+      name: `Товар ${id}`,
+      brandName: "Тепла",
+      priceUah: 1000,
+      photoUrl: `https://cdn.example.com/${id}.jpg`,
+      productUrl: `https://brand.example/${id}`,
+      ...(colour === null ? {} : { colors: [{ name: colour }] }),
+    }) as FeedCard;
+  const photos = (items: FeedCard[]) =>
+    heroBrandSlides([brand("Тепла", items.length)], items)[0]?.photos.map(
+      (photo) => photo.id,
+    );
+
+  it("a brand with a burgundy and a blue card: only the burgundy one (blue never goes on the banner)", () => {
+    expect(photos([card("blue", "синій"), card("wine", "бордовий")])).toEqual([
+      "wine",
+    ]);
+  });
+
+  it("red is not burgundy: the exact colour key, never its base group", () => {
+    expect(heroColorRank(card("red", "червоний"))).toBe(HERO_RANK_EXCLUDED);
+    expect(heroColorRank(card("wine", "бордовий"))).toBe(0);
+    expect(photos([card("red", "червоний"), card("wine", "бордовий")])).toEqual(
+      ["wine"],
+    );
+    // A card with an excluded colour beside a harmonious one is still left out.
+    const redAndBlack = {
+      ...card("rb", null),
+      colors: [{ name: "червоний" }, { name: "чорний" }],
+    } as FeedCard;
+    expect(heroColorRank(redAndBlack)).toBe(HERO_RANK_EXCLUDED);
+  });
+
+  it("the palette in order: burgundy → brown, terracotta → beige, sand, cream, milky → white → olive, khaki → grey → black; no colour after them", () => {
+    expect(HERO_COLOR_PRIORITY).toEqual([
+      ["burgundy"],
+      ["brown", "terracotta"],
+      ["beige", "sand", "cream", "milky"],
+      ["white"],
+      ["olive", "khaki"],
+      ["gray"],
+      ["black"],
+    ]);
+    expect(heroColorRank(card("terracotta", "теракотовий"))).toBe(1);
+    expect(heroColorRank(card("choc", "шоколадний"))).toBe(1);
+    expect(heroColorRank(card("milky", "молочний"))).toBe(2);
+    expect(heroColorRank(card("white", "білий"))).toBe(3);
+    expect(heroColorRank(card("olive", "оливковий"))).toBe(4);
+    expect(heroColorRank(card("gray", "сірий"))).toBe(5);
+    expect(heroColorRank(card("black", "чорний"))).toBe(6);
+    expect(heroColorRank(card("none", null))).toBe(HERO_RANK_UNKNOWN);
+    expect(
+      photos([
+        card("none", null),
+        card("black", "чорний"),
+        card("white", "білий"),
+        card("beige", "бежевий"),
+        card("cherry", "вишневий"),
+      ]),
+    ).toEqual(["cherry", "beige", "white", "black"]);
+  });
+
+  it("never on the banner: red, pink, powder, orange, yellow, mustard, blues, greens, purples, multicolor, metallic", () => {
+    expect([...HERO_COLOR_EXCLUDED].sort()).toEqual(
+      [
+        "red",
+        "pink",
+        "powder",
+        "orange",
+        "yellow",
+        "mustard",
+        "blue",
+        "light-blue",
+        "navy",
+        "green",
+        "mint",
+        "purple",
+        "lavender",
+        "multicolor",
+        "metallic",
+      ].sort(),
+    );
+    for (const colour of [
+      "рожевий",
+      "синій",
+      "жовтий",
+      "зелений",
+      "фіолетовий",
+    ]) {
+      expect(heroColorRank(card("x", colour))).toBe(HERO_RANK_EXCLUDED);
+    }
+  });
+
+  it("two different items, another category preferred: a T-shirt and trousers, not two T-shirts", () => {
+    const item = (id: string, colour: string, category: string) =>
+      ({ ...card(id, colour), category }) as FeedCard;
+    expect(
+      heroPhotoCards([
+        item("tee1", "бордовий", "tshirts"),
+        item("tee2", "коричневий", "tshirts"),
+        item("pants", "бежевий", "trousers"),
+      ]).map((c) => c.id),
+    ).toEqual(["tee1", "pants", "tee2"]);
+    // No other category among the harmonious ones: the next item, still a different one.
+    expect(
+      heroPhotoCards([
+        item("tee1", "бордовий", "tshirts"),
+        item("tee1", "бордовий", "tshirts"),
+        item("tee2", "чорний", "tshirts"),
+        item("dress", "червоний", "dresses"),
+      ]).map((c) => c.id),
+    ).toEqual(["tee1", "tee2"]);
+  });
+
+  it("only the brand's first 40 cards are looked through", () => {
+    const many = [
+      ...Array.from({ length: HERO_CARDS_LOOKED_AT }, (_, n) =>
+        card(`blue${n}`, "синій"),
+      ),
+      card("wine", "бордовий"),
+    ];
+    expect(photos(many)).not.toContain("wine");
+  });
+
+  it("one harmonious photo: one card; none at all: the brand's first photos (a slide never stays empty)", () => {
+    expect(photos([card("red", "червоний"), card("wine", "бордовий")])).toEqual(
+      ["wine"],
+    );
+    expect(
+      photos([card("a", "синій"), card("b", "червоний"), card("c", "рожевий")]),
+    ).toEqual(["a", "b", "c"]);
+  });
+
+  it("the brand's own banner photos (WIDE / PAIR) are never filtered by colour", () => {
+    const items = [card("wine", "бордовий")];
+    const own = "https://cdn.example.com/own-red.jpg";
+    const slides = heroBannerSlides(
+      [{ ...brand("Тепла", 1), heroMode: "WIDE", heroPhotoUrls: [own] }],
+      items,
+    );
+    expect(slides[0]!.own).toEqual({ layout: "wide", photos: [own] });
+  });
+
+  it("a card without colours: its name tells the colour; with neither, after the palette", () => {
+    const named = (id: string, name: string): FeedCard =>
+      ({ ...card(id, null), name }) as FeedCard;
+    const items = [
+      named("plain", "Укорочена шовкова блуза"),
+      named("black", "Чорна сатинова блуза"),
+      named("beige", "Бежева шовкова блуза з принтом Душа"),
+      named("wine", "Бордова сукня міді"),
+      card("blue", "синій"),
+    ];
+    expect(heroColorKeys(items[2]!)).toEqual(["beige"]);
+    expect(nameColorKey("Шовкова блуза з принтом")).toBe("multicolor");
+    expect(nameColorKey("Укорочена шовкова блуза")).toBeNull();
+    expect(photos(items)).toEqual(["wine", "beige", "black", "plain"]);
+  });
+
+  it("a stable order: the same photos on every call, the feed's order within a colour", () => {
+    const items = [
+      card("b1", "бордовий"),
+      card("s", "синій"),
+      card("b2", "марсала"),
+      card("g", "сірий"),
+    ];
+    const first = photos(items);
+    expect(first).toEqual(["b1", "b2", "g"]);
+    expect(photos(items)).toEqual(first);
+    expect(byHeroColor(items).map((item) => item.id)).toEqual([
+      "b1",
+      "b2",
+      "g",
+      "s",
+    ]);
   });
 });
