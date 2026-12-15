@@ -89,11 +89,29 @@ class BrandListService {
         // A brand of several owners appeared with the first of them.
         java.time.Instant firstSeenAt = rows.stream().map(BrandRow::firstSeenAt)
             .min(Comparator.naturalOrder()).orElseThrow();
-        // The hero photo: a registered brand's own, shown (like its logo) only with consent.
-        String heroPhoto = rows.stream().filter(row -> !row.imported() && row.consented() && row.heroPhotoUrl() != null)
-            .map(BrandRow::heroPhotoUrl).findFirst().orElse(null);
+        // The hero slide (ADR-0032): a registered brand's own choice, shown (like its logo) only
+        // with consent; a mode without its photos is AUTO.
+        HeroChoice hero = rows.stream().filter(row -> !row.imported() && row.consented())
+            .map(BrandListService::heroChoice).filter(choice -> !choice.photos().isEmpty())
+            .findFirst().orElse(HeroChoice.AUTO);
         return new BrandSummary(key, main.name().strip(), logo, count, cities, logoBackground(logoOwner),
-            clicks30d, firstSeenAt, heroPhoto);
+            clicks30d, firstSeenAt, hero.photos().isEmpty() ? null : hero.photos().get(0), hero.mode(), hero.photos());
+    }
+
+    /** A brand's hero mode with its photos in order (ADR-0032). */
+    record HeroChoice(String mode, List<String> photos) {
+        static final HeroChoice AUTO = new HeroChoice("AUTO", List.of());
+    }
+
+    /** WIDE with its photo, PAIR with both; anything else (AUTO, a photo missing) → AUTO. */
+    static HeroChoice heroChoice(BrandRow row) {
+        if ("WIDE".equals(row.heroMode()) && row.heroPhotoUrl() != null) {
+            return new HeroChoice("WIDE", List.of(row.heroPhotoUrl()));
+        }
+        if ("PAIR".equals(row.heroMode()) && row.heroPhotoUrl() != null && row.heroPhotoUrl2() != null) {
+            return new HeroChoice("PAIR", List.of(row.heroPhotoUrl(), row.heroPhotoUrl2()));
+        }
+        return HeroChoice.AUTO;
     }
 
     /**

@@ -56,6 +56,17 @@ export function SearchIcon(props: IconProps) {
   );
 }
 
+/** A globe: «Уся Україна» in the city picker. */
+export function GlobeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17" />
+      <path d="M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5z" />
+    </Icon>
+  );
+}
+
 /** A card with arrows to both sides: the swipe mechanic. */
 export function SwipeIcon(props: IconProps) {
   return (
@@ -400,6 +411,39 @@ export function TagIcon(props: IconProps) {
     <Icon {...props}>
       <path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9-8-8Z" />
       <circle cx="8" cy="8" r="1.5" />
+    </Icon>
+  );
+}
+
+/** A ruler: «Розмір» in the filter panel. */
+export function RulerIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="2.5" y="7.5" width="19" height="9" rx="1.5" />
+      <path d="M6.5 7.5v3M10 7.5v4.5M13.5 7.5v3M17 7.5v4.5" />
+    </Icon>
+  );
+}
+
+/** Two banknotes: «Ціна» in the filter panel. */
+export function BanknotesIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="2.5" y="7.5" width="16" height="10" rx="1.5" />
+      <circle cx="10.5" cy="12.5" r="2.25" />
+      <path d="M5.5 4.5h14a2 2 0 0 1 2 2v8" />
+    </Icon>
+  );
+}
+
+/** A painter's palette: «Колір» in the filter panel. */
+export function PaletteIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.75-.8 1.75-1.75 0-.5-.2-.9-.5-1.25-.3-.35-.5-.75-.5-1.25 0-.97.78-1.75 1.75-1.75H16a5 5 0 0 0 5-5c0-3.87-4.03-7-9-7Z" />
+      <circle cx="7.5" cy="11.5" r="1" />
+      <circle cx="10" cy="7.5" r="1" />
+      <circle cx="14.5" cy="7.5" r="1" />
     </Icon>
   );
 }

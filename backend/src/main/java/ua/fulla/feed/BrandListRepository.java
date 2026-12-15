@@ -44,8 +44,12 @@ class BrandListRepository {
              * brand the first import of its source brand, for a marketplace of its source.
              */
             Instant firstSeenAt,
-            /** A registered brand's photo for its hero slide ({@code https://}); null for source brands. */
-            String heroPhotoUrl) {}
+            /** A registered brand's (first) photo for its hero slide; null for source brands. */
+            String heroPhotoUrl,
+            /** ADR-0032: a registered brand's hero mode (AUTO | WIDE | PAIR); AUTO for source brands. */
+            String heroMode,
+            /** ADR-0032: a registered brand's second hero photo (PAIR); null for source brands. */
+            String heroPhotoUrl2) {}
 
     private final JdbcClient jdbc;
 
@@ -72,7 +76,7 @@ class BrandListRepository {
                        bi.site_logo_image_background AS fetched_logo_background,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = bp.brand_id), '') AS store_cities,
                        ba.created_at AS first_seen_at,
-                       bp.hero_photo_url
+                       bp.hero_photo_url, bp.hero_mode, bp.hero_photo_url_2
                 FROM products p
                 JOIN brand_profiles bp ON bp.brand_id = p.brand_id
                 JOIN brand_accounts ba ON ba.id = bp.brand_id
@@ -80,13 +84,14 @@ class BrandListRepository {
                 WHERE p.status = 'published'
                 GROUP BY bp.brand_id, bp.name, bp.consent_given_at, bp.logo_image_id, bp.logo_url,
                          bi.site_logo_url, bi.site_logo_image_id, bi.site_logo_image_background, ba.created_at,
-                         bp.hero_photo_url
+                         bp.hero_photo_url, bp.hero_mode, bp.hero_photo_url_2
                 UNION ALL
                 SELECT owner.name, count(*), true, false, NULL, NULL,
                        owner.marketplace
                            OR (SELECT count(*) FROM source_brands other WHERE other.source_id = owner.source_id) = 1,
                        owner.logo_url, owner.logo_background, NULL,
-                       owner.logo_image_id, owner.logo_image_background, '', min(owner.first_seen_at), NULL
+                       owner.logo_image_id, owner.logo_image_background, '', min(owner.first_seen_at), NULL,
+                       'AUTO', NULL
                 FROM (
                     -- A marketplace (ADR-0020) is one owner: all its source brands together.
                     SELECT COALESCE(cs.marketplace_name, sb.name) AS name,
@@ -124,6 +129,8 @@ class BrandListRepository {
             rs.getString("fetched_logo_background"),
             rs.getString("store_cities"),
             rs.getTimestamp("first_seen_at").toInstant(),
-            rs.getString("hero_photo_url"));
+            rs.getString("hero_photo_url"),
+            rs.getString("hero_mode"),
+            rs.getString("hero_photo_url_2"));
     }
 }

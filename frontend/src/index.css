@@ -37,7 +37,7 @@ html[data-overscroll="buyer-header"] {
   background-color: var(--color-header-background);
   background-image: linear-gradient(
     to bottom,
-    var(--color-background) 50%,
+    var(--color-page-buyer) 50%,
     var(--color-header-background) 50%
   );
 }
@@ -290,6 +290,17 @@ button:disabled {
 
 .layout--wide {
   --container-width: var(--container-wide);
+}
+
+/* The buyer pages (Layout.tsx layout--buyer: all but the brand cabinet): the warm milky page
+   (--color-page-buyer; the dark themes keep their dark one). The page tokens are re-pointed
+   here, so every block filled with «the page» (the hero's cover, the inputs' fill …) turns
+   warm too; at least a screen tall, so no grey shows under a short page. */
+.layout--buyer {
+  --color-background: var(--color-page-buyer);
+  --color-bg: var(--color-page-buyer);
+  min-height: 100dvh;
+  background-color: var(--color-page-buyer);
 }
 
 /* The two cabinets (Layout.tsx layout--cabinet: /account…, /brand…): the warm milky

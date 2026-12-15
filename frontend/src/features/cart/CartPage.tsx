@@ -49,6 +49,7 @@ import {
   withProduct,
   type ProductModalState,
 } from "../catalog/productParam";
+import { useBlockingQuery } from "../../shared/HedgehogScreen/blockingLoad";
 
 /**
  * /cart (ADR-0029): the lines grouped by brand (each brand sends its own parcel), quantity,
@@ -59,6 +60,7 @@ export function CartPage() {
   useDocumentTitle(`${t.title} — FULLA`);
   const config = useAppConfig();
   const cart = useCart();
+  useBlockingQuery(cart);
   if (config.isPending) return <p role="status">{t.loading}</p>;
   if (config.data?.checkoutEnabled !== true) return <NotFoundPage />;
   if (cart.isPending) return <p role="status">{t.loading}</p>;

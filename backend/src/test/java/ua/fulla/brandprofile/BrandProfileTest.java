@@ -69,7 +69,10 @@ class BrandProfileTest {
             // + storeCities (data-model.md §2.7)
             // + heroPhotoUrl (the photo of the brand's hero slide)
             .andExpect(jsonPath("$.heroPhotoUrl").value((Object) null))
-            .andExpect(jsonPath("$.length()").value(16))
+            // + heroMode, heroPhotoUrl2 (ADR-0032)
+            .andExpect(jsonPath("$.heroMode").value("AUTO"))
+            .andExpect(jsonPath("$.heroPhotoUrl2").value((Object) null))
+            .andExpect(jsonPath("$.length()").value(18))
             .andExpect(jsonPath("$.storeCities").isArray());
     }
 
@@ -232,7 +235,7 @@ class BrandProfileTest {
             .andExpect(jsonPath("$.name").value("Lileya"))
             .andExpect(jsonPath("$.state").value("ACTIVE"))
             .andExpect(jsonPath("$.consentGiven").value(false))
-            .andExpect(jsonPath("$.length()").value(16));
+            .andExpect(jsonPath("$.length()").value(18));
 
         mvc.perform(get("/api/brand/profile").session(session))
             .andExpect(status().isOk())

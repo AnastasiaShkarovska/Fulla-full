@@ -62,6 +62,15 @@
      the gold (black text on it 18:1, --color-text-muted 5.0:1, --color-gold-text 4.6:1), and a
      thin warm frame for the white cards on it, instead of the gray one. */
   --color-cream: #faf6ec;
+  /* The buyer pages' background (Layout.tsx layout--buyer): the warm milky of the cabinets, so
+     the whole site is one warm palette; the white product cards still stand out on it. The
+     dark themes keep their dark page (themes.css). */
+  --color-page-buyer: var(--color-cream);
+  /* The site's one cherry: every cherry button and panel of the buyer (the hero's «Почати
+     свайпати», the brands' panels, «Свайпати …» in the «Каталог» menu, the city picker) reads
+     these through --hero-cta-* below. White text on it 10.5:1. */
+  --color-cherry: #6b2a33;
+  --color-cherry-hover: #561f28;
   --color-cream-border: #e2d3ad;
   /* «Вийти» on hover/focus: a very light gold fill under a deeper gold text and frame —
      5.3:1 on the fill, 6.1:1 on white (WCAG AA for the 14px text). */
@@ -79,6 +88,14 @@
   /* «✓ Товар додано до кошика» (AddToCart): a clear green, 5.1:1 on white, 4.7:1 on the
      page's off-white. */
   --color-cart-added: #2e7d32;
+  /* Sage: the green of the hedgehog's bag, muted to go with the olive header, the cherry
+     buttons and the gold FULLA+. Used by «Знайти» of the header search (HeaderSearch) and the
+     «✓ Товар додано до кошика» line under a card (shared/cart/AddToCart). White on it ≈ 6:1 (WCAG AA);
+     --color-sage-text is the same green as text on the page's surface (lighter in dark). */
+  --color-sage: #3f6b3a;
+  --color-sage-hover: #335a2f;
+  --color-on-sage: var(--color-fixed-white);
+  --color-sage-text: var(--color-sage);
   /* «Знижки й акції»: the «−25%» badge on a card's photo and the sale price (white text on it
      7.6:1, the red text on white 7.6:1); the old price is struck through in --color-gray-text.
      The discount lines of the cart and checkout summary are green (5.1:1 on white). */
@@ -99,16 +116,101 @@
   /* Hover of a black button: dark olive under white text (10:1). */
   --color-primary-hover: var(--color-olive-dark);
   /* Hero banner (catalog/HeroBanner.tsx): a full-width photo under a light veil (≤ 0.1). */
-  /* The hero photo's own edge colour: shown while it loads and in the corners the sway uncovers. */
-  --color-hero-placeholder: #e7e6e2;
+  /* The hedgehog slide's ground: the warm cream of the photo's own background
+     (assets/hero-hedgehog.jpg / .webp), so no seam shows: under the photo while it loads and
+     in the corners its sway uncovers. */
+  --hero-hedgehog-bg: #f2e9d8;
+  /* The full-screen hedgehog (shared/HedgehogScreen): a long load or an error, over the whole
+     site, on the hedgehog slide's warm cream; in the dark theme its dark surface with light text
+     (both follow --hero-hedgehog-bg and --color-text of themes.css). */
+  --hedgehog-screen-bg: var(--hero-hedgehog-bg);
+  --hedgehog-screen-text: var(--color-text);
+  --hedgehog-screen-muted: var(--color-text-muted);
+  --hedgehog-screen-dot: var(--color-sage);
   /* Text over the hero photo (on the light veil, see .banner::after). */
   --color-hero-title: #141414;
-  /* «Почати свайпати»: the site's gold (the same as «Повернути» and the cabinet's buttons). */
-  --color-hero-button: var(--color-gold);
-  --color-hero-button-text: #111111;
-  --color-hero-button-active: #b08f45; /* cursor anywhere over the banner */
-  --color-hero-button-hover: #b08f45; /* cursor on the button itself */
-  --shadow-hero-button: 0 8px 20px rgba(0, 0, 0, 0.25);
+  /* The carousel's buttons and panels: the site's one cherry (--color-cherry), on every slide
+     (the hedgehog's «Почати свайпати», the brands' panels). Flat: no shadow. */
+  --hero-cta-background: var(--color-cherry);
+  --hero-cta-background-hover: var(--color-cherry-hover);
+  --hero-cta-text: #ffffff;
+  --hero-cta-radius: 6px;
+  /* The brands' slides of the hero (BrandBannerSlide): a solid cherry panel with white text
+     and a light button, the photo whole on a light warm ground beside it. */
+  --hero-panel-bg: var(--hero-cta-background);
+  --hero-panel-cta-bg: #f1ece6;
+  --hero-panel-cta-fg: var(--hero-cta-background);
+  --hero-panel-cta-hover-bg: #ffffff;
+  /* The brands' cards' ground: the hedgehog slide's cream (#f2e9d8). */
+  --hero-photo-bg: var(--hero-hedgehog-bg);
+  /* A warm veil over a brand slide's photo (BrandBannerSlide .photoWarm, multiply): the cream
+     of the hedgehog's slide, so a cool grey studio wall turns warm while burgundy and red
+     clothes stay rich. */
+  --hero-photo-warm: #f2e9d8;
+  /* The hero carousel's «‹ ›» (HeroCarousel .arrow): a rounded cream square, a little see-
+     through, a thin warm frame and a dark chevron; solid cream with a cherry chevron on hover.
+     They read the theme's cream and text, so in the dark themes they turn dark and half
+     see-through with a light chevron (themes.css sets the hover chevron there). */
+  --hero-arrow-bg: color-mix(in srgb, var(--color-cream) 88%, transparent);
+  --hero-arrow-bg-hover: var(--color-cream);
+  --hero-arrow-border: var(--color-cream-border);
+  --hero-arrow-icon: var(--color-text);
+  --hero-arrow-icon-hover: var(--color-cherry);
+  --hero-arrow-ring: var(--color-cherry);
+  --hero-arrow-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+  --hero-photo-warm-opacity: 0.7;
+  /* «Свайпати жіноче · 932» in the «Каталог» menu: a cherry pill (the --hero-cta-* colours),
+     the hand, the uppercase text and the count in a translucent white pill. */
+  --menu-swipe-height: 52px;
+  --menu-swipe-padding-inline: 24px;
+  --menu-swipe-gap: 10px;
+  --menu-swipe-icon-size: 20px;
+  --menu-swipe-letter-spacing: 0.06em;
+  --menu-swipe-count-background: rgb(255 255 255 / 0.18);
+  --menu-swipe-count-font-size: 0.8125rem; /* 13px */
+  /* The menu's cards: the look of the /account cards (AccountPage.module.css .favorites), so
+     the menu and the cabinet look one site; tighter than there (12px apart, 16px × 20px in),
+     so the whole menu fits a laptop's screen. The colours follow the cabinet tokens in every
+     theme. */
+  --catalog-menu-gap: 12px;
+  --catalog-menu-card-padding: var(--space-2) 20px;
+  --catalog-menu-card-radius: var(--account-card-radius);
+  /* The laptop's panel: inner padding, and at most this tall (then it scrolls inside). */
+  --catalog-menu-panel-padding: 20px;
+  --catalog-menu-panel-max-height: 70vh;
+  /* The categories' rows: dense, no fixed height. */
+  --catalog-menu-item-line-height: 1.6;
+  /* The header's city picker (CityPicker): a white card under «КИЇВ ⌄», right edges together. */
+  --city-popup-width: 300px;
+  --city-popup-max-height: min(480px, 70vh);
+  --city-popup-offset: 8px;
+  --city-popup-radius: 10px;
+  --city-popup-background: var(--color-surface);
+  --city-popup-shadow: 0 8px 28px rgb(13 13 13 / 0.14);
+  --city-search-background: color-mix(
+    in srgb,
+    var(--color-text) 6%,
+    var(--color-surface)
+  );
+  --city-search-radius: 8px;
+  --city-row-hover: color-mix(in srgb, var(--color-text) 5%, transparent);
+  --city-divider: var(--color-border);
+  --city-caption: var(--color-text-muted);
+  --city-chip-background: var(--color-surface);
+  --city-chip-border: var(--color-border);
+  --city-chip-text: var(--color-text);
+  /* The chosen chip: the colour of «Почати свайпати». */
+  --city-chip-selected-background: var(--hero-cta-background);
+  --city-chip-selected-text: var(--hero-cta-text);
+  /* The chosen city in the list and its ✓. */
+  --city-selected-text: var(--hero-cta-background);
+  /* The focus ring of the search field, the chips and the rows. */
+  --city-focus-ring: var(--hero-cta-background);
+  --color-hero-button: var(--hero-cta-background);
+  --color-hero-button-text: var(--hero-cta-text);
+  /* -active: the cursor anywhere over the banner; -hover: on the button itself. */
+  --color-hero-button-active: var(--hero-cta-background-hover);
+  --color-hero-button-hover: var(--hero-cta-background-hover);
 
   /* Font families */
   --font-heading:
@@ -225,6 +327,28 @@
   /* «Редагувати» in «Особисті дані»: 47px tall, 17px text (~9% larger than 43px / 16px). */
   --account-edit-height: 47px;
   --account-edit-font-size: 1.0625rem;
+  /* /account dashboard (AccountPage): the profile card on the left (≥ 1024px), the cards on
+     the right. Aliases of the palette, so the dark and «Для очей» themes follow (themes.css). */
+  --account-profile-width: 280px;
+  --account-gap: var(--space-3);
+  --account-card-radius: 10px;
+  --account-card-padding: var(--space-3);
+  --account-card-background: var(--color-surface);
+  --account-card-border: var(--color-cream-border);
+  --account-heading-color: var(--color-gold-text);
+  --account-icon-color: var(--color-gold-text);
+  --account-muted: var(--color-text-muted);
+  --account-link-color: var(--color-gold-text-deep);
+  /* «Твій стиль» on /account: the chosen colours as small circles, the sizes as chips. */
+  --account-style-swatch-size: 20px;
+  --account-style-swatch-border: var(--color-border);
+  --account-style-chip-height: 28px;
+  --account-hello-font-size: 1.375rem; /* 22px */
+  --account-big-number-size: 2.5rem; /* 40px */
+  --account-thumb-radius: 6px;
+  --account-plus-background: var(--color-gold-tint);
+  --account-plus-border: var(--color-gold);
+  --account-plus-text: var(--color-gold-text-deep);
   --wardrobe-icon-size: 32px; /* +25% (was 26px) */
   --wardrobe-hit-size: 44px; /* WCAG 2.5.5 */
   --auth-control-height: 52px;
@@ -247,6 +371,11 @@
   /* Square brand profile card (/brand/profile, the profile card on /brand): 1.4× the login
      card. Below --bp-tablet it is full width and not forced square. */
   --cabinet-profile-card-size: 560px;
+  /* «Банер на головній» under the profile card (ADR-0032): wide enough for the desktop slide
+     in its preview. */
+  --cabinet-hero-banner-width: 960px;
+  /* Its chosen mode card: the site's cherry frame. */
+  --cabinet-choice-border: var(--color-cherry);
   /* ConfirmDialog (shared/): never wider than this, nor than the screen. */
   --dialog-max-width: 440px;
   /* «Вподобане заповнене»: a little wider than a confirmation, so its two actions fit side by
@@ -292,25 +421,68 @@
   --color-header-background: var(--color-black);
   /* The header's fill: «Лісова ніч» (#1F2A1F) at the logo flowing into black on the right. */
   --header-gradient: linear-gradient(90deg, #1f2a1f 0%, #0e0e0e 100%);
-  /* «Знайти» in the header search: one solid grass green that goes with the header's
-     forest-night gradient; hover a little darker. */
-  --search-find-background: #4fa34a;
-  --search-find-background-hover: #458f41;
+  /* «Знайти» in the header search: sage (--color-sage, above), hover a little darker. */
+  --search-find-background: var(--color-sage);
+  --search-find-background-hover: var(--color-sage-hover);
   /* ☰ «Меню» on hover: a spruce-green circle. */
   --header-menu-hover: #2f4636;
   /* «Каталог» and «Фільтри» on the header: white for now (was gold). */
   --header-link-color: var(--color-fixed-offwhite);
+  /* ⌃ «Згорнути меню» on a laptop: its 44px target this far above the expanded header's
+     bottom edge (BuyerHeader.module.css). */
+  --header-toggle-bottom: 4px;
+
+  /* The filter panel (features/catalog FilterPanel, variant C «картки з іконками»): a light
+     cream panel, a white card per section (gold border while something in it is chosen, the
+     gold of «FULLA+»), golden-brown section icons, chosen values in dark gold on cream. The
+     dark and «Для очей» themes change the panel's fill (themes.css); the rest follows their
+     own surface, gold and text tokens. */
+  --filters-panel-background: #f6f5f1;
+  --filters-card-background: var(--color-white);
+  --filters-card-border: var(--color-gray-border);
+  --filters-card-border-active: var(--color-gold);
+  --filters-icon: var(--color-gold-text);
+  --filters-selected-background: var(--color-gold-tint);
+  --filters-selected-text: var(--color-gold-text-deep);
+  --filters-muted: var(--color-gray-text);
+  --filters-switch-on: var(--color-green);
+  --filters-show-background: var(--color-black);
+  --filters-show-text: var(--color-offwhite);
+  --filters-close-hover: var(--color-hover-tint);
+  --filters-padding: 16px;
+  --filters-gap: 8px;
+  --filters-card-radius: 10px;
+  --filters-chip-radius: 8px;
+  --filters-chip-size: 40px;
+  --filters-icon-size: 18px;
+  --filters-swatch-size: 28px;
+  --filters-chevron-duration: 200ms;
+
+  /* «Обране · N» | «Для тебе» on /favorites (features/favorites): two halves over a thin line,
+     the selected one underlined thick. Aliases, so the dark and «Для очей» themes follow. */
+  /* The thin 1px line under the whole row: the light warm border, lighter than the cards'. */
+  --favorites-tab-line: var(--color-border-warm);
+  --favorites-tab-text: var(--color-black);
+  --favorites-tab-muted: var(--color-text-muted);
+  --favorites-tab-underline: var(--color-black);
+  --favorites-tab-hover-underline: var(--color-gray-border);
+  --favorites-tab-underline-width: 2px;
+  --favorites-tab-letter-spacing: 0.08em;
+  --favorites-tab-slide: 200ms;
   /* Gold outside the cabinets, by role (the cabinet tokens stay in the cabinets'
-     own styles, shared/cabinetStyles.test.ts): «FULLA+» in the header (its frame, text and
-     hover fill), the keyboard ring of «Вгору» (ScrollTopButton) and the link of the quick
-     cart (cart/QuickCart). The same gold in every theme. */
+     own styles, shared/cabinetStyles.test.ts): «FULLA+» in the header (the filled pill: its
+     fill and frame, the darker fill on hover, the dark text on it, 8.2:1 / 6.2:1), the
+     keyboard ring of «Вгору» (ScrollTopButton) and the link of the quick cart
+     (cart/QuickCart). The same gold in every theme. */
   --header-plus-color: var(--color-gold);
+  --header-plus-hover: var(--color-gold-hover);
+  --header-plus-text: var(--color-on-gold);
   --scroll-top-focus-ring: var(--color-gold);
   --quick-cart-link-color: var(--color-gold);
-  /* «⊞ КАТАЛОГ» on a laptop (≥1024px, CatalogMenu.module.css): one rounded frame around the
-     icon and the word; on hover / open the frame, icon and text turn --color-header-hover. The
-     header is dark in every theme, so the white frame needs no theme override. */
-  --header-catalog-border: #ffffff;
+  /* «⊞ КАТАЛОГ» on a laptop (≥1024px, CatalogMenu.module.css): one rounded gold frame
+     (--color-gold) around the icon and the word, the icon and word gold too; on hover / open a
+     little darker (--color-gold-hover) with a light gold wash. The header is dark in every
+     theme and the gold the same, so no theme override. */
   --header-catalog-border-width: 1.5px;
   --header-catalog-radius: 10px;
   /* Width by the content: the hanger --header-catalog-inset from the left edge, the gap, the
@@ -339,6 +511,12 @@
   --side-menu-button-icon-size: 18px;
   --side-menu-button-gap: 8px;
   --side-menu-button-font-size: 0.9375rem; /* 15px */
+  /* «Привіт, …!» with the hedgehog in the side menu: a compact card (was 76px high: 16px
+     padding, 44px hedgehog, 8px gap, 16px text) — ≈ 38px now. */
+  --side-menu-hello-padding: 6px 8px;
+  --side-menu-hello-avatar-size: 24px;
+  --side-menu-hello-gap: 6px;
+  --side-menu-hello-font-size: 0.9375rem; /* 15px */
   /* The header search field's smallest width on a small laptop (1024–1279px): 🔍, some text,
      🎤 and «Знайти» side by side (BuyerHeader.module.css). */
   --header-search-min-width: 240px;
@@ -472,6 +650,8 @@
   /* The full product card over the page: the page behind is dimmed and blurred. */
   --modal-backdrop-blur: 6px;
   --z-product-modal: 30;
+  /* The full-screen hedgehog (shared/HedgehogScreen): over everything, the header and modals too. */
+  --z-hedgehog-screen: 2000;
   /* The search box of the header (features/search): over the page, under the product modal it opens. */
   --z-search: 25;
   --search-panel-width: 640px;
@@ -538,9 +718,11 @@
   --color-chip-active: #1f2a1f;
   --color-on-chip-active: #ffffff;
   /* The hero banner's own light veil (catalog CatalogPage .banner::after), ≤ 0.1. */
-  --color-hero-veil: rgb(245 244 240 / 0.1);
-  /* The block that slides over the hero banner: a soft shadow on its top edge. */
-  --shadow-over-hero: 0 -24px 48px rgb(0 0 0 / 0.06);
+  /* The photo's own cream, so it only softens and never greys it. */
+  --color-hero-veil: rgb(242 233 216 / 0.1);
+  /* The block that slides over the hero banner: no shadow on its top edge (it greyed the
+     bottom of the hedgehog's cream slide); the opaque page alone covers the banner. */
+  --shadow-over-hero: none;
   /* Round buttons over a photo (the hero carousel's arrows). */
   --shadow-photo-button: 0 2px 10px rgb(0 0 0 / 0.12);
   --shadow-photo-button-hover: 0 4px 16px rgb(0 0 0 / 0.2);

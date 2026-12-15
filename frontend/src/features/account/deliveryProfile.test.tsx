@@ -116,7 +116,7 @@ describe("«Дані для доставки» on /account", () => {
     expect(onEdit).toHaveBeenCalledTimes(2);
   });
 
-  it("saved: like «Особисті дані», a muted label and the value under it, and «Редагувати»", () => {
+  it("saved: like «Особисті дані», a muted label and the value under it, and «✎ Редагувати» on the title row", () => {
     const out = html(
       <DeliveryProfileSection profile={profile} onEdit={() => {}} />,
     );
@@ -130,7 +130,7 @@ describe("«Дані для доставки» on /account", () => {
     expect(out).toMatch(/<dl class="[^"]*_personal_/);
     expect(out).toMatch(
       new RegExp(
-        `<button type="button" class="[^"]*_edit_[^"]*" title="${t.edit}">`,
+        `<h2 id="account-delivery"[^>]*>${t.title}</h2><button type="button" class="[^"]*_editLink_[^"]*" title="${t.edit}">`,
       ),
     );
     expect(out).not.toContain(t.empty);

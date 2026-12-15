@@ -179,6 +179,38 @@ describe("«Для тебе»: the request", () => {
 });
 
 describe("the tabs of /favorites", () => {
+  it("«Вподобане 18 з 50» is first on the page: the title, then the tabs, then the list", async () => {
+    const { readFileSync } = await import("node:fs");
+    const page = readFileSync(
+      "src/features/favorites/FavoritesPage.tsx",
+      "utf8",
+    );
+    const body = page.slice(page.indexOf("export function FavoritesPage()"));
+    const title = body.indexOf("<SavedProductsTitle");
+    expect(title).toBeGreaterThan(0);
+    expect(title).toBeLessThan(body.indexOf("<FavoritesTabsView"));
+    expect(body.indexOf("<FavoritesTabsView")).toBeLessThan(
+      body.indexOf('role="tabpanel"'),
+    );
+    // The list does not draw a second title.
+    expect(page).toMatch(/<SavedProducts[^/]*titleOutside/);
+    const css = readFileSync(
+      "src/features/favorites/FavoritesPage.module.css",
+      "utf8",
+    );
+    // Right under the header's bar as «Кошик», no negative margins; the tabs 24px below.
+    expect(css).toMatch(/\n\.page \{[^}]*padding-top: var\(--space-1\);/);
+    expect(css).toMatch(/\n\.tabs \{[^}]*margin-top: var\(--space-3\);/);
+    // Under the tabs one 16px for both panels, and the list adds none on top of it.
+    expect(css).toMatch(/\n\.panel \{[^}]*padding-top: var\(--space-2\);/);
+    const list = readFileSync(
+      "src/shared/SavedProducts/SavedProducts.module.css",
+      "utf8",
+    );
+    expect(list).toMatch(/\n\.page \{[^}]*padding-block: 0 var\(--space-4\);/);
+    expect(css).not.toMatch(/margin[a-z-]*:\s*-|margin[a-z-]*:\s*calc\(-/);
+  });
+
   it("«Обране · N» and «Для тебе» in a tablist; the selected one is in the Tab order", () => {
     const out = renderToString(
       <FavoritesTabsView tab="for-you" count={7} onSelect={noop} />,
@@ -190,6 +222,46 @@ describe("the tabs of /favorites", () => {
       /aria-selected="true" aria-controls="favorites-panel-for-you" tabindex="0"[^>]*>Для тебе/,
     );
     expect(out).toMatch(/aria-selected="false" tabindex="-1"[^>]*>Обране/);
+  });
+
+  it("two equal halves over a thin line; one thick underline slides under the selected one", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(
+      "src/features/favorites/FavoritesPage.module.css",
+      "utf8",
+    );
+    const rule = (selector: string) =>
+      new RegExp(
+        `\\n${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`,
+      ).exec(css)?.[1] ?? "";
+    expect(rule(".tabs")).toContain("grid-template-columns: 1fr 1fr");
+    expect(rule(".tabs")).toContain("var(--favorites-tab-line)");
+    expect(rule(".indicator")).toContain("width: 50%");
+    expect(rule(".indicator")).toContain(
+      "height: var(--favorites-tab-underline-width)",
+    );
+    // Thinner lines: a 2px underline over a 1px line in the light border colour.
+    const tokens = readFileSync("src/shared/tokens.css", "utf8");
+    expect(tokens).toContain("--favorites-tab-underline-width: 2px;");
+    expect(tokens).toContain("--favorites-tab-line: var(--color-border-warm);");
+    expect(rule('.tabs[data-selected="for-you"] .indicator')).toContain(
+      "transform: translateX(100%)",
+    );
+    const tab = rule(".tab,\n.tab:hover:not(:disabled)");
+    expect(tab).toContain("text-transform: uppercase");
+    expect(tab).toContain("white-space: nowrap");
+    expect(tab).toContain("border-radius: 0");
+    expect(tab).toContain("background: transparent");
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.indicator[^}]*transition: none/,
+    );
+    const out = renderToString(
+      <FavoritesTabsView tab="for-you" count={18} onSelect={noop} />,
+    );
+    expect(out).toMatch(/role="tablist"[^>]*data-selected="for-you"/);
+    expect(out).toMatch(
+      /<span class="[^"]*" aria-hidden="true"><\/span><\/div>$/,
+    );
   });
 
   it("arrows, Home and End move between the tabs (and the focus follows)", () => {

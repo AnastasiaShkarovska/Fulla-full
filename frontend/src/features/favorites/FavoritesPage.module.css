@@ -1,39 +1,96 @@
-/* /favorites: the tabs «Обране · N» and «Для тебе» above the panel. */
+/* /favorites: «Вподобане 18 з 50» first, then the tabs «Обране · N» | «Для тебе», then the
+   panel. Right under the header's bar (pinned here, no spacer: headerState isPinnedPath), as
+   «Кошик»: 8px plus the room above the capitals in the title's line ≈ 14px to «ВПОДОБАНЕ». */
 .page {
   display: flex;
   flex-direction: column;
-  padding-top: var(--space-2);
+  padding-top: var(--space-1);
 }
 
 .tabs {
-  display: flex;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--color-gray-border);
+  position: relative;
+  /* 24px under «Вподобане 18 з 50». */
+  margin-top: var(--space-3);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  /* The thin line under the whole row, drawn inside so nothing moves. */
+  box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--favorites-tab-line);
 }
 
-.tab {
+/* A half: centred text, no frame, fill or rounding (not a button to the eye). */
+.tab,
+.tab:hover:not(:disabled) {
+  min-width: 0;
   min-height: 44px;
-  margin-bottom: -1px;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-1);
   border: none;
-  border-bottom: 2px solid transparent;
+  border-radius: 0;
   background: transparent;
-  color: var(--color-gray-text);
+  color: var(--favorites-tab-muted);
   font: inherit;
   font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--favorites-tab-letter-spacing);
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
-.tab[aria-selected="true"] {
-  border-bottom-color: var(--color-olive-dark);
-  color: var(--color-black);
+/* The other half on hover: darker text and a thin grey 2px underline (inset: no shift). */
+.tab[aria-selected="false"]:hover:not(:disabled) {
+  color: var(--favorites-tab-text);
+  box-shadow: inset 0 calc(-1 * var(--favorites-tab-underline-width)) 0
+    var(--favorites-tab-hover-underline);
+}
+
+.tab[aria-selected="true"],
+.tab[aria-selected="true"]:hover:not(:disabled) {
+  color: var(--favorites-tab-text);
 }
 
 .tab:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-olive-dark);
-  outline-offset: -2px;
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
+/* The thick underline: the full width of the selected half, over the thin line. */
+.indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: 50%;
+  height: var(--favorites-tab-underline-width);
+  background-color: var(--favorites-tab-underline);
+  pointer-events: none;
+  transition: transform var(--favorites-tab-slide) ease;
+}
+
+.tabs[data-selected="for-you"] .indicator {
+  transform: translateX(100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab,
+  .indicator {
+    transition: none;
+  }
+}
+
+/* A narrow phone: one step smaller, still on one line. */
+@media (max-width: 374px) {
+  .tab,
+  .tab:hover:not(:disabled) {
+    font-size: var(--font-size-sm);
+    letter-spacing: var(--letter-spacing-wide);
+  }
+}
+
+/* 16px from the tabs' line to either panel («Очистити все» / the first row of «Для тебе»);
+   the list itself adds nothing on top (SavedProducts .page; it used to add 16px more). */
 .panel {
   min-width: 0;
   padding-top: var(--space-2);

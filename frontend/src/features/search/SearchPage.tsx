@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type Ref,
 } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -34,6 +35,7 @@ import { SortSelect } from "../../shared/SortSelect/SortSelect";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import { compareSizes } from "../../shared/sizes";
 import { CATEGORY_KEYS } from "../../shared/categories";
+import { CATEGORIES_PATH } from "../../shared/CatalogMenu/catalogMenuRules";
 import {
   isLogoColor,
   logoBackgroundsByKey,
@@ -45,8 +47,8 @@ import {
   filterChips,
   newShuffleSeed,
   priceRangeOf,
-  activeSections,
   withCategoryToggled,
+  withoutFilters,
   type BrandOption,
   type CategoryOption,
   type ColorOption,
@@ -76,6 +78,8 @@ import {
   withSearchSort,
 } from "./searchParams";
 import styles from "./SearchPage.module.css";
+import { usePopularProducts, type PopularState } from "./popularProducts";
+import { CatalogTile, CatalogTileSkeleton } from "../catalog/CatalogTile";
 import {
   clampPage,
   pageInUrl,
@@ -84,6 +88,7 @@ import {
   withPage,
 } from "../../shared/pagination";
 import { Pagination, usePageScroll } from "../../shared/Pagination/Pagination";
+import { useBlockingQuery } from "../../shared/HedgehogScreen/blockingLoad";
 const NO_CARDS: readonly FeedCard[] = [];
 const PANEL_ID = "search-filters";
 const DRAWER_QUERY = "(max-width: 1023px)";
@@ -171,11 +176,18 @@ export function SearchPage({
         ? keepPreviousData(previous)
         : undefined,
   });
+  // The page's main data: the full-screen hedgehog on a long first load or a failure.
+  useBlockingQuery(results);
   const data = results.data;
   const items = data?.items ?? NO_CARDS;
   const total = data?.totalItems ?? 0;
   const totalPages = data?.totalPages ?? 0;
   const options = facetOptions(data?.facets);
+
+  // Nothing found for the query: «Можливо, тобі сподобається» asks for the popular products.
+  const nothingFound =
+    searchable && results.isSuccess && total === 0 && !saleHeading;
+  const popular = usePopularProducts(nothingFound);
 
   // Every query that ran is a recent one (also when the page was opened by a link).
   useEffect(() => {
@@ -237,7 +249,13 @@ export function SearchPage({
   // The full card of ?product=<id>, as in the catalogue.
   const location = useLocation();
   const navigate = useNavigate();
-  const openCard = productOfUrl(params, items);
+  // On the empty page the open card is one of «Можливо, тобі сподобається».
+  const popularItems =
+    (nothingFound ? popularState(popular) : null) ?? NO_CARDS;
+  const openCard = productOfUrl(
+    params,
+    items.length > 0 ? items : popularItems,
+  );
   const openProduct = (card: FeedCard) => {
     const state: ProductModalState = { productModal: true };
     setParams(withProduct(params, card.id), { state });
@@ -283,6 +301,15 @@ export function SearchPage({
       ? "error"
       : "success";
   const empty = status === "success" && total === 0;
+  // A filter of this page is on (a chip, or «Зі знижкою» outside /sales): 0 results may be its doing.
+  const saleOn = !sales && isSaleOnly(params);
+  const filtered = chips.length > 0 || saleOn;
+  // Nothing found for the words themselves: the hedgehog's card at the top is the whole answer —
+  // no «Пошук: …» heading and no «Фільтри»: there is nothing to filter.
+  const nothingAtAll = empty && !saleHeading && !filtered;
+  // «Скинути фільтри» of the hedgehog's card: every filter off, the query stays.
+  const resetFilters = () =>
+    setParams(withoutPage(withSale(withoutFilters(params), false)));
   const changeSort = (next: (typeof SEARCH_SORTS)[number] | null) =>
     setParams(withoutPage(withSearchSort(params, next)));
 
@@ -299,22 +326,7 @@ export function SearchPage({
         >
           {"\u00a0"}
         </div>
-      ) : empty && !saleHeading ? (
-        // Nothing found: «ПОШУК: «запит»» and «Нічого не знайдено» under it; no sort.
-        <div className={styles.emptyHeader}>
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className={`${catalogStyles.title} ${styles.heading}`}
-          >
-            <span>{t.emptyHeadingLabel}</span>{" "}
-            <span className={styles.emptyQuery}>{t.emptyHeadingQuery(q)}</span>
-          </h1>
-          <span className={styles.emptyNote} role="status">
-            {t.emptyHeadingNote}
-          </span>
-        </div>
-      ) : (
+      ) : empty && !saleHeading ? null : (
         <>
           <h1
             ref={headingRef}
@@ -332,24 +344,26 @@ export function SearchPage({
       )}
 
       {/* The row of filter chips (shared/FiltersBar) and, once there are results, the sort
-          beside it. Also while loading and when nothing is found: a filter may be the cause. */}
-      <div className={`${catalogStyles.toolbar} ${styles.filtersRow}`}>
-        <FiltersBar
-          panelId={PANEL_ID}
-          count={allActive}
-          active={activeSections(filters)}
-          className={styles.filtersBar}
-        />
-        {status === "success" && (!empty || saleHeading) && (
-          <SortSelect
-            layout="inline"
-            value={sort}
-            noneLabel={sortTexts.label}
-            sorts={SEARCH_SORTS}
-            onChange={changeSort}
+          beside it. Also while loading, and when the filters left nothing: they can be changed.
+          Not when the words found nothing at all. */}
+      {!nothingAtAll && (
+        <div className={`${catalogStyles.toolbar} ${styles.filtersRow}`}>
+          <FiltersBar
+            panelId={PANEL_ID}
+            count={allActive}
+            className={styles.filtersBar}
           />
-        )}
-      </div>
+          {status === "success" && (!empty || saleHeading) && (
+            <SortSelect
+              layout="inline"
+              value={sort}
+              noneLabel={sortTexts.label}
+              sorts={SEARCH_SORTS}
+              onChange={changeSort}
+            />
+          )}
+        </div>
+      )}
 
       <div className={catalogStyles.catalog} data-filters-open={filtersOpen}>
         {filtersOpen && (
@@ -374,6 +388,8 @@ export function SearchPage({
             }}
             onResetAll={onResetAll}
             resultCount={total}
+            // The server counts again after a change: «Показати…» until it answers.
+            resultsPending={results.isFetching}
             applied={{ chips, onRemove: onRemoveChip }}
             // The same ?sort= as the «Сортування» list above: one choice, shown in both.
             sort={{
@@ -387,6 +403,7 @@ export function SearchPage({
               sales
                 ? null
                 : {
+                    icon: "sale",
                     label: discountTexts.saleFilter,
                     on: isSaleOnly(params),
                     onToggle: () =>
@@ -407,8 +424,16 @@ export function SearchPage({
 
         {empty && chips.length === 0 && saleHeading ? (
           <p className={styles.lead}>{discountTexts.salesEmpty}</p>
-        ) : empty && chips.length === 0 ? (
-          <EmptyResults query={q} />
+        ) : empty && !saleHeading ? (
+          <EmptyResults
+            query={q}
+            headingRef={headingRef}
+            onResetFilters={filtered ? resetFilters : undefined}
+            popular={popular}
+            favoriteIds={favoriteIds}
+            favoritesLimit={limit}
+            onOpenProduct={openProduct}
+          />
         ) : (
           <div className={styles.results}>
             <CatalogResults
@@ -449,14 +474,42 @@ export function sameSearchText(previousKey: unknown, apiKey: string): boolean {
   );
 }
 
+/** The cards of a ready popular row; null while it loads. */
+function popularState(popular: PopularState): readonly FeedCard[] | null {
+  return popular.status === "ready" ? popular.items : null;
+}
+
 /**
- * Nothing found: a white card with the hedgehog, «Їжачок нічого не знайшов», the query and three
- * numbered hints; then the popular brands (logo tiles) and categories (text links).
+ * Nothing found, top to bottom: the hedgehog's compact block in the middle of the page (no card
+ * around it) — the avatar, «Їжачок нічого не знайшов» (the page's one h1), the query and the
+ * cherry «Дивитися всі речі»; then «Можливо, тобі сподобається» (the popular products), the
+ * popular brands and categories. With `onResetFilters` the filters left nothing: «…з цими
+ * фільтрами нічого не знайдено» and «Скинути фільтри» beside the button (the query stays).
  */
-export function EmptyResults({ query }: { query: string }) {
+export function EmptyResults({
+  query,
+  headingRef,
+  onResetFilters,
+  popular = { status: "ready", items: [] },
+  favoriteIds = new Set(),
+  favoritesLimit,
+  onOpenProduct,
+}: {
+  query: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  onResetFilters?: () => void;
+  popular?: PopularState;
+  favoriteIds?: ReadonlySet<string>;
+  favoritesLimit?: number;
+  onOpenProduct?: (card: FeedCard) => void;
+}) {
+  const text =
+    onResetFilters === undefined
+      ? t.emptyCardText(query)
+      : t.emptyFilteredText(query);
   return (
-    <section className={styles.empty} aria-labelledby="search-empty-title">
-      <div className={styles.emptyCard}>
+    <section className={styles.empty} aria-labelledby="search-empty-heading">
+      <div className={styles.emptyHero}>
         <span className={styles.hedgehog} aria-hidden="true">
           <img
             className={styles.hedgehogImage}
@@ -465,19 +518,110 @@ export function EmptyResults({ query }: { query: string }) {
             draggable={false}
           />
         </span>
-        <div className={styles.emptyBody}>
-          <h2 className={styles.emptyCardTitle}>{t.emptyCardTitle}</h2>
-          {/* Always one line: a long query ends in «…»; the full text on hover. */}
-          <p
-            id="search-empty-title"
-            className={styles.emptyTitle}
-            title={t.emptyCardText(query)}
-          >
-            {t.emptyCardText(query)}
-          </p>
+        <h1
+          id="search-empty-heading"
+          ref={headingRef}
+          tabIndex={-1}
+          className={styles.emptyCardTitle}
+        >
+          {t.emptyCardTitle}
+        </h1>
+        {/* Always one line: a long query ends in «…»; the full text on hover. Read out
+            when the result comes in (role="status"). */}
+        <p
+          id="search-empty-title"
+          className={styles.emptyTitle}
+          title={text}
+          role="status"
+        >
+          {text}
+        </p>
+        {/* «Дивитися всі речі» to the whole catalogue; «Скинути фільтри» beside it when the
+            filters left nothing. */}
+        <div className={styles.emptyActions}>
+          <Link className={styles.emptyAll} to={CATEGORIES_PATH}>
+            {t.allItems}
+          </Link>
+          {onResetFilters !== undefined && (
+            <button
+              type="button"
+              className={`${catalogStyles.secondaryButton} ${styles.emptyReset}`}
+              onClick={onResetFilters}
+            >
+              {t.resetFilters}
+            </button>
+          )}
         </div>
       </div>
+      <PopularProducts
+        popular={popular}
+        favoriteIds={favoriteIds}
+        favoritesLimit={favoritesLimit}
+        onOpenProduct={onOpenProduct}
+      />
       <PopularLinks />
+    </section>
+  );
+}
+
+/** Skeletons while the popular row loads: as many as its widest row. */
+export const POPULAR_SKELETONS = 6;
+
+/**
+ * «Можливо, тобі сподобається» + «Усі товари →»: the popular products (popularProducts.ts) as the
+ * catalogue's own tiles (CatalogTile: photo, name, price, ♥). One row: 5 equal columns on a
+ * desktop, 6 from 1600px, 3–4 on a tablet; a phone scrolls it sideways (snap). Skeletons of the
+ * same size while it loads; no section when no product came.
+ */
+export function PopularProducts({
+  popular,
+  favoriteIds,
+  favoritesLimit,
+  onOpenProduct,
+}: {
+  popular: PopularState;
+  favoriteIds: ReadonlySet<string>;
+  favoritesLimit?: number;
+  onOpenProduct?: (card: FeedCard) => void;
+}) {
+  if (popular.status === "ready" && popular.items.length === 0) return null;
+  return (
+    <section
+      className={styles.popularBlock}
+      aria-labelledby="search-popular-products"
+      aria-busy={popular.status === "pending" ? true : undefined}
+    >
+      <div className={styles.popularHead}>
+        <h2 id="search-popular-products" className={styles.popularTitle}>
+          {t.youMayLike}
+        </h2>
+        <Link
+          className={styles.allBrands}
+          to={CATEGORIES_PATH}
+          aria-label={t.allProductsLabel}
+        >
+          {t.allProducts}
+        </Link>
+      </div>
+      <ul className={styles.productRow}>
+        {popular.status === "pending"
+          ? Array.from({ length: POPULAR_SKELETONS }, (_, index) => (
+              <li key={index}>
+                <CatalogTileSkeleton />
+              </li>
+            ))
+          : popular.items.map((card, index) => (
+              <li key={card.id}>
+                <CatalogTile
+                  card={card}
+                  isFavorite={favoriteIds.has(card.id)}
+                  index={index}
+                  favoritesLimit={favoritesLimit}
+                  onOpen={onOpenProduct}
+                />
+              </li>
+            ))}
+      </ul>
     </section>
   );
 }
@@ -500,7 +644,7 @@ function PopularLinks() {
       {popular.length > 0 && (
         <div className={styles.popularBlock}>
           <div className={styles.popularHead}>
-            <h3 className={styles.popularTitle}>{t.popularBrands}</h3>
+            <h2 className={styles.popularTitle}>{t.popularBrands}</h2>
             <Link
               className={styles.allBrands}
               to={`/#${BRANDS_ANCHOR}`}
@@ -525,8 +669,8 @@ function PopularLinks() {
           </ul>
         </div>
       )}
-      <div className={styles.popularBlock}>
-        <h3 className={styles.popularTitle}>{t.popularCategories}</h3>
+      <div className={`${styles.popularBlock} ${styles.categoriesBlock}`}>
+        <h2 className={styles.popularTitle}>{t.popularCategories}</h2>
         <ul className={styles.categoryLinks}>
           {categories.map((key) => (
             <li key={key}>

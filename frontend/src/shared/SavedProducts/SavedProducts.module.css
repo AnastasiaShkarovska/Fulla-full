@@ -6,7 +6,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding-block: var(--space-2) var(--space-4);
+  /* No top padding: on /favorites the tab panel above already gives the 16px under the tabs. */
+  padding-block: 0 var(--space-4);
   color: var(--color-black);
 }
 
@@ -64,6 +65,11 @@
 /* «Увійди — і зберігай до 120 речей» / «З FULLA+ — до 220 речей» under the title row. */
 .limitHint {
   margin-top: calc(-1 * var(--space-1));
+}
+
+/* No title row above it (/favorites draws the title over its tabs): no pull upwards. */
+.limitHint:first-child {
+  margin-top: 0;
 }
 
 .count {

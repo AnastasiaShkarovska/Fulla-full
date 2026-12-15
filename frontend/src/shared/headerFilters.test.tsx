@@ -5,17 +5,11 @@ import { renderToString } from "react-dom/server";
 import {
   FILTERS_BAR_ATTRIBUTE,
   FILTERS_BUTTON_ID,
+  closeFiltersOnEscape,
   headerFilters,
   isOutsideFilters,
 } from "./headerFilters";
-import {
-  FiltersBar,
-  FiltersBarView,
-  openFilterSection,
-  sectionButtonId,
-  type ActiveSections,
-} from "./FiltersBar/FiltersBar";
-import { activeSections, NO_FILTERS } from "../features/catalog/catalog";
+import { FiltersBar, FiltersBarView } from "./FiltersBar/FiltersBar";
 
 type AnyProps = Record<string, unknown> & { children?: ReactNode };
 function elements(node: ReactNode): ReactElement<AnyProps>[] {
@@ -101,23 +95,14 @@ describe("«Фільтри»: the store of the page's panel", () => {
   });
 });
 
-const NONE: ActiveSections = {
-  size: false,
-  color: false,
-  price: false,
-  brand: false,
-};
-
-describe("the row of filter chips over a page (shared/FiltersBar)", () => {
-  const view = (count: number, active = NONE, open = false) =>
+describe("the row over a page (shared/FiltersBar): only «Фільтри · N»", () => {
+  const view = (count: number, open = false) =>
     renderToString(
       <FiltersBarView
         panelId="catalog-filters"
         count={count}
-        active={active}
         open={open}
         onToggle={() => {}}
-        onSection={() => {}}
       />,
     );
   const chips = (markup: string) =>
@@ -125,18 +110,17 @@ describe("the row of filter chips over a page (shared/FiltersBar)", () => {
       (m[1] ?? "").replace(/<[^>]+>/g, ""),
     );
 
-  it("«Фільтри», then «Розмір», «Колір», «Ціна», «Бренд», in one named row", () => {
+  it("one button «Фільтри» in a named row; no quick chips «Розмір», «Колір», «Ціна», «Бренд»", () => {
     const markup = view(0);
-    expect(chips(markup)).toEqual([
-      "Фільтри",
-      "Розмір",
-      "Колір",
-      "Ціна",
-      "Бренд",
-    ]);
+    expect(chips(markup)).toEqual(["Фільтри"]);
+    for (const chip of ["Розмір", "Колір", "Ціна", "Бренд"]) {
+      expect(markup).not.toContain(chip);
+    }
     expect(markup).toMatch(
       /^<div data-filters-bar="" role="group" aria-label="Швидкі фільтри"/,
     );
+    const source = readFileSync("src/shared/FiltersBar/FiltersBar.tsx", "utf8");
+    expect(source).not.toMatch(/FILTER_SECTIONS|openFilterSection|onSection/);
   });
 
   it("«Фільтри · N» with the active filters, no number at 0", () => {
@@ -152,101 +136,56 @@ describe("the row of filter chips over a page (shared/FiltersBar)", () => {
     expect(first).toContain('aria-expanded="false"');
     expect(first).toContain('aria-controls="catalog-filters"');
     expect(first).toContain("data-active");
-    expect(/<button[^>]*>/.exec(view(0, NONE, true))?.[0]).toContain(
+    expect(/<button[^>]*>/.exec(view(0, true))?.[0]).toContain(
       'aria-expanded="true"',
     );
   });
 
-  it("a quick chip is dark only while its section has a choice, and says so", () => {
-    const markup = view(1, { ...NONE, color: true });
-    const buttons = markup.match(/<button[^>]*>/g) ?? [];
-    expect(buttons[1]).not.toContain("data-active");
-    expect(buttons[2]).toContain("data-active");
-    expect(buttons[2]).toContain('aria-label="Колір, вибрано"');
-    expect(buttons[3]).not.toContain("aria-label");
-  });
-
-  it("«Фільтри» toggles the panel; a quick chip asks for its section", () => {
+  it("«Фільтри» toggles the panel", () => {
     const onToggle = vi.fn();
-    const onSection = vi.fn();
     const tree = FiltersBarView({
       panelId: "p",
       count: 0,
-      active: NONE,
       open: false,
       onToggle,
-      onSection,
     });
     const buttons = elements(tree).filter((el) => el.type === "button");
+    expect(buttons).toHaveLength(1);
     (buttons[0]?.props.onClick as () => void)();
     expect(onToggle).toHaveBeenCalledOnce();
-    (buttons[3]?.props.onClick as () => void)();
-    expect(onSection).toHaveBeenCalledWith("price");
   });
 
   it("is rendered by the page itself, with the panel closed at first", () => {
     const markup = renderToString(
-      <FiltersBar panelId="search-filters" count={2} active={NONE} />,
+      <FiltersBar panelId="search-filters" count={2} />,
     );
     expect(markup).toContain('aria-controls="search-filters"');
     expect(markup).toContain('aria-expanded="false"');
     expect(markup).toContain("Фільтри · 2");
   });
 
-  it("a quick chip opens the panel, expands its group and brings it into view", () => {
+  it("Esc closes the panel and the focus goes back to «Фільтри»; other keys do nothing", () => {
     headerFilters.register("catalog-filters");
-    const frames: (() => void)[] = [];
-    vi.stubGlobal("requestAnimationFrame", (cb: () => void) => {
-      frames.push(cb);
-      return frames.length;
-    });
-    const heading = {
-      getAttribute: vi.fn(() => "false"),
-      click: vi.fn(),
-      scrollIntoView: vi.fn(),
-      focus: vi.fn(),
-    };
-    let mounted = false;
+    headerFilters.toggle();
+    const button = { focus: vi.fn() };
     vi.stubGlobal("document", {
       getElementById: (id: string) =>
-        mounted && id === sectionButtonId("catalog-filters", "size")
-          ? heading
-          : null,
+        id === FILTERS_BUTTON_ID ? button : null,
     });
-    openFilterSection("catalog-filters", "size");
+    expect(closeFiltersOnEscape("Enter")).toBe(false);
     expect(headerFilters.get().open).toBe(true);
-    // The panel is not in yet: the next frame tries again.
-    frames.shift()?.();
-    expect(frames).toHaveLength(1);
-    mounted = true;
-    frames.shift()?.();
-    expect(heading.click).toHaveBeenCalledOnce();
-    expect(heading.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
-    expect(heading.focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(button.focus).not.toHaveBeenCalled();
+    expect(closeFiltersOnEscape("Escape")).toBe(true);
+    expect(headerFilters.get().open).toBe(false);
+    expect(button.focus).toHaveBeenCalledOnce();
     vi.unstubAllGlobals();
   });
 
-  it("the ids match the panel's groups (features/catalog/FilterPanel)", () => {
-    expect(sectionButtonId("feed-filters", "brand")).toBe(
-      "feed-filters-brand-button",
-    );
+  it("the panel keeps its groups: size, colour, price, brand (features/catalog/FilterPanel)", () => {
     const panel = readFileSync("src/features/catalog/FilterPanel.tsx", "utf8");
     for (const section of ["size", "color", "price", "brand"]) {
       expect(panel).toContain(`id={\`\${id}-${section}\`}`);
     }
-  });
-
-  it("which chips are dark: the panel's own groups", () => {
-    expect(activeSections(NO_FILTERS)).toEqual(NONE);
-    expect(
-      activeSections({
-        ...NO_FILTERS,
-        sizes: ["m"],
-        colors: ["black"],
-        minPrice: 500,
-        brands: ["mint"],
-      }),
-    ).toEqual({ size: true, color: true, price: true, brand: true });
   });
 
   it("the look: one scrolling line of pills, dark «Фільтри», tokens only (themes too)", () => {

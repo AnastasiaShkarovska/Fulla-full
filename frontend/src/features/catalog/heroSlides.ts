@@ -2,26 +2,28 @@ import type { BrandSummary, FeedCard } from "../../api/types";
 import {
   brandBannerSlides,
   collectionsByKey,
-  heroPhotosByKey,
+  heroChoicesByKey,
   type BrandBannerSlide,
 } from "./brandBanner";
 import { logoBackgroundsByKey, logosByKey } from "./brandGrid";
 import { brandKey } from "./catalog";
+import { cardColorKeys, colorKeyOf, type ColorKey } from "../../shared/colors";
 
 /**
  * The hero carousel of the home page (HeroCarousel.tsx): slide 1 is the hedgehog banner, slides
  * 2–7 advertise the brands with the most Published cards with a photo, each a BrandBannerSlide:
- * one photo over the whole slide, the big name, the collection and «Переглянути». Pure helpers,
+ * two photo cards beside a cherry panel, the big name, the collection and «Переглянути». Pure helpers,
  * tested in heroCarousel.test.tsx.
  */
 
 /** How many brand slides follow the hedgehog. */
 export const HERO_BRAND_SLIDES = 6;
 /**
- * Card photos kept per brand slide: the first one covers the slide (unless the brand chose a
- * heroPhotoUrl); the others take its place, in turn, if it fails to load.
+ * Card photos kept per brand slide (AUTO, and the fallback of WIDE / PAIR): the first two fill
+ * its two photo cards; the others take a card's place, in turn, if its photo fails to load or is
+ * too small.
  */
-export const HERO_BRAND_PHOTOS = 3;
+export const HERO_BRAND_PHOTOS = 4;
 /** Auto-advance: the next slide after this long, round and round. */
 export const HERO_AUTOPLAY_MS = 6000;
 /** A horizontal finger move longer than this switches the slide. */
@@ -33,11 +35,168 @@ export interface HeroBrand {
   name: string;
   /** Its Published cards in the whole catalogue (GET /api/brands productCount). */
   count: number;
-  /** The first Published cards of the brand that have a photo, in the feed's order. */
+  /**
+   * The Published cards of the brand that have a photo, best banner colour first (byHeroColor),
+   * the feed's order within a colour; the next one takes over if a photo fails to load.
+   */
   photos: readonly HeroBrandPhoto[];
 }
 
 export type HeroBrandPhoto = Pick<FeedCard, "id" | "name" | "photoUrl">;
+
+/**
+ * The photos of a brand slide are picked by their card's EXACT colour key (the colour of the
+ * «Колір» filter, shared/colors.ts; GET /api/feed already sends it), never by its base group:
+ * there burgundy is a shade of red, but on the banner red ≠ burgundy (a bright red item clashes
+ * with the cherry panel). The harmonious palette, best first; change the tiers here.
+ */
+export const HERO_COLOR_PRIORITY: readonly (readonly ColorKey[])[] = [
+  ["burgundy"],
+  ["brown", "terracotta"],
+  ["beige", "sand", "cream", "milky"],
+  ["white"],
+  ["olive", "khaki"],
+  ["gray"],
+  ["black"],
+];
+
+/**
+ * Never on the banner: bright, cold or loud colours that fight the cherry panel and the warm
+ * page. A card with any of them is left out, even if it has a harmonious colour as well (a red
+ * and black longsleeve is still red).
+ */
+export const HERO_COLOR_EXCLUDED: readonly ColorKey[] = [
+  "red",
+  "pink",
+  "powder",
+  "orange",
+  "yellow",
+  "mustard",
+  "blue",
+  "light-blue",
+  "navy",
+  "green",
+  "mint",
+  "purple",
+  "lavender",
+  "multicolor",
+  "metallic",
+];
+
+/** The rank of a card whose colour is not known at all: allowed, after every tier. */
+export const HERO_RANK_UNKNOWN = HERO_COLOR_PRIORITY.length;
+/** The rank of a card with an excluded colour: never picked while a harmonious one exists. */
+export const HERO_RANK_EXCLUDED = HERO_RANK_UNKNOWN + 1;
+/** The brand's first Published cards with a photo looked through for its slide. */
+export const HERO_CARDS_LOOKED_AT = 40;
+
+/**
+ * The colours of a card for the banner: its colours (GET /api/feed), else the one its name says
+ * («Бежева шовкова блуза» → beige; the same dictionary, colorKeyOf). Some brands' cards come
+ * without colours at all (GEPUR: all of them), and their names still tell the colour.
+ */
+export function heroColorKeys(card: {
+  name?: string;
+  colors?: readonly { name: string }[];
+}): ColorKey[] {
+  const keys = cardColorKeys(card);
+  if (keys.length > 0) return keys;
+  const fromName = nameColorKey(card.name ?? "");
+  return fromName === null ? [] : [fromName];
+}
+
+/**
+ * The colour a product's name says: its first colour word («Бежева шовкова блуза з принтом» →
+ * beige, the adjective leads), a print («з принтом» → multicolor) only when no colour word is
+ * there; null when none.
+ */
+export function nameColorKey(name: string): ColorKey | null {
+  const keys = name
+    .split(/[\s,.;:()«»"]+/u)
+    .map((word) => colorKeyOf(word))
+    .filter((key): key is ColorKey => key !== null);
+  return keys.find((key) => key !== "multicolor") ?? keys[0] ?? null;
+}
+
+/**
+ * The rank of a card for the banner: the best tier among its colours (0 = burgundy); a card
+ * with an excluded colour HERO_RANK_EXCLUDED, one whose colour is not known at all
+ * HERO_RANK_UNKNOWN (after the tiers, before the excluded).
+ */
+export function heroColorRank(card: {
+  name?: string;
+  colors?: readonly { name: string }[];
+}): number {
+  const keys = heroColorKeys(card);
+  if (keys.length === 0) return HERO_RANK_UNKNOWN;
+  if (keys.some((key) => HERO_COLOR_EXCLUDED.includes(key))) {
+    return HERO_RANK_EXCLUDED;
+  }
+  const tiers = keys
+    .map((key) => HERO_COLOR_PRIORITY.findIndex((tier) => tier.includes(key)))
+    .filter((tier) => tier >= 0);
+  return tiers.length > 0 ? Math.min(...tiers) : HERO_RANK_EXCLUDED;
+}
+
+/** Is this card fit for the banner (a harmonious colour, or none known)? */
+export function isHeroHarmonious(card: {
+  name?: string;
+  colors?: readonly { name: string }[];
+}): boolean {
+  return heroColorRank(card) < HERO_RANK_EXCLUDED;
+}
+
+/**
+ * A brand's cards for the banner, best colour first; within a rank the feed's order stays
+ * (a stable sort), so the slide shows the same photos on every visit.
+ */
+export function byHeroColor<
+  Card extends { name?: string; colors?: readonly { name: string }[] },
+>(cards: readonly Card[]): Card[] {
+  return cards
+    .map((card, index) => ({ card, index, rank: heroColorRank(card) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(({ card }) => card);
+}
+
+type HeroCard = {
+  id: string;
+  name?: string;
+  photoUrl?: string | null;
+  category?: string;
+  colors?: readonly { name: string }[];
+};
+
+/**
+ * The photos of a brand slide, in order: its first HERO_CARDS_LOOKED_AT cards, only the
+ * harmonious ones (isHeroHarmonious), best colour first; the second is the best one of ANOTHER
+ * category than the first (a T-shirt and trousers, not two T-shirts) when there is one, else the
+ * next harmonious one. Each item and photo once; at most `limit` (the rest take a card's place if
+ * a photo fails or is too small). One harmonious photo: one card. None at all: the brand's first
+ * photos as they are — a slide without a photo would show the bare brand colour instead, and
+ * those brands (all their cards bright) still deserve their slide.
+ */
+export function heroPhotoCards<Card extends HeroCard>(
+  cards: readonly Card[],
+  limit: number = HERO_BRAND_PHOTOS,
+): Card[] {
+  const seen = new Set<string>();
+  const unique = cards.slice(0, HERO_CARDS_LOOKED_AT).filter((card) => {
+    const key = card.photoUrl?.trim() ?? "";
+    if (key === "" || seen.has(key) || seen.has(`id:${card.id}`)) return false;
+    seen.add(key);
+    seen.add(`id:${card.id}`);
+    return true;
+  });
+  const harmonious = byHeroColor(unique).filter(isHeroHarmonious);
+  if (harmonious.length === 0) return unique.slice(0, limit);
+  const [first, ...rest] = harmonious;
+  const otherCategory = rest.findIndex(
+    (card) => (card.category ?? "other") !== (first!.category ?? "other"),
+  );
+  const second = otherCategory >= 0 ? rest.splice(otherCategory, 1) : [];
+  return [first!, ...second, ...rest].slice(0, limit);
+}
 
 /** Demo brands («Bevza(demo)») are never advertised. */
 function isDemoBrand(name: string): boolean {
@@ -81,16 +240,18 @@ export function heroBrandSlides(
       key: brandKey(brand.key),
       name: brand.name,
       count: brand.productCount,
-      photos: cards
-        .slice(0, HERO_BRAND_PHOTOS)
-        .map(({ id, name, photoUrl }) => ({ id, name, photoUrl })),
+      photos: heroPhotoCards(cards).map(({ id, name, photoUrl }) => ({
+        id,
+        name,
+        photoUrl,
+      })),
     }));
 }
 
 /**
- * Slides 2–7 of the carousel: the brands of heroBrandSlides with their photos (the brand's
- * heroPhotoUrl first, then the photos of its cards from the feed), collection and colour from
- * the same GET /api/brands (brandBanner.ts); no other request. Only the first brand slide loads
+ * Slides 2–7 of the carousel: the brands of heroBrandSlides with the photos of their cards from
+ * the feed (AUTO) and the brand's own choice (heroMode WIDE / PAIR, ADR-0032), collection and
+ * colour from the same GET /api/brands (brandBanner.ts); no other request. Only the first brand slide loads
  * its photo at once.
  */
 export function heroBannerSlides(
@@ -107,7 +268,7 @@ export function heroBannerSlides(
     logosByKey(brands),
     logoBackgroundsByKey(brands),
     collectionsByKey(brands),
-    heroPhotosByKey(brands),
+    heroChoicesByKey(brands),
   ).map((slide, index) => ({ ...slide, eagerPhoto: index === 0 }));
 }
 

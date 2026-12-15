@@ -284,11 +284,19 @@
   color: var(--color-white);
 }
 
+/* «Привіт, …!» with the hedgehog: a compact white card (tokens.css --side-menu-hello-*), the
+   same width, radius, fill and 8px to the next block as the others; the avatar and the text
+   centred on one line. */
+.block.helloBlock {
+  padding: var(--side-menu-hello-padding);
+}
+
 .hello {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--side-menu-hello-gap);
   color: var(--color-text);
+  font-size: var(--side-menu-hello-font-size);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
 }

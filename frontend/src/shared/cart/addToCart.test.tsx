@@ -292,8 +292,9 @@ describe("«✓ Товар додано до кошика · Перейти до
     expect(t.added).toBe("Товар додано до кошика");
     expect(ADDED_VISIBLE_MS).toBe(4000);
     const css = readFileSync("src/shared/cart/AddToCart.module.css", "utf8");
-    expect(css).toMatch(/\n\.added \{[^}]*color: var\(--color-cart-added\);/);
+    // Sage, like «Знайти» of the header (readable on every theme: themeContrast.test.ts).
+    expect(css).toMatch(/\n\.added \{[^}]*color: var\(--color-sage-text\);/);
     const tokens = readFileSync("src/shared/tokens.css", "utf8");
-    expect(tokens).toContain("--color-cart-added: #2e7d32;");
+    expect(tokens).toContain("--color-sage-text: var(--color-sage);");
   });
 });

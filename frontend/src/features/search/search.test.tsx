@@ -5,6 +5,7 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type {
+  PopularProduct,
   BrandSummary,
   FeedCard,
   SearchPageResponse,
@@ -50,6 +51,13 @@ import {
   withChosenSort,
 } from "./searchParams";
 import { createDebouncer, SUGGEST_DEBOUNCE_MS } from "./useDebouncedValue";
+import { feedQueryKey } from "../../shared/feedQuery";
+import { feedSignalsKey } from "../feed/feedSignals";
+import {
+  POPULAR_COUNT,
+  POPULAR_PLACE,
+  popularProducts,
+} from "./popularProducts";
 import {
   EmptyResults,
   facetOptions,
@@ -319,7 +327,8 @@ describe("the header search: suggestions, keys, Esc, click outside", () => {
     expect(cats).toBeLessThan(
       html.indexOf(`aria-label="${headerTexts.logoLabel}"`),
     );
-    expect(html).not.toContain('aria-haspopup="dialog"');
+    // No search dialog behind a magnifier (the city picker's card is a dialog of its own).
+    expect(html).not.toMatch(/aria-haspopup="dialog"[^>]*aria-label="Пошук"/);
     const nav = html.slice(
       html.indexOf(`aria-label="${headerTexts.navLabel}"`),
     );
@@ -364,8 +373,18 @@ describe("the header search: suggestions, keys, Esc, click outside", () => {
       /\.search \{[^}]*border-radius: 8px;[^}]*background-color: var\(--color-white\);/,
     );
     expect(fieldCss).toMatch(
-      /\.search \.find \{[^}]*border-radius: 6px;[^}]*background-color: var\(--search-find-background, var\(--color-olive\)\);/,
+      /\.search \.find \{[^}]*border-radius: 6px;[^}]*background-color: var\(--search-find-background, var\(--color-sage\)\);[^}]*color: var\(--color-on-sage\);/,
     );
+    // «Знайти»: the muted sage of the hedgehog's bag, not the bright grass green.
+    expect(fieldCss).toMatch(
+      /\.search \.find:hover \{[^}]*background-color: var\(\s*--search-find-background-hover,\s*var\(--color-sage-hover\)\s*\);[^}]*color: var\(--color-on-sage\);/,
+    );
+    const tokens = readFileSync("src/shared/tokens.css", "utf8");
+    expect(tokens).toContain("--color-sage: #3f6b3a;");
+    expect(tokens).toContain("--color-sage-hover: #335a2f;");
+    expect(tokens).toContain("--color-on-sage: var(--color-fixed-white);");
+    expect(tokens).toContain("--search-find-background: var(--color-sage);");
+    expect(tokens).not.toContain("#4fa34a");
     expect(fieldCss).toMatch(
       /@media \(max-width: 1023px\)[\s\S]*\.root\[data-open\] \{[^}]*position: fixed;[^}]*inset: 0;/,
     );
@@ -604,9 +623,24 @@ function renderSearch(
   url: string,
   response?: SearchPageResponse,
   brands?: BrandSummary[],
+  /** The catalogue's feed and the likes of 24 h (popular products); left out = still loading. */
+  popular?: { feed: FeedCard[]; likes?: PopularProduct[] },
 ) {
   const client = new QueryClient();
   if (brands !== undefined) client.setQueryData(["brands"], brands);
+  if (popular !== undefined) {
+    client.setQueryData(feedQueryKey, {
+      items: popular.feed,
+      total: popular.feed.length,
+      complete: true,
+    });
+    client.setQueryData(feedSignalsKey(POPULAR_PLACE), {
+      season: "WINTER",
+      weather: null,
+      rain: false,
+      popular: popular.likes ?? [],
+    });
+  }
   if (response !== undefined) {
     const params = new URL(`http://x${url}`).searchParams;
     params.delete("product");
@@ -680,22 +714,108 @@ describe("the page /search", () => {
       brands,
     );
 
-  it("nothing found: «ПОШУК: «запит»», «Нічого не знайдено», no sort", () => {
+  it("nothing found (no filters): no «Пошук: …» heading, no «Фільтри», no sort; the hedgehog's card first, its title the one h1", () => {
     const html = nothingFound();
-    expect(html).toMatch(
-      /<h1[^>]*>.*Пошук:.*<span class="[^"]*_emptyQuery_[^"]*">«zzzz»<\/span><\/h1>/,
-    );
-    expect(html).toContain(t.emptyHeadingNote);
+    expect(html).not.toContain("Пошук:");
+    expect(html).not.toContain("Нічого не знайдено<");
     expect(html).not.toContain(t.resultsFor("zzzz"));
     expect(html).not.toContain(t.found(0));
-    // No sort with 0 results.
+    // Nothing to filter: no «Фільтри» button.
+    expect(html).not.toContain('aria-controls="search-filters"');
     expect(html).not.toContain("<select");
-    expect(html).not.toContain('value="price_asc"');
+    // One h1: «Їжачок нічого не знайшов», the card at the top of the page.
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).toMatch(
+      new RegExp(
+        `<h1 id="search-empty-heading"[^>]*_emptyCardTitle_[^>]*>${t.emptyCardTitle}</h1>`,
+      ),
+    );
+    const page = /<div class="[^"]*_page_[^"]*">(.*)/.exec(html)?.[1] ?? "";
+    expect(page.startsWith('<div class="')).toBe(true);
+    expect(page).toMatch(
+      /^<div class="[^"]*_catalog_[^"]*"[^>]*><section class="[^"]*_empty_/,
+    );
+    // Read out when the result comes in; no «Скинути фільтри».
+    expect(html).toMatch(/<p id="search-empty-title"[^>]*role="status"/);
+    expect(html).not.toContain(t.resetFilters);
   });
 
-  it("nothing found: the card with the hedgehog, the text with the query, no hints", () => {
+  it("nothing found because of the filters: «Фільтри · N» stays, «…з цими фільтрами…» and «Скинути фільтри»", () => {
+    const html = renderSearch("/search?q=сукня&color=бежевий&size=S", {
+      items: [],
+      page: 1,
+      pageSize: 36,
+      totalItems: 0,
+      totalPages: 0,
+      facets,
+    });
+    expect(html).toContain('aria-controls="search-filters"');
+    expect(html).toContain(t.emptyFilteredText("сукня"));
+    expect(html).not.toContain(t.emptyCardText("сукня"));
+    expect(html).toMatch(
+      /<button type="button" class="[^"]*_emptyReset_[^"]*">Скинути фільтри<\/button>/,
+    );
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).toContain(t.emptyCardTitle);
+    expect(html).not.toContain("Пошук:");
+    expect(html).toContain(">Дивитися всі речі</a>");
+  });
+
+  it("results found: the page as before — «Результати за запитом…», the count, «Фільтри», the sort", () => {
+    const html = renderSearch("/search?q=сукня", {
+      items: [card("a")],
+      page: 1,
+      pageSize: 36,
+      totalItems: 1,
+      totalPages: 1,
+      facets,
+    });
+    expect(html).toMatch(new RegExp(`<h1[^>]*>${t.resultsFor("сукня")}`));
+    expect(html).toContain(t.found(1));
+    expect(html).toContain('aria-controls="search-filters"');
+    expect(html).toContain("<select");
+    expect(html).not.toContain(t.emptyCardTitle);
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+  });
+
+  it("nothing found: the cherry «Дивитися всі речі» to the whole catalogue (/categories), in the middle", () => {
     const html = nothingFound();
-    expect(html).toMatch(/_emptyCard_/);
+    expect(html).toMatch(
+      /_emptyActions_[^"]*"><a class="[^"]*_emptyAll_[^"]*" href="\/categories"[^>]*>Дивитися всі речі<\/a>/,
+    );
+    const css = readFileSync(
+      "src/features/search/SearchPage.module.css",
+      "utf8",
+    );
+    expect(css).toMatch(
+      /\.emptyAll \{[^}]*background-color: var\(--hero-cta-background\);[^}]*color: var\(--hero-cta-text\);/,
+    );
+    // In the middle of the page, «Скинути фільтри» (if any) beside it.
+    expect(css).toMatch(
+      /\.emptyActions \{[^}]*flex-wrap: wrap;[^}]*justify-content: center;/,
+    );
+  });
+
+  it("«Усі бренди →» right after «Популярні бренди», on its baseline, ~16px apart", () => {
+    const html = nothingFound([
+      { key: "gepur", name: "Gepur", logoUrl: null, productCount: 9 },
+    ]);
+    expect(html).toMatch(
+      /<h2 class="[^"]*_popularTitle_[^"]*">Популярні бренди<\/h2><a class="[^"]*_allBrands_/,
+    );
+    const css = readFileSync(
+      "src/features/search/SearchPage.module.css",
+      "utf8",
+    );
+    expect(css).toMatch(
+      /\.popularHead \{[^}]*flex-wrap: wrap;[^}]*align-items: baseline;[^}]*justify-content: flex-start;[^}]*gap: var\(--space-1\) var\(--space-2\);/,
+    );
+  });
+
+  it("nothing found: the hedgehog's compact block (no card), the text with the query, no hints", () => {
+    const html = nothingFound();
+    expect(html).toMatch(/_emptyHero_/);
+    expect(html).not.toMatch(/_emptyCard_/);
     expect(html).toMatch(
       /<img[^>]*_hedgehogImage_[^>]*src="[^"]*hedgehog-avatar/,
     );
@@ -752,25 +872,34 @@ describe("the page /search", () => {
     ).toContain(t.emptyCardText("x"));
   });
 
-  it("nothing found: the look (the gold query, the card)", () => {
+  it("nothing found: the look (the compact hedgehog block, one rhythm of 40px)", () => {
     const css = readFileSync(
       "src/features/search/SearchPage.module.css",
       "utf8",
     );
-    expect(css).toMatch(
-      /\.emptyQuery \{[^}]*color: var\(--color-search-accent-text\);/,
-    );
+    // No «ПОШУК: «запит»» heading over the card any more.
+    expect(css).not.toMatch(/\.emptyQuery|\.emptyHeader|\.emptyNote/);
     const tokenCss = readFileSync("src/shared/tokens.css", "utf8");
     expect(tokenCss).toContain("--color-search-accent-text: #8a6a1c;");
     expect(tokenCss).toContain("--color-border-warm: #e3ded3;");
+    // No white card around the hedgehog: centred on the page's own background.
+    expect(css).not.toMatch(/\.emptyCard \{/);
     expect(css).toMatch(
-      /\.emptyCard \{[^}]*padding: 24px 32px;[^}]*border: [^;]*var\(--color-border-warm\)/,
+      /\.emptyHero \{[^}]*flex-direction: column;[^}]*align-items: center;[^}]*text-align: center;/,
     );
     expect(css).toMatch(
-      /\.hedgehog \{[^}]*width: 120px;[^}]*border-radius: 50%/,
+      /\.hedgehog \{[^}]*width: 88px;[^}]*height: 88px;[^}]*border-radius: 50%/,
     );
+    expect(css).toMatch(/\.emptyCardTitle \{[^}]*font-size: 28px;/);
     expect(css).toMatch(/\.categoryLinks \{[^}]*gap: [^;]*28px;/);
-    expect(css).toMatch(/\.empty \{[^}]*gap: 48px;/);
+    // ~32px under the header, 40px between the sections, ~48px at the bottom.
+    expect(css).toMatch(
+      /\.empty \{[^}]*--empty-rhythm: 40px;[^}]*gap: var\(--empty-rhythm\);[^}]*padding-top: var\(--space-2\);[^}]*padding-bottom: var\(--space-2\);/,
+    );
+    expect(css).toMatch(/\.popular \{[^}]*gap: var\(--empty-rhythm, 40px\);/);
+    expect(css).toMatch(
+      /\.categoriesBlock \{[^}]*margin-top: calc\(var\(--space-4\) - var\(--empty-rhythm, 40px\)\);/,
+    );
   });
 
   it("every heading of the page: one style, Montserrat 500, uppercase, 0.06em, 20–30px", () => {
@@ -791,11 +920,15 @@ describe("the page /search", () => {
       '@import "@fontsource/montserrat/latin-500.css";',
     );
     expect(tokenCss).toMatch(/--font-search-heading:\s*"Montserrat", "Inter"/);
-    // Every <h1> of the page carries the class.
+    // Every <h1> of the page carries the class, except the hedgehog's card title: with nothing
+    // found it is the page's h1 and keeps the card's own look.
     const page = readFileSync("src/features/search/SearchPage.tsx", "utf8");
     const h1 = page.match(/<h1[^>]*>/g) ?? [];
     expect(h1.length).toBeGreaterThan(0);
-    for (const tag of h1) expect(tag).toContain("styles.heading");
+    for (const tag of h1) {
+      if (tag.includes("styles.emptyCardTitle")) continue;
+      expect(tag).toContain("styles.heading");
+    }
   });
 
   it("the heading sits --space-2 under the header: no header margin on /search", () => {
@@ -820,7 +953,7 @@ describe("the page /search", () => {
     );
     expect(html).toMatch(
       new RegExp(
-        `<p id="search-empty-title" class="[^"]*_emptyTitle_[^"]*" title="${t.emptyCardText(query)}">`,
+        `<p id="search-empty-title" class="[^"]*_emptyTitle_[^"]*" title="${t.emptyCardText(query)}" role="status">`,
       ),
     );
     const css = readFileSync(
@@ -837,22 +970,165 @@ describe("the page /search", () => {
       expect(title).toContain(rule);
     }
     expect(title).not.toContain("overflow-wrap");
-    const body = /\.emptyBody \{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(body).toContain("min-width: 0;");
-    expect(body).toContain("flex: 1;");
-    // Phone: the card is a column; the text column still spans it, so «…» stays inside.
+    // Never wider than the page: «…» stays inside.
+    expect(title).toContain("max-width: 100%;");
     const phone = css.slice(css.indexOf("@media (max-width: 767px)"));
-    expect(phone).toMatch(/\.emptyCard \{[^}]*flex-direction: column;/);
-    expect(phone).toMatch(
-      /\.emptyBody \{[^}]*align-self: stretch;[^}]*width: 100%;/,
-    );
     expect(phone).not.toMatch(/\.emptyTitle \{[^}]*white-space: normal/);
+  });
+
+  const nothingFoundWith = (feed: FeedCard[], likes?: PopularProduct[]) =>
+    renderSearch(
+      "/search?q=zzzz",
+      {
+        items: [],
+        page: 1,
+        pageSize: 36,
+        totalItems: 0,
+        totalPages: 0,
+        facets,
+      },
+      undefined,
+      { feed, likes },
+    );
+
+  it("nothing found: «Можливо, тобі сподобається» with the catalogue's tiles and «Усі товари →» to /categories", () => {
+    const feed = Array.from({ length: 12 }, (_, i) => card(`p${i}`));
+    const html = nothingFoundWith(feed);
+    expect(html).toMatch(
+      /<h2 id="search-popular-products" class="[^"]*_popularTitle_[^"]*">Можливо, тобі сподобається<\/h2><a class="[^"]*_allBrands_[^"]*"[^>]*href="\/categories"[^>]*>Усі товари →<\/a>/,
+    );
+    const row =
+      /<ul class="[^"]*_productRow_[^"]*">([\s\S]*?)<\/ul>/.exec(html)?.[1] ??
+      "";
+    // 10 cards, each the catalogue's own tile (ProductTile in its tile layout).
+    expect(row.match(/<li>/g)).toHaveLength(POPULAR_COUNT);
+    expect(row).toContain("Сукня p0");
+    expect(row).toMatch(/_tile_/);
+    expect(row).not.toMatch(/_skeleton/);
+    // The order of the page: the hedgehog, the products, the brands / categories.
+    expect(html.indexOf(t.emptyCardTitle)).toBeLessThan(
+      html.indexOf(t.youMayLike),
+    );
+    expect(html.indexOf(t.youMayLike)).toBeLessThan(
+      html.indexOf(t.popularCategories),
+    );
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+  });
+
+  it("nothing found: skeletons of the cards while the products load, never the full-screen hedgehog", () => {
+    const html = nothingFound();
+    expect(html).toContain(t.youMayLike);
+    expect(html).toMatch(/aria-busy="true"/);
+    const row =
+      /<ul class="[^"]*_productRow_[^"]*">([\s\S]*?)<\/ul>/.exec(html)?.[1] ??
+      "";
+    expect(row.match(/_skeleton_/g)?.length).toBeGreaterThan(0);
+    expect(html).toContain(t.emptyCardTitle);
+  });
+
+  it("nothing found: no products came — no «Можливо, тобі сподобається»", () => {
+    const html = nothingFoundWith([]);
+    expect(html).not.toContain(t.youMayLike);
+    expect(html).not.toMatch(/_productRow_/);
+    expect(html).toContain(t.emptyCardTitle);
+    // Cards without a photo don't count.
+    const noPhoto = { ...card("x"), photoUrl: "" };
+    expect(nothingFoundWith([noPhoto])).not.toContain(t.youMayLike);
+  });
+
+  it("results found: no popular products row", () => {
+    const html = renderSearch(
+      "/search?q=сукня",
+      {
+        items: [card("a")],
+        page: 1,
+        pageSize: 36,
+        totalItems: 1,
+        totalPages: 1,
+        facets,
+      },
+      undefined,
+      { feed: [card("p1")] },
+    );
+    expect(html).not.toContain(t.youMayLike);
+  });
+
+  it("popular products: most liked first, then the newest; with a photo, one per model, 10 at most", () => {
+    const at = (
+      id: string,
+      publishedAt: string,
+      extra: Partial<FeedCard> = {},
+    ) => ({
+      ...card(id),
+      publishedAt,
+      ...extra,
+    });
+    const cards: FeedCard[] = [
+      at("old", "2026-11-01T00:00:00Z"),
+      at("new", "2026-12-10T00:00:00Z"),
+      at("liked", "2026-10-01T00:00:00Z"),
+      at("top", "2026-09-01T00:00:00Z"),
+      at("nophoto", "2026-12-12T00:00:00Z", { photoUrl: " " }),
+      at("blue", "2026-12-11T00:00:00Z", { modelKey: "m1" }),
+      at("red", "2026-12-09T00:00:00Z", { modelKey: "m1" }),
+    ];
+    expect(
+      popularProducts(cards, [
+        { productId: "liked", likes: 3 },
+        { productId: "top", likes: 9 },
+      ]).map((c) => c.id),
+    ).toEqual(["top", "liked", "blue", "new", "old"]);
+    const many = Array.from({ length: 30 }, (_, i) => card(`c${i}`));
+    expect(popularProducts(many, undefined)).toHaveLength(10);
+  });
+
+  it("the rows' layout: products 5 / 6 / 4 / 3 columns, a phone scrolls with snap; brands across the width", () => {
+    const css = readFileSync(
+      "src/features/search/SearchPage.module.css",
+      "utf8",
+    );
+    expect(css).toMatch(
+      /\.productRow \{[^}]*--row-columns: 5;[^}]*grid-template-columns: repeat\(var\(--row-columns\), minmax\(0, 1fr\)\);/,
+    );
+    expect(css).toMatch(
+      /@media \(min-width: 1600px\) \{\s*\.productRow \{\s*--row-columns: 6;/,
+    );
+    const phone = css.slice(css.lastIndexOf("@media (max-width: 767px)"));
+    expect(phone).toMatch(
+      /\.productRow \{[^}]*display: flex;[^}]*overflow-x: auto;[^}]*scroll-snap-type: x mandatory;[^}]*scrollbar-width: none;/,
+    );
+    expect(phone).toMatch(
+      /flex: 0 0 calc\(\(100% - 2 \* var\(--row-gap\)\) \/ 2\.2\);/,
+    );
+    expect(css).toMatch(
+      /\.brandTiles \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);/,
+    );
+    expect(css).toMatch(
+      /\.brandTiles \{\s*grid-template-columns: repeat\(auto-fit, minmax\(140px, 1fr\)\);/,
+    );
+    expect(/\.brandTile \{([^}]*)\}/.exec(css)?.[1]).not.toMatch(
+      /\bwidth: 160px/,
+    );
+  });
+
+  it("the filtered variant: «Скинути фільтри» beside «Дивитися всі речі»", () => {
+    const html = renderSearch("/search?q=сукня&size=S", {
+      items: [],
+      page: 1,
+      pageSize: 36,
+      totalItems: 0,
+      totalPages: 0,
+      facets,
+    });
+    expect(html).toMatch(
+      /_emptyActions_[^"]*"><a class="[^"]*_emptyAll_[^"]*" href="\/categories"[^>]*>Дивитися всі речі<\/a><button type="button" class="[^"]*_emptyReset_/,
+    );
   });
 
   it("while loading: no heading text and no sort yet, so nothing switches when the result is in", () => {
     const html = renderSearch("/search?q=zzzz");
     expect(html).not.toContain(t.resultsFor("zzzz"));
-    expect(html).not.toContain(t.emptyHeadingNote);
+    expect(html).not.toContain(t.emptyCardTitle);
     expect(html).not.toContain(t.emptyCardText("zzzz"));
     expect(html).not.toContain("<select");
     expect(html).toMatch(

@@ -1,6 +1,6 @@
 import { favoritesTexts as t, forYouTexts } from "../../shared/messages";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useSearchParams } from "react-router";
 import { useFeed } from "../../shared/feedQuery";
 import {
@@ -10,7 +10,11 @@ import {
   withCurrentDetails,
 } from "../../shared/productLists";
 import { withDemoFallback } from "../feed/demoFeed";
-import { SavedProducts } from "../../shared/SavedProducts/SavedProducts";
+import {
+  SavedProducts,
+  SavedProductsTitle,
+} from "../../shared/SavedProducts/SavedProducts";
+import { usePageScroll } from "../../shared/Pagination/Pagination";
 import { FavoritesUpsell } from "../../shared/FavoritesUpsell";
 import { ForYou } from "./ForYou";
 import { usePriceDrops } from "../../shared/priceDrops";
@@ -30,6 +34,7 @@ export function clearFavorites(list: Pick<ProductList, "read" | "remove">) {
 /** The id of a tab and of its panel. */
 export const tabId = (tab: FavoritesTab) => `favorites-tab-${tab}`;
 export const panelId = (tab: FavoritesTab) => `favorites-panel-${tab}`;
+const FAVORITES_TITLE_ID = "favorites-title";
 
 /**
  * /favorites: two tabs, «Обране · N» (the list) and «Для тебе» (the rows of recommendations,
@@ -43,8 +48,20 @@ export function FavoritesPage() {
     if (next !== tab) setParams(withTab(params, next));
     if (focus) document.getElementById(tabId(next))?.focus();
   };
+  const { limit } = useFavoritesLimit();
+  // A page link (more than 36 products) scrolls back to the title, now above the tabs.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  usePageScroll(titleRef);
   return (
     <div className={styles.page}>
+      {/* First on the page, as «Кошик» in the cart: the title, then the tabs, then the list. */}
+      <SavedProductsTitle
+        titleId={FAVORITES_TITLE_ID}
+        title={t.title}
+        count={saved.length}
+        limit={limit}
+        titleRef={titleRef}
+      />
       <FavoritesTabsView tab={tab} count={saved.length} onSelect={select} />
       <div
         role="tabpanel"
@@ -87,6 +104,7 @@ export function FavoritesTabsView({
       role="tablist"
       aria-label={forYouTexts.tabsLabel}
       className={styles.tabs}
+      data-selected={tab}
       onKeyDown={onKeyDown}
     >
       {tabs.map(({ key, text }) => (
@@ -105,6 +123,8 @@ export function FavoritesTabsView({
           {text}
         </button>
       ))}
+      {/* The thick underline of the selected half: one bar that slides between the halves. */}
+      <span className={styles.indicator} aria-hidden="true" />
     </div>
   );
 }
@@ -136,8 +156,9 @@ function FavoritesList() {
 
   return (
     <SavedProducts
-      titleId="favorites-title"
+      titleId={FAVORITES_TITLE_ID}
       title={t.title}
+      titleOutside
       items={items}
       emptyText={t.empty}
       emptyLinks={[

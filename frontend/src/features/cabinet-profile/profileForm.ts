@@ -6,16 +6,11 @@ import type {
 import { toFormErrors } from "../../shared/errors";
 import {
   brandNameInvalidMessage,
-  heroPhotoTexts,
   messages,
   storeCitiesTexts,
   websiteUrlInvalidMessage,
 } from "../../shared/messages";
-import {
-  brandNameSchema,
-  optionalHeroPhotoUrl,
-  optionalWebsiteUrl,
-} from "../../shared/validation";
+import { brandNameSchema, optionalWebsiteUrl } from "../../shared/validation";
 
 /** Label of the consent checkbox — exact text from US-22.2 CL, do not reword. */
 export const CONSENT_TEXT =
@@ -31,8 +26,6 @@ export const brandProfileFormSchema = brandNameSchema.extend({
   consentGiven: z.boolean(),
   /** Store cities (data-model.md §2.7): keys of the city directory, ≤ 30; [] = online only. */
   storeCities: z.array(z.string()).max(30),
-  /** «Фото для банера»: the photo of the brand's hero slide on the home page; empty = none. */
-  heroPhotoUrl: optionalHeroPhotoUrl,
 });
 
 export type BrandProfileForm = z.infer<typeof brandProfileFormSchema>;
@@ -43,7 +36,6 @@ export const profileFields = {
   websiteUrl: "websiteUrl",
   consentGiven: "consentGiven",
   storeCities: "storeCities",
-  heroPhotoUrl: "heroPhotoUrl",
 } as const;
 
 /** Form values as the server knows them: the checkbox is unchecked until consent is saved. */
@@ -55,7 +47,6 @@ export function toBrandProfileFormValues(
     websiteUrl: profile.websiteUrl ?? "",
     consentGiven: profile.consentGiven,
     storeCities: profile.storeCities ?? [],
-    heroPhotoUrl: profile.heroPhotoUrl ?? "",
   };
 }
 
@@ -80,8 +71,8 @@ export function toBrandProfileRequest(
     logoUrl: null,
     consentGiven: profile.consentGiven || values.consentGiven,
     storeCities: [...values.storeCities],
-    // "" clears the stored photo; the form always shows what is stored.
-    heroPhotoUrl: values.heroPhotoUrl,
+    // The hero slide (heroMode, heroPhotoUrl, heroPhotoUrl2) is saved by «Банер на головній»
+    // (HeroBannerField.tsx); left out here, the server keeps it.
   };
 }
 
@@ -95,7 +86,6 @@ export function profileSaveErrors(error: unknown): {
   websiteUrl?: string;
   consentGiven?: string;
   storeCities?: string;
-  heroPhotoUrl?: string;
   form?: string;
 } {
   const { fields, form } = toFormErrors(error, profileFields);
@@ -114,12 +104,6 @@ export function profileSaveErrors(error: unknown): {
   }
   if (fields.consentGiven) texts.consentGiven = messages[fields.consentGiven];
   if (fields.storeCities) texts.storeCities = storeCitiesTexts.invalid;
-  if (fields.heroPhotoUrl) {
-    texts.heroPhotoUrl =
-      fields.heroPhotoUrl === "PROFILE_INVALID"
-        ? heroPhotoTexts.invalid
-        : messages[fields.heroPhotoUrl];
-  }
   if (form) texts.form = messages[form];
   return texts;
 }

@@ -1,19 +1,27 @@
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ChevronDownIcon } from "../../shared/icons";
 import styles from "./CatalogPage.module.css";
 
 interface FilterGroupProps {
   /** Prefix of the element IDs of the group. */
   id: string;
   title: string;
-  /** Short text next to the title, e.g. the applied price range. */
-  summary?: string;
-  /** Open when the panel appears (e.g. «Ціна» with an applied filter). */
+  /** The section's icon on the left of the heading row (golden brown, 18px). */
+  icon: ReactNode;
+  /**
+   * What is chosen, on the right of the heading row («M, L», «800–3 500 грн», a colour dot
+   * and its name). null: nothing chosen — `empty` in grey.
+   */
+  summary: ReactNode;
+  /** «Будь-який» / «Будь-яка» / «Усі» while nothing is chosen. */
+  empty: string;
+  /** Open when the panel appears (a section with a choice, or «Розмір» when none has one). */
   initialOpen?: boolean;
   children: ReactNode;
 }
 
-/** A group of the filter panel: the whole heading row toggles it, «+» closed, «−» open. */
+/** A section of the filter panel: a white card; the whole heading row opens and closes it. */
 export function FilterGroup({
   initialOpen = false,
   ...props
@@ -36,11 +44,17 @@ interface FilterGroupViewProps extends Omit<FilterGroupProps, "initialOpen"> {
   reduceMotion: boolean;
 }
 
-/** Hook-free markup of a group (rendered by tests without a DOM). */
+/**
+ * Hook-free markup of a section (rendered by tests without a DOM): a card (a gold border while
+ * something is chosen, data-active) with the heading row — icon, title, the summary of the
+ * choice and a chevron that turns — and the body under it, which opens smoothly.
+ */
 export function FilterGroupView({
   id,
   title,
+  icon,
   summary,
+  empty,
   children,
   open,
   onToggle,
@@ -48,8 +62,13 @@ export function FilterGroupView({
 }: FilterGroupViewProps) {
   const buttonId = `${id}-button`;
   const bodyId = `${id}-body`;
+  const chosen = summary !== null;
   return (
-    <div className={styles.group}>
+    <section
+      className={styles.group}
+      data-active={chosen ? "" : undefined}
+      data-open={open ? "" : undefined}
+    >
       <h3 className={styles.groupHeading}>
         <button
           id={buttonId}
@@ -59,15 +78,19 @@ export function FilterGroupView({
           aria-controls={bodyId}
           onClick={onToggle}
         >
-          <span className={styles.groupTitle}>
-            {title}
-            {summary !== undefined && summary !== "" && (
-              <span className={styles.groupCurrent}>{summary}</span>
-            )}
-          </span>
           <span className={styles.groupIcon} aria-hidden="true">
-            {open ? "−" : "+"}
+            {icon}
           </span>
+          <span className={styles.groupTitle}>{title}</span>
+          <span
+            className={styles.groupCurrent}
+            data-empty={chosen ? undefined : ""}
+          >
+            <span className={styles.groupCurrentText}>
+              {chosen ? summary : empty}
+            </span>
+          </span>
+          <ChevronDownIcon className={styles.groupChevron} />
         </button>
       </h3>
       <AnimatePresence initial={false}>
@@ -77,8 +100,9 @@ export function FilterGroupView({
             id={bodyId}
             role="region"
             aria-labelledby={buttonId}
+            className={styles.groupBody}
             // Clipped only while the height animates, so focus rings and the slider thumbs
-            // are never cut off once the group is open.
+            // are never cut off once the section is open.
             initial={{ height: 0, opacity: 0, overflow: "hidden" }}
             animate={{
               height: "auto",
@@ -88,10 +112,10 @@ export function FilterGroupView({
             exit={{ height: 0, opacity: 0, overflow: "hidden" }}
             transition={{ duration: reduceMotion ? 0 : 0.2, ease: "easeOut" }}
           >
-            {children}
+            <div className={styles.groupBodyInner}>{children}</div>
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </section>
   );
 }

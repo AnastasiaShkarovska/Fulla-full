@@ -189,7 +189,7 @@ describe("«Лише бренди з магазином у моєму місті
       on: false,
       onToggle: () => {},
     });
-    const row = html.search(/class="[^"]*_nearbyRow_/);
+    const row = html.search(/class="[^"]*_nearbyCard_/);
     const groups = [...html.matchAll(/class="[^"]*_group_\w+"/g)];
     const footer = html.search(/class="[^"]*_panelFooter_/);
     expect(groups.length).toBeGreaterThan(0);
@@ -199,20 +199,35 @@ describe("«Лише бренди з магазином у моєму місті
     expect(html.indexOf(">Розмір<")).toBeLessThan(row);
   });
 
-  it("has the groups' thin line over it, laid on the last group's line (one line, not two)", () => {
+  it("is a card like the groups: same border, gold when on, the switch green when on", () => {
+    const html = panel({
+      label: "Магазин у Києві",
+      on: true,
+      onToggle: () => {},
+    });
+    // The card has the groups' own class and their «something chosen» mark.
+    expect(html).toMatch(
+      /<div class="[^"]*_group_\w+ [^"]*_nearbyCard_\w+" data-active="">/,
+    );
+    const off = panel({
+      label: "Магазин у Києві",
+      on: false,
+      onToggle: () => {},
+    });
+    expect(off).not.toContain("data-active");
     const css = readFileSync(
       "src/features/catalog/CatalogPage.module.css",
       "utf8",
     );
-    const rule = css.match(/\n\.nearbyRow\s*{([^}]*)}/)?.[1] ?? "";
     const group = css.match(/\n\.group\s*{([^}]*)}/)?.[1] ?? "";
     expect(group).toContain(
-      "border-bottom: var(--border-width) solid var(--color-gray-border);",
+      "border: var(--border-width) solid var(--filters-card-border);",
     );
-    expect(rule).toContain(
-      "border-top: var(--border-width) solid var(--color-gray-border);",
+    expect(css).toMatch(
+      /\.group\[data-active\]\s*{\s*border-color: var\(--filters-card-border-active\);/,
     );
-    expect(rule).toContain("margin-top: calc(-1 * var(--border-width));");
-    expect(rule).not.toContain("border-bottom");
+    expect(css).toMatch(
+      /\.nearbySwitch\[aria-checked="true"\] \.nearbyTrack\s*{\s*background-color: var\(--filters-switch-on\);/,
+    );
   });
 });

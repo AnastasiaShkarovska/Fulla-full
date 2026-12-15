@@ -6,7 +6,12 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import type { StylePreferences } from "../../api/types";
 import { brandKey } from "../../features/catalog/catalog";
-import { StyleAccountBlock } from "../../features/account/StyleAccountBlock";
+import {
+  StyleAccountBlock,
+  StyleAccountView,
+  brandsSummary,
+  chosenSizes,
+} from "../../features/account/StyleAccountBlock";
 import { StylePage } from "../../features/account/StylePage";
 import { styleTexts } from "../messages";
 import type { KeyValueStorage } from "../storage";
@@ -420,10 +425,57 @@ describe("pages", () => {
     }
   });
 
-  it("«Твій стиль» on /account: the hint and «Налаштувати» to /account/style", () => {
+  it("«Твій стиль» on /account, nothing chosen: «✎ Налаштувати» in the head, the hint, «Налаштувати стиль →»; no gold button", () => {
     const block = html(<StyleAccountBlock />);
     expect(block).toContain(styleTexts.accountTitle);
     expect(block).toContain(styleTexts.accountHintEmpty);
-    expect(block).toContain('href="/account/style"');
+    expect(block).toMatch(
+      /class="[^"]*cardHead[^"]*"><h2[\s\S]*?<\/h2><a (?=[^>]*editLink)(?=[^>]*href="\/account\/style")[^>]*>[\s\S]*?<span>Налаштувати<\/span><\/a><\/div>/,
+    );
+    expect(block).toMatch(
+      /<a (?=[^>]*cardLink)(?=[^>]*href="\/account\/style")[^>]*>Налаштувати стиль<span aria-hidden="true"> →<\/span>/,
+    );
+    expect(block).not.toContain("goldLink");
+  });
+
+  it("«Твій стиль», chosen: brands (3 + «+N»), colour circles, size chips; grey labels", () => {
+    const block = html(
+      <StyleAccountView
+        prefs={prefs({
+          brands: ["a", "b", "c", "d", "e"],
+          colors: ["navy", "white"],
+          topSizes: ["S", "M"],
+          bottomSizes: ["M", "28"],
+        })}
+        brandName={(key) => key.toUpperCase()}
+      />,
+    );
+    expect(block).toContain("A, B, C +2");
+    expect(block).not.toContain(styleTexts.accountHintEmpty);
+    expect(block).not.toContain(styleTexts.configureStyle);
+    for (const label of [
+      styleTexts.accountBrands,
+      styleTexts.accountColors,
+      styleTexts.accountSizes,
+    ]) {
+      expect(block).toContain(`<dt>${label}</dt>`);
+    }
+    expect(block.match(/class="[^"]*styleSwatch_/g)).toHaveLength(2);
+    expect(
+      [...block.matchAll(/class="[^"]*styleSize_[^"]*">([^<]+)</g)].map(
+        (match) => match[1],
+      ),
+    ).toEqual(["S", "M", "28"]);
+    expect(brandsSummary(["A", "B"])).toBe("A, B");
+    expect(chosenSizes(prefs({ topSizes: ["M"], bottomSizes: ["M"] }))).toEqual(
+      ["M"],
+    );
+  });
+
+  it("«Твій стиль», only a style or budget chosen: the three fields say «Не вибрано»", () => {
+    const block = html(
+      <StyleAccountView prefs={prefs({ styles: ["casual"] })} />,
+    );
+    expect(block.split(styleTexts.accountNotChosen)).toHaveLength(4);
   });
 });

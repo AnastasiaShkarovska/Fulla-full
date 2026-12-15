@@ -17,6 +17,19 @@ describe("hero banner: a sharp hedgehog", () => {
     expect(banner).not.toMatch(/blur/i);
   });
 
+  it("the slide's ground is the photo's own cream; no tint, vignette or shadow over the photo", () => {
+    const tokens = readFileSync("src/shared/tokens.css", "utf8");
+    expect(tokens).toContain("--hero-hedgehog-bg: #f2e9d8;");
+    expect(tokens).toContain("--color-hero-veil: rgb(242 233 216 / 0.1);");
+    expect(heroCss).toMatch(
+      /\.banner \{[^}]*background-color: var\(--hero-hedgehog-bg\);/,
+    );
+    expect(heroCss).not.toMatch(/\.banner::before/);
+    expect(heroCss).not.toContain("mix-blend-mode");
+    // No grey shadow from the block below over the slide's bottom edge.
+    expect(tokens).toContain("--shadow-over-hero: none;");
+  });
+
   it("the veil over the photo is at most 0.1 opaque", () => {
     const veil = /\.banner::after \{([^}]*)\}/.exec(heroCss)?.[1] ?? "";
     // The veil's colour is the token --color-hero-veil (tokens.css).
@@ -33,21 +46,47 @@ describe("hero banner: a sharp hedgehog", () => {
   });
 });
 
-describe("hero banner: «Почати свайпати» is gold", () => {
-  it("the site's gold with #111111 text; #B08F45 on hover with a neutral shadow", () => {
-    expect(tokens).toContain("--color-gold: #c9a44c;");
-    expect(tokens).toContain("--color-hero-button: var(--color-gold);");
-    expect(tokens).toContain("--color-hero-button-text: #111111;");
-    expect(tokens).toContain("--color-hero-button-active: #b08f45;");
-    expect(tokens).toContain("--color-hero-button-hover: #b08f45;");
+describe("hero banner: «Почати свайпати» is the hoodie's blue", () => {
+  it("the one cherry (#6b2a33) with white text; #561f28 on hover, flat; the same tokens as «Переглянути»", () => {
+    expect(tokens).toContain("--hero-cta-text: #ffffff;");
+    expect(tokens).toContain("--hero-cta-radius: 6px;");
     expect(tokens).toContain(
-      "--shadow-hero-button: 0 8px 20px rgba(0, 0, 0, 0.25);",
+      "--color-hero-button: var(--hero-cta-background);",
     );
+    expect(tokens).toContain("--color-hero-button-text: var(--hero-cta-text);");
+    expect(tokens).toMatch(
+      /--color-hero-button-active: var\(--hero-cta-background-hover\);/,
+    );
+    expect(tokens).toMatch(
+      /--color-hero-button-hover: var\(--hero-cta-background-hover\);/,
+    );
+    // One cherry for every cherry button and panel; «Почати свайпати» flat, no shadow.
+    expect(tokens).toContain("--color-cherry: #6b2a33;");
+    expect(tokens).toContain("--color-cherry-hover: #561f28;");
+    expect(tokens).toContain("--hero-cta-background: var(--color-cherry);");
+    expect(tokens).toContain(
+      "--hero-cta-background-hover: var(--color-cherry-hover);",
+    );
+    expect(tokens).not.toContain("--shadow-hero-button");
     expect(heroCss).toMatch(
       /\.bannerButton \{[^}]*background-color: var\(--color-hero-button\);[^}]*color: var\(--color-hero-button-text\);[^}]*text-transform: uppercase;/,
     );
     expect(heroCss).toMatch(
-      /\.banner:hover \.bannerButton \{[^}]*box-shadow: var\(--shadow-hero-button\);[^}]*transform: translateY\(-2px\);/,
+      /\.banner:hover \.bannerButton \{[^}]*box-shadow: none;[^}]*transform: translateY\(-2px\);/,
     );
+    // Radius 6px as «Знайти»; a visible ring on the button when the banner link has the focus.
+    expect(heroCss).toMatch(
+      /\.bannerButton \{[^}]*border-radius: var\(--hero-cta-radius\);/,
+    );
+    expect(heroCss).toMatch(
+      /\.banner:focus-visible \.bannerButton \{[^}]*outline: var\(--focus-ring-width\) solid var\(--hero-cta-background\);/,
+    );
+    // The dark and «Для очей» themes keep the same blue (the slide stays light there).
+    const themes = readFileSync("src/shared/themes.css", "utf8");
+    expect(themes).toContain("--hero-cta-background: var(--color-cherry);");
+    expect(themes).toContain(
+      "--hero-cta-background-hover: var(--color-cherry-hover);",
+    );
+    expect(themes).toContain("--hero-cta-text: var(--color-fixed-white);");
   });
 });

@@ -77,13 +77,9 @@ describe("/account: «Особисті дані»", () => {
     expect(block).toContain("<dd>sofia@mail.com</dd>");
     // Every field is shown, an empty one as «Не вказано» (birthDate.test.tsx).
     expect(block).toContain("<dt>Телефон</dt>");
-    // The fields right under the title (no row of their own for the button), then
-    // «Редагувати» with a pencil and the text, after the fields.
+    // The title and «✎ Редагувати» (a pencil and the text) on one row, the fields under them.
     expect(block).toMatch(
-      /<h2 id="account-personal"[^>]*>Особисті дані<\/h2><div[^>]*><dl[^>]*>[\s\S]*?<\/dl><a[^>]*href="\/account\/profile"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span[^>]*>Редагувати<\/span><\/a><\/div>/,
-    );
-    expect(block).toMatch(
-      /<a[^>]*title="Редагувати"[^>]*href="\/account\/profile"/,
+      /<h2 id="account-personal"[^>]*>Особисті дані<\/h2><a[^>]*href="\/account\/profile"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span[^>]*>Редагувати<\/span><\/a><\/div><dl/,
     );
     // Under the greeting, before «Вподобане».
     expect(html.indexOf("Привіт, Софія!")).toBeLessThan(
@@ -487,21 +483,29 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     expect(edit).not.toMatch(/width:\s*100%/);
   });
 
-  it("phone: the button full width under the fields; tablet+: beside them, 40px from the frame", () => {
-    expect(rule(".personalBody")).toMatch(/flex-direction:\s*column;/);
-    expect(rule(".personalBody > .edit")).toMatch(/width:\s*100%;/);
-    expect(css).toMatch(
-      /@media \(min-width: 768px\) \{\s*\.personalBody \{\s*flex-direction: row;\s*align-items: center;\s*justify-content: space-between;\s*\}\s*\.personalBody > \.edit \{\s*width: auto;\s*margin-inline-end: var\(--space-3\);/,
+  it("the fields: a 2 × 2 grid (one column on a phone); «✎ Редагувати» a small text link", () => {
+    expect(rule(".personal")).toMatch(
+      /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/,
     );
-    // No gap of its own between the title and the fields.
     expect(rule(".personal")).toMatch(/margin:\s*0;/);
-    // The fields closer to the title than in the other blocks.
-    expect(rule(".personalBlock")).toMatch(/gap:\s*var\(--space-half\);/);
+    expect(rule(".favorites")).toMatch(
+      /container:\s*account-card \/ inline-size;/,
+    );
+    expect(css).toMatch(
+      /@container account-card \(width < 360px\) \{\s*\.personal \{\s*grid-template-columns: minmax\(0, 1fr\);/,
+    );
+    const link = rule(".editLink,\n.editLink:hover:not(:disabled)");
+    expect(link).toMatch(/background:\s*none;/);
+    expect(link).toMatch(/border:\s*none;/);
+    expect(link).toMatch(/color:\s*var\(--account-link-color\);/);
+    // The pencil and the text stay a link, the title on the other side of the row.
+    expect(rule(".cardHead")).toMatch(/justify-content:\s*space-between;/);
   });
 
-  it("«Особисті дані» and «Вподобане» share one centred, semibold title style", () => {
+  it("the card titles share one small, uppercase, semibold style, on the left", () => {
     const title = rule(".favoritesTitle");
-    expect(title).toMatch(/text-align:\s*center;/);
+    expect(title).toMatch(/text-align:\s*left;/);
+    expect(title).toMatch(/text-transform:\s*uppercase;/);
     expect(title).toMatch(/font-weight:\s*var\(--font-weight-semibold\);/);
   });
 
@@ -510,16 +514,23 @@ describe("/account: «Редагувати» and «Перейти у вподо�
     expect(
       contrast(token("color-gold-text"), token("color-white")),
     ).toBeGreaterThanOrEqual(4.5);
-    expect(rule(".pageHeading")).toMatch(/color:\s*var\(--color-gold-text\);/);
+    expect(rule(".pageHeading")).toMatch(
+      /color:\s*var\(--account-heading-color\);/,
+    );
+    expect(tokens).toMatch(
+      /--account-heading-color:\s*var\(--color-gold-text\);/,
+    );
     expect(rule(".title")).not.toMatch(/color:/);
+    expect(rule(".hello")).not.toMatch(/color:/);
   });
 
-  it("«Перейти у вподобане» uses the same shared gold class", () => {
+  it("«Перейти у вподобане →» is the card's link, pressed to its bottom", () => {
     expect(rule(".goldLink")).toMatch(
       /composes:\s*gold from "\.\.\/\.\.\/shared\/goldButton\.module\.css";/,
     );
     expect(account(buyer)).toMatch(
-      /<a[^>]*class="[^"]*goldLink[^"]*"[^>]*href="\/favorites"/,
+      /<a[^>]*class="[^"]*cardLink[^"]*"[^>]*href="\/favorites"/,
     );
+    expect(rule(".cardLink")).toMatch(/margin-top:\s*auto;/);
   });
 });

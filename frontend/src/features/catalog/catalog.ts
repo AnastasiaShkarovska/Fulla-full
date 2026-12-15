@@ -3,7 +3,6 @@
  * panel state.
  */
 
-import type { ActiveSections } from "../../shared/FiltersBar/FiltersBar";
 import type { ProductCategory, ProductGender } from "../../api/types";
 import { inSection, sectionInUrl, type Section } from "../../shared/genders";
 import {
@@ -914,19 +913,6 @@ export const NO_FILTERS: CatalogFilters = {
 
 export function priceRangeOf(filters: CatalogFilters): PriceRange {
   return { min: filters.minPrice, max: filters.maxPrice };
-}
-
-/**
- * Which quick chips of the row over the page (shared/FiltersBar) are dark: their panel group
- * has a choice. The same filters the panel shows; a section (?gender=) is not among them.
- */
-export function activeSections(filters: CatalogFilters): ActiveSections {
-  return {
-    size: filters.sizes.length > 0,
-    color: (filters.colors?.length ?? 0) > 0,
-    price: hasPriceRange(priceRangeOf(filters)),
-    brand: filters.brands.length > 0,
-  };
 }
 
 /** Brand keys of the URL: normalized, without repeats and empty values. */

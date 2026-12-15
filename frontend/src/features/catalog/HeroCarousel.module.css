@@ -1,15 +1,22 @@
 /* Hero carousel (HeroCarousel.tsx): slide 1 is the hedgehog banner (.banner of
    CatalogPage.module.css, untouched), slides 2–7 are brand slides (BrandBannerSlide). The
-   slides lie in a row: the current one leaves a piece of the next on the right (--peek: 40px
-   on a phone, 96px from --bp-tablet, 180px from --bp-desktop) and the row slides by one in
-   500ms. The banner's height sets the row's; the brand slides fill it. */
+   slides lie in a row, each exactly as wide as the visible area: at rest only the current one
+   shows, edge to edge (no piece of the next: --peek is minus the gap, so a slide is 100% and
+   one step is the slide + the gap); the row slides by one in 500ms with the gap between them.
+   The banner's height sets the row's; the brand slides fill it. */
 
 .carousel {
-  --peek: 40px;
+  /* No piece of the next slide: the slide fills the row (see the comment above). */
+  --peek: calc(-1 * var(--slide-gap));
   --slide-gap: var(--space-1);
-  /* The arrows: 44px squares 8px from the edges on a phone, 56px 16px from them from the tablet. */
-  --arrow-size: 44px;
+  /* The arrows: rounded 36px squares 8px from the edges on a phone, 44px 16px from them from
+     the tablet. */
+  --arrow-size: 36px;
+  --arrow-radius: 10px;
   --arrow-inset: var(--space-1);
+  /* The dots near the banner's bottom edge: the visible 10px dot 12px above it on a phone,
+     16px from 560px (its 24px target hangs 7px lower, under the dot). */
+  --dots-bottom: calc(12px - 7px);
   position: relative;
   outline: none;
 }
@@ -50,9 +57,9 @@
 
 @media (min-width: 768px) {
   .carousel {
-    --peek: 96px;
     --slide-gap: var(--space-2);
-    --arrow-size: 56px;
+    --arrow-size: 44px;
+    --arrow-radius: 12px;
     --arrow-inset: var(--space-2);
   }
 }
@@ -65,9 +72,9 @@
   );
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 560px) {
   .carousel {
-    --peek: 180px;
+    --dots-bottom: calc(16px - 7px);
   }
 }
 
@@ -79,9 +86,10 @@
   pointer-events: none;
 }
 
-/* White squares with a thin dark chevron, in the middle of the slide's height: «‹» at the left
-   edge, «›» at the right one, the same inset from each. Doubled selectors: they win over the
-   global button styles. */
+/* Rounded cream squares with a dark chevron, in the middle of the slide's height: «‹» at the
+   left edge, «›» at the right one, the same inset from each; readable on a light photo and on
+   the cherry panel (tokens.css --hero-arrow-*; dark and half see-through in the dark themes).
+   Doubled selectors: they win over the global button styles. */
 .arrows {
   position: absolute;
   inset: 0;
@@ -98,11 +106,11 @@
   min-height: var(--arrow-size);
   height: var(--arrow-size);
   padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: var(--color-fixed-white);
-  color: var(--color-hero-title);
-  box-shadow: var(--shadow-photo-button);
+  border: var(--border-width) solid var(--hero-arrow-border);
+  border-radius: var(--arrow-radius);
+  background: var(--hero-arrow-bg);
+  color: var(--hero-arrow-icon);
+  box-shadow: var(--hero-arrow-shadow);
   cursor: pointer;
   pointer-events: auto;
   transform: translateY(-50%);
@@ -116,50 +124,57 @@
   right: var(--arrow-inset);
 }
 
+/* Hover: the cream solid, the chevron cherry. */
 .arrows .arrow:hover:not(:disabled) {
-  border: 0;
-  background: var(--color-fixed-white);
-  color: var(--color-hero-title);
+  border: var(--border-width) solid var(--hero-arrow-border);
+  background: var(--hero-arrow-bg-hover);
+  color: var(--hero-arrow-icon-hover);
 }
 
+/* The chevron in proportion: 20px in a 44px square, 16px in a 36px one. */
 .arrowIcon {
-  width: 24px;
-  height: 24px;
+  width: calc(var(--arrow-size) * 0.45);
+  height: calc(var(--arrow-size) * 0.45);
 }
 
-.arrow:focus-visible,
-.dot:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--color-text);
+/* No square frame; the keyboard ring follows the rounded corners. */
+.arrows .arrow:focus {
+  outline: none;
+}
+
+.arrows .arrow:focus-visible {
+  outline: 2px solid var(--hero-arrow-ring);
   outline-offset: 2px;
 }
 
 @media (hover: hover) {
-  .arrow {
-    transition: box-shadow 0.2s ease;
-  }
-
-  .arrow:hover {
-    box-shadow: var(--shadow-photo-button-hover);
+  .arrows .arrow {
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
   }
 }
 
-/* Dots at the bottom centre of the current slide, white so they show on the photos: half
-   see-through, the active one solid; a thin dark ring keeps them visible on a light slide. */
+/* Dots at the bottom centre of the current slide, near its edge (--dots-bottom), white so they
+   show on the photos: half see-through, the active one solid; a thin dark ring keeps them
+   visible on a light slide. */
 .dots {
   position: absolute;
-  bottom: var(--space-2);
-  left: calc((100% - var(--peek)) / 2);
+  bottom: var(--dots-bottom);
+  left: 50%;
   display: flex;
   gap: 4px;
   pointer-events: auto;
   transform: translateX(-50%);
 }
 
-/* A 24px target around a 10px dot. */
+/* A 24px target around a 10px dot. min-height: 0 undoes the global button's --control-height
+   (48px on a phone), so the dot sits where --dots-bottom puts it on every screen. */
 .dot {
   position: relative;
   width: 24px;
   height: 24px;
+  min-height: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -180,8 +195,26 @@
   transform: translate(-50%, -50%);
 }
 
+/* The current slide: the green of «Знайти» in the header (--color-sage), its frame too. */
 .dot[data-active="true"]::before {
-  background: var(--color-fixed-white);
+  border-color: var(--color-sage);
+  background: var(--color-sage);
+}
+
+/* No square under a dot: the site's button hover fill and the square focus frame stay off. */
+.dot:hover:not(:disabled),
+.dot:active,
+.dot:focus {
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+/* Keyboard only: a thin round sage ring around the dot itself. */
+.dot:focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--color-fixed-white),
+    0 0 0 4px var(--color-sage);
 }
 
 /* The controls fade with the banner while the page scrolls over it (--hero-progress of .hero);

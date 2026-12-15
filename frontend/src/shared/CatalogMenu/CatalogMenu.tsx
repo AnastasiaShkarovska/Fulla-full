@@ -45,12 +45,12 @@ import {
   CloseIcon,
   DressIcon,
   GridIcon,
-  HandIcon,
   HangerIcon,
   PercentIcon,
   SeasonIcon,
   ShirtIcon,
   SparkleIcon,
+  SwipeIcon,
   TagIcon,
 } from "../icons";
 import {
@@ -485,7 +485,8 @@ interface SectionListProps {
 }
 
 /**
- * The sections, a list of buttons. Laptop: the active one is grey and bold (aria-current);
+ * The sections, a list of buttons in a white card (the /account menu). Laptop: the active one
+ * is dark and bolder (aria-current), no fill;
  * ↑ / ↓ move between them (and choose), → goes into the content.
  */
 function SectionList({
@@ -621,7 +622,11 @@ function SectionContent({
           count: totalOf(counts),
         }
       : newest
-        ? { label: t.swipe.new, href: swipeHref(null), count: null }
+        ? {
+            label: t.swipe.new,
+            href: swipeHref(null, [], { newest: true }),
+            count: null,
+          }
         : {
             label: t.swipe.season,
             href: swipeHref(null, only ?? []),
@@ -630,26 +635,58 @@ function SectionContent({
   if (groups.length === 0) {
     return <p className={styles.status}>{t.empty}</p>;
   }
+  const swipeTile = (
+    <MenuLink
+      to={swipe.href}
+      className={styles.swipeTile}
+      data-swipe=""
+      onChoose={onChoose}
+    >
+      <span className={styles.swipeIcon} aria-hidden="true">
+        {/* The header's «Свайпати» icon; white: the pill's text colour (currentColor). */}
+        <SwipeIcon />
+      </span>
+      <span className={styles.swipeTitle}>{swipe.label}</span>
+      {swipe.count !== null && (
+        <>
+          {/* The pill shows the number; a screen reader hears «932 речі». */}
+          <span className={styles.swipeCount} aria-hidden="true">
+            {swipe.count}
+          </span>
+          <span className={styles.visuallyHidden}>
+            {" "}
+            {t.swipeCount(swipe.count)}
+          </span>
+        </>
+      )}
+    </MenuLink>
+  );
   return (
     <div className={styles.sectionGrid} data-layout={layout}>
-      {popular.length > 0 && (
-        <div className={styles.popular}>
-          <h3 className={styles.blockTitle}>{t.popular}</h3>
-          <ul className={styles.popularList} data-popular="">
-            {popular.map((item) => (
-              <li key={item.key}>
-                <MenuLink
-                  to={itemHref(item, { section: gender, newest })}
-                  className={styles.popularLink}
-                  onChoose={onChoose}
-                >
-                  {t.items[item.key]}
-                </MenuLink>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* The top row: the cherry «Свайпати …» first, «Популярне» beside it (under it when
+          there is no room). */}
+      <div className={styles.top} data-top="">
+        {swipeTile}
+        {popular.length > 0 && (
+          <div className={styles.popular}>
+            <h3 className={styles.blockTitle}>{t.popular}</h3>
+            <ul className={styles.popularList} data-popular="">
+              {popular.map((item) => (
+                <li key={item.key}>
+                  <MenuLink
+                    to={itemHref(item, { section: gender, newest })}
+                    className={styles.popularLink}
+                    onChoose={onChoose}
+                  >
+                    {t.items[item.key]}
+                  </MenuLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      {/* The groups' cards and «Колір» in one grid. */}
       <div className={styles.groups} data-groups="">
         {groups.map(({ group, categories, items, count }) => {
           const title = t.groups[group.key as keyof typeof t.groups];
@@ -677,26 +714,33 @@ function SectionContent({
               ))}
             </ul>
           );
+          // «Переглянути все →» on the right of the card's title row.
           const groupLink = (
             <MenuLink
               to={categoriesHref(categories, { section: gender, newest })}
               className={styles.groupLink}
               data-group={group.key}
               aria-label={
-                count === null ? undefined : t.groupCountLabel(title, count)
+                count === null
+                  ? t.groupAllLabel(title)
+                  : t.groupCountLabel(title, count)
               }
               onChoose={onChoose}
             >
-              {heading}
+              {t.groupAll}
             </MenuLink>
           );
           return layout === "desktop" ? (
             <div key={group.key} className={styles.group}>
-              <h3 className={styles.groupTitle}>{groupLink}</h3>
+              <div className={styles.groupHead}>
+                <h3 className={styles.groupTitle}>{heading}</h3>
+                {groupLink}
+              </div>
               {list}
             </div>
           ) : (
-            // Phone: an accordion; the group's own link is its first row.
+            // Phone: a card with an accordion; the group's own link first, on the right (a
+            // link can't sit inside <summary>, the accordion's button).
             <details key={group.key} className={styles.accordion}>
               <summary className={styles.summary} data-summary={group.key}>
                 {heading}
@@ -708,26 +752,6 @@ function SectionContent({
             </details>
           );
         })}
-      </div>
-      <div className={styles.aside}>
-        <MenuLink
-          to={swipe.href}
-          className={styles.swipeTile}
-          data-swipe=""
-          onChoose={onChoose}
-        >
-          <span className={styles.swipeIcon} aria-hidden="true">
-            <HandIcon />
-          </span>
-          <span className={styles.swipeText}>
-            <span className={styles.swipeTitle}>{swipe.label}</span>
-            {swipe.count !== null && (
-              <span className={styles.swipeCount}>
-                {t.swipeCount(swipe.count)}
-              </span>
-            )}
-          </span>
-        </MenuLink>
         {gender !== null && (
           <div className={styles.colors}>
             <h3 className={styles.blockTitle}>{t.color}</h3>

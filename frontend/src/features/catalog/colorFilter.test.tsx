@@ -138,10 +138,10 @@ describe("«Колір» in the panel", () => {
       />,
     );
 
-  it("the base colours with a 22 px swatch, the name and the count; the shades behind «Більше кольорів +»", () => {
+  it("the base colours as circles: the name and count in the accessible name, the name on hover; the shades behind «Більше кольорів +»", () => {
     const html = render(false);
     expect(html).toMatch(
-      /aria-pressed="false" aria-label="Синій, 3 товари"[^>]*>[\s\S]*?_colorSwatch_[^>]*data-color="blue"[\s\S]*?Синій<\/span>[\s\S]*?\(3\)/,
+      /aria-pressed="false" aria-label="Синій, 3 товари" title="Синій"[^>]*><span class="[^"]*_colorSwatch_[^"]*" data-color="blue"[^>]*><\/span><\/button>/,
     );
     expect(html).toContain("Більше кольорів");
     expect(html).not.toContain("Блакитний");
@@ -168,20 +168,23 @@ describe("«Колір» in the panel", () => {
     expect(html).not.toContain("aria-expanded");
   });
 
-  it("the look: 22 px swatches with a thin ring, white with the grey border, green when chosen", async () => {
+  it("the look: 28 px circles with a thin ring, white with the grey border, a double ring when chosen", async () => {
     const { readFileSync } = await import("node:fs");
     const css = readFileSync(
       "src/features/catalog/CatalogPage.module.css",
       "utf8",
     );
     expect(css).toMatch(
-      /\.colorSwatch \{[^}]*width: 22px;[^}]*height: 22px;[^}]*border: 1px solid/,
+      /\.colorSwatch \{[^}]*width: var\(--filters-swatch-size\);[^}]*height: var\(--filters-swatch-size\);[^}]*border: 1px solid/,
     );
+    const tokens = readFileSync("src/shared/tokens.css", "utf8");
+    expect(tokens).toContain("--filters-swatch-size: 28px;");
     expect(css).toMatch(
       /\.colorSwatch\[data-color="white"\][\s\S]*?border-color: var\(--color-gray-border\)/,
     );
+    // White inside, dark outside.
     expect(css).toMatch(
-      /\.color\[aria-pressed="true"\] \.colorName \{[^}]*color: var\(--color-green\)/,
+      /\.color\[aria-pressed="true"\] \.colorSwatch,[^{]*\{\s*box-shadow:\s*0 0 0 2px var\(--filters-card-background\),\s*0 0 0 4px var\(--color-black\);/,
     );
   });
 });

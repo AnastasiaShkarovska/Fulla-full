@@ -97,9 +97,9 @@ export const loginTexts: Widen<typeof uk.loginTexts> = EN
 export const brandRegisterTexts = EN
   ? en.brandRegisterTexts
   : uk.brandRegisterTexts;
-export const heroPhotoTexts: Widen<typeof uk.heroPhotoTexts> = EN
-  ? en.heroPhotoTexts
-  : uk.heroPhotoTexts;
+export const heroBannerTexts: Widen<typeof uk.heroBannerTexts> = EN
+  ? en.heroBannerTexts
+  : uk.heroBannerTexts;
 export const storeCitiesTexts: Widen<typeof uk.storeCitiesTexts> = EN
   ? en.storeCitiesTexts
   : uk.storeCitiesTexts;
@@ -121,9 +121,9 @@ export const cabinetHomeTexts: Widen<typeof uk.cabinetHomeTexts> = EN
 export const publishTexts: Widen<typeof uk.publishTexts> = EN
   ? en.publishTexts
   : uk.publishTexts;
-export const routeErrorTexts: Widen<typeof uk.routeErrorTexts> = EN
-  ? en.routeErrorTexts
-  : uk.routeErrorTexts;
+export const hedgehogScreenTexts: Widen<typeof uk.hedgehogScreenTexts> = EN
+  ? en.hedgehogScreenTexts
+  : uk.hedgehogScreenTexts;
 export const confirmTexts: Widen<typeof uk.confirmTexts> = EN
   ? en.confirmTexts
   : uk.confirmTexts;

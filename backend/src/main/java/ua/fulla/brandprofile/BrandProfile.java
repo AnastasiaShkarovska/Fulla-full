@@ -18,8 +18,12 @@ public record BrandProfile(
         Instant siteVerifiedAt,
         String siteDomain,
         String feedUrl,
-        /** The photo of the brand's slide in the hero carousel ({@code https://}), or null. */
+        /** The (first) photo of the brand's hero slide: {@code https://} or {@code /api/images/<uuid>}, or null. */
         String heroPhotoUrl,
+        /** ADR-0032: how the hero slide looks, {@code AUTO | WIDE | PAIR} ({@link HeroMode}). */
+        String heroMode,
+        /** ADR-0032: the second photo of a PAIR slide, or null. */
+        String heroPhotoUrl2,
         Instant createdAt,
         Instant updatedAt) {
 

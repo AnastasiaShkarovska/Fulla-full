@@ -14,7 +14,8 @@
 /* ---------- The button ----------
    Phone and tablet: no frame, no fill; white text (--header-link-color) with ⊞ (✕ while open)
    and, from the tablet, a thin half-transparent underline. Laptop (the --bp-desktop block
-   below): the hanger and the word in a rounded white frame, gold only under the mouse. */
+   below): the hanger and the word in a rounded gold frame, gold text; a little darker with a
+   light gold wash under the mouse and while open. */
 .menu .trigger {
   position: relative;
   display: inline-flex;
@@ -101,8 +102,9 @@
   z-index: var(--z-drawer);
   display: flex;
   flex-direction: column;
-  background-color: var(--color-white);
-  color: var(--color-black);
+  /* The cabinet's milky page (/account) with white cards on it. */
+  background-color: var(--color-cream);
+  color: var(--color-text);
   animation: catalog-in var(--transition-fast);
 }
 
@@ -113,16 +115,20 @@
   gap: var(--space-1);
   min-height: calc(var(--icon-button-size) + var(--space-2));
   padding: var(--space-1) var(--layout-gutter);
-  border-bottom: var(--border-width) solid var(--color-gray-border);
+  border-bottom: var(--border-width) solid var(--color-cream-border);
 }
 
 .menu .sheetTitle {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-family: var(--font-body);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-bold);
+  overflow: hidden;
+  /* Gold and spaced, as «Мій кабінет» on /account. */
+  color: var(--color-gold-text);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-wide);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .menu .back,
@@ -138,7 +144,7 @@
   padding: 0 var(--space-half);
   border: none;
   background-color: transparent;
-  color: var(--color-black);
+  color: var(--color-text);
   font-size: var(--font-size-sm);
 }
 
@@ -152,13 +158,33 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-1) var(--layout-gutter) var(--space-4);
+  padding: var(--space-1) var(--layout-gutter) var(--space-3);
+}
+
+/* ---------- The cards: the /account cards (a white card, a warm frame, rounded) ---------- */
+.sections,
+.popular,
+.menu .group,
+.accordion,
+.colors,
+.brands,
+.looks {
+  min-width: 0;
+  margin: 0;
+  padding: var(--catalog-menu-card-padding);
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: var(--catalog-menu-card-radius);
+  background-color: var(--color-surface);
 }
 
 /* ---------- The sections (the left column; the phone's first level) ---------- */
+/* The rows of the cabinet's own menu (Профіль / Мої замовлення …): an icon and the text, grey;
+   the active one dark and bolder; no fills. */
 .sections {
-  margin: 0;
-  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  padding: var(--space-1);
   list-style: none;
 }
 
@@ -172,10 +198,10 @@
   border: none;
   border-radius: var(--radius-md);
   background-color: transparent;
-  color: var(--color-black);
+  color: var(--color-text-muted);
   font-family: var(--font-body);
   font-size: var(--font-size-md);
-  font-weight: var(--font-weight-regular);
+  font-weight: var(--font-weight-medium);
   text-align: left;
   text-transform: none;
   letter-spacing: normal;
@@ -184,12 +210,12 @@
 .menu .sectionButton:hover:not(:disabled),
 .menu .sectionButton[aria-current="true"] {
   border: none;
-  background-color: var(--color-offwhite);
-  color: var(--color-black);
+  background-color: transparent;
+  color: var(--color-text);
 }
 
 .menu .sectionButton[aria-current="true"] {
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
 }
 
 /* «Акції» (a link to /sales) under the sections: the sections' look, its text sale-red. */
@@ -201,7 +227,7 @@
 .sectionIcon {
   display: inline-flex;
   flex: none;
-  color: var(--color-olive);
+  color: var(--color-gold-text);
   font-size: var(--icon-size);
 }
 
@@ -217,27 +243,34 @@
   font-size: var(--icon-size-sm);
 }
 
-/* ---------- One section ---------- */
+/* ---------- One section ----------
+   On top the cherry «Свайпати …» and «Популярне» beside it (under it when there is no room);
+   under them the groups' cards and «Колір». */
 .sectionGrid {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--catalog-menu-gap);
 }
 
-.menu .blockTitle {
+/* The card titles: small, uppercase, spaced, gold (the /account card titles). A long title
+   («СУКНІ Й КОМБІНЕЗОНИ») wraps between words only, never mid-word with a hyphen. */
+.menu .blockTitle,
+.menu .groupTitle,
+.summary {
   margin: 0 0 var(--space-1);
+  hyphens: none;
+  overflow-wrap: normal;
+  word-break: normal;
+  color: var(--color-gold-text);
   font-family: var(--font-body);
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-heading);
   letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
 }
 
 /* «Популярне»: chips in one row that scrolls sideways on a phone. */
-.popular {
-  min-width: 0;
-}
-
 .popularList {
   display: flex;
   gap: var(--space-1);
@@ -258,54 +291,60 @@
   align-items: center;
   min-height: var(--icon-button-size);
   padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-gray-border);
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-pill);
-  background-color: var(--color-white);
-  color: var(--color-black);
+  background-color: var(--color-surface);
+  color: var(--color-text);
   font-size: var(--font-size-sm);
   text-decoration: none;
   white-space: nowrap;
 }
 
 .menu .popularLink:hover {
-  border-color: var(--color-olive);
-  color: var(--color-olive-dark);
+  border-color: var(--color-gold-text);
+  color: var(--color-text);
 }
 
-/* The groups: an accordion on a phone, two columns on a laptop. */
+/* The groups: a card each; one under another on a phone (an accordion), a grid on a laptop. */
 .groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--catalog-menu-gap);
   min-width: 0;
 }
 
 .accordion {
-  border-bottom: var(--border-width) solid var(--color-gray-border);
+  padding-block: 0;
 }
 
 .summary {
   display: flex;
   align-items: center;
   min-height: var(--icon-button-size);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-bold);
+  margin: 0;
   cursor: pointer;
 }
 
 .summary:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .accordionBody {
-  padding: 0 0 var(--space-1) var(--space-2);
+  padding: 0 0 var(--space-1);
 }
 
+/* The phone's «Переглянути все →»: the accordion's first row, on the right. */
 .accordionAll {
+  display: flex;
+  justify-content: flex-end;
   margin: 0;
 }
 
 .count {
-  color: var(--color-gray-text);
+  color: var(--color-text-muted);
   font-weight: var(--font-weight-regular);
+  letter-spacing: normal;
 }
 
 .itemList {
@@ -319,76 +358,120 @@
   display: flex;
   align-items: center;
   min-height: var(--icon-button-size);
-  color: var(--color-black);
+  color: var(--color-text);
   text-decoration: none;
 }
 
+/* «Переглянути все →» on the right of the card's title row: the cabinet's gold link
+   («Перейти у вподобане →»). */
 .menu .groupLink {
-  gap: var(--space-half);
-  font-weight: var(--font-weight-bold);
+  flex: none;
+  color: var(--color-gold-text-deep);
+  white-space: nowrap;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .menu .itemLink {
   font-size: var(--font-size-md);
 }
 
-.menu .groupLink:hover,
 .menu .itemLink:hover {
-  color: var(--color-olive);
+  color: var(--color-gold-text-deep);
 }
 
-.menu .groupTitle {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: var(--font-size-md);
+.menu .groupLink:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
 }
 
-/* The right column: «Свайпати …» and the colours. */
-.aside {
+.menu .group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+}
+
+/* The group card's top row: the title on the left, «Переглянути все →» on the right. */
+.groupHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin-bottom: var(--space-half);
+}
+
+.menu .groupHead .groupTitle {
+  min-width: 0;
+  margin: 0;
+}
+
+.menu .groupHead .groupLink {
+  min-height: 0;
+}
+
+/* The top row: «Свайпати …» first, «Популярне» beside it; under it where it doesn't fit. */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--catalog-menu-gap);
   min-width: 0;
 }
 
+.top .popular {
+  flex: 1 1 100%;
+}
+
 .menu .swipeTile {
-  display: flex;
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-olive-dark);
-  color: var(--color-white);
+  gap: var(--menu-swipe-gap);
+  max-width: 100%;
+  height: var(--menu-swipe-height);
+  padding: 0 var(--menu-swipe-padding-inline);
+  border-radius: var(--radius-pill);
+  background-color: var(--hero-cta-background);
+  color: var(--hero-cta-text);
   text-decoration: none;
 }
 
 .menu .swipeTile:hover {
-  background-color: var(--color-olive);
-  color: var(--color-white);
+  background-color: var(--hero-cta-background-hover);
+  color: var(--hero-cta-text);
 }
 
 .swipeIcon {
   display: inline-flex;
   flex: none;
-  color: var(--color-gold);
-  font-size: var(--font-size-2xl);
-}
-
-.swipeText {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-half);
+  color: currentColor;
+  font-size: var(--menu-swipe-icon-size);
 }
 
 .swipeTitle {
-  font-family: var(--font-heading);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--menu-swipe-letter-spacing);
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
+/* The count in a small translucent white pill. */
 .swipeCount {
-  font-size: var(--font-size-sm);
-  opacity: 0.85;
+  flex: none;
+  padding: 2px var(--space-1);
+  border-radius: var(--radius-pill);
+  background-color: var(--menu-swipe-count-background);
+  font-size: var(--menu-swipe-count-font-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .colorList {
@@ -406,7 +489,7 @@
   display: block;
   width: var(--icon-button-size);
   height: var(--icon-button-size);
-  border: var(--space-1) solid var(--color-white);
+  border: var(--space-1) solid var(--color-surface);
   border-radius: var(--radius-pill);
   box-shadow: inset 0 0 0 var(--border-width) var(--color-gray-border);
   outline-offset: 0;
@@ -415,13 +498,13 @@
 .menu .colorDot::after {
   position: absolute;
   inset: calc(-1 * var(--space-half));
-  border: var(--border-width) solid var(--color-gray-border);
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-pill);
   content: "";
 }
 
 .menu .colorDot:hover::after {
-  border-color: var(--color-olive);
+  border-color: var(--color-gold-text);
 }
 
 /* Brands: logos in a grid, the name under each; no logo = the name itself. */
@@ -439,7 +522,7 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-half);
-  color: var(--color-black);
+  color: var(--color-text);
   font-size: var(--font-size-sm);
   text-align: center;
   text-decoration: none;
@@ -452,9 +535,9 @@
   width: 100%;
   aspect-ratio: 3 / 2;
   padding: var(--space-1);
-  border: var(--border-width) solid var(--color-gray-border);
+  border: var(--border-width) solid var(--color-cream-border);
   border-radius: var(--radius-md);
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
 }
 
 .brandLogo img {
@@ -474,11 +557,11 @@
 }
 
 .menu .brandLink:hover .brandLogo {
-  border-color: var(--color-olive);
+  border-color: var(--color-gold-text);
 }
 
 .menu .allLink {
-  color: var(--color-olive-dark);
+  color: var(--color-gold-text-deep);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
 }
@@ -492,8 +575,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
-  margin: 0;
-  padding: 0;
   list-style: none;
 }
 
@@ -501,7 +582,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  color: var(--color-black);
+  color: var(--color-text);
   text-decoration: none;
 }
 
@@ -510,7 +591,7 @@
   aspect-ratio: 3 / 4;
   overflow: hidden;
   border-radius: var(--radius-md);
-  background-color: var(--color-offwhite);
+  background-color: var(--color-cream);
 }
 
 .lookPhoto img {
@@ -524,12 +605,12 @@
 }
 
 .menu .lookTile:hover .lookTitle {
-  color: var(--color-olive);
+  color: var(--color-gold-text-deep);
 }
 
 .status {
   margin: var(--space-1) 0;
-  color: var(--color-gray-text);
+  color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 
@@ -609,18 +690,20 @@
 
 /* ---------- --bp-desktop: the panel under the header ---------- */
 @media (min-width: 1024px) {
-  /* «КАТАЛОГ» with a hanger in one rounded white frame instead of the underline; no taller than
-     the search field (24px icon + 2 × 13.5px + 2 × 1.5px = 54px, the field's height). Only mouse hover turns
-     the frame, icon and text gold (--color-gold); open and focus stay white. The transition (150ms) and its
-     prefers-reduced-motion switch-off stay in the rules above. */
+  /* «КАТАЛОГ» with a hanger in one rounded frame instead of the underline; no taller than
+     the search field (24px icon + 2 × 13.5px + 2 × 1.5px = 54px, the field's height). Always
+     gold: the frame, icon and text (--color-gold, the gold of «FULLA+», the same in every
+     theme). The transition (150ms) and its prefers-reduced-motion switch-off stay in the rules
+     above. */
   /* As wide as its content: the hanger, the gap and the word between equal insets. */
   .menu .trigger {
     gap: var(--header-catalog-gap);
     height: auto;
     padding: var(--header-catalog-padding-block) var(--header-catalog-inset);
-    border: var(--header-catalog-border-width) solid
-      var(--header-catalog-border);
+    border: var(--header-catalog-border-width) solid var(--color-gold);
     border-radius: var(--header-catalog-radius);
+    background-color: transparent;
+    color: var(--color-gold);
     font-size: var(--header-catalog-font-size);
     line-height: 1;
   }
@@ -641,43 +724,49 @@
     display: none;
   }
 
-  /* Open (✕), keyboard focus and a tap on a touch screen: white, as when closed. This undoes
-     the lighter colour of the hover / open rule above. */
-  .menu .trigger:hover:not(:disabled),
-  .menu .trigger[aria-expanded="true"],
+  /* Keyboard focus: gold as at rest (this undoes the lighter colour of the hover / open rule
+     above). */
   .menu .trigger:focus-visible {
-    border: var(--header-catalog-border-width) solid
-      var(--header-catalog-border);
-    color: var(--header-link-color);
+    border: var(--header-catalog-border-width) solid var(--color-gold);
+    background-color: transparent;
+    color: var(--color-gold);
   }
 
-  /* Keyboard: a white ring around the white frame, no green. */
+  /* Under the mouse and while open: a little darker gold and a light gold wash, so it answers. */
+  .menu .trigger:hover:not(:disabled),
+  .menu .trigger[aria-expanded="true"] {
+    border: var(--header-catalog-border-width) solid var(--color-gold-hover);
+    background-color: color-mix(in srgb, var(--color-gold) 12%, transparent);
+    color: var(--color-gold-hover);
+  }
+
+  /* Keyboard: a gold ring around the gold frame. */
   .menu .trigger:focus-visible {
-    outline: var(--focus-ring-width) solid var(--header-catalog-border);
+    outline: var(--focus-ring-width) solid var(--color-gold);
     outline-offset: var(--focus-ring-width);
   }
 
-  /* Gold only under the mouse, open or closed: the gold of «FULLA+» in the header
-     (--color-gold, the same in every theme); the header's other links stay moss green. White
-     again once the pointer leaves. Only where a real hover exists, so a tap never leaves it
-     gold. */
-  @media (hover: hover) {
-    .menu .trigger:hover:not(:disabled) {
-      border-color: var(--color-gold);
-      color: var(--color-gold);
-    }
-  }
-
+  /* A dropdown under the header, as wide as the page's content (--container-wide, xwide from
+     1440px), as tall as its content up to 70vh (then it scrolls inside); the darkened page
+     shows below it. */
   .panel {
     position: absolute;
     top: 100%;
     right: 0;
     left: 0;
-    max-height: calc(100dvh - 100%);
+    width: min(
+      100%,
+      var(--container-wide) + 2 * var(--catalog-menu-panel-padding)
+    );
+    max-height: var(--catalog-menu-panel-max-height);
+    margin-inline: auto;
     overflow-y: auto;
     overscroll-behavior: contain;
-    background-color: var(--color-white);
-    color: var(--color-black);
+    /* The cabinet's milky page, rounded below like its cards. */
+    border-radius: 0 0 var(--catalog-menu-card-radius)
+      var(--catalog-menu-card-radius);
+    background-color: var(--color-cream);
+    color: var(--color-text);
     box-shadow: var(--shadow-lg);
     animation: catalog-in var(--transition-fast);
   }
@@ -689,21 +778,14 @@
     height: 100dvh;
   }
 
-  /* The same column as the page's content: --container-wide (xwide from 1440px) + the gutter.
-     Sections 240px | the section's content. */
+  /* Sections 240px (as tall as they are) | the section's content, the cards
+     --catalog-menu-gap apart. */
   .inner {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
-    gap: var(--space-4);
-    width: 100%;
-    max-width: calc(var(--container-wide) + 2 * var(--layout-gutter));
-    margin-inline: auto;
-    padding: var(--space-3) var(--layout-gutter);
-  }
-
-  .sections {
-    padding-right: var(--space-2);
-    border-right: var(--border-width) solid var(--color-gray-border);
+    align-items: start;
+    gap: var(--catalog-menu-gap);
+    padding: var(--catalog-menu-panel-padding);
   }
 
   .menu .sectionButton {
@@ -711,65 +793,54 @@
     font-size: var(--font-size-sm);
   }
 
+  /* No «›» on a laptop: the section opens beside the list, not on a second level. */
+  .sectionArrow {
+    display: none;
+  }
+
   .content {
     min-width: 0;
   }
 
-  /* «Популярне» 220px | two columns of categories | the right column 260px. */
-  .sectionGrid {
-    display: grid;
-    grid-template-columns: 220px minmax(0, 1fr) 260px;
-    align-items: start;
-    gap: var(--space-4);
+  /* «Популярне» beside the swipe pill while it has 360px. */
+  .top .popular {
+    flex: 1 1 360px;
   }
 
-  .popular {
-    padding: var(--space-2);
-    border-radius: var(--radius-md);
-    background-color: var(--color-offwhite);
-  }
-
+  /* The chips wrap onto more rows instead of scrolling sideways. */
   .popularList {
-    flex-direction: column;
-    gap: 0;
+    flex-wrap: wrap;
+    padding: 0;
     overflow: visible;
   }
 
   .menu .popularLink {
-    min-height: 32px;
-    padding: 0;
-    border: none;
-    background-color: transparent;
+    min-height: 36px;
   }
 
-  .menu .popularLink:hover {
-    color: var(--color-olive);
-    text-decoration: underline;
-  }
-
-  /* A popular-less section (Сезон): the categories start in the first column. */
-  .groups:first-child {
-    grid-column: 1 / 3;
-  }
-
+  /* The groups' cards and «Колір»: 3 columns, 4 from 1440px; each card as tall as its
+     content. */
   .groups {
-    columns: 2;
-    column-gap: var(--space-4);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
   }
 
-  .group {
-    break-inside: avoid;
-    margin-bottom: var(--space-2);
-  }
-
-  .menu .groupLink,
+  /* The categories: dense rows, no fixed height. */
   .menu .itemLink {
-    min-height: 32px;
+    min-height: 0;
     font-size: var(--font-size-sm);
+    line-height: var(--catalog-menu-item-line-height);
   }
 
   .menu .groupLink {
-    font-size: var(--font-size-md);
+    min-height: 0;
+  }
+
+  .menu .colorDot {
+    width: 36px;
+    height: 36px;
+    border-width: 6px;
   }
 
   .brandGrid {
@@ -777,10 +848,17 @@
   }
 }
 
-/* As wide as the wide pages' container from 1440px (index.css .layout--wide). */
+/* As wide as the wide pages' container from 1440px (index.css .layout--wide); 4 columns. */
 @media (min-width: 1440px) {
-  .inner {
-    max-width: calc(var(--container-xwide) + 2 * var(--layout-gutter));
+  .panel {
+    width: min(
+      100%,
+      var(--container-xwide) + 2 * var(--catalog-menu-panel-padding)
+    );
+  }
+
+  .groups {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { Link, MemoryRouter } from "react-router";
@@ -124,5 +125,32 @@ describe("buyer header: thin bar", () => {
     );
     // BuyerHeader dispatches `collapse` on Esc (closesOnKey) and on a pathname change.
     expect(headerReducer(open, { type: "collapse" }).mode).toBe("compact");
+  });
+});
+
+describe("FULLA+ in the header on a laptop: a filled gold pill", () => {
+  const laptop = () => {
+    const css = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+    return css.slice(css.indexOf("@media (min-width: 1024px) {\n  .plusTop"));
+  };
+
+  it("always gold with the on-gold text; the frame the same gold, so the size never jumps", () => {
+    const pill = /\n {2}\.plusLabel \{([^}]*)\}/.exec(laptop())?.[1] ?? "";
+    expect(pill).toContain("border: 1.5px solid var(--header-plus-color);");
+    expect(pill).toContain("background-color: var(--header-plus-color);");
+    expect(pill).toContain("color: var(--header-plus-text);");
+    expect(pill).toContain("transform: translateY(6px);");
+  });
+
+  it("darker gold on hover; on /plus a gold ring around it; the keyboard ring as before", () => {
+    expect(laptop()).toMatch(
+      /\.iconLink:hover \.plusLabel \{\s*border-color: var\(--header-plus-hover\);\s*background-color: var\(--header-plus-hover\);\s*color: var\(--header-plus-text\);/,
+    );
+    expect(laptop()).toMatch(
+      /\.iconLink\[aria-current\] \.plusLabel \{\s*box-shadow:\s*0 0 0 2px var\(--color-header-background\),\s*0 0 0 4px var\(--header-plus-color\);/,
+    );
+    expect(laptop()).toMatch(
+      /\.iconLink:focus-visible \.plusLabel \{\s*outline: var\(--focus-ring-width\) solid var\(--color-header-hover\);/,
+    );
   });
 });

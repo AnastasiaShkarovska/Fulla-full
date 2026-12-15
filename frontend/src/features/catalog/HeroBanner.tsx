@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { preload } from "react-dom";
 import { Link, useLocation } from "react-router";
-import mainPng from "../../assets/hero/fulla-hero-layer-main.png";
-import mainWebp from "../../assets/hero/fulla-hero-layer-main.webp";
+import mainJpg from "../../assets/hero-hedgehog.jpg";
+import mainWebp from "../../assets/hero-hedgehog.webp";
 import { withFilterParams } from "../../shared/filterLinks";
 import { catalogTexts as t } from "../../shared/messages";
 import { revealDelay, useReveal } from "../../shared/reveal";
@@ -65,7 +65,7 @@ function HedgehogSlide() {
             <source srcSet={mainWebp} type="image/webp" />
             <img
               className={styles.bannerCardImage}
-              src={mainPng}
+              src={mainJpg}
               alt=""
               decoding="async"
             />

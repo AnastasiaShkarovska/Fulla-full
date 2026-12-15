@@ -235,6 +235,24 @@ describe("the «Розмір» group", () => {
     expect(markup).toContain(">One size</button>");
   });
 
+  it("a size with nothing left is grey, struck and disabled — unless it is chosen (so it can be unticked)", () => {
+    const render = (selected: string[]) =>
+      renderToString(
+        <SizeFilter
+          id="f-size"
+          options={[...options, { key: "L", label: "L", count: 0 }]}
+          selected={selected}
+          onToggle={() => {}}
+          expanded
+          onToggleExpanded={() => {}}
+        />,
+      ).match(/<button[^>]*aria-label="Розмір L[^"]*"[^>]*>/)?.[0] ?? "";
+    expect(render([])).toContain('disabled=""');
+    expect(render([])).toContain('data-out=""');
+    expect(render(["L"])).not.toContain("disabled");
+    expect(render(["L"])).toContain('data-out=""');
+  });
+
   it("a click toggles that size, inside a fieldset named «Розмір»", () => {
     const onToggle = vi.fn();
     const tree = SizeFilter({
@@ -253,7 +271,7 @@ describe("the «Розмір» group", () => {
     expect(onToggle).toHaveBeenCalledWith("One size");
   });
 
-  it("is open with «Розмір · 2» when sizes are chosen, and no longer «Скоро»", () => {
+  it("is open with the chosen sizes on its heading row and the gold border, and no longer «Скоро»", () => {
     const markup = renderToString(
       <FilterPanel
         applied={{ chips: [], onRemove: () => undefined }}
@@ -274,8 +292,13 @@ describe("the «Розмір» group", () => {
         announcement={null}
       />,
     );
-    expect(markup).toMatch(/Розмір<span[^>]*>· 2<\/span>/);
-    expect(markup).toMatch(/id="f-size-button"[^>]*aria-expanded="true"/);
+    expect(markup).toMatch(
+      /Розмір<\/span><span[^>]*><span[^>]*>M, One size<\/span>/,
+    );
+    expect(markup).toMatch(
+      /<section[^>]*data-active=""[^>]*><h3[^>]*><button id="f-size-button"[^>]*aria-expanded="true"/,
+    );
+    expect(markup).not.toContain("Скоро");
     expect(markup).toContain('aria-label="Розмір M, 5 товарів"');
   });
 });
@@ -412,7 +435,10 @@ describe("«Розмір»: XS…XXL always, the rest under «Інші розм�
         announcement={null}
       />,
     );
-    expect(markup).toMatch(/Розмір<span[^>]*>· 4<\/span>/);
+    // Two named, the other two as «+2».
+    expect(markup).toMatch(
+      /Розмір<\/span><span[^>]*><span[^>]*>[^<]+, [^<]+ \+2<\/span>/,
+    );
     expect(markup).toContain('id="f-size-more"');
   });
 });
@@ -433,12 +459,42 @@ describe("filter panel look (CatalogPage.module.css)", () => {
     expect(css).not.toContain(".filtersBadge");
   });
 
-  it("group titles and «+/−» turn green on hover", () => {
-    expect(rule(".groupToggle:hover:not(:disabled)")).toContain(
-      "color: var(--color-green)",
+  it("section cards: white, a light border, gold when something is chosen; the chevron turns", () => {
+    expect(rule(".group")).toContain(
+      "border: var(--border-width) solid var(--filters-card-border)",
     );
-    expect(rule(".groupToggle:hover:not(:disabled) .groupIcon")).toContain(
-      "color: var(--color-green)",
+    expect(rule(".group")).toContain(
+      "border-radius: var(--filters-card-radius)",
+    );
+    expect(rule(".group[data-active]")).toContain(
+      "border-color: var(--filters-card-border-active)",
+    );
+    expect(rule(".group[data-open] .groupChevron")).toContain(
+      "transform: rotate(180deg)",
+    );
+    expect(rule(".groupIcon")).toContain("color: var(--filters-icon)");
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.groupChevron[^}]*transition: none/,
+    );
+  });
+
+  it("size chips: 40px, radius 8; chosen cream + gold + dark gold; out of stock grey and struck", () => {
+    expect(rule(".size,\n.size:hover:not(:disabled)")).toContain(
+      "min-width: var(--filters-chip-size)",
+    );
+    expect(rule(".size,\n.size:hover:not(:disabled)")).toContain(
+      "border-radius: var(--filters-chip-radius)",
+    );
+    const chosen = rule(
+      '.size[aria-pressed="true"],\n.size[aria-pressed="true"]:hover:not(:disabled)',
+    );
+    expect(chosen).toContain(
+      "background-color: var(--filters-selected-background)",
+    );
+    expect(chosen).toContain("border-color: var(--filters-card-border-active)");
+    expect(chosen).toContain("color: var(--filters-selected-text)");
+    expect(rule(".size[data-out],\n.size:disabled")).toContain(
+      "text-decoration: line-through",
     );
   });
 });

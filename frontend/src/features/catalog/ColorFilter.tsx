@@ -1,4 +1,3 @@
-import { CheckIcon } from "../../shared/icons";
 import { BASE_COLORS, COLOR_GROUPS, COLOR_SWATCHES } from "../../shared/colors";
 import type { ColorKey } from "../../shared/colors";
 import { catalogTexts as t, colorGroupLabels } from "../../shared/messages";
@@ -19,11 +18,11 @@ interface ColorFilterProps {
 }
 
 /**
- * «Колір»: the base colours at once (a 22 px swatch, the name and the count), then «Більше
- * кольорів +» with the shades in small titled groups (Світлі, Сині…). Only colours with cards
- * under the other filters are shown. A chosen shade keeps the groups open, so a choice never
- * disappears. Each colour is a toggle (aria-pressed); a chosen one has a ✓ on its swatch and a
- * green underline.
+ * «Колір»: the base colours at once as 28 px circles (the name on hover: title; name and count
+ * in the accessible name), then «Більше кольорів +» with the shades in small titled groups
+ * (Світлі, Сині…). Only colours with cards under the other filters are shown. A chosen shade
+ * keeps the groups open, so a choice never disappears. Each colour is a toggle (aria-pressed);
+ * a chosen one gets a double ring (white, then dark).
  */
 export function ColorFilter({
   id,
@@ -60,6 +59,7 @@ export function ColorFilter({
         data-color={option.key}
         aria-pressed={chosen.has(option.key)}
         aria-label={t.colorLabel(option.label, option.count)}
+        title={option.label}
         onClick={() => onToggle(option.key)}
       >
         <span
@@ -67,11 +67,7 @@ export function ColorFilter({
           data-color={option.key}
           style={{ background: COLOR_SWATCHES[option.key] }}
           aria-hidden="true"
-        >
-          <CheckIcon />
-        </span>
-        <span className={styles.colorName}>{option.label}</span>
-        <span className={styles.colorCount}>{t.colorCount(option.count)}</span>
+        />
       </button>
     </li>
   );

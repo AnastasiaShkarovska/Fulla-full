@@ -1,0 +1,131 @@
+/* The full-screen hedgehog (HedgehogScreen.tsx): over the whole site, the header too, on the
+   warm cream of the hedgehog slide (--hedgehog-screen-bg; the theme's own surface in the dark
+   theme and «Для очей», themes.css). The hedgehog in the middle, a big text and a smaller one
+   under it. Colours only from tokens. */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-hedgehog-screen);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3);
+  background-color: var(--hedgehog-screen-bg);
+  color: var(--hedgehog-screen-text);
+  text-align: center;
+  overscroll-behavior: contain;
+}
+
+.hedgehog {
+  display: block;
+  width: 160px;
+  height: 160px;
+  margin-bottom: var(--space-2);
+  border-radius: 50%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.title {
+  max-width: 28ch;
+  margin: 0;
+  color: var(--hedgehog-screen-text);
+  font-family: var(--font-heading);
+  font-size: clamp(1.4rem, 3.2vw, 2rem);
+  line-height: var(--line-height-tight);
+}
+
+.text {
+  max-width: 40ch;
+  margin: 0;
+  color: var(--hedgehog-screen-muted);
+  font-size: var(--font-size-md);
+}
+
+/* A soft fade-in of every new phrase. */
+.phrase {
+  animation: hedgehog-phrase 400ms ease-out;
+}
+
+@keyframes hedgehog-phrase {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Three sage dots that blink in turn. */
+.dots {
+  display: inline-flex;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--hedgehog-screen-dot);
+  animation: hedgehog-dot 1.2s ease-in-out infinite;
+}
+
+.dot:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.dot:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes hedgehog-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* «Спробувати ще»: the site's cherry button (--hero-cta-*). */
+.screen .retry,
+.screen .retry:hover:not(:disabled) {
+  min-height: 48px;
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  border: var(--border-width) solid var(--hero-cta-background);
+  border-radius: var(--hero-cta-radius);
+  background-color: var(--hero-cta-background);
+  color: var(--hero-cta-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.screen .retry:hover:not(:disabled) {
+  border-color: var(--hero-cta-background-hover);
+  background-color: var(--hero-cta-background-hover);
+}
+
+.screen .retry:focus-visible {
+  outline: var(--focus-ring-width) solid var(--hero-cta-background);
+  outline-offset: 3px;
+}
+
+/* No motion: the phrase just changes, the dots stand still. */
+@media (prefers-reduced-motion: reduce) {
+  .phrase,
+  .dot {
+    animation: none;
+  }
+
+  .dot {
+    opacity: 1;
+  }
+}

@@ -37,6 +37,7 @@ Short records of decisions that are expensive to reverse. Options and ratings ar
 | [0029](0029-platform-checkout.md) | Checkout on the platform behind the flag `fulla.checkout.enabled` (cart, orders, LiqPay sandbox / fake, Nova Poshta); off by default | Proposed |
 | [0030](0030-fulla-plus-virtual-try-on.md) | FULLA+: a demo subscription with a private try-on photo and a virtual try-on behind `TryOnProvider` (demo by default) | Proposed |
 | [0031](0031-swipe-feed-ranking.md) | Ranking of the swipe feed: fair brand windows of 20, 25 % exploration, 14 days without repeats, season and Open-Meteo weather, «Новинка», «Популярне», surprise after 10 skips, collections | Proposed |
+| [0032](0032-brand-hero-banner-modes.md) | Банер бренду: три режими — AUTO (FULLA chooses two product photos), WIDE (one landscape photo of the brand), PAIR (two portrait photos, uploaded or from its products) | Proposed |
 
 Status flow: **Proposed** → **Accepted** (the team lead marks it after team review) → **Superseded by ADR-NNNN** (never edit an accepted decision; write a new ADR). While an ADR is Proposed, it is revised in place, with a note in its Status line.
 

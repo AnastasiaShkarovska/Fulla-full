@@ -1,8 +1,10 @@
 /* ---------- The brand slides of the hero carousel on the home page (heroSlides.ts) ----------
-   One slide per brand: one photo over the whole slide (the brand's heroPhotoUrl, else its card
-   photos), else the colour of its tile (logo background of GET /api/brands). */
+   One slide per brand, as the brand chose in its cabinet (ADR-0032, GET /api/brands heroMode):
+   AUTO — two photos of its cards in calm colours (heroSlides.ts); WIDE — its one landscape photo
+   over the whole right part; PAIR — its two portrait photos in the two cards. Without any photo:
+   the colour of its tile (logo background of GET /api/brands). */
 
-import type { BrandSummary, LogoBackground } from "../../api/types";
+import type { BrandSummary, HeroMode, LogoBackground } from "../../api/types";
 import {
   brandColor,
   isLogoColor,
@@ -23,15 +25,27 @@ export interface BrandBannerSlide {
   /** The text and the button on `background`: white or black by contrast (≥ 4.5:1). */
   foreground: string;
   /**
-   * The photo over the whole slide and its stand-ins, in order: the brand's `heroPhotoUrl`, then
-   * the photos of its Published cards. One that fails to load gives way to the next; with none
-   * left the slide shows `background`. Only safe URLs (isSafeImageUrl), no repeats.
+   * AUTO's photos and their stand-ins, in order: the photos of its Published cards (heroSlides.ts
+   * picks them). One that fails to load gives way to the next; with none left the slide shows
+   * `background`. Only safe URLs (isSafeImageUrl), no repeats.
    */
   photos: readonly string[];
+  /**
+   * The brand's own choice (ADR-0032): WIDE with its photo, PAIR with its two, in its order;
+   * null = AUTO. Shown in their true colours (no warm veil); if one fails to load, the slide
+   * falls back to AUTO (`photos`).
+   */
+  own: OwnHero | null;
   /** The line under the name; null → no line. */
   collection: string | null;
   /** Load the photo at once (the first brand slide); else lazily. */
   eagerPhoto: boolean;
+}
+
+/** The brand's own hero photos (ADR-0032): «wide» = one, «pair» = two, in the brand's order. */
+export interface OwnHero {
+  layout: "wide" | "pair";
+  photos: readonly string[];
 }
 
 /** A brand of the carousel with the photos of its cards (heroSlides.ts). */
@@ -145,27 +159,120 @@ export function collectionsByKey(
   return collections;
 }
 
-/** The banner photo each brand chose in its cabinet (GET /api/brands heroPhotoUrl), by key. */
-export function heroPhotosByKey(
+/**
+ * The brand's own choice for its slide (GET /api/brands heroMode + heroPhotoUrls, ADR-0032), by
+ * key: WIDE with one safe photo, PAIR with two different safe photos; anything else (AUTO, a
+ * missing or unsafe photo, an older backend without heroMode) is left out = AUTO.
+ */
+export function heroChoicesByKey(
   brands: readonly BrandSummary[] | undefined,
-): ReadonlyMap<string, string> {
-  const photos = new Map<string, string>();
+): ReadonlyMap<string, OwnHero> {
+  const choices = new Map<string, OwnHero>();
   for (const brand of brands ?? []) {
-    const url = brand.heroPhotoUrl?.trim() ?? "";
-    if (url === "" || !isSafeImageUrl(url)) continue;
+    const own = ownHero(brand.heroMode, brand.heroPhotoUrls);
+    if (own === null) continue;
     const key = brandKey(brand.key || brand.name);
-    if (!photos.has(key)) photos.set(key, url);
+    if (!choices.has(key)) choices.set(key, own);
   }
-  return photos;
+  return choices;
 }
 
-/** The brand's banner photo first, then its card photos: safe URLs only, each once. */
+/** A mode with its photos → the slide's own photos; null = AUTO. */
+export function ownHero(
+  mode: HeroMode | undefined,
+  urls: readonly (string | null)[] | null | undefined,
+): OwnHero | null {
+  const photos = (urls ?? [])
+    .map((url) => url?.trim() ?? "")
+    .filter((url) => url !== "" && isSafeImageUrl(url));
+  if (mode === "WIDE" && photos.length >= 1) {
+    return { layout: "wide", photos: photos.slice(0, 1) };
+  }
+  if (mode === "PAIR" && photos.length >= 2 && photos[0] !== photos[1]) {
+    return { layout: "pair", photos: photos.slice(0, 2) };
+  }
+  return null;
+}
+
+/** An extra photo first (if any), then the card photos (the largest version of each, see
+ *  largestPhotoUrl): safe URLs only, each once. Only the banner uses it, never the cards. */
 export function photoCandidates(
-  heroPhotoUrl: string | undefined,
+  firstPhoto: string | undefined,
   cardPhotos: readonly string[],
 ): string[] {
-  const urls = [heroPhotoUrl ?? "", ...cardPhotos].map((url) => url.trim());
-  return [...new Set(urls.filter((url) => url !== "" && isSafeImageUrl(url)))];
+  const urls = [firstPhoto ?? "", ...cardPhotos].map((url) => url.trim());
+  return [
+    ...new Set(
+      urls
+        .filter((url) => url !== "" && isSafeImageUrl(url))
+        .map(largestPhotoUrl),
+    ),
+  ];
+}
+
+/** Shopify's size and crop parameters in the query (`?width=400&crop=center`). */
+const SHOPIFY_QUERY_SIZE = new Set(["width", "height", "crop", "scale"]);
+
+/**
+ * The largest version of a photo, for the banner, where a card's photo is stretched over half
+ * the screen. Rewrites only the address patterns whose full version is known to exist:
+ * - Shopify (cdn.shopify.com, a shop's /cdn/shop/): `name_400x.jpg`, `name_400x600.jpg`,
+ *   `name_x600@2x.jpg`, `name_400x_crop_center.jpg` and `?width=` / `&height=` / `&crop=` →
+ *   the file without them (Shopify serves the original then);
+ * - WordPress (/wp-content/uploads/): `name-300x400.jpg` → `name.jpg`, the uploaded file;
+ *   `-scaled.jpg` is already WordPress's big version (2560px) and stays.
+ * Any other address as it is: e.g. Gepur's `/simple/537/` and Andre Tan's `.1024x1150.jpg` have
+ * no larger version on their servers (every other size is 404).
+ */
+export function largestPhotoUrl(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+  const path = parsed.pathname;
+  if (parsed.hostname === "cdn.shopify.com" || path.startsWith("/cdn/shop/")) {
+    parsed.pathname = path.replace(
+      /_(?:\d+x\d*|x\d+)(?:_crop_[a-z]+)?(?:@\dx)?(\.[a-z0-9]+)$/i,
+      "$1",
+    );
+    for (const key of [...parsed.searchParams.keys()]) {
+      if (SHOPIFY_QUERY_SIZE.has(key)) parsed.searchParams.delete(key);
+    }
+    return parsed.toString();
+  }
+  if (path.includes("/wp-content/uploads/")) {
+    parsed.pathname = path.replace(/-\d+x\d+(\.[a-z0-9]+)$/i, "$1");
+    return parsed.toString();
+  }
+  return url;
+}
+
+/** Enough pixels for the banner: the photo's area × the screen's density (at most 2) × 0.6. */
+export function photoTooSmall(
+  naturalWidth: number,
+  areaWidth: number,
+  devicePixelRatio: number,
+): boolean {
+  if (naturalWidth <= 0 || areaWidth <= 0) return false;
+  return naturalWidth < areaWidth * Math.min(devicePixelRatio || 1, 2) * 0.6;
+}
+
+/**
+ * The order to try a slide's photos in: the ones not yet found too small first (in their own
+ * order), then the too small ones, the largest first. Once all are too small the largest stays
+ * on screen: its own check finds nothing new, so the slide never goes round in a circle.
+ */
+export function photosBySize(
+  photos: readonly string[],
+  tooSmall: ReadonlyMap<string, number>,
+): string[] {
+  const fine = photos.filter((url) => !tooSmall.has(url));
+  const small = photos
+    .filter((url) => tooSmall.has(url))
+    .sort((a, b) => (tooSmall.get(b) ?? 0) - (tooSmall.get(a) ?? 0));
+  return [...fine, ...small];
 }
 
 /** One slide per brand, in the given order. */
@@ -174,7 +281,7 @@ export function brandBannerSlides(
   logos: ReadonlyMap<string, string>,
   logoBackgrounds: ReadonlyMap<string, LogoBackground>,
   collections: ReadonlyMap<string, string>,
-  heroPhotos: ReadonlyMap<string, string>,
+  heroChoices: ReadonlyMap<string, OwnHero>,
 ): BrandBannerSlide[] {
   return options.map((option) => ({
     key: option.key,
@@ -186,7 +293,8 @@ export function brandBannerSlides(
       logos.get(option.key) ?? null,
       logoBackgrounds.get(option.key),
     ),
-    photos: photoCandidates(heroPhotos.get(option.key), option.photos),
+    photos: photoCandidates(undefined, option.photos),
+    own: heroChoices.get(option.key) ?? null,
     collection: collections.get(option.key) ?? null,
     eagerPhoto: false,
   }));

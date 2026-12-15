@@ -42,17 +42,20 @@ public class BrandProfileService {
     private static final Logger log = LoggerFactory.getLogger(BrandProfileService.class);
 
     /** Constraint of brand_profiles (data-model.md) → the request field that is to blame. */
-    private static final Map<String, String> CONSTRAINT_FIELDS = Map.of(
-        "brand_profiles_contact_name_length", "contactName",
-        "brand_profiles_name_length", "name",
-        "brand_profiles_consent_needs_name", "name",
-        "brand_profiles_website_url_https", "websiteUrl",
-        "brand_profiles_feed_url_https", "feedUrl",
-        "brand_profiles_logo_url_https", "logo",
-        "brand_profiles_one_logo_source", "logo",
-        "brand_profiles_logo_image_fk", "logo",
-        "brand_profiles_consent_pair", "consentGiven",
-        "brand_profiles_hero_photo_url_https", "heroPhotoUrl");
+    private static final Map<String, String> CONSTRAINT_FIELDS = Map.ofEntries(
+        Map.entry("brand_profiles_contact_name_length", "contactName"),
+        Map.entry("brand_profiles_name_length", "name"),
+        Map.entry("brand_profiles_consent_needs_name", "name"),
+        Map.entry("brand_profiles_website_url_https", "websiteUrl"),
+        Map.entry("brand_profiles_feed_url_https", "feedUrl"),
+        Map.entry("brand_profiles_logo_url_https", "logo"),
+        Map.entry("brand_profiles_one_logo_source", "logo"),
+        Map.entry("brand_profiles_logo_image_fk", "logo"),
+        Map.entry("brand_profiles_consent_pair", "consentGiven"),
+        Map.entry("brand_profiles_hero_photo_url_https", "heroPhotoUrl"),
+        Map.entry("brand_profiles_hero_photo_url_source", "heroPhotoUrl"),
+        Map.entry("brand_profiles_hero_photo_url_2_source", "heroPhotoUrl2"),
+        Map.entry("brand_profiles_hero_mode_check", "heroMode"));
     /**
      * Any double-quoted identifier in a server message. PostgreSQL translates the text around the
      * names (lc_messages: «violates check constraint» / «порушує перевірне обмеження»), never the
@@ -127,21 +130,46 @@ public class BrandProfileService {
     /** At most this long, like the other URLs of the profile. */
     static final int HERO_PHOTO_URL_MAX = 2048;
 
-    /**
-     * {@link #save} with the photo of the brand's hero slide: {@code null} keeps the stored one
-     * (the consent and feed saves don't send it), {@code ""} clears it, anything else must be an
-     * {@code https://} URL of at most 2048 characters ({@code 400 PROFILE_INVALID},
-     * {@code fields.heroPhotoUrl}). Stored as it is (ADR-0007), never fetched by the server.
-     */
+    /** {@link #save} with the first photo of the brand's hero slide only (the mode and the second photo kept). */
     public BrandProfile save(UUID brandId, String rawContactName, String rawName, String websiteUrl, String feedUrl,
             UUID logoImageId, String logoUrl, Boolean consentGiven, List<String> storeCities,
             String heroPhotoUrl) {
-        String heroPhoto = heroPhotoUrl == null ? null : heroPhotoUrl.strip();
-        if (heroPhoto != null && !heroPhoto.isEmpty()
-                && (heroPhoto.length() > HERO_PHOTO_URL_MAX || !new HttpsUrlValidator().isValid(heroPhoto, null))) {
+        return save(brandId, rawContactName, rawName, websiteUrl, feedUrl, logoImageId, logoUrl, consentGiven,
+            storeCities, heroPhotoUrl, null, null);
+    }
+
+    /** An image the brand uploaded, as the hero photos reference it (lower-case UUID). */
+    private static final Pattern UPLOADED_IMAGE = Pattern.compile(
+        "/api/images/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})");
+
+    /**
+     * {@link #save} with the brand's hero slide (ADR-0032 «Банер бренду: три режими»):
+     * <ul>
+     *   <li>{@code heroMode}: {@code AUTO | WIDE | PAIR}; {@code null} keeps the stored one; any other
+     *       value → {@code 400 PROFILE_INVALID}, {@code fields.heroMode};</li>
+     *   <li>{@code heroPhotoUrl} / {@code heroPhotoUrl2}: {@code null} keeps the stored photo (the
+     *       consent and feed saves don't send it), {@code ""} clears it; else an {@code https://} URL
+     *       or {@code /api/images/<uuid>} of an image THIS brand uploaded (T-8), at most 2048
+     *       characters; anything else → {@code 400 PROFILE_INVALID} on that field. Stored as it is,
+     *       never fetched by the server (ADR-0007);</li>
+     *   <li>the mode needs its photos, after the save: WIDE the first, PAIR both (else
+     *       {@code 400 PROFILE_INVALID} on the missing ones). AUTO needs none and clears none, so
+     *       the brand can go back to its own mode.</li>
+     * </ul>
+     * Nothing is saved when any check fails.
+     */
+    public BrandProfile save(UUID brandId, String rawContactName, String rawName, String websiteUrl, String feedUrl,
+            UUID logoImageId, String logoUrl, Boolean consentGiven, List<String> storeCities,
+            String heroPhotoUrl, String heroMode, String heroPhotoUrl2) {
+        HeroMode mode = HeroMode.parse(heroMode);
+        if (heroMode != null && mode == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.PROFILE_INVALID,
-                "heroPhotoUrl must be an https:// URL of at most " + HERO_PHOTO_URL_MAX + " characters",
-                Map.of("heroPhotoUrl", ErrorCode.PROFILE_INVALID));
+                "heroMode must be AUTO, WIDE or PAIR", Map.of("heroMode", ErrorCode.PROFILE_INVALID));
+        }
+        String heroPhoto = heroPhoto(brandId, heroPhotoUrl, "heroPhotoUrl");
+        String heroPhoto2 = heroPhoto(brandId, heroPhotoUrl2, "heroPhotoUrl2");
+        if (mode != null || heroPhoto != null || heroPhoto2 != null) {
+            checkHeroModeHasPhotos(get(brandId), mode, heroPhoto, heroPhoto2);
         }
         // Checked first, so a wrong city saves nothing (data-model.md §2.7).
         List<String> cities = storeCities == null ? null : checkStoreCities(storeCities);
@@ -186,13 +214,65 @@ public class BrandProfileService {
         // profile). A website on another domain clears the site verification (ADR-0017).
         BrandProfile saved = writing(() -> repository.updateProfile(brandId, contactName, name, website, feed,
                 logoImageId, giveConsent, CONSENT_TEXT,
-                heroPhoto != null, heroPhoto == null || heroPhoto.isEmpty() ? null : heroPhoto))
+                mode == null ? null : mode.name(),
+                heroPhoto != null, heroPhoto == null || heroPhoto.isEmpty() ? null : heroPhoto,
+                heroPhoto2 != null, heroPhoto2 == null || heroPhoto2.isEmpty() ? null : heroPhoto2))
             .orElseThrow(() -> missingProfile(brandId));
         // null keeps the stored cities (the consent and feed saves don't send them); [] = online only.
         if (cities != null) {
             repository.replaceStoreCities(brandId, cities);
         }
         return saved;
+    }
+
+    /**
+     * A hero photo of the request: null (keep) and "" (clear) as they are; else the checked
+     * address — {@code https://} as sent (stripped), an uploaded image as
+     * {@code /api/images/<lower-case uuid>}, only when this brand uploaded it.
+     */
+    private String heroPhoto(UUID brandId, String raw, String field) {
+        if (raw == null) {
+            return null;
+        }
+        String url = raw.strip();
+        if (url.isEmpty()) {
+            return "";
+        }
+        Matcher uploaded = UPLOADED_IMAGE.matcher(url);
+        if (uploaded.matches()) {
+            UUID imageId = UUID.fromString(uploaded.group(1));
+            if (!images.isOwnedBy(imageId, brandId)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.PROFILE_INVALID,
+                    field + " must be an image this brand uploaded", Map.of(field, ErrorCode.PROFILE_INVALID));
+            }
+            return "/api/images/" + imageId;
+        }
+        if (url.length() > HERO_PHOTO_URL_MAX || !new HttpsUrlValidator().isValid(url, null)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.PROFILE_INVALID,
+                field + " must be an https:// URL of at most " + HERO_PHOTO_URL_MAX
+                    + " characters or /api/images/<id> of the brand's own upload",
+                Map.of(field, ErrorCode.PROFILE_INVALID));
+        }
+        return url;
+    }
+
+    /** WIDE needs the first photo, PAIR both — as they will be after the save (ADR-0032). */
+    static void checkHeroModeHasPhotos(BrandProfile stored, HeroMode sentMode, String sentPhoto, String sentPhoto2) {
+        HeroMode mode = sentMode != null ? sentMode
+            : java.util.Objects.requireNonNullElse(HeroMode.parse(stored.heroMode()), HeroMode.AUTO);
+        boolean hasFirst = sentPhoto == null ? stored.heroPhotoUrl() != null : !sentPhoto.isEmpty();
+        boolean hasSecond = sentPhoto2 == null ? stored.heroPhotoUrl2() != null : !sentPhoto2.isEmpty();
+        Map<String, ErrorCode> missing = new java.util.LinkedHashMap<>();
+        if ((mode == HeroMode.WIDE || mode == HeroMode.PAIR) && !hasFirst) {
+            missing.put("heroPhotoUrl", ErrorCode.PROFILE_INVALID);
+        }
+        if (mode == HeroMode.PAIR && !hasSecond) {
+            missing.put("heroPhotoUrl2", ErrorCode.PROFILE_INVALID);
+        }
+        if (!missing.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.PROFILE_INVALID,
+                mode + " needs " + String.join(" and ", missing.keySet()), missing);
+        }
     }
 
     /** At most this many store cities per brand. */

@@ -145,7 +145,9 @@ export function isBrandCabinetPath(pathname: string): boolean {
  *   on this element only — never on body or :root, so it can't stay behind on another page
  *   after a client-side navigation (the class goes with the route);
  * - `layout--brand` (the brand cabinet only): the buyer cabinet's gold accent on the cabinet's
- *   own bar, links and focus rings (index.css), so both cabinets look alike.
+ *   own bar, links and focus rings (index.css), so both cabinets look alike;
+ * - `layout--buyer` (every page but the brand cabinet): the warm milky page background
+ *   (index.css, --color-page-buyer; dark in the dark themes).
  */
 export function layoutClassName(pathname: string, isWide: boolean): string {
   return [
@@ -155,6 +157,7 @@ export function layoutClassName(pathname: string, isWide: boolean): string {
     (isAccountPath(pathname) || isBrandCabinetPath(pathname)) &&
       "layout--cabinet",
     isBrandCabinetPath(pathname) && "layout--brand",
+    !isBrandCabinetPath(pathname) && "layout--buyer",
   ]
     .filter(Boolean)
     .join(" ");

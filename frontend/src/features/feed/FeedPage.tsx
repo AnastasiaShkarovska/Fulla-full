@@ -42,7 +42,6 @@ import {
   filterChips,
   filtersKey,
   priceRangeOf,
-  activeSections,
   sizeOptions,
   colorOptions,
   withoutColorFilter,
@@ -113,6 +112,7 @@ import {
 } from "./undo";
 import { arrangeFeed } from "./shuffle";
 import { arrangePersonalDeck } from "./personalDeck";
+import { chosenSortOf, sortProducts } from "../../shared/productSort";
 import { brandKey } from "../catalog/catalog";
 import { feedRankingTexts, styleTexts } from "../../shared/messages";
 import { useSession } from "../../shared/session";
@@ -347,16 +347,27 @@ export function FeedPage() {
     }),
     [stylePrefs, seasonal, popularity],
   );
+  // «Свайпати новинки» of the catalogue menu (/feed?sort=newest): the newest cards first.
+  const newestFirst = chosenSortOf(stepSearch) === "newest";
   const [deck, setDeck] = useState<{
     source: readonly FeedCard[] | null;
+    newest: boolean;
     style: typeof stylePrefs | null;
     signals: typeof signals | null;
     ids: readonly string[];
     /** Why each card is there (ADR-0031 п. 9). */
     reasons: Readonly<Record<string, readonly CardReason[]>>;
-  }>({ source: null, style: null, signals: null, ids: [], reasons: {} });
+  }>({
+    source: null,
+    newest: false,
+    style: null,
+    signals: null,
+    ids: [],
+    reasons: {},
+  });
   if (
     deck.source !== queueItems ||
+    deck.newest !== newestFirst ||
     deck.style !== stylePrefs ||
     deck.signals !== (signals ?? null)
   ) {
@@ -366,19 +377,27 @@ export function FeedPage() {
       .slice(0, 2);
     setDeck({
       source: queueItems,
+      newest: newestFirst,
       style: stylePrefs,
       signals: signals ?? null,
       ...deckOf(
-        arrangePersonalDeck(
-          unviewed,
-          {
-            head: onScreen,
-            selection: city,
-            random: Math.random,
-            recentBrands: recentKeys(progress.viewedIds),
-          },
-          rankContext(brandScores, memory),
-        ),
+        newestFirst
+          ? // The first feed page is small: until the whole catalogue is in, the newest
+            // card may still come, so the top is not kept yet.
+            newestDeck(
+              unviewed,
+              feed.isPending || isFeedLoading(feed.data) ? [] : onScreen,
+            )
+          : arrangePersonalDeck(
+              unviewed,
+              {
+                head: onScreen,
+                selection: city,
+                random: Math.random,
+                recentBrands: recentKeys(progress.viewedIds),
+              },
+              rankContext(brandScores, memory),
+            ),
       ),
     });
   }
@@ -488,23 +507,26 @@ export function FeedPage() {
       }
       setDeck({
         source: queueItems,
+        newest: newestFirst,
         style: stylePrefs,
         signals: signals ?? null,
         ...deckOf(
-          arrangePersonalDeck(
-            rest,
-            {
-              // After 10 «Не сьогодні» in a row the very next card is a surprise (п. 7).
-              head:
-                rest[0] === undefined || surpriseDue(nextMemory)
-                  ? []
-                  : [rest[0].id],
-              selection: city,
-              random: Math.random,
-              recentBrands: recentKeys(outcome.progress.viewedIds),
-            },
-            rankContext(nextScores, nextMemory),
-          ),
+          newestFirst
+            ? newestDeck(rest)
+            : arrangePersonalDeck(
+                rest,
+                {
+                  // After 10 «Не сьогодні» in a row the very next card is a surprise (п. 7).
+                  head:
+                    rest[0] === undefined || surpriseDue(nextMemory)
+                      ? []
+                      : [rest[0].id],
+                  selection: city,
+                  random: Math.random,
+                  recentBrands: recentKeys(outcome.progress.viewedIds),
+                },
+                rankContext(nextScores, nextMemory),
+              ),
         ),
       });
       setBrandScores(nextScores);
@@ -560,6 +582,7 @@ export function FeedPage() {
       stylePrefs,
       signals,
       rankContext,
+      newestFirst,
       isBuyer,
       askLucky,
     ],
@@ -1089,7 +1112,6 @@ export function FeedPage() {
       <FiltersBar
         panelId={PANEL_ID}
         count={activeCount}
-        active={activeSections(filters)}
         className={styles.filtersBar}
       />
       <RestoreFiltersToast
@@ -1178,6 +1200,7 @@ export function FeedPage() {
           onResetAll={resetAll}
           applied={{ chips, onRemove: removeChip }}
           resultCount={resultCount}
+          resultsPending={feed.isPending}
           announcement={announcement}
         />
       )}
@@ -1410,6 +1433,29 @@ function PersonalButton({
 }
 
 /** The deck's IDs and reasons from the drawn entries. */
+/**
+ * «Свайпати новинки» (?sort=newest): the unviewed cards by publishedAt, the newest first, in
+ * place of the personal mix; the cards already on screen keep their places at the top.
+ */
+export function newestDeck<T extends FeedCard>(
+  cards: readonly T[],
+  onScreen: readonly string[] = [],
+): DeckEntry<T>[] {
+  const head = onScreen
+    .map((id) => cards.find((card) => card.id === id))
+    .filter((card) => card !== undefined);
+  const rest = sortProducts(
+    cards.filter((card) => !onScreen.includes(card.id)),
+    "newest",
+  );
+  return [...head, ...rest].map((card) => ({
+    card,
+    kind: "use",
+    // No «Новинка» hint on every card: only freshness.ts decides which cards are new.
+    reasons: [],
+  }));
+}
+
 function deckOf(entries: readonly DeckEntry<FeedCard>[]): {
   ids: string[];
   reasons: Record<string, readonly CardReason[]>;

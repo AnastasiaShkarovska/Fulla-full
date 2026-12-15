@@ -91,6 +91,9 @@ const PAIRS: Array<[string, string]> = [
   ["--color-sale", "--color-surface"],
   ["--color-on-danger", "--color-danger"],
   ["--color-on-gold", "--color-gold"],
+  // FULLA+ in the header (laptop): the filled gold pill on hover.
+  ["--header-plus-text", "--header-plus-color"],
+  ["--header-plus-text", "--header-plus-hover"],
   ["--color-gold-text", "--color-surface"],
   ["--color-gold-text-deep", "--color-cream"],
   // «Приміряти», FULLA+ and the swipe tile: white text on the dark olive in light.
@@ -101,7 +104,16 @@ const PAIRS: Array<[string, string]> = [
   ["--color-error", "--color-surface"],
   ["--color-success", "--color-surface"],
   ["--color-cart-added", "--color-surface"],
+  // Sage: «Знайти» (white on it) and «✓ Товар додано до кошика» (as text).
+  ["--color-on-sage", "--color-sage"],
+  ["--color-on-sage", "--color-sage-hover"],
+  ["--color-sage-text", "--color-surface"],
   ["--color-text", "--color-cream"],
+  // The buyer pages' warm milky background (layout--buyer).
+  ["--color-text", "--color-page-buyer"],
+  ["--color-text-muted", "--color-page-buyer"],
+  ["--hero-cta-text", "--color-cherry"],
+  ["--hero-cta-text", "--color-cherry-hover"],
   // «Сподобалось»: black in light, the accent in dark and «Для очей».
   ["--color-on-like", "--color-like"],
   // The discount chip (shared/cart/Discounts) and its sum.
@@ -176,7 +188,10 @@ describe("contrast of the themes", () => {
   });
 
   it("photos and logos are never filtered or inverted by a theme", () => {
-    expect(withoutComments(themesCss)).not.toMatch(/filter|invert/);
+    // No `filter:` / `backdrop-filter:` property and no invert(); the filter panel's own
+    // tokens (--filters-*) are colours, not filters.
+    const css = withoutComments(themesCss).replace(/--filters-[a-z-]+/g, "");
+    expect(css).not.toMatch(/filter|invert/);
   });
 
   it("the cross-fade is off with reduced motion", () => {

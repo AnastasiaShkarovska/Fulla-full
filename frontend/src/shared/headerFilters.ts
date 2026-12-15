@@ -110,6 +110,14 @@ export function isOutsideFilters(
   );
 }
 
+/** Esc: closes the open panel and gives the focus back to «Фільтри» (true when it did). */
+export function closeFiltersOnEscape(key: string): boolean {
+  if (key !== "Escape") return false;
+  headerFilters.close();
+  focusFiltersButton();
+  return true;
+}
+
 /**
  * A page's filter panel, opened from its row of chips: registers the page, keeps
  * «Фільтри · N» in step with `count`, and closes the panel on Esc (focus back on the button)
@@ -141,9 +149,7 @@ export function useHeaderFilters(
   useEffect(() => {
     if (!mine || !open) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      headerFilters.close();
-      focusFiltersButton();
+      closeFiltersOnEscape(event.key);
     }
     function onPointerDown(event: PointerEvent) {
       if (closeOnOutside && isOutsideFilters(event.target, panelId)) {

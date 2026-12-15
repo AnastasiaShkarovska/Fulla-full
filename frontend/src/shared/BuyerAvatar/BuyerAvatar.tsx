@@ -2,8 +2,11 @@ import { avatarAlt, avatarLayers } from "../avatar/wardrobe";
 import styles from "./BuyerAvatar.module.css";
 
 interface BuyerAvatarProps {
-  /** Diameter in px: ≈ 32 in the header, 120–180 on /account and in the wardrobe. */
-  size: number;
+  /**
+   * Diameter: px (≈ 32 in the header, 120–180 on /account and in the wardrobe), or a CSS length
+   * such as "var(--token)" when a stylesheet owns the size (the side menu's greeting).
+   */
+  size: number | string;
   /** Decorative next to a text that already names the buyer (the header link has its label). */
   decorative?: boolean;
   /** IDs of the worn items (shared/avatar/wardrobe.ts, ADR-0023); none = the plain hedgehog. */
@@ -27,8 +30,8 @@ export function BuyerAvatar({
       <img
         className={styles.image}
         src={body}
-        width={size}
-        height={size}
+        width={typeof size === "number" ? size : undefined}
+        height={typeof size === "number" ? size : undefined}
         alt={decorative ? "" : avatarAlt(items)}
         decoding="async"
       />

@@ -346,12 +346,18 @@ export const searchTexts = {
   sortLabel: sortTexts.label,
   sorts: sortTexts.options,
   emptyTitle: (query: string) => `Нічого не знайдено за запитом «${query}»`,
-  /** The page heading with 0 results: «ПОШУК: «запит»», «Нічого не знайдено» under it. */
-  emptyHeadingLabel: "Пошук:",
-  emptyHeadingQuery: (query: string) => `«${query}»`,
-  emptyHeadingNote: "Нічого не знайдено",
   emptyCardTitle: "Їжачок нічого не знайшов",
   emptyCardText: (query: string) => `За запитом «${query}» нічого не знайдено`,
+  /** 0 results because of the filters (the query itself finds cards). */
+  emptyFilteredText: (query: string) =>
+    `За запитом «${query}» з цими фільтрами нічого не знайдено`,
+  resetFilters: "Скинути фільтри",
+  /** The cherry button of the hedgehog's card: the whole catalogue. */
+  allItems: "Дивитися всі речі",
+  /** The popular products of the empty search page (popularProducts.ts). */
+  youMayLike: "Можливо, тобі сподобається",
+  allProducts: "Усі товари →",
+  allProductsLabel: "Усі товари каталогу",
   popularBrands: "Популярні бренди",
   allBrands: "Усі бренди →",
   allBrandsLabel: "Усі бренди на головній",
@@ -374,7 +380,10 @@ export const headerTexts = {
   /** The city picker (shared/CityPicker.tsx). */
   cityAll: "Уся Україна",
   cityWholeRegion: (region: string) => `Уся ${region}`,
-  citySearch: "Пошук міста або області",
+  citySearch: "Знайти місто",
+  /** The chips of the big cities over the list. */
+  cityPopular: "Популярні",
+  cityRegions: "Області",
   cityEmpty: "Нічого не знайдено",
   cityListLabel: "Міста й області",
   language: "Мова",
@@ -447,6 +456,9 @@ export const catalogMenuTexts = {
   groupCount: (count: number) => `· ${count}`,
   groupCountLabel: (group: string, count: number) =>
     `${group}, ${count} ${pluralUk(count, ["річ", "речі", "речей"])}`,
+  /** The gold link at the bottom of a group's card: the whole group. */
+  groupAll: "Переглянути все →",
+  groupAllLabel: (group: string) => `Переглянути все: ${group}`,
   groups: {
     outer: "Верхній одяг",
     top: "Верх",
@@ -700,7 +712,8 @@ export const catalogTexts = {
   storeIn: (place: string) => `Магазин ${place}`,
   nearbyChipLabel: (label: string) => `Скинути фільтр: ${label}`,
   nearbySwitch: "Лише бренди з магазином у моєму місті",
-  nearbySwitchPlace: (place: string) => `Лише бренди з магазином ${place}`,
+  /** The «Магазин у Києві» card of the filter panel. */
+  nearbySwitchPlace: (place: string) => `Магазин ${place}`,
   priceGroup: "Ціна",
   brandGroup: "Бренд",
   sizeGroup: "Розмір",
@@ -743,7 +756,7 @@ export const catalogTexts = {
   brandCount: (count: number) => `(${count})`,
   brandShowAll: (count: number) => `Показати всі (${count})`,
   brandCollapse: "Згорнути",
-  brandSearchLabel: "Пошук бренду",
+  brandSearchLabel: "Знайти бренд",
   brandSearchEmpty: "Нічого не знайдено",
   /** Announced (aria-live) while searching brands. */
   brandsFound: (count: number) => `Знайдено брендів: ${count}`,
@@ -778,6 +791,22 @@ export const catalogTexts = {
   resetAll: "Скинути все",
   /** Sticky button at the bottom of the drawer; closes it. */
   showResults: (count: number) => `Показати ${productsCount(count)}`,
+  /** «Показати…» while the count is still being worked out (a spinner next to it). */
+  showResultsPending: "Показати…",
+  /** «Скинути» at the bottom of the panel: every filter off, the panel stays open. */
+  resetFilters: "Скинути",
+  /** The summary on a card's heading row with nothing chosen: «Будь-який» розмір / колір. */
+  summaryAnyMasculine: "Будь-який",
+  /** … «Будь-яка» ціна. */
+  summaryAnyFeminine: "Будь-яка",
+  /** … «Усі» бренди. */
+  summaryAll: "Усі",
+  /** More chosen than shown: «M, L +2». */
+  summaryMore: (count: number) => `+${count}`,
+  /** The price on its card's heading row: «800–3 500 грн», «від 800 грн», «до 3 500 грн». */
+  priceSummaryBetween: (min: string, max: string) => `${min}–${max} грн`,
+  priceSummaryFrom: (min: string) => `від ${min} грн`,
+  priceSummaryTo: (max: string) => `до ${max} грн`,
   /** Announced (aria-live) after a filter changes. */
   found: (count: number) => `Знайдено ${productsCount(count)}`,
   soon: "Скоро",
@@ -875,15 +904,62 @@ export const brandRegisterTexts = {
 
 /** «Міста, де є ваші магазини або шоуруми» in the brand profile (data-model.md §2.7). */
 /**
- * «Фото для банера» of the brand profile (cabinet-profile): the photo of the brand's slide in
- * the home page's hero carousel. PROVISIONAL: no story gives these texts.
+ * «Банер на головній» of the brand profile (cabinet-profile/HeroBannerField.tsx, ADR-0032): how
+ * the brand's slide of the home page's hero carousel looks. PROVISIONAL: no story gives these texts.
  */
-export const heroPhotoTexts = {
-  label: "Фото для банера",
-  hint: "Посилання https:// на горизонтальне фото колекції для банера на головній. Якщо не вказати, візьмемо фото ваших товарів",
-  placeholder: "https://brand.com.ua/banner.jpg",
+export const heroBannerTexts = {
+  title: "Банер на головній",
+  subtitle:
+    "Як ваш бренд виглядатиме у великій каруселі на головній сторінці FULLA",
+  modesLabel: "Вигляд слайда",
+  modes: {
+    AUTO: {
+      name: "FULLA обере сама",
+      caption: "Два фото з ваших товарів у спокійних кольорах",
+    },
+    WIDE: {
+      name: "Одне горизонтальне",
+      caption: "Ваш кадр на всю праву частину, від 1800×1200 px",
+    },
+    PAIR: {
+      name: "Два вертикальні",
+      caption: "Завантажте 2 фото або оберіть з ваших товарів, від 900×1200 px",
+    },
+  },
+  autoHint:
+    "FULLA сама підбере два фото з ваших опублікованих товарів у кольорах, що пасують до банера. Ваші власні фото збережуться, до них можна повернутися будь-коли.",
+  slotWide: "Горизонтальне фото",
+  slotPair: (n: number) => `Фото ${n}`,
+  slotEmpty: "Фото ще не вибрано",
+  upload: "Завантажити фото",
+  uploadShort: "Завантажити",
+  pickFromProducts: "Обрати з моїх товарів",
+  replace: "Замінити",
+  remove: "Прибрати",
+  removeLabel: (slot: string) => `Прибрати: ${slot}`,
+  photoAlt: (slot: string) => `Прев'ю: ${slot}`,
+  pickerTitle: "Оберіть фото з ваших товарів",
+  pickerEmpty: "Поки немає опублікованих товарів з фото",
+  pickerClose: "Закрити",
+  pickerPhotoLabel: (name: string) => `Обрати фото товару «${name}»`,
+  previewTitle: "Попередній перегляд",
+  previewHint: "Так слайд виглядатиме на головній сторінці",
+  save: "Зберегти",
+  saving: "Зберігаємо…",
+  saved: "Банер збережено. Зміни вже на головній",
+  needPhoto: "Додайте фото для цього режиму",
+  wideTooSmall: (width: number, height: number) =>
+    `Фото замале: ${width}×${height} px. Потрібно щонайменше 1800×1200 px`,
+  wideNotLandscape:
+    "Потрібне горизонтальне фото: ширина має бути більшою за висоту",
+  pairTooSmall: (width: number, height: number) =>
+    `Фото замале: ${width}×${height} px. Потрібно щонайменше 900×1200 px`,
+  pairNotPortrait:
+    "Потрібне вертикальне фото: висота має бути більшою за ширину",
+  loadFailed: "Не вдалося відкрити це фото. Спробуйте інше",
+  samePhoto: "Оберіть два різні фото",
   invalid:
-    "Вкажіть посилання на фото, що починається з https://, наприклад https://brand.com.ua/banner.jpg",
+    "Це фото не можна використати. Завантажте інше або оберіть з ваших товарів",
 };
 
 export const storeCitiesTexts = {
@@ -911,7 +987,28 @@ export const buyerProfileTexts = {
   hello: (name: string) => `Привіт, ${name}!`,
   favoritesTitle: "Вподобане",
   favoritesCount: (count: number, limit: number) => `${count} з ${limit}`,
+  /** The big «10» of the «Вподобане» card, then «з 100» in grey. */
+  favoritesOf: (limit: number) => `з ${limit}`,
   toFavorites: "Перейти у вподобане",
+  /** The profile card's menu of the cabinet's sections (≥ 1024px). */
+  sectionsNav: "Розділи кабінету",
+  navProfile: "Профіль",
+  navOrders: "Мої замовлення",
+  navFavorites: "Вподобане",
+  navDelivery: "Доставка",
+  /** The gold label under the email while FULLA+ is on. */
+  plusBadgeActive: "FULLA+ · активна",
+  plusGet: "Отримати FULLA+",
+  /** «Мої замовлення» card (GET /api/me/orders). */
+  ordersTitle: "Мої замовлення",
+  /** The word after the big number: «3 замовлення», «5 замовлень». */
+  ordersWord: (count: number) =>
+    pluralUk(count, ["замовлення", "замовлення", "замовлень"]),
+  ordersLast: (status: string) => `Останнє: ${status}`,
+  ordersEmpty: "Ще немає замовлень",
+  allOrders: "Усі замовлення",
+  toCatalog: "До каталогу",
+  plusManage: "Керувати",
   logout: "Вийти",
   loggingOut: "Виходимо…",
   logoutConfirmTitle: "Ви точно хочете вийти з профілю?",
@@ -1152,14 +1249,23 @@ export const publishTexts = {
   actions: "Дії",
 } as const;
 
-/** The error page of a route that crashed (shared/RouteError, errorElement in App.tsx). */
-export const routeErrorTexts = {
-  title: "Щось пішло не так",
-  text: "Ця сторінка не змогла відкритися. Спробуйте ще раз — зазвичай це допомагає.",
-  retry: "Спробувати ще раз",
-  home: "На головну",
-  cabinet: "До кабінету",
-  details: "Деталі помилки (видно лише в режимі розробки)",
+/** The full-screen hedgehog: a long load or an error (shared/HedgehogScreen). */
+export const hedgehogScreenTexts = {
+  /** The big text while loading, round and round every ~2.5 s. */
+  phrases: [
+    "Їжачок приміряє ще кілька образів…",
+    "Розгладжуємо складочки…",
+    "Шукаємо твій розмір серед голочок…",
+    "Їжачок біжить на склад, тримайся!",
+    "Підбираємо, що пасуватиме саме тобі…",
+  ],
+  loadingText: "Зачекай секунду, зараз усе буде",
+  errorTitle: "Ой, їжачок заплутався в нитках",
+  errorText:
+    "Щось пішло не так, але він уже розплутує. Спробуй ще раз за мить.",
+  offlineTitle: "Їжачок не бачить інтернету",
+  offlineText: "Перевір з'єднання — і спробуємо ще раз",
+  retry: "Спробувати ще",
 } as const;
 
 /** Confirmation dialogs of the brand cabinet (shared/ConfirmDialog). */
@@ -1863,9 +1969,13 @@ export const styleTexts = {
   accountTitle: "Твій стиль",
   accountHintEmpty:
     "Обери улюблені бренди, кольори й розміри — стрічка покаже спершу те, що тобі пасує.",
-  accountHint: (count: number) =>
-    `Обрано: ${count}. Стрічка підлаштовується під тебе.`,
   configure: "Налаштувати",
+  /** «Твій стиль» on /account: the way to /account/style while nothing is chosen. */
+  configureStyle: "Налаштувати стиль",
+  accountBrands: "Бренди",
+  accountColors: "Кольори",
+  accountSizes: "Розміри",
+  accountNotChosen: "Не вибрано",
   offerTitle: "Налаштуй стрічку під себе за 30 секунд",
   offerText:
     "Улюблені бренди, кольори, розміри й бюджет — і стрічка покаже спершу твоє.",
@@ -1986,7 +2096,6 @@ export const sideMenuTexts = {
   plusManage: "Керувати",
   guestText: "Увійди, щоб бачити підбірки «Для тебе», замовлення і бонуси",
   signIn: "Увійти",
-  hello: (name: string) => `Привіт, ${name}!`,
   favorites: "Вподобане",
   cart: "Кошик",
   orders: "Мої замовлення",
@@ -2406,10 +2515,4 @@ export const filtersBarTexts = {
   /** «Фільтри · 3»: the number of active filters (no number while there are none). */
   filtersCount: (count: number) => `Фільтри · ${count}`,
   activeFilters: (count: number) => `активних фільтрів: ${count}`,
-  size: "Розмір",
-  color: "Колір",
-  price: "Ціна",
-  brand: "Бренд",
-  /** Added to a quick chip's name while its section has a choice. */
-  chosen: "вибрано",
 } as const;

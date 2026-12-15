@@ -199,17 +199,21 @@ export function colorHref(color: ColorKey, section: Section | null): string {
   )}`;
 }
 
-/** «Свайпати …»: the swipe feed with the same filters. */
+/**
+ * «Свайпати …»: the swipe feed with the same filters; «Свайпати новинки» (`newest`) adds
+ * ?sort=newest, so the feed deals the newest cards first (FeedPage), not its usual mix.
+ */
 export function swipeHref(
   section: Section | null,
   categories: readonly ProductCategory[] = [],
+  { newest = false }: { newest?: boolean } = {},
 ): string {
   const search = query(
     [
       ...sectionEntry(section),
       ...categories.map((c) => [CATEGORY_PARAM, c] as const),
     ],
-    false,
+    newest,
   );
   return search === "" ? "/feed" : `/feed?${search}`;
 }

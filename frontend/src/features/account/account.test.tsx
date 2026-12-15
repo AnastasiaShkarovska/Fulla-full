@@ -13,7 +13,8 @@ import {
   forgetLocalFavorites,
 } from "../../shared/favoritesSync";
 import { buyerProfileTexts } from "../../shared/messages";
-import { AccountView } from "./AccountPage";
+import { AccountView, orderStatus } from "./AccountPage";
+import type { OrderSummary } from "../../api/types";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 
 type AnyProps = Record<string, unknown> & { children?: ReactNode };
@@ -149,12 +150,13 @@ describe("/account", () => {
         />
       </MemoryRouter>,
     );
-    expect(html).toMatch(/<h2[^>]*>Привіт, Софіє!<\/h2>/);
+    // A paragraph in the profile card, not a heading: the page's h1 comes after the card.
+    expect(html).toMatch(/<p class="[^"]*_hello_[^"]*">Привіт, Софіє!<\/p>/);
     // «Особисті дані» still shows the name as entered.
     expect(html).toContain("<dd>Софія</dd>");
   });
 
-  it("greets the buyer under the big hedgehog, with «Вподобане» N з 120 and «Вийти»", () => {
+  it("greets the buyer under the hedgehog (120px), with «Вподобане» N з 120 and «Вийти»", () => {
     const html = renderToString(
       <MemoryRouter>
         <AccountView
@@ -168,12 +170,16 @@ describe("/account", () => {
       </MemoryRouter>,
     );
     expect(html).toContain('alt="Аватар: їжачок"');
-    expect(html).toContain('width="140"');
-    expect(html).toMatch(/<h2[^>]*>Привіт, Софія!<\/h2>/);
-    expect(html).toContain("sofia@mail.com");
-    expect(html).toContain("7 з 120");
+    expect(html).toContain('width="120"');
+    expect(html).toMatch(/_hello_[^"]*">Привіт, Софія!<\/p>/);
+    // The email in grey right under the greeting.
+    expect(html).toMatch(/_contact_[^"]*">sofia@mail\.com<\/p>/);
+    // The big number, then «з 120» in grey.
     expect(html).toMatch(
-      /<a[^>]*href="\/favorites"[^>]*>Перейти у вподобане<\/a>/,
+      /_bigNumber_[^"]*">7<\/span> <span[^>]*>з 120<\/span>/,
+    );
+    expect(html).toMatch(
+      /<a[^>]*href="\/favorites"[^>]*>Перейти у вподобане<span aria-hidden="true"> →<\/span><\/a>/,
     );
     expect(html).toMatch(/<button[^>]*type="button"[^>]*>Вийти<\/button>/);
     expect(html).not.toContain('role="status"');
@@ -192,7 +198,7 @@ describe("/account", () => {
         />
       </MemoryRouter>,
     );
-    expect(html).toContain("150 з 220");
+    expect(html).toMatch(/>150<\/span> <span[^>]*>з 220</);
     expect(html).toContain("можна зберегти до 220");
   });
 
@@ -209,7 +215,9 @@ describe("/account", () => {
         />
       </MemoryRouter>,
     );
-    expect(html).toContain("+380671234567");
+    // In the profile card instead of the email, and in «Особисті дані».
+    expect(html).toMatch(/_contact_[^"]*">\+380671234567<\/p>/);
+    expect(html).toContain("<dd>+380671234567</dd>");
     expect(html).toMatch(
       /role="status"[^>]*>3 товари не вмістилися у Вподобане: можна зберегти до 120/,
     );
@@ -260,22 +268,58 @@ describe("/account: clearly the buyer's cabinet", () => {
     </MemoryRouter>,
   );
 
-  it("the page's only h1 is «Мій кабінет», above the card, naming the section", () => {
+  it("the page's only h1 is «Мій кабінет», over the cards; no heading before it", () => {
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(html).toMatch(/<h1 id="account-title"[^>]*>Мій кабінет<\/h1>/);
     expect(html).toContain('aria-labelledby="account-title"');
-    // Inside the card (card → hero → h1 first), above the avatar and the greeting.
-    expect(html).toMatch(
-      /aria-labelledby="account-title"><div[^>]*><div[^>]*><h1 id="account-title"/,
+    // The profile card (avatar, greeting) comes first, without headings of its own: the
+    // headings go h1 → h2 (the cards).
+    expect(html).toMatch(/aria-labelledby="account-title"><aside/);
+    expect(html.indexOf('alt="Аватар: їжачок"')).toBeLessThan(
+      html.indexOf("<h1"),
     );
-    expect(html.indexOf("<h1")).toBeLessThan(
-      html.indexOf('alt="Аватар: їжачок"'),
+    expect(html.indexOf("<h2")).toBeGreaterThan(html.indexOf("</h1>"));
+    expect(html.slice(0, html.indexOf("<h1"))).not.toMatch(/<h[2-6][\s>]/);
+  });
+
+  it("the profile card's menu: a nav to the cards and pages, «Профіль» active by default", () => {
+    expect(html).toMatch(/<nav class="[^"]*" aria-label="Розділи кабінету">/);
+    const nav = /<nav[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "";
+    expect(nav).toMatch(
+      /<a href="#account-personal-card"[^>]*aria-current="location"[^>]*>[\s\S]*?Профіль<\/a>/,
     );
-    // Not over the hanger badge: the badge is in the avatar's own box, after the title.
-    expect(html.indexOf("</h1>")).toBeLessThan(
-      html.indexOf('href="/account/hedgehog"'),
+    expect(nav).toMatch(/href="\/favorites"[^>]*>[\s\S]*?Вподобане<\/a>/);
+    // No orders card (null) and no delivery block: no items for them.
+    expect(nav).not.toContain("Мої замовлення");
+    expect(nav).not.toContain("Доставка");
+    expect(html).toContain('id="account-personal-card"');
+  });
+
+  it("the menu marks «Доставка» when the page was opened at its card", () => {
+    const at = renderToString(
+      <MemoryRouter>
+        <AccountView
+          buyer={buyer}
+          favoritesCount={0}
+          skipped={0}
+          busy={false}
+          error={null}
+          onLogout={noop}
+          orders={[]}
+          activeSection="#account-delivery-card"
+          delivery={<section>доставка</section>}
+        />
+      </MemoryRouter>,
     );
-    expect(html.indexOf("<h1")).toBeLessThan(html.indexOf("Привіт, Софія!"));
+    const nav = /<nav[\s\S]*?<\/nav>/.exec(at)?.[0] ?? "";
+    expect(nav).toMatch(
+      /href="#account-delivery-card"[^>]*aria-current="location"[^>]*>[\s\S]*?Доставка/,
+    );
+    expect(nav).not.toMatch(/href="#account-personal-card"[^>]*aria-current/);
+    expect(nav).toMatch(/href="\/account\/orders"[^>]*>[\s\S]*?Мої замовлення/);
+    expect(at).toMatch(
+      /<div id="account-delivery-card"[^>]*><section>доставка/,
+    );
   });
 
   it("a click anywhere on the avatar opens the wardrobe, like the hanger (no nested links)", () => {
@@ -314,7 +358,7 @@ describe("/account: clearly the buyer's cabinet", () => {
     expect(buyerProfileTexts).not.toHaveProperty("buyerProfileCaption");
   });
 
-  it("«Мій кабінет» is centred, deep gold, on one line, and larger from the tablet breakpoint", () => {
+  it("«Мій кабінет» is on the left, deep gold, on one line, and larger from the tablet breakpoint", () => {
     const css = readFileSync(
       decodeURIComponent(
         new URL("./AccountPage.module.css", import.meta.url).pathname,
@@ -322,9 +366,9 @@ describe("/account: clearly the buyer's cabinet", () => {
       "utf8",
     );
     const heading = /\n\.pageHeading\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(heading).toMatch(/text-align:\s*center;/);
+    expect(heading).toMatch(/text-align:\s*left;/);
     expect(heading).toMatch(/white-space:\s*nowrap;/);
-    expect(heading).toMatch(/color:\s*var\(--color-gold-text\);/);
+    expect(heading).toMatch(/color:\s*var\(--account-heading-color\);/);
     expect(heading).toMatch(/font-size:\s*var\(--font-size-lg\);/);
     expect(css).toMatch(
       /@media \(min-width: 768px\) \{\s*\.pageHeading \{\s*font-size: var\(--font-size-xl\);/,
@@ -352,6 +396,148 @@ describe("/account: clearly the buyer's cabinet", () => {
     );
     expect(read("./HedgehogWardrobePage.tsx")).toContain(
       "useDocumentTitle(t.wardrobePageTitle)",
+    );
+  });
+});
+
+describe("/account: the cards", () => {
+  const view = (props: Partial<Parameters<typeof AccountView>[0]> = {}) =>
+    renderToString(
+      <MemoryRouter>
+        <AccountView
+          buyer={buyer}
+          favoritesCount={2}
+          skipped={0}
+          busy={false}
+          error={null}
+          onLogout={noop}
+          {...props}
+        />
+      </MemoryRouter>,
+    );
+  const card = (html: string, id: string) =>
+    new RegExp(
+      `<section[^>]*aria-labelledby="${id}"[^>]*>[\\s\\S]*?</section>`,
+    ).exec(html)?.[0] ?? "";
+  const order = (brands: OrderSummary["brands"]): OrderSummary =>
+    ({
+      number: "F-1",
+      createdAt: "2026-12-01T10:00:00Z",
+      paymentMethod: "CARD",
+      paymentStatus: "PAID",
+      totalUah: 2400,
+      itemCount: 2,
+      brands,
+    }) as OrderSummary;
+
+  it("no «Налаштування» card: the site theme is chosen in the side menu (☰) only", () => {
+    const source = readFileSync("src/features/account/AccountPage.tsx", "utf8");
+    expect(source).not.toContain("ThemeAccountBlock");
+    expect(source).not.toContain("ThemeSwitcher");
+    const html = view({ style: <section aria-labelledby="account-style" /> });
+    expect(html).not.toContain("account-settings");
+    expect(html).not.toContain("Тема сайту");
+    expect(html).not.toContain(">Налаштування<");
+    const css = readFileSync(
+      "src/features/account/AccountPage.module.css",
+      "utf8",
+    );
+    // The last row: one card under the other, each as tall as its content.
+    expect(css).toMatch(
+      /\.rowStack \{[^}]*grid-template-columns: minmax\(0, 1fr\);[^}]*align-items: start;/,
+    );
+  });
+
+  it("«Вподобане»: the photos of the last liked products, newest first as given", () => {
+    const html = view({
+      latestFavorites: [
+        { id: "b", name: "Сукня", photoUrl: "https://cdn.example.com/b.jpg" },
+        { id: "a", name: "Светр", photoUrl: "https://cdn.example.com/a.jpg" },
+      ],
+    });
+    const favorites = card(html, "account-favorites");
+    expect(favorites.match(/<img /g)).toHaveLength(2);
+    expect(favorites.indexOf('alt="Сукня"')).toBeLessThan(
+      favorites.indexOf('alt="Светр"'),
+    );
+    // No photos: no empty list.
+    expect(card(view(), "account-favorites")).not.toContain("<ul");
+  });
+
+  it("«Мої замовлення»: not shown without the orders API (null)", () => {
+    expect(view()).not.toContain("account-orders");
+  });
+
+  it("«Мої замовлення»: none yet → «Ще немає замовлень» and the way to the catalogue", () => {
+    const orders = card(view({ orders: [] }), "account-orders");
+    expect(orders).toContain("Ще немає замовлень");
+    expect(orders).toMatch(/<a[^>]*href="\/"[^>]*>До каталогу/);
+  });
+
+  it("«Мої замовлення»: the count, the latest one's status, «Усі замовлення →»", () => {
+    const orders = card(
+      view({
+        orders: [
+          order([{ brandName: "Mint", status: "SHIPPED" }]),
+          order([{ brandName: "Gunia", status: "DELIVERED" }]),
+        ],
+      }),
+      "account-orders",
+    );
+    expect(orders).toMatch(/>2<\/span> <span[^>]*>замовлення<\/span>/);
+    expect(orders).toContain("Останнє: Відправлено");
+    expect(orders).toMatch(/href="\/account\/orders"[^>]*>Усі замовлення/);
+    expect(card(view({ orders: "loading" }), "account-orders")).toContain(
+      'role="status"',
+    );
+  });
+
+  it("the status of an order: one when its brands agree, each brand's otherwise", () => {
+    expect(
+      orderStatus(
+        order([
+          { brandName: "A", status: "CONFIRMED" },
+          { brandName: "B", status: "CONFIRMED" },
+        ]),
+      ),
+    ).toBe("Підтверджено");
+    expect(
+      orderStatus(
+        order([
+          { brandName: "A", status: "SHIPPED" },
+          { brandName: "B", status: "NEW" },
+        ]),
+      ),
+    ).toBe("Відправлено · Очікує підтвердження бренду");
+  });
+
+  it("FULLA+ on: the gold label in the profile card and the card with «Керувати →»", () => {
+    const html = view({ plusActive: true });
+    expect(html).toMatch(
+      /<span class="[^"]*_plusBadge_[^"]*">FULLA\+ · активна<\/span>/,
+    );
+    const plus = card(html, "account-plus");
+    expect(plus).toMatch(/class="[^"]*_plusCard_/);
+    expect(plus).toContain("Підписка FULLA+ активна");
+    expect(plus).toContain("Приміряй одяг на себе");
+    expect(plus).toMatch(/href="\/plus"[^>]*>Керувати/);
+  });
+
+  it("FULLA+ off: «Отримати FULLA+» links to /plus; unknown: no label and no card", () => {
+    const off = view({ plusActive: false });
+    expect(off).toMatch(/<a[^>]*href="\/plus"[^>]*>Отримати FULLA\+<\/a>/);
+    expect(card(off, "account-plus")).toMatch(
+      /href="\/plus"[^>]*>Підписатись на FULLA\+/,
+    );
+    const unknown = view();
+    expect(unknown).not.toContain("Отримати FULLA+");
+    expect(unknown).not.toContain("account-plus");
+  });
+
+  it("«Особисті дані»: the title on the left, a small «✎ Редагувати» link on the right", () => {
+    const personal = card(view(), "account-personal");
+    expect(personal).toMatch(
+      /_cardHead_[^"]*"><h2 id="account-personal"[^>]*>Особисті дані<\/h2><a[^>]*class="[^"]*_editLink_[^"]*"[^>]*href="\/account\/profile"/,
     );
   });
 });

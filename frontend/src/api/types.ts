@@ -258,11 +258,22 @@ export interface BrandProfileRequest {
    */
   storeCities?: string[];
   /**
-   * The photo of the brand's slide in the home page's hero carousel: https://, ≤ 2048. Left out
-   * or null, the server keeps the stored one; "" clears it.
+   * The (first) photo of the brand's slide in the home page's hero carousel: https:// or
+   * /api/images/{id} of the brand's own upload, ≤ 2048. Left out or null, the server keeps the
+   * stored one; "" clears it.
    */
   heroPhotoUrl?: string | null;
+  /** ADR-0032: how the slide looks; left out or null keeps the stored mode. */
+  heroMode?: HeroMode | null;
+  /** ADR-0032: the second photo of PAIR, like heroPhotoUrl. */
+  heroPhotoUrl2?: string | null;
 }
+
+/**
+ * ADR-0032 «Банер бренду: три режими»: AUTO «FULLA обере сама» (two photos of its cards), WIDE
+ * «Одне горизонтальне» (heroPhotoUrl), PAIR «Два вертикальні» (heroPhotoUrl + heroPhotoUrl2).
+ */
+export type HeroMode = "AUTO" | "WIDE" | "PAIR";
 
 /** GET and PUT /api/brand/profile; `name` is null while the state is INCOMPLETE. */
 export interface BrandProfileResponse {
@@ -286,8 +297,12 @@ export interface BrandProfileResponse {
   verificationToken: string | null;
   /** Store cities in directory order; [] = online only (missing from an older backend). */
   storeCities?: string[];
-  /** The photo of the brand's hero slide, or null (missing from an older backend). */
+  /** The (first) photo of the brand's hero slide, or null (missing from an older backend). */
   heroPhotoUrl?: string | null;
+  /** ADR-0032: the hero mode (missing from an older backend = AUTO). */
+  heroMode?: HeroMode;
+  /** ADR-0032: the second photo of PAIR, or null. */
+  heroPhotoUrl2?: string | null;
 }
 
 /**
@@ -688,11 +703,15 @@ export interface BrandSummary {
   campaignPhotoUrl?: string | null;
   /** Optional: the collection line under the name on that slide; missing → no line. */
   campaignCollection?: string | null;
-  /**
-   * The photo the brand chose for its hero slide (`https://`), only of a consented registered
-   * brand; null otherwise. Missing or null → the photos of its cards.
-   */
+  /** Kept for older clients: the first of `heroPhotoUrls`, or null. */
   heroPhotoUrl?: string | null;
+  /**
+   * ADR-0032: how the brand's hero slide looks. WIDE / PAIR only for a consented registered
+   * brand with the photos its mode needs; else AUTO (missing from an older backend = AUTO).
+   */
+  heroMode?: HeroMode;
+  /** ADR-0032: the brand's own photos in its order: 1 for WIDE, 2 for PAIR, [] for AUTO. */
+  heroPhotoUrls?: string[];
 }
 
 /** POST /api/brands/clicks: one click on a brand (its key or name; the server normalises it). */

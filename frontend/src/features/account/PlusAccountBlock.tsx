@@ -160,6 +160,8 @@ export function PlusAccountSection({
   const inputRef = useRef<HTMLInputElement>(null);
   const uploadedAt = status.tryOnPhotoUploadedAt;
   const showPhoto = status.active || uploadedAt !== null;
+  // Only the photo, and there is none to show: no empty card.
+  if (photoOnly && !showPhoto) return null;
   return (
     <section
       className={`${styles.favorites} ${styles.personalBlock}`}
