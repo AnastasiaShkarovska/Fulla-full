@@ -470,3 +470,9 @@
 .table input {
   min-width: 0;
 }
+
+/* ADR-0033: a payment method some brand of the cart does not accept. */
+.choice[data-unavailable] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

@@ -1,5 +1,10 @@
+import { Link } from "react-router";
 import type { OrderDetails } from "../../api/types";
-import { myOrdersTexts as t, orderStatusTexts } from "../messages";
+import {
+  myOrdersTexts as t,
+  orderStatusTexts,
+  paymentTexts,
+} from "../messages";
 import { formatPrice } from "../price";
 import { sizeName } from "./cartView";
 import styles from "./shop.module.css";
@@ -20,7 +25,15 @@ export function formatOrderDate(iso: string): string {
  * brand's part with its own status and, once sent, the Nova Poshta waybill with tracking.
  * The tracking link is an outbound link to the carrier, not to a brand: no UTM.
  */
-export function OrderDetailsView({ order }: { order: OrderDetails }) {
+export function OrderDetailsView({
+  order,
+  canPay = false,
+}: {
+  order: OrderDetails;
+  /** ADR-0033: «Оплатити» on each unpaid brand's part (the buyer's own pages). */
+  canPay?: boolean;
+}) {
+  const several = order.brandOrders.length > 1;
   return (
     <div className={styles.list}>
       <div className={styles.panel}>
@@ -60,6 +73,27 @@ export function OrderDetailsView({ order }: { order: OrderDetails }) {
           </div>
           {bo.cancelReason !== undefined && (
             <p className={styles.problem}>{t.cancelReason(bo.cancelReason)}</p>
+          )}
+          {several && bo.paymentStatus !== undefined && (
+            <p className={styles.row}>
+              <span>
+                {t.payment}: {orderStatusTexts.payment[bo.paymentStatus]}
+                {bo.amountUah !== undefined &&
+                  ` · ${formatPrice(bo.amountUah)}`}
+              </span>
+              {canPay &&
+                order.paymentMethod === "CARD" &&
+                bo.status !== "CANCELLED" &&
+                (bo.paymentStatus === "PENDING" ||
+                  bo.paymentStatus === "FAILED") && (
+                  <Link
+                    className={styles.link}
+                    to={`/checkout/pay?order=${encodeURIComponent(order.number)}&part=${encodeURIComponent(bo.id)}`}
+                  >
+                    {paymentTexts.payPart}
+                  </Link>
+                )}
+            </p>
           )}
           {bo.ttn !== undefined && (
             <p className={styles.row}>

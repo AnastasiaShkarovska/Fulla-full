@@ -87,6 +87,15 @@ public enum ErrorCode {
     RESERVATION_EXPIRED,
     /** A payment callback whose signature does not match (never processed). */
     PAYMENT_SIGNATURE_INVALID,
+    // Payments to each brand's own LiqPay (ADR-0033)
+    /** The brand can take neither cards (verified keys) nor COD: its cards can't go to the cart. */
+    PAYMENT_NOT_CONFIGURED,
+    /** A brand of the cart does not accept the chosen payment method. */
+    PAYMENT_METHOD_UNAVAILABLE,
+    /** «Оплата» in the cabinet: a key is missing or not in LiqPay's format. */
+    PAYMENT_SETTINGS_INVALID,
+    /** «Перевірити ключі»: LiqPay did not accept the keys. */
+    PAYMENT_KEYS_INVALID,
     /** «ТТН»: 14 digits of a Nova Poshta waybill. */
     TTN_INVALID,
     CANCEL_REASON_REQUIRED,

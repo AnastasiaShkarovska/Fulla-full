@@ -175,6 +175,25 @@ Shapes:
 
 **Checkout on the platform (2026-12-04, ADR-0029, Proposed, behind the flag `fulla.checkout.enabled`, off by default):** `GET /api/config` → `{ "checkoutEnabled": boolean }` is always on. The cart, variants, delivery, checkout, payment, buyer-order and brand-order endpoints are listed in [ADR-0029 «API»](../adr/0029-platform-checkout.md#api-all-404-while-the-flag-is-off); while the flag is off each of them answers `404 NOT_FOUND` before the body is read. Their error codes are in the ADR and in `ErrorCode.java` / `frontend/src/api/types.ts`.
 
+**Payments to each brand's own LiqPay (2026-12-15, ADR-0033, Proposed, same flag):** changes the payment part of ADR-0029.
+
+| Endpoint | Access | Notes |
+|---|---|---|
+| `GET /api/config` | public | adds `platformFundedDiscounts: boolean` (FULLA's own discounts, default `false`) and `freeUntil: "YYYY-MM-DD" \| null` (/terms for brands) |
+| `GET /api/brand/payment-settings` | brand | `{ provider: "LIQPAY", publicKey, privateKeyMask: "••••v9fw", sandbox, codEnabled, status: "NOT_CONFIGURED" \| "NOT_VERIFIED" \| "VERIFIED" \| "ERROR", verifiedAt, updatedAt, cardPayments }`. The private key is never returned |
+| `PUT /api/brand/payment-settings` | brand | `{ publicKey, privateKey, sandbox, codEnabled }`; `privateKey: ""` keeps the stored key, both keys `""` remove them. New keys clear the check. `400 PAYMENT_SETTINGS_INVALID` (`fields.publicKey` / `fields.privateKey`) |
+| `POST /api/brand/payment-settings/verify` | brand | a test request to LiqPay with the stored keys → the settings with `VERIFIED`; `409 PAYMENT_KEYS_INVALID` (saved as `ERROR`), `409 PAYMENT_SETTINGS_INVALID` without keys, `503 SERVICE_UNAVAILABLE` when LiqPay does not answer |
+| `GET /api/brand/stats` | brand (always on) | `{ months: [{ month: "YYYY-MM", orders, paid, delivered, paidUah, clicks, likes }], commission: { enabled, ratePercent, freeUntil?, chargedUah } }`, the last 12 Kyiv months, newest first |
+| `GET /api/products/{id}/variants` | public | adds `paymentReady: boolean`: false = the brand takes neither cards nor COD; `POST /api/cart/items` for it → `409 PAYMENT_NOT_CONFIGURED` |
+| `POST /api/checkout/quote`, `/promo` | public | add `paymentMethods: ("CARD" \| "COD")[]` (accepted by every brand of the cart). While `platformFundedDiscounts` is false: no discounts but the brand's sale price; a promo code → `404 PROMO_NOT_FOUND` |
+| `POST /api/checkout/orders` | public | `409 PAYMENT_METHOD_UNAVAILABLE` (`fields.paymentMethod`); the answer adds `brandPayments: [{ brandOrderId, brandName, amountUah, paymentStatus }]`, and `payment` is the first brand's redirect |
+| `POST /api/checkout/orders/{number}/pay` | public | optional body `{ brandOrderId }` (none = the next unpaid part) → that brand's `PaymentRedirect`; `409 INVALID_STATE` when nothing is left to pay |
+| `GET /api/checkout/orders/{number}`, `GET /api/me/orders/{number}` | buyer / guest cookie | each `brandOrders[]` adds `paymentStatus`, `amountUah`, `reservedUntil?`; the order's `paymentStatus` is their summary |
+| `GET /api/me/orders` | buyer | each `brands[]` adds `paymentStatus` |
+| `POST /api/payments/liqpay/callback/{brandOrderId}` | LiqPay (form, signed with that brand's key) | replaces `POST /api/payments/liqpay/callback`. `400 PAYMENT_SIGNATURE_INVALID` for another brand's key or another brand order's payment |
+
+New error codes: `PAYMENT_NOT_CONFIGURED`, `PAYMENT_METHOD_UNAVAILABLE`, `PAYMENT_SETTINGS_INVALID`, `PAYMENT_KEYS_INVALID` (like the ADR-0029 codes, listed in the ADR, `ErrorCode.java` and `frontend/src/api/types.ts`).
+
 ---
 
 ## 3. Errors

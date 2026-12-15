@@ -28,9 +28,12 @@ import {
   OrderFailedPage,
   OrderSuccessPage,
   PaymentReturnPage,
+  PayStepsPage,
 } from "./features/checkout/ResultPages";
 import { TermsPage } from "./features/checkout/TermsPage";
 import { BrandOrdersPage } from "./features/orders/BrandOrdersPage";
+import { BrandPaymentsPage } from "./features/cabinet-payments/BrandPaymentsPage";
+import { BrandStatsPage } from "./features/cabinet-payments/BrandStatsPage";
 import { MyOrderPage, MyOrdersPage } from "./features/orders/MyOrdersPage";
 import { PlusPage } from "./features/plus/PlusPage";
 import { StylePage } from "./features/account/StylePage";
@@ -63,6 +66,7 @@ export const routes: RouteObject[] = [
           { path: "/cart", element: <CartPage /> },
           { path: "/checkout", element: <CheckoutPage /> },
           { path: "/checkout/pay/fake", element: <FakePayPage /> },
+          { path: "/checkout/pay", element: <PayStepsPage /> },
           { path: "/checkout/return", element: <PaymentReturnPage /> },
           { path: "/checkout/success", element: <OrderSuccessPage /> },
           { path: "/checkout/failed", element: <OrderFailedPage /> },
@@ -97,6 +101,8 @@ export const routes: RouteObject[] = [
               { path: "/brand/products", element: <BrandProductsPage /> },
               { path: "/brand/products/:id", element: <BrandProductPage /> },
               { path: "/brand/orders", element: <BrandOrdersPage /> },
+              { path: "/brand/payments", element: <BrandPaymentsPage /> },
+              { path: "/brand/stats", element: <BrandStatsPage /> },
               { path: "/brand/reviews", element: <BrandReviewsPage /> },
             ],
           },

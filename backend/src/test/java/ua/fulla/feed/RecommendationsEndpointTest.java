@@ -228,11 +228,13 @@ class RecommendationsEndpointTest {
                 RETURNING id
                 """).param("n", number).param("b", buyerId).param("p", payment).query(UUID.class).single();
         UUID brandOrder = jdbc.sql("""
-                INSERT INTO brand_orders (order_id, brand_id, status, subtotal_uah, cancel_reason, cancelled_at)
+                INSERT INTO brand_orders (order_id, brand_id, status, subtotal_uah, cancel_reason, cancelled_at,
+                                          payment_status, amount_uah)
                 VALUES (:o, :brand, :s, 1000, CASE WHEN :s = 'cancelled' THEN 'test' END,
-                        CASE WHEN :s = 'cancelled' THEN now() END)
+                        CASE WHEN :s = 'cancelled' THEN now() END, :p, 1000)
                 RETURNING id
-                """).param("o", orderId).param("brand", brandId).param("s", brandStatus).query(UUID.class).single();
+                """).param("o", orderId).param("brand", brandId).param("s", brandStatus).param("p", payment)
+            .query(UUID.class).single();
         UUID variant = jdbc.sql("INSERT INTO product_variants (product_id, size_label) VALUES (:p, 'M') RETURNING id")
             .param("p", product).query(UUID.class).single();
         jdbc.sql("""

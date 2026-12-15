@@ -2,6 +2,7 @@ package ua.fulla.orders;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -35,11 +36,19 @@ final class OrderViews {
             int priceUah,
             int quantity) {}
 
+    /**
+     * One brand's part. Since ADR-0033 each part is paid separately into the brand's LiqPay:
+     * {@code paymentStatus}, {@code amountUah} (what is paid for it) and, while PENDING, until when
+     * its stock waits.
+     */
     record BrandOrderView(
             UUID id,
             String brandName,
             BrandOrderStatus status,
             int subtotalUah,
+            PaymentStatus paymentStatus,
+            int amountUah,
+            @JsonInclude(Include.NON_NULL) Instant reservedUntil,
             @JsonInclude(Include.NON_NULL) String ttn,
             @JsonInclude(Include.NON_NULL) String trackingUrl,
             @JsonInclude(Include.NON_NULL) String cancelReason,
@@ -61,7 +70,8 @@ final class OrderViews {
             int itemsUah,
             List<Discounts.Discount> discounts) {}
 
-    record BrandStatus(String brandName, BrandOrderStatus status, @JsonInclude(Include.NON_NULL) String ttn) {}
+    record BrandStatus(String brandName, BrandOrderStatus status, @JsonInclude(Include.NON_NULL) String ttn,
+            PaymentStatus paymentStatus) {}
 
     record OrderSummary(
             String number,
@@ -108,7 +118,33 @@ final class OrderViews {
     record SalesReport(LocalDate from, LocalDate to, int ordersCount, int itemsCount, long salesUah,
             long deliveredUah) {}
 
-    /** The answer of POST /api/checkout/orders: where to go next. */
+    /** One brand's payment of a card order («Оплата 1 з 2: <бренд>»), in the order they are paid. */
+    record BrandPayment(UUID brandOrderId, String brandName, int amountUah, PaymentStatus paymentStatus) {}
+
+    /**
+     * The answer of POST /api/checkout/orders: where to go next. A card order: {@code payment} is
+     * the first brand's payment, {@code brandPayments} all of them (ADR-0033).
+     */
     record Placed(String orderNumber, PaymentStatus paymentStatus, int totalUah,
-            @JsonInclude(Include.NON_NULL) PaymentRedirect payment) {}
+            @JsonInclude(Include.NON_NULL) PaymentRedirect payment,
+            List<BrandPayment> brandPayments) {}
+
+    /**
+     * POST /api/checkout/quote and /promo: the quote (orders.Discounts) and the payment methods every
+     * brand of the cart accepts (ADR-0033).
+     */
+    record QuoteView(@JsonUnwrapped Discounts.Quote quote, List<PaymentMethod> paymentMethods) {}
+
+    /** One month of «Статистика»: {@code month} is {@code YYYY-MM} (Kyiv). */
+    record MonthStats(String month, int orders, int paid, int delivered, long paidUah, long clicks, long likes) {}
+
+    /**
+     * The commission placeholder (ADR-0033): nothing is charged while {@code enabled} is false, so
+     * {@code chargedUah} is 0.
+     */
+    record Commission(boolean enabled, java.math.BigDecimal ratePercent,
+            @JsonInclude(Include.NON_NULL) LocalDate freeUntil, long chargedUah) {}
+
+    /** GET /api/brand/stats: the last 12 months, newest first, and the commission placeholder. */
+    record BrandStats(List<MonthStats> months, Commission commission) {}
 }

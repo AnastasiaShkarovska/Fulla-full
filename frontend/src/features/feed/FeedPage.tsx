@@ -62,6 +62,7 @@ import catalogStyles from "../catalog/CatalogPage.module.css";
 import { demoPictureNumber, withDemoFallback } from "./demoFeed";
 import { HintDialog } from "./HintDialog";
 import { LuckyBanner, useLuckySwipe } from "./LuckyBanner";
+import { usePlatformDiscounts } from "../../shared/appConfig";
 import { useQuickCart } from "../../shared/cart/QuickCart";
 import { SectionOffer, SectionStep } from "./SectionStep";
 import { offerStepFirst, stepParams } from "./sectionChoice";
@@ -326,8 +327,12 @@ export function FeedPage() {
   // the cards on screen — a soft boost, never a filter; a change of them redraws it.
   const stylePrefs = useStylePreferences();
   const isBuyer = useSession().data?.accountType === "BUYER";
-  // «Щасливий свайп»: only for a logged-in buyer, never for a guest.
-  const { offer: luckyOffer, ask: askLucky } = useLuckySwipe(isBuyer);
+  // «Щасливий свайп»: only for a logged-in buyer, never for a guest, and only while FULLA's own
+  // discounts are on (ADR-0033): otherwise nothing is asked and no banner is shown.
+  const platformDiscounts = usePlatformDiscounts();
+  const { offer: luckyOffer, ask: askLucky } = useLuckySwipe(
+    isBuyer && platformDiscounts,
+  );
   // ADR-0031: the season / weather of the buyer's place and «Популярне» — one request per visit
   // and place (cached on the server), never per swipe.
   const signals = useFeedSignals(cityKey);
@@ -1012,7 +1017,7 @@ export function FeedPage() {
             />
           )}
           {/* «Щасливий свайп»: over the card it is for, outside the shared card. */}
-          {flying === null && !collectionShown && (
+          {flying === null && !collectionShown && platformDiscounts && (
             <LuckyBanner offer={luckyOffer} cardId={current?.id ?? null} />
           )}
           {collectionShown && (

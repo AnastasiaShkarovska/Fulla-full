@@ -45,13 +45,23 @@ fulla:
   payments:
     # liqpay (sandbox until there is a contract) or fake (dev and tests only; refused in prod).
     provider: ${FULLA_PAYMENTS_PROVIDER:liqpay}
-    # The public address LiqPay calls back (/api/payments/liqpay/callback): a tunnel locally.
+    # The public address LiqPay calls back (/api/payments/liqpay/callback/{brandOrderId}): a tunnel locally.
     callback-base-url: ${FULLA_PAYMENTS_CALLBACK_BASE_URL:http://localhost:8080}
-    liqpay:
-      # Keys ONLY from the environment; never commit them.
-      public-key: ${LIQPAY_PUBLIC_KEY:}
-      private-key: ${LIQPAY_PRIVATE_KEY:}
-      sandbox: ${LIQPAY_SANDBOX:true}
+    # No platform keys (ADR-0033): every brand enters its own LiqPay keys in the cabinet «Оплата»;
+    # the money of its part goes straight to it. The sandbox switch is per brand too.
+  secrets:
+    # Encrypts the brands' LiqPay private keys (AES-256-GCM, ADR-0033): base64 of 32 random bytes
+    # (`openssl rand -base64 32`). Required in prod; the dev profile generates .data/secrets.key.
+    key: ${FULLA_SECRETS_KEY:}
+  # FULLA's own discounts (promo codes, «Щасливий свайп», FULLA+ -5 %, bonuses): off while the money
+  # goes to each brand's LiqPay (ADR-0033). The brand's own sale price always works.
+  platform-funded-discounts: ${FULLA_PLATFORM_FUNDED_DISCOUNTS:false}
+  commission:
+    # A placeholder (ADR-0033): nothing is charged or computed while enabled is false.
+    enabled: false
+    rate-percent: ${FULLA_COMMISSION_RATE_PERCENT:0}
+    # free-until: until when FULLA is free for brands (the /terms draft), e.g. 2027-03-31; not set =
+    # not announced. Env: FULLA_COMMISSION_FREE_UNTIL.
   nova-poshta:
     # Without a key the city/branch search uses a small built-in list (development).
     api-key: ${NOVA_POSHTA_API_KEY:}

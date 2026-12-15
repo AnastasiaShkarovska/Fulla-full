@@ -50,6 +50,8 @@ class SchemaMigrationTest {
             // «Знижки й акції»: promo codes, «Щасливий свайп», the bonus account
             "promo_codes", "lucky_offers", "bonus_ledger",
             // product reviews: the buyer's rating and text, the brand's reply (not yet in data-model.md)
-            "product_reviews");
+            "product_reviews",
+            // payments to each brand's own LiqPay (ADR-0033); brand_sales_stats is a view
+            "brand_payment_settings", "brand_sales_stats");
     }
 }

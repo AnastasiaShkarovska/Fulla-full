@@ -1,6 +1,8 @@
 package ua.fulla.products;
 
 import java.util.UUID;
+import ua.fulla.common.ErrorCode;
+import ua.fulla.payments.PaymentCapability;
 
 /**
  * What the cart and the order need to know about one variant, read fresh from the database
@@ -11,6 +13,7 @@ import java.util.UUID;
  * @param priceUah    the price to pay now (the brand's sale price while its sale is on, products.Sale)
  * @param oldPriceUah the price before the brand's sale while it is on; null otherwise
  * @param purchasable Published, sold by a brand account, still on its site, and the variant is active
+ * @param payment     how the brand can be paid (ADR-0033); a card is bought only if it can be paid somehow
  */
 public record VariantOffer(
         UUID variantId,
@@ -26,13 +29,35 @@ public record VariantOffer(
         String sku,
         Integer stock,
         boolean purchasable,
-        Integer oldPriceUah) {
+        Integer oldPriceUah,
+        PaymentCapability payment) {
 
     public VariantOffer(UUID variantId, UUID productId, UUID brandId, String brandName, String productName,
             int priceUah, String photoUrl, String productUrl, String size, String color, String sku, Integer stock,
             boolean purchasable) {
         this(variantId, productId, brandId, brandName, productName, priceUah, photoUrl, productUrl, size, color,
-            sku, stock, purchasable, null);
+            sku, stock, purchasable, null, PaymentCapability.NONE);
+    }
+
+    /** The same offer with the brand's payment capability (VariantService.offers). */
+    VariantOffer withPayment(PaymentCapability capability) {
+        return new VariantOffer(variantId, productId, brandId, brandName, productName, priceUah, photoUrl,
+            productUrl, size, color, sku, stock, purchasable, oldPriceUah, capability);
+    }
+
+    /** Can it go to the cart and into an order: purchasable and the brand takes some payment. */
+    public boolean buyable() {
+        return purchasable && payment.any();
+    }
+
+    /**
+     * Why it can't be bought now: {@code PRODUCT_UNAVAILABLE} (not on FULLA any more) or
+     * {@code PAYMENT_NOT_CONFIGURED} (the brand has not set up payments); null when it can.
+     */
+    public ErrorCode unavailableReason() {
+        return !purchasable ? ErrorCode.PRODUCT_UNAVAILABLE
+            : !payment.any() ? ErrorCode.PAYMENT_NOT_CONFIGURED
+            : null;
     }
 
     /** Is there room for {@code quantity} items (an unknown stock always has room). */

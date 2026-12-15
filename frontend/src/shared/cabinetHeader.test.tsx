@@ -83,8 +83,11 @@ describe("the brand cabinet's header", () => {
       expect(html).not.toContain(text);
     }
     expect(html).not.toContain("fulla-logo");
-    // Only the logo link, the three menu links, «Відгуки» and «Вийти».
-    expect(bar.match(/<a /g)).toHaveLength(5);
+    // Only the logo link, the three menu links, «Статистика» (ADR-0033), «Відгуки» and «Вийти»
+    // («Замовлення» and «Оплата» only while checkout is on).
+    expect(bar.match(/<a /g)).toHaveLength(6);
+    expect(bar).toContain('href="/brand/stats"');
+    expect(bar).not.toContain('href="/brand/payments"');
     expect(bar).toContain('href="/brand/reviews"');
     expect(bar.match(/<button /g)).toHaveLength(1);
     expect(bar).not.toContain("<svg");

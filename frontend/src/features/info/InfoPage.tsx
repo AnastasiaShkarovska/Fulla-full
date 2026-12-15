@@ -6,6 +6,7 @@ import {
   infoTexts as t,
   type InfoSlug,
 } from "../../shared/messages";
+import { useAppConfig } from "../../shared/appConfig";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import styles from "./InfoPage.module.css";
 import { Bonuses, BonusesView } from "./Bonuses";
@@ -27,7 +28,13 @@ export function infoPath(slug: InfoSlug): string {
  */
 export function InfoPage() {
   const { slug } = useParams();
+  const config = useAppConfig();
   if (!isInfoSlug(slug)) return <NotFoundPage />;
+  if (slug === "bonuses") {
+    // ADR-0033: bonuses are FULLA's money, hidden while its own discounts are off.
+    if (config.isPending) return null;
+    if (config.data?.platformFundedDiscounts !== true) return <NotFoundPage />;
+  }
   return (
     <InfoPageView
       slug={slug}

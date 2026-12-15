@@ -5,7 +5,10 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { InfoPage, InfoPageView } from "../../features/info/InfoPage";
+import { appConfigQueryKey } from "../appConfig";
 import {
+  commonTexts,
+  discountTexts,
   INFO_MENU_SLUGS,
   INFO_SLUGS,
   infoTexts,
@@ -21,6 +24,7 @@ import {
   SideMenuButton,
   SideMenuView,
   type SideMenuViewProps,
+  visibleInfoSlugs,
 } from "./SideMenu";
 
 type AnyProps = Record<string, unknown> & { children?: ReactNode };
@@ -209,15 +213,32 @@ describe("counters", () => {
   });
 
   it("no «Кошик» while checkout is off; «Бонусний рахунок» shows 0 ₴", () => {
-    const out = html({ cartCount: null });
+    const out = html({ cartCount: null, platformDiscounts: true });
     expect(out).not.toContain('href="/cart"');
     expect(out).toContain(t.bonusAmount);
+  });
+
+  // ADR-0033: bonuses and the FULLA+ discount are FULLA's money, hidden while they are off.
+  it("without FULLA's own discounts: no bonuses, no «Бонуси» page, no FULLA+ −5%", () => {
+    for (const plusActive of [false, true]) {
+      const out = html({ platformDiscounts: false, plusActive });
+      expect(out).not.toContain('href="/info/bonuses"');
+      expect(out).not.toContain(t.bonusAmount);
+      expect(out).not.toContain(discountTexts.plusDiscount);
+      expect(out).toContain('href="/plus"');
+    }
+    expect(html()).not.toContain('href="/info/bonuses"'); // off is the default
+    expect(visibleInfoSlugs(false)).toHaveLength(7);
+    expect(visibleInfoSlugs(true)).toEqual(INFO_MENU_SLUGS);
+    expect(html({ platformDiscounts: true })).toContain(
+      discountTexts.plusDiscount,
+    );
   });
 });
 
 describe("links", () => {
   it("every row: favourites, cart, tracking, bonuses, «Для тебе», selling", () => {
-    const out = html();
+    const out = html({ platformDiscounts: true });
     for (const href of [
       "/favorites",
       "/cart",
@@ -232,7 +253,7 @@ describe("links", () => {
   });
 
   it("«Інформація»: all 8 placeholders lead to /info/*", () => {
-    const out = html();
+    const out = html({ platformDiscounts: true });
     for (const slug of INFO_MENU_SLUGS) {
       expect(out).toContain(`href="/info/${slug}"`);
       expect(out).toContain(infoTexts.pages[slug].title);
@@ -255,10 +276,20 @@ describe("links", () => {
   });
 });
 
+/** A client whose GET /api/config is answered already. */
+function clientWith(platformFundedDiscounts: boolean): QueryClient {
+  const client = new QueryClient();
+  client.setQueryData(appConfigQueryKey, {
+    checkoutEnabled: true,
+    platformFundedDiscounts,
+  });
+  return client;
+}
+
 describe("/info/:slug", () => {
-  const page = (path: string) =>
+  const page = (path: string, platformFundedDiscounts = true) =>
     renderToString(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={clientWith(platformFundedDiscounts)}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/info/:slug" element={<InfoPage />} />
@@ -283,6 +314,12 @@ describe("/info/:slug", () => {
     const out = renderToString(<InfoPageView slug="contacts" />);
     expect(out).toContain('href="mailto:hello@fulla.example"');
     expect(out).toContain("Київ, Україна");
+  });
+
+  it("bonuses: the 404 page while FULLA's own discounts are off (ADR-0033)", () => {
+    const out = page("/info/bonuses", false);
+    expect(out).toContain(`>${commonTexts.notFoundTitle}</h1>`);
+    expect(out).not.toContain(`>${infoTexts.pages.bonuses.title}</h1>`);
   });
 
   it("bonuses: its title; a guest gets the rules and «Увійти», no stub", () => {

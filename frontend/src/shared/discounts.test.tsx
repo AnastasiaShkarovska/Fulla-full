@@ -306,7 +306,11 @@ describe("«Щасливий свайп»", () => {
 
   it("the feed asks only for a buyer, and the banner sits outside the shared card", () => {
     const feed = readFileSync("src/features/feed/FeedPage.tsx", "utf8");
-    expect(feed).toContain("useLuckySwipe(isBuyer)");
+    // ADR-0033: and only while FULLA's own discounts are on (no request, no banner otherwise).
+    expect(feed).toMatch(
+      /useLuckySwipe\(\s*isBuyer && platformDiscounts,?\s*\)/,
+    );
+    expect(feed).toContain("!collectionShown && platformDiscounts && (");
     expect(feed).toContain(
       "if (isBuyer && next !== undefined) askLucky(next.id)",
     );

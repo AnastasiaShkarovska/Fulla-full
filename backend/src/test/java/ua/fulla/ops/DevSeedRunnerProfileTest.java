@@ -37,7 +37,8 @@ class DevSeedRunnerProfileTest {
 
     /** The whole app started with profile prod: no runner, and the database stays without the demo brand. */
     @Nested
-    @SpringBootTest
+    // prod refuses to start without the key that encrypts brand payment keys (ADR-0033)
+    @SpringBootTest(properties = "fulla.secrets.key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
     @ActiveProfiles("prod")
     @AutoConfigureEmbeddedDatabase(provider = ZONKY)
     class WholeAppWithProfileProd {

@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 import ua.fulla.common.ApiException;
 import ua.fulla.common.CheckoutProperties;
 import ua.fulla.common.ErrorCode;
+import ua.fulla.payments.BrandPaymentSettingsService;
+import ua.fulla.payments.PaymentCapability;
 
 /**
  * Sizes and stock of a card (ADR-0029). The only code that changes {@code product_variants}.
@@ -33,10 +35,12 @@ public class VariantService {
     private final VariantRepository repository;
     /** {@code fulla.checkout.demo-import-purchasable}: dev demo only, false elsewhere. */
     private final boolean demoImport;
+    private final BrandPaymentSettingsService payments;
 
-    VariantService(VariantRepository repository, CheckoutProperties checkout) {
+    VariantService(VariantRepository repository, CheckoutProperties checkout, BrandPaymentSettingsService payments) {
         this.repository = repository;
         this.demoImport = checkout.demoImportPurchasable();
+        this.payments = payments;
     }
 
     /** The active sizes of a Published card for buyers, and whether it can be bought on FULLA. */
@@ -54,7 +58,9 @@ public class VariantService {
         List<ProductVariant> variants = purchasable
             ? repository.list(productId).stream().filter(ProductVariant::active).toList()
             : List.of();
-        return new PublicVariants(productId, purchasable, variants);
+        boolean paymentReady = purchasable
+            && payments.capability(repository.brandOf(productId).orElse(null)).any();
+        return new PublicVariants(productId, purchasable, variants, paymentReady);
     }
 
     /** Can the card be bought on FULLA (not «лише на сайті бренду»)? */
@@ -63,7 +69,12 @@ public class VariantService {
         return repository.isPurchasableProduct(productId, demoImport);
     }
 
-    public record PublicVariants(UUID productId, boolean purchasable, List<ProductVariant> variants) {}
+    /**
+     * @param paymentReady the brand takes some payment (ADR-0033); false = «В кошик» stays disabled
+     *                     with «Бренд ще не налаштував оплату»
+     */
+    public record PublicVariants(UUID productId, boolean purchasable, List<ProductVariant> variants,
+            boolean paymentReady) {}
 
     /** The cabinet list: the brand's own card only (another brand's → 404, INV-07). */
     @Transactional
@@ -109,11 +120,18 @@ public class VariantService {
         return repository.list(productId).stream().filter(ProductVariant::active).toList();
     }
 
-    /** Fresh data of the given variants (price, stock, can it be bought); unknown IDs are left out. */
+    /**
+     * Fresh data of the given variants (price, stock, can it be bought, how its brand can be paid);
+     * unknown IDs are left out.
+     */
     public Map<UUID, VariantOffer> offers(Collection<UUID> variantIds) {
+        List<VariantOffer> found = repository.offers(variantIds, demoImport);
+        Map<UUID, PaymentCapability> capabilities =
+            payments.capabilities(found.stream().map(VariantOffer::brandId).distinct().toList());
         Map<UUID, VariantOffer> result = new LinkedHashMap<>();
-        for (VariantOffer offer : repository.offers(variantIds, demoImport)) {
-            result.put(offer.variantId(), offer);
+        for (VariantOffer offer : found) {
+            result.put(offer.variantId(),
+                offer.withPayment(capabilities.getOrDefault(offer.brandId(), PaymentCapability.NONE)));
         }
         return result;
     }

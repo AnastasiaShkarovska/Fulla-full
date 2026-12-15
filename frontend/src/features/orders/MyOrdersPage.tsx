@@ -95,7 +95,7 @@ export function MyOrderPage() {
           <p className={styles.muted}>
             {t.from(formatOrderDate(order.data.createdAt))}
           </p>
-          <OrderDetailsView order={order.data} />
+          <OrderDetailsView order={order.data} canPay />
         </>
       )}
     </section>

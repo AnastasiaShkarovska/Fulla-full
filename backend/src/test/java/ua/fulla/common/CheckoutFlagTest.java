@@ -59,10 +59,13 @@ class CheckoutFlagTest {
             .andExpect(status().isNotFound());
         mvc.perform(post("/api/checkout/orders").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isNotFound());
-        mvc.perform(post("/api/payments/liqpay/callback").contentType(MediaType.APPLICATION_FORM_URLENCODED).param("data", "e30=").param("signature", "x"))
+        mvc.perform(post("/api/payments/liqpay/callback/" + id).contentType(MediaType.APPLICATION_FORM_URLENCODED).param("data", "e30=").param("signature", "x"))
             .andExpect(status().isNotFound());
         mvc.perform(get("/api/me/orders").with(asBuyer(buyer))).andExpect(status().isNotFound());
         mvc.perform(get("/api/brand/orders").with(asBrand(brand))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/brand/payment-settings").with(asBrand(brand))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/brand/payment-settings/verify").with(asBrand(brand)).with(csrf()))
+            .andExpect(status().isNotFound());
         mvc.perform(get("/api/brand/products/" + id + "/variants").with(asBrand(brand)))
             .andExpect(status().isNotFound());
     }

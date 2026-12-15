@@ -42,7 +42,7 @@ public class SecurityConfig {
             // XSRF-TOKEN cookie -> X-XSRF-TOKEN header, read by frontend/src/api/client.ts
             // The payment provider's server-to-server callback has no session and no token: its
             // signature is checked instead (ADR-0029, payments.PaymentService).
-            .csrf(csrf -> csrf.spa().ignoringRequestMatchers("/api/payments/liqpay/callback"))
+            .csrf(csrf -> csrf.spa().ignoringRequestMatchers("/api/payments/liqpay/callback/*"))
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((request, response, e) ->
                     writeError(response, HttpServletResponse.SC_UNAUTHORIZED, ErrorCode.UNAUTHENTICATED,

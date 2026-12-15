@@ -17,10 +17,11 @@ import ua.fulla.common.CheckoutProperties;
 import ua.fulla.common.ErrorCode;
 
 /**
- * Card payments of orders (ADR-0029): starts a payment with the configured provider and
- * processes the provider's signed callbacks. Idempotent: an event already received changes
- * nothing; a status only moves along PENDING → PAID / FAILED, FAILED → PAID (a retry that
- * succeeded), PAID → REFUNDED. Logs IDs and statuses, never the callback body.
+ * Card payments of brand orders (ADR-0029, ADR-0033): each brand's part is paid separately, into
+ * that brand's own LiqPay, and its callback is checked with that brand's private key. Idempotent:
+ * an event already received changes nothing; a status only moves along PENDING → PAID / FAILED,
+ * FAILED → PAID (a retry that succeeded), PAID → REFUNDED. Logs IDs and statuses, never the
+ * callback body or a key.
  */
 @Service
 @EnableConfigurationProperties(PaymentProperties.class)
@@ -28,59 +29,93 @@ public class PaymentService {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
+    /**
+     * One brand's part to pay: {@code index} of {@code count} parts of the order (for «Оплата 1 з 2»).
+     */
+    public record BrandPaymentStart(UUID orderId, UUID brandOrderId, UUID brandId, String orderNumber,
+            String brandName, int amountUah, int index, int count) {}
+
     private final PaymentRepository repository;
     private final Map<String, PaymentProvider> providers;
     private final PaymentProperties properties;
     private final CheckoutProperties checkout;
+    private final BrandPaymentSettingsService settings;
     private final ApplicationEventPublisher events;
 
     PaymentService(PaymentRepository repository, List<PaymentProvider> providers, PaymentProperties properties,
-            CheckoutProperties checkout, ApplicationEventPublisher events) {
+            CheckoutProperties checkout, BrandPaymentSettingsService settings, ApplicationEventPublisher events) {
         this.repository = repository;
         this.providers = providers.stream().collect(Collectors.toMap(PaymentProvider::code, Function.identity()));
         this.properties = properties;
         this.checkout = checkout;
+        this.settings = settings;
         this.events = events;
         if (!this.providers.containsKey(properties.provider())) {
             throw new IllegalStateException("fulla.payments.provider must be one of " + this.providers.keySet());
         }
     }
 
-    /** A new payment of the order with the configured provider; where to send the buyer. */
+    /**
+     * A new payment of one brand order with the configured provider, signed with the brand's
+     * verified keys; where to send the buyer.
+     *
+     * @throws ApiException 409 PAYMENT_NOT_CONFIGURED when the brand has no verified keys (LiqPay)
+     */
     @Transactional
-    public PaymentRedirect start(UUID orderId, String orderNumber, int amountUah) {
+    public PaymentRedirect start(BrandPaymentStart part) {
         PaymentProvider provider = providers.get(properties.provider());
-        UUID paymentId = repository.insert(orderId, provider.code(), amountUah);
-        log.info("Payment {} of order {} started with {} ({} UAH)", paymentId, orderNumber, provider.code(), amountUah);
+        PaymentProvider.MerchantKeys keys = null;
+        if (!"fake".equals(provider.code())) {
+            keys = settings.verifiedKeys(part.brandId()).orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,
+                ErrorCode.PAYMENT_NOT_CONFIGURED, "The brand can't take card payments"));
+        }
+        UUID paymentId = repository.insert(part.orderId(), part.brandOrderId(), part.brandId(), provider.code(),
+            part.amountUah());
+        log.info("Payment {} of order {} (brand order {}) started with {} ({} UAH)", paymentId, part.orderNumber(),
+            part.brandOrderId(), provider.code(), part.amountUah());
         String base = checkout.publicBaseUrl().replaceAll("/+$", "");
-        return provider.start(new PaymentProvider.PaymentStart(paymentId, orderNumber, amountUah,
-            "FULLA, замовлення " + orderNumber,
-            base + "/checkout/return?order=" + orderNumber,
-            properties.callbackBaseUrl().replaceAll("/+$", "") + "/api/payments/" + provider.code() + "/callback"));
+        String description = "FULLA, замовлення " + part.orderNumber() + ", " + part.brandName()
+            + (part.count() > 1 ? " (оплата " + part.index() + " з " + part.count() + ")" : "");
+        return provider.start(new PaymentProvider.PaymentStart(paymentId, part.brandOrderId(), part.orderNumber(),
+            part.amountUah(), description,
+            base + "/checkout/return?order=" + part.orderNumber() + "&part=" + part.brandOrderId(),
+            properties.callbackBaseUrl().replaceAll("/+$", "") + "/api/payments/" + provider.code() + "/callback/"
+                + part.brandOrderId()), keys);
     }
 
     /**
-     * A callback of the provider {@code providerCode}.
+     * A callback of the provider {@code providerCode} about the brand order {@code brandOrderId}
+     * (the path of the callback URL). The signature is checked with that brand's private key, the
+     * payment must belong to that brand order and the paid amount must be its amount.
      *
-     * @throws ApiException 400 PAYMENT_SIGNATURE_INVALID when the signature does not match
+     * @throws ApiException 400 PAYMENT_SIGNATURE_INVALID when the signature does not match (another
+     *                      brand's key included) or the payment is of another brand order
      */
     @Transactional
-    public void handleCallback(String providerCode, Map<String, String> params) {
+    public void handleCallback(String providerCode, UUID brandOrderId, Map<String, String> params) {
         PaymentProvider provider = providers.get(providerCode);
         if (provider == null) {
             throw new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "Unknown payment provider");
         }
+        PaymentProvider.MerchantKeys keys = null;
+        if (!"fake".equals(providerCode)) {
+            keys = repository.brandOfBrandOrder(brandOrderId).flatMap(settings::keys)
+                .orElseThrow(() -> rejected(providerCode, "no keys for brand order " + brandOrderId));
+        }
         PaymentProvider.Callback callback;
         try {
-            callback = provider.verify(params);
+            callback = provider.verify(params, keys);
         } catch (PaymentProvider.InvalidSignatureException e) {
-            log.warn("Rejected a {} callback: {}", providerCode, e.getMessage());
-            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.PAYMENT_SIGNATURE_INVALID, "Invalid signature");
+            throw rejected(providerCode, e.getMessage());
         }
         PaymentRepository.Payment payment = repository.find(callback.paymentId()).orElse(null);
         if (payment == null || !payment.provider().equals(providerCode)) {
             log.warn("A {} callback for an unknown payment {}: ignored", providerCode, callback.paymentId());
             return;
+        }
+        if (payment.brandOrderId() == null || !payment.brandOrderId().equals(brandOrderId)) {
+            // Signed with one brand's key but about another brand's payment.
+            throw rejected(providerCode, "payment " + payment.id() + " is not of brand order " + brandOrderId);
         }
         if (!repository.recordEvent(payment.id(), providerCode, callback.eventKey(), callback.reportedStatus())) {
             log.info("Payment {}: event {} received again, ignored", payment.id(), callback.eventKey());
@@ -88,7 +123,8 @@ public class PaymentService {
         }
         log.info("Payment {}: {} reports {}", payment.id(), providerCode, callback.reportedStatus());
         PaymentOutcome outcome = callback.outcome();
-        if (outcome == PaymentOutcome.PAID && callback.amountUah() != null && callback.amountUah() != payment.amountUah()) {
+        if (outcome == PaymentOutcome.PAID
+                && (callback.amountUah() == null || callback.amountUah() != payment.amountUah())) {
             log.error("Payment {}: paid {} UAH instead of {}: not counted as paid, check it by hand",
                 payment.id(), callback.amountUah(), payment.amountUah());
             return;
@@ -100,8 +136,14 @@ public class PaymentService {
             case PENDING -> false;
         };
         if (changed) {
-            events.publishEvent(new PaymentOutcomeEvent(payment.orderId(), payment.id(), outcome));
+            events.publishEvent(new PaymentOutcomeEvent(payment.orderId(), payment.brandOrderId(), payment.id(),
+                outcome, payment.amountUah()));
         }
+    }
+
+    private static ApiException rejected(String providerCode, String reason) {
+        log.warn("Rejected a {} callback: {}", providerCode, reason);
+        return new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.PAYMENT_SIGNATURE_INVALID, "Invalid signature");
     }
 
     /** The fake provider's page: «Оплата успішна» / «Оплата не пройшла». 404 with a real provider. */
@@ -113,6 +155,6 @@ public class PaymentService {
         PaymentRepository.Payment payment = repository.find(paymentId)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "Unknown payment"));
         FakePaymentProvider fake = (FakePaymentProvider) providers.get("fake");
-        handleCallback("fake", fake.callbackFor(payment.id(), success, payment.amountUah()));
+        handleCallback("fake", payment.brandOrderId(), fake.callbackFor(payment.id(), success, payment.amountUah()));
     }
 }

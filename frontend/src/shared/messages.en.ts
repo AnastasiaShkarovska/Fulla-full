@@ -151,6 +151,13 @@ export const messages: Record<ErrorCode, string> = {
   TERMS_NOT_ACCEPTED: "To place an order, please accept the terms",
   RESERVATION_EXPIRED: "Time to pay has run out. Please place the order again",
   PAYMENT_SIGNATURE_INVALID: "Couldn't confirm the payment",
+  PAYMENT_NOT_CONFIGURED: "The brand hasn't set up payments yet",
+  PAYMENT_METHOD_UNAVAILABLE:
+    "One of the brands in the cart doesn't accept this payment method",
+  PAYMENT_SETTINGS_INVALID:
+    "Check the key: Latin letters, digits and “_” only, no spaces",
+  PAYMENT_KEYS_INVALID:
+    "LiqPay did not accept the keys. Check they are copied in full and match the mode (test or live)",
   TTN_INVALID: "A Nova Poshta tracking number has 14 digits",
   CANCEL_REASON_REQUIRED: "Enter a reason for cancellation",
   SUBSCRIPTION_REQUIRED: "This feature is available with a FULLA+ subscription",
@@ -1292,6 +1299,7 @@ export const csvInstructionTexts: Widen<typeof uk.csvInstructionTexts> = {
 export const cartTexts: Widen<typeof uk.cartTexts> = {
   addToCart: "Add to cart",
   addToCartLong: "Add to cart",
+  paymentNotReady: "The brand hasn't set up payments yet",
   adding: "Adding…",
   added: "Added to cart",
   goToCart: "Go to cart",
@@ -1393,6 +1401,11 @@ export const checkoutTexts: Widen<typeof uk.checkoutTexts> = {
   payCodSummary: "Cash on delivery",
   stepDone: "completed",
   saveDeliveryProfile: "Save these details for future orders",
+  payUnavailable: "Not available for one of the brands in the cart",
+  noPaymentMethod:
+    "The brands in the cart accept different payment methods. Place separate orders for them.",
+  splitPayments: (count: number) =>
+    `${count} separate payments — each brand gets its money directly.`,
 };
 
 export const deliveryProfileTexts: Widen<typeof uk.deliveryProfileTexts> = {
@@ -1550,6 +1563,22 @@ export const paymentTexts: Widen<typeof uk.paymentTexts> = {
   myOrders: "My orders",
   continueShopping: "Continue shopping",
   notFound: "Order not found in this browser.",
+  stepTitle: (index: number, count: number, brand: string) =>
+    `Payment ${index} of ${count}: ${brand}`,
+  stepsLead:
+    "Each brand is paid for its items directly, so there are several payments — one per brand.",
+  stepPaid: (brand: string) => `${brand}: paid`,
+  stepFailed: (brand: string) => `${brand}: payment failed`,
+  payNow: (amount: string) => `Pay ${amount}`,
+  payLater: "Pay later",
+  payLaterNote:
+    "Unpaid parts can be paid later in “My orders” (in this browser, from the order link). Items are reserved for 15 minutes from the start of each payment.",
+  partsTitle: "Payment by brand",
+  partStatus: (brand: string, amount: string, status: string) =>
+    `${brand} · ${amount} · ${status}`,
+  payPart: "Pay",
+  successPartlyPaid:
+    "Part of the order is not paid yet: a brand gets its order once its part is paid.",
 };
 
 export const orderStatusTexts: Widen<typeof uk.orderStatusTexts> = {
@@ -2003,11 +2032,103 @@ export const brandCabinetTexts: Widen<typeof uk.brandCabinetTexts> = {
   loggingIn: "Logging in…",
 };
 
+export const paymentSettingsTexts: Widen<typeof uk.paymentSettingsTexts> = {
+  navLabel: "Payments",
+  title: "Payments",
+  lead: "The money for your orders on FULLA goes straight to your LiqPay account. FULLA never holds your money and takes no commission for now.",
+  notReady:
+    "Until payments are set up, your products can't be bought on FULLA: buyers see “The brand hasn't set up payments yet”.",
+  publicKey: "Public key (public_key)",
+  privateKey: "Private key (private_key)",
+  privateKeyHint: "Stored only encrypted and never shown in full again.",
+  privateKeySaved: (mask: string) =>
+    `Saved: ${mask}. Leave the field empty to keep the key.`,
+  showKey: "Show",
+  hideKey: "Hide",
+  sandbox: "Test mode (sandbox)",
+  sandboxHint:
+    "Payments with LiqPay test cards, no money is charged. Turn it off when you are ready to take real payments.",
+  cod: "Accept cash on delivery",
+  codHint:
+    "The buyer pays on delivery at Nova Poshta; the carrier transfers the money to you.",
+  save: "Save",
+  saving: "Saving…",
+  saved: "Settings saved",
+  verify: "Check keys",
+  verifying: "Checking…",
+  verifyFirst: "Save the keys first",
+  statusLabel: "Status",
+  status: {
+    NOT_CONFIGURED: "Not set up",
+    NOT_VERIFIED: "Keys not checked",
+    VERIFIED: "Checked",
+    ERROR: "Error: LiqPay did not accept the keys",
+  },
+  verifiedAt: (date: string) => `Checked ${date}`,
+  methodsTitle: "What buyers can choose now",
+  methodCard: "Card payment",
+  methodCod: "Cash on delivery",
+  methodOn: "yes",
+  methodOff: "no",
+  devFake:
+    "Local development: FULLA's test payment is on, so cards are accepted even without keys.",
+  howTitle: "Where to find your LiqPay keys",
+  howSteps: [
+    "Sign in to your LiqPay account (liqpay.ua) and open your shop.",
+    "Open the shop settings, section “API” (access keys).",
+    "Copy the public and the private key. To test without real money, take the test keys (they start with “sandbox_”) and turn on “Test mode”.",
+    "Paste the keys here, press “Save”, then “Check keys”.",
+  ],
+  howNote:
+    "Never share the private key. FULLA uses it only to sign your payments and check LiqPay's answers.",
+  refundsNote:
+    "You refund a buyer in your own LiqPay account; FULLA sees it and puts the item back in stock.",
+  loading: "Loading…",
+};
+
+export const brandStatsTexts: Widen<typeof uk.brandStatsTexts> = {
+  navLabel: "Statistics",
+  title: "Statistics",
+  lead: "Orders, payments and buyers' interest in your brand on FULLA over the last 12 months.",
+  month: "Month",
+  orders: "Orders",
+  paid: "Paid",
+  delivered: "Delivered",
+  paidSum: "Paid total",
+  clicks: "Visits",
+  likes: "Likes",
+  total: "Total",
+  empty: "No data yet. It appears after the first orders, visits and likes.",
+  note: "Paid — a card payment, or cash on delivery once delivered. Visits — taps on your brand and “Go to the brand's site”. Likes — right swipes and “Like”.",
+  commissionTitle: "FULLA commission",
+  commissionFree:
+    "Listing and selling on FULLA are free now: no commission is charged.",
+  commissionFreeUntil: (date: string) => `Free until ${date}.`,
+  commissionRate: (rate: string) =>
+    `Planned rate after the free period: ${rate}%.`,
+  commissionNotice: "We will announce any change at least 30 days ahead.",
+  commissionCharged: "Commission charged",
+  loading: "Loading…",
+};
+
+export const brandTermsTexts: Widen<typeof uk.brandTermsTexts> = {
+  title: "Terms for brands",
+  free: (date: string | null) =>
+    date === null
+      ? "Listing and selling on FULLA are free now."
+      : `Listing and selling on FULLA are free until ${date}.`,
+  notice: "We will announce any change at least 30 days ahead.",
+  money:
+    "The money for your orders goes straight to your LiqPay account; FULLA never holds it. You refund buyers in your own LiqPay account.",
+  discounts:
+    "Discounts paid by FULLA (promo codes, bonuses, Lucky swipe, the FULLA+ discount) are off for now. Your own product discounts work.",
+};
+
 export const termsPageTexts: Widen<typeof uk.termsPageTexts> = {
   sections: [
     {
       title: "1. Who sells",
-      body: "Each product is sold by the brand named on its card. FULLA is a platform that takes orders and payments and passes them on to the brands. [Details of the platform operator (company / sole trader, code, address) — to be added after registration.]",
+      body: "Each product is sold by the brand named on its card. FULLA is a platform that takes orders and passes them on to the brands; card payments go straight to the selling brand. [Details of the platform operator (company / sole trader, code, address) — to be added after registration.]",
     },
     {
       title: "2. Orders",
@@ -2015,7 +2136,7 @@ export const termsPageTexts: Widen<typeof uk.termsPageTexts> = {
     },
     {
       title: "3. Payment",
-      body: "By card online through a payment service (FULLA never receives or stores card details) or cash on delivery. During online payment the items are reserved for 15 minutes. [Fiscal receipts — to be agreed with an accountant.]",
+      body: "By card online through the brand's LiqPay (FULLA never receives or stores card details) or cash on delivery if the brand accepts it. Items of several brands are paid separately — each brand is paid for its part. During online payment the items are reserved for 15 minutes. [Fiscal receipts — to be agreed with an accountant.]",
     },
     {
       title: "4. Delivery",

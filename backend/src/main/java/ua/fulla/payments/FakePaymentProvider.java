@@ -21,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
  * The local payment page for development and tests (ADR-0029): /checkout/pay/fake shows
  * «Оплата успішна» / «Оплата не пройшла»; the choice comes back as a callback signed with
  * HMAC-SHA256, through the same path as a real one. Refuses to start in the {@code prod} profile.
+ * It needs no brand keys, so in development every brand takes cards (ADR-0033).
  */
 @Component
 class FakePaymentProvider implements PaymentProvider {
@@ -48,10 +49,12 @@ class FakePaymentProvider implements PaymentProvider {
     }
 
     @Override
-    public PaymentRedirect start(PaymentStart payment) {
+    public PaymentRedirect start(PaymentStart payment, MerchantKeys keys) {
         String url = "/checkout/pay/fake?payment=" + payment.paymentId()
             + "&order=" + URLEncoder.encode(payment.orderNumber(), StandardCharsets.UTF_8)
-            + "&amount=" + payment.amountUah();
+            + "&part=" + payment.brandOrderId()
+            + "&amount=" + payment.amountUah()
+            + "&label=" + URLEncoder.encode(payment.description(), StandardCharsets.UTF_8);
         return new PaymentRedirect(url, "GET", Map.of());
     }
 
@@ -66,7 +69,7 @@ class FakePaymentProvider implements PaymentProvider {
     }
 
     @Override
-    public Callback verify(Map<String, String> params) {
+    public Callback verify(Map<String, String> params, MerchantKeys keys) {
         String data = params.get("data");
         String signature = params.get("signature");
         if (data == null || signature == null

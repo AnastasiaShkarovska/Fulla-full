@@ -57,6 +57,10 @@ export type ErrorCode =
   | "TERMS_NOT_ACCEPTED"
   | "RESERVATION_EXPIRED"
   | "PAYMENT_SIGNATURE_INVALID"
+  | "PAYMENT_NOT_CONFIGURED"
+  | "PAYMENT_METHOD_UNAVAILABLE"
+  | "PAYMENT_SETTINGS_INVALID"
+  | "PAYMENT_KEYS_INVALID"
   | "TTN_INVALID"
   | "CANCEL_REASON_REQUIRED"
   | "SUBSCRIPTION_REQUIRED"
@@ -896,6 +900,13 @@ export interface ImageUploadResponse {
 /** GET /api/config: the backend flags. */
 export interface AppConfig {
   checkoutEnabled: boolean;
+  /**
+   * ADR-0033: promo codes, bonuses, «Щасливий свайп», FULLA+ −5 % (FULLA's money). Off while the
+   * money goes to each brand's LiqPay; optional for an older backend (then off).
+   */
+  platformFundedDiscounts?: boolean;
+  /** Until when FULLA is free for brands (/terms), "YYYY-MM-DD"; null = not announced. */
+  freeUntil?: string | null;
 }
 
 /** One size of a card; `stock` left out = «під замовлення / уточнюється». */
@@ -908,11 +919,16 @@ export interface ProductVariant {
   available: boolean;
 }
 
-/** GET /api/products/{id}/variants. `purchasable: false` = buy on the brand's site only. */
+/**
+ * GET /api/products/{id}/variants. `purchasable: false` = buy on the brand's site only.
+ * `paymentReady: false` (ADR-0033) = the brand takes neither cards nor COD yet: «В кошик» is
+ * shown disabled with «Бренд ще не налаштував оплату».
+ */
 export interface PublicVariants {
   productId: string;
   purchasable: boolean;
   variants: ProductVariant[];
+  paymentReady?: boolean;
 }
 
 /** GET/PUT /api/brand/products/{id}/variants. */
@@ -1051,6 +1067,8 @@ export interface Quote {
   promoCode?: string;
   /** Buyers only; `maxUah` = what can be spent now. */
   bonuses?: { balanceUah: number; maxUah: number };
+  /** ADR-0033: the methods every brand of the cart accepts (card first); optional for older servers. */
+  paymentMethods?: PaymentMethod[];
 }
 
 /**
@@ -1083,11 +1101,27 @@ export interface PaymentRedirect {
   fields: Record<string, string>;
 }
 
+/** One brand's payment of a card order («Оплата 1 з 2: <бренд>», ADR-0033). */
+export interface BrandPayment {
+  brandOrderId: string;
+  brandName: string;
+  amountUah: number;
+  paymentStatus: PaymentStatus;
+}
+
 export interface PlacedOrder {
   orderNumber: string;
   paymentStatus: PaymentStatus;
   totalUah: number;
+  /** A card order: the first brand's payment. */
   payment?: PaymentRedirect;
+  /** Every brand's part, in the order they are paid. */
+  brandPayments?: BrandPayment[];
+}
+
+/** POST /api/checkout/orders/{number}/pay body: which part; none = the next unpaid one. */
+export interface PayRequest {
+  brandOrderId?: string;
 }
 
 export interface OrderContact {
@@ -1120,6 +1154,12 @@ export interface BrandOrderView {
   brandName: string;
   status: BrandOrderStatus;
   subtotalUah: number;
+  /** ADR-0033: each brand's part is paid separately (optional for older servers). */
+  paymentStatus?: PaymentStatus;
+  /** What is paid for this part. */
+  amountUah?: number;
+  /** While its payment is PENDING: until when its stock waits. */
+  reservedUntil?: string;
   ttn?: string;
   trackingUrl?: string;
   cancelReason?: string;
@@ -1150,7 +1190,12 @@ export interface OrderSummary {
   paymentStatus: PaymentStatus;
   totalUah: number;
   itemCount: number;
-  brands: { brandName: string; status: BrandOrderStatus; ttn?: string }[];
+  brands: {
+    brandName: string;
+    status: BrandOrderStatus;
+    ttn?: string;
+    paymentStatus?: PaymentStatus;
+  }[];
 }
 
 export interface BrandOrderSummary {
@@ -1185,6 +1230,56 @@ export interface BrandOrderDetails {
   trackingUrl?: string;
   cancelReason?: string;
   items: OrderItem[];
+}
+
+/* ---------- Payments to each brand's own LiqPay (ADR-0033) ---------- */
+
+export type PaymentSettingsStatus =
+  "NOT_CONFIGURED" | "NOT_VERIFIED" | "VERIFIED" | "ERROR";
+
+/** GET / PUT /api/brand/payment-settings, POST …/verify. The private key only as a mask. */
+export interface PaymentSettings {
+  provider: "LIQPAY";
+  publicKey?: string | null;
+  /** «••••v9fw». */
+  privateKeyMask?: string | null;
+  sandbox: boolean;
+  codEnabled: boolean;
+  status: PaymentSettingsStatus;
+  verifiedAt?: string | null;
+  updatedAt?: string | null;
+  /** Can the brand take cards now (verified keys, or the dev / test fake payment). */
+  cardPayments: boolean;
+}
+
+/** PUT /api/brand/payment-settings. `privateKey` "" = keep the stored one; both keys "" = remove. */
+export interface PaymentSettingsRequest {
+  publicKey: string;
+  privateKey: string;
+  sandbox: boolean;
+  codEnabled: boolean;
+}
+
+/** One month of «Статистика»: `month` = "YYYY-MM". */
+export interface MonthStats {
+  month: string;
+  orders: number;
+  paid: number;
+  delivered: number;
+  paidUah: number;
+  clicks: number;
+  likes: number;
+}
+
+/** GET /api/brand/stats: the last 12 months, newest first; the commission is a placeholder. */
+export interface BrandStats {
+  months: MonthStats[];
+  commission: {
+    enabled: boolean;
+    ratePercent: number;
+    freeUntil?: string;
+    chargedUah: number;
+  };
 }
 
 /** GET /api/brand/orders/report?from=&to= (Kyiv dates, inclusive). */

@@ -24,6 +24,7 @@ class CheckoutFlagConfig implements WebMvcConfigurer {
         "/api/delivery/**",
         "/api/me/orders", "/api/me/orders/**",
         "/api/brand/orders", "/api/brand/orders/**",
+        "/api/brand/payment-settings", "/api/brand/payment-settings/**",
         "/api/products/*/variants",
         "/api/brand/products/*/variants",
     };

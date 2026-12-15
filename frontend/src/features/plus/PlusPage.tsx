@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import { usePlatformDiscounts } from "../../shared/appConfig";
 import type { SubscriptionStatus } from "../../api/types";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { useDocumentTitle } from "../../shared/documentTitle";
@@ -24,12 +25,14 @@ export function PlusPage() {
   const subscribe = useSubscribe();
   const cancel = useCancelSubscription();
   const [confirming, setConfirming] = useState(false);
+  const platformDiscounts = usePlatformDiscounts();
   useDocumentTitle(t.pageTitle);
 
   const failed = subscribe.isError || cancel.isError;
   return (
     <>
       <PlusPageView
+        platformDiscounts={platformDiscounts}
         loading={plus.isPending}
         isLoggedIn={plus.isLoggedIn}
         status={plus.status}
@@ -65,6 +68,8 @@ export function PlusPage() {
 }
 
 export interface PlusPageViewProps {
+  /** ADR-0033: show «−5% на всі замовлення» (FULLA's own discount); off by default. */
+  platformDiscounts?: boolean;
   loading: boolean;
   isLoggedIn: boolean;
   status: SubscriptionStatus | null;
@@ -87,6 +92,7 @@ export function shortDate(iso: string): string {
 
 /** Hook-free markup of /plus (the tests render it in node). */
 export function PlusPageView({
+  platformDiscounts = false,
   loading,
   isLoggedIn,
   status,
@@ -116,12 +122,15 @@ export function PlusPageView({
               <span className={styles.benefitText}>{benefit.text}</span>
             </li>
           ))}
-          {/* «Знижки й акції»: FULLA+ takes 5% off every order (the server counts it). */}
-          <li className={styles.benefit} data-plus-discount="">
-            <strong className={styles.benefitTitle}>
-              {discountTexts.plusDiscount}
-            </strong>
-          </li>
+          {/* «Знижки й акції»: FULLA+ takes 5% off every order (the server counts it), only while
+              FULLA's own discounts are on (ADR-0033). */}
+          {platformDiscounts && (
+            <li className={styles.benefit} data-plus-discount="">
+              <strong className={styles.benefitTitle}>
+                {discountTexts.plusDiscount}
+              </strong>
+            </li>
+          )}
         </ul>
         <p className={styles.demo} role="note">
           {t.demoNote}

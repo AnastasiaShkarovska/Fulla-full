@@ -8,18 +8,16 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import ua.fulla.common.ApiException;
-import ua.fulla.common.ErrorCode;
 
 /**
- * LiqPay Checkout API v3 (ADR-0029): the buyer's browser POSTs {@code data} + {@code signature}
- * to the LiqPay page; LiqPay POSTs the same pair to our {@code server_url}.
- * {@code data} = base64(JSON), {@code signature} = base64(sha1(private_key + data + private_key)).
- * Sandbox ({@code sandbox=1}) by default: test cards, no money moves.
+ * LiqPay Checkout API v3 with the keys of the brand whose part is paid (ADR-0029, ADR-0033): the
+ * buyer's browser POSTs {@code data} + {@code signature} to the LiqPay page; LiqPay POSTs the same
+ * pair to {@code server_url} (our callback with the brand order's ID). {@code data} =
+ * base64(JSON), {@code signature} = base64(sha1(private_key + data + private_key)), compared in
+ * constant time. {@code sandbox=1} while the brand's «Тестовий режим» is on.
  */
 @Component
 class LiqPayProvider implements PaymentProvider {
@@ -38,15 +36,10 @@ class LiqPayProvider implements PaymentProvider {
     }
 
     @Override
-    public PaymentRedirect start(PaymentStart payment) {
-        if (!config.configured()) {
-            // The keys come only from the env (LIQPAY_PUBLIC_KEY / LIQPAY_PRIVATE_KEY).
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, ErrorCode.SERVICE_UNAVAILABLE,
-                "LiqPay keys are not configured");
-        }
+    public PaymentRedirect start(PaymentStart payment, MerchantKeys keys) {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("version", 3);
-        params.put("public_key", config.publicKey());
+        params.put("public_key", keys.publicKey());
         params.put("action", "pay");
         params.put("amount", payment.amountUah());
         params.put("currency", "UAH");
@@ -55,21 +48,22 @@ class LiqPayProvider implements PaymentProvider {
         params.put("result_url", payment.resultUrl());
         params.put("server_url", payment.serverUrl());
         params.put("language", "uk");
-        if (config.sandbox()) {
+        if (keys.sandbox()) {
             params.put("sandbox", "1");
         }
-        String data = Base64.getEncoder().encodeToString(JSON.writeValueAsString(params).getBytes(StandardCharsets.UTF_8));
-        return new PaymentRedirect(config.checkoutUrl(), "POST", Map.of("data", data, "signature", sign(data)));
+        String data = encode(params);
+        return new PaymentRedirect(config.checkoutUrl(), "POST",
+            Map.of("data", data, "signature", sign(data, keys.privateKey())));
     }
 
     @Override
-    public Callback verify(Map<String, String> params) {
+    public Callback verify(Map<String, String> params, MerchantKeys keys) {
         String data = params.get("data");
         String signature = params.get("signature");
-        if (!config.configured() || data == null || signature == null
-                || !MessageDigest.isEqual(sign(data).getBytes(StandardCharsets.US_ASCII),
+        if (keys == null || data == null || data.isEmpty() || signature == null
+                || !MessageDigest.isEqual(sign(data, keys.privateKey()).getBytes(StandardCharsets.US_ASCII),
                     signature.getBytes(StandardCharsets.US_ASCII))) {
-            throw new InvalidSignatureException("LiqPay signature does not match");
+            throw new InvalidSignatureException("LiqPay signature does not match the brand's key");
         }
         JsonNode body;
         UUID paymentId;
@@ -87,24 +81,30 @@ class LiqPayProvider implements PaymentProvider {
             amount = value.stripTrailingZeros().scale() <= 0 ? value.intValueExact() : -1;
         }
         String key = (providerId == null || providerId.isBlank() ? paymentId.toString() : providerId) + ":" + status;
-        return new Callback(paymentId, key, outcome(status), status, amount, providerId);
+        return new Callback(paymentId, key, outcome(status, keys.sandbox()), status, amount, providerId);
     }
 
-    private PaymentOutcome outcome(String status) {
+    private static PaymentOutcome outcome(String status, boolean sandbox) {
         return switch (status) {
             case "success" -> PaymentOutcome.PAID;
-            // A test payment counts only while we work in the sandbox.
-            case "sandbox" -> config.sandbox() ? PaymentOutcome.PAID : PaymentOutcome.PENDING;
+            // A test payment counts only while the brand works in the sandbox.
+            case "sandbox" -> sandbox ? PaymentOutcome.PAID : PaymentOutcome.PENDING;
             case "failure", "error" -> PaymentOutcome.FAILED;
-            case "reversed" -> PaymentOutcome.REFUNDED;
+            // The brand refunded the payment in its own LiqPay cabinet (ADR-0033).
+            case "reversed", "refunded" -> PaymentOutcome.REFUNDED;
             default -> PaymentOutcome.PENDING;
         };
     }
 
-    String sign(String data) {
+    /** base64 of the JSON of the request parameters. */
+    static String encode(Map<String, Object> params) {
+        return Base64.getEncoder().encodeToString(JSON.writeValueAsString(params).getBytes(StandardCharsets.UTF_8));
+    }
+
+    static String sign(String data, String privateKey) {
         try {
             MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
-            byte[] digest = sha1.digest((config.privateKey() + data + config.privateKey()).getBytes(StandardCharsets.UTF_8));
+            byte[] digest = sha1.digest((privateKey + data + privateKey).getBytes(StandardCharsets.UTF_8));
             return Base64.getEncoder().encodeToString(digest);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);

@@ -14,7 +14,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import logoPng from "../../assets/brand/fulla-logo.png";
 import { infoPath } from "../../features/info/InfoPage";
 import { loginPath } from "../../features/buyer-auth/loginTabs";
-import { useCheckoutEnabled } from "../appConfig";
+import { useCheckoutEnabled, usePlatformDiscounts } from "../appConfig";
 import { useAvatarItems } from "../avatar/useAvatarItems";
 import { BuyerAvatar } from "../BuyerAvatar/BuyerAvatar";
 import { useBuyerSession } from "../buyerSession";
@@ -48,6 +48,7 @@ import {
   INFO_MENU_SLUGS,
   infoTexts,
   sideMenuTexts as t,
+  type InfoSlug,
 } from "../messages";
 import { useBonuses } from "../bonuses";
 import { SALES_PATH, useSalesCount } from "../salesSummary";
@@ -148,6 +149,7 @@ function SideMenuDialog({
   const city = useCitySelection();
   const salesCount = useSalesCount();
   const bonuses = useBonuses();
+  const platformDiscounts = usePlatformDiscounts();
   // «Привіт, Анастасіє!», as on /account; the name as it is while the vocative loads.
   const greetingName = useVocativeName(buyer?.name ?? "");
   const filters = useHeaderFiltersState();
@@ -206,6 +208,7 @@ function SideMenuDialog({
       cartCount={cartEnabled ? cartCount : null}
       salesCount={salesCount}
       bonusBalance={bonuses.query.data?.balanceUah ?? null}
+      platformDiscounts={platformDiscounts}
       city={
         <CityPicker
           value={city}
@@ -262,8 +265,22 @@ export interface SideMenuViewProps {
   salesCount?: number;
   /** The buyer's bonus balance, UAH; null = a guest (or not loaded yet): «0 ₴». */
   bonusBalance?: number | null;
+  /**
+   * ADR-0033: FULLA's own discounts are on (`fulla.platform-funded-discounts`). Off (the
+   * default): no «Бонусний рахунок», no «Бонуси» in «Інформація», no «−5%» of FULLA+.
+   */
+  platformDiscounts?: boolean;
   dialogRef?: Ref<HTMLDialogElement>;
   closeRef?: Ref<HTMLButtonElement>;
+}
+
+/** «Інформація»: «Бонуси» only while FULLA's own discounts are on (ADR-0033). */
+export function visibleInfoSlugs(
+  platformDiscounts: boolean,
+): readonly InfoSlug[] {
+  return platformDiscounts
+    ? INFO_MENU_SLUGS
+    : INFO_MENU_SLUGS.filter((slug) => slug !== "bonuses");
 }
 
 /** The side menu's markup without hooks (the tests read it in node). */
@@ -283,6 +300,7 @@ export function SideMenuView({
   theme = null,
   salesCount = 0,
   bonusBalance = null,
+  platformDiscounts = false,
   dialogRef,
   closeRef,
 }: SideMenuViewProps) {
@@ -386,9 +404,11 @@ export function SideMenuView({
             {plusActive ? (
               <>
                 <span className={styles.plusTitle}>{t.plusActive}</span>
-                <span className={styles.plusText}>
-                  {discountTexts.plusDiscount}
-                </span>
+                {platformDiscounts && (
+                  <span className={styles.plusText}>
+                    {discountTexts.plusDiscount}
+                  </span>
+                )}
                 <span className={styles.plusManage}>{t.plusManage}</span>
               </>
             ) : (
@@ -398,9 +418,11 @@ export function SideMenuView({
                   <span className={styles.plusBadge}>{t.plusBadge}</span>
                 </span>
                 <span className={styles.plusText}>{t.plusText}</span>
-                <span className={styles.plusText}>
-                  {discountTexts.plusDiscount}
-                </span>
+                {platformDiscounts && (
+                  <span className={styles.plusText}>
+                    {discountTexts.plusDiscount}
+                  </span>
+                )}
               </>
             )}
           </Link>
@@ -438,16 +460,18 @@ export function SideMenuView({
               icon={<ParcelIcon />}
               label={t.tracking}
             />
-            <MenuRow
-              to={infoPath("bonuses")}
-              icon={<CoinIcon />}
-              label={t.bonuses}
-              badge={
-                bonusBalance === null
-                  ? t.bonusAmount
-                  : discountTexts.bonusBalance(bonusBalance)
-              }
-            />
+            {platformDiscounts && (
+              <MenuRow
+                to={infoPath("bonuses")}
+                icon={<CoinIcon />}
+                label={t.bonuses}
+                badge={
+                  bonusBalance === null
+                    ? t.bonusAmount
+                    : discountTexts.bonusBalance(bonusBalance)
+                }
+              />
+            )}
             <MenuRow
               to={FOR_YOU_PATH}
               icon={<SparkleIcon />}
@@ -478,7 +502,7 @@ export function SideMenuView({
               {t.infoTitle}
             </h3>
             <ul className={styles.infoGrid}>
-              {INFO_MENU_SLUGS.map((slug) => (
+              {visibleInfoSlugs(platformDiscounts).map((slug) => (
                 <li key={slug}>
                   <Link to={infoPath(slug)} className={styles.infoLink}>
                     {infoTexts.pages[slug].title}

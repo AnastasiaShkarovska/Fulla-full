@@ -26,6 +26,8 @@ import ua.fulla.brandauth.BrandAuthService;
 import ua.fulla.cart.CartService;
 import ua.fulla.common.ApiException;
 import ua.fulla.common.CheckoutProperties;
+import ua.fulla.common.CommissionProperties;
+import ua.fulla.common.PlatformDiscounts;
 import ua.fulla.common.ErrorCode;
 import ua.fulla.common.GuestToken;
 import ua.fulla.common.SessionAccount;
@@ -41,6 +43,7 @@ import ua.fulla.orders.OrderValues.PaymentStatus;
 import ua.fulla.orders.OrderViews.BrandOrderView;
 import ua.fulla.orders.OrderViews.ItemView;
 import ua.fulla.orders.OrderViews.OrderDetails;
+import ua.fulla.payments.PaymentCapability;
 import ua.fulla.payments.PaymentOutcomeEvent;
 import ua.fulla.payments.PaymentRedirect;
 import ua.fulla.payments.PaymentService;
@@ -49,10 +52,11 @@ import ua.fulla.products.VariantService;
 import ua.fulla.tryon.PlusService;
 
 /**
- * Orders (ADR-0029): placing one from the cart, the card payment's result, the 15-minute
- * reservation, «Мої замовлення» and the brand's part of each order. Stock is taken when the
- * order is placed (one conditional UPDATE per size) and given back once: when the card payment
- * fails or its time runs out, or when a brand cancels its part.
+ * Orders (ADR-0029, ADR-0033): placing one from the cart, the card payment of each brand's part
+ * (into that brand's own LiqPay), the 15-minute reservation of each part, «Мої замовлення» and the
+ * brand's part of each order. Stock is taken when the order is placed (one conditional UPDATE per
+ * size) and given back once per brand order: when its card payment fails or its time runs out,
+ * when it is refunded, or when the brand cancels it.
  */
 @Service
 public class OrderService {
@@ -73,10 +77,15 @@ public class OrderService {
     private final LuckyService lucky;
     private final PlusService plus;
     private final BonusService bonuses;
+    private final PlatformDiscounts platform;
+    private final CommissionProperties commission;
 
     OrderService(OrderRepository repository, CartService carts, VariantService variants, PaymentService payments,
             OrderMailer mailer, GuestToken guestToken, CheckoutProperties checkout, BrandAuthService brandAccounts,
-            PromoRepository promos, LuckyService lucky, PlusService plus, BonusService bonuses) {
+            PromoRepository promos, LuckyService lucky, PlusService plus, BonusService bonuses,
+            PlatformDiscounts platform, CommissionProperties commission) {
+        this.platform = platform;
+        this.commission = commission;
         this.promos = promos;
         this.lucky = lucky;
         this.plus = plus;
@@ -104,17 +113,19 @@ public class OrderService {
      * ordered now are left out, like the cart's total. Changes nothing.
      */
     @Transactional(readOnly = true)
-    Discounts.Quote quote(SessionAccount account, HttpServletRequest request, HttpServletResponse response,
+    OrderViews.QuoteView quote(SessionAccount account, HttpServletRequest request, HttpServletResponse response,
             String promoCode, boolean useBonuses) {
         CartService.CheckoutCart cart = carts.checkoutCart(account, request, response)
             .filter(c -> !c.quantities().isEmpty())
             .orElseThrow(OrderService::cartEmpty);
         Map<UUID, VariantOffer> offers = variants.offers(cart.quantities().keySet());
         List<Discounts.Line> lines = new ArrayList<>();
+        List<VariantOffer> orderable = new ArrayList<>();
         for (Map.Entry<UUID, Integer> line : cart.quantities().entrySet()) {
             VariantOffer offer = offers.get(line.getKey());
-            if (offer != null && offer.purchasable() && offer.hasStockFor(line.getValue())) {
+            if (offer != null && offer.buyable() && offer.hasStockFor(line.getValue())) {
                 lines.add(new Discounts.Line(offer.productId(), offer.priceUah(), offer.oldPriceUah(), line.getValue()));
+                orderable.add(offer);
             }
         }
         if (lines.isEmpty()) {
@@ -122,7 +133,23 @@ public class OrderService {
         }
         UUID buyerId = isBuyer(account) ? account.accountId() : null;
         UUID guest = guestToken.read(request).orElse(null);
-        return price(lines, buyerId, guest, null, CheckoutForm.normalizePromo(promoCode), useBonuses).quote();
+        Discounts.Quote quote = price(lines, buyerId, guest, null, CheckoutForm.normalizePromo(promoCode), useBonuses)
+            .quote();
+        return new OrderViews.QuoteView(quote, paymentMethods(orderable));
+    }
+
+    /** The payment methods every brand of these lines accepts (ADR-0033), card first. */
+    static List<PaymentMethod> paymentMethods(List<VariantOffer> offers) {
+        boolean card = offers.stream().allMatch(o -> o.payment().card());
+        boolean cod = offers.stream().allMatch(o -> o.payment().cod());
+        List<PaymentMethod> methods = new ArrayList<>();
+        if (card) {
+            methods.add(PaymentMethod.CARD);
+        }
+        if (cod) {
+            methods.add(PaymentMethod.COD);
+        }
+        return methods;
     }
 
     private record Priced(Discounts.Quote quote, PromoRepository.PromoRow promo, Discounts.Lucky lucky) {}
@@ -134,6 +161,15 @@ public class OrderService {
      */
     private Priced price(List<Discounts.Line> lines, UUID buyerId, UUID guest, String email, String code,
             boolean useBonuses) {
+        if (!platform.enabled()) {
+            // ADR-0033: the brand gets the money, so FULLA's own discounts can't apply; the
+            // brand's sale price is already in the lines.
+            if (code != null) {
+                throw promoError(HttpStatus.NOT_FOUND, ErrorCode.PROMO_NOT_FOUND,
+                    "Promo codes are off while payments go to the brands");
+            }
+            return new Priced(Discounts.quote(lines, null, null, false, null, false), null, null);
+        }
         PromoRepository.PromoRow row = code == null ? null : checkPromo(code, buyerId, guest, email);
         Discounts.Promo promo = row == null ? null
             : new Discounts.Promo(row.code(), row.percent(), row.amountUah(), row.minOrderUah());
@@ -186,14 +222,20 @@ public class OrderService {
         List<Discounts.Line> lines = new ArrayList<>();
         for (Map.Entry<UUID, Integer> line : cart.quantities().entrySet()) {
             VariantOffer offer = offers.get(line.getKey());
-            if (offer == null || !offer.purchasable()) {
-                throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PRODUCT_UNAVAILABLE,
+            if (offer == null || !offer.buyable()) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                    offer == null ? ErrorCode.PRODUCT_UNAVAILABLE : offer.unavailableReason(),
                     "A product in the cart can't be bought any more");
             }
             if (!offer.hasStockFor(line.getValue())) {
                 throw outOfStock();
             }
             lines.add(new Discounts.Line(offer.productId(), offer.priceUah(), offer.oldPriceUah(), line.getValue()));
+        }
+        if (!paymentMethods(List.copyOf(offers.values())).contains(valid.paymentMethod())) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PAYMENT_METHOD_UNAVAILABLE,
+                "A brand in the cart does not accept " + valid.paymentMethod(),
+                Map.of("paymentMethod", ErrorCode.PAYMENT_METHOD_UNAVAILABLE));
         }
         UUID buyerId = isBuyer(account) ? account.accountId() : null;
         UUID guest = buyerId == null ? guestToken.getOrCreate(request, response) : guestToken.read(request).orElse(null);
@@ -219,8 +261,9 @@ public class OrderService {
         boolean card = valid.paymentMethod() == PaymentMethod.CARD;
         PaymentStatus status = card ? PaymentStatus.PENDING : PaymentStatus.COD;
         String number = orderNumber(LocalDate.now(KYIV).getYear(), repository.nextNumber());
+        // Each brand order holds its own reservation (ADR-0033); the order's columns stay empty.
         Instant reservedUntil = card ? Instant.now().plus(checkout.reservationTtl()) : null;
-        UUID orderId = repository.insertOrder(number, buyerId, guest, valid, status, quote, reservedUntil);
+        UUID orderId = repository.insertOrder(number, buyerId, guest, valid, status, quote, null);
         if (priced.promo() != null && !promos.use(priced.promo().id())) {
             // Somebody took the last use between the check and now: the whole order is undone.
             throw promoError(HttpStatus.CONFLICT, ErrorCode.PROMO_EXPIRED, "The promo code was used up");
@@ -247,10 +290,16 @@ public class OrderService {
             }
             byBrand.computeIfAbsent(brandId, k -> new ArrayList<>()).add(offer);
         }
+        Map<UUID, Integer> subtotals = new LinkedHashMap<>();
         for (Map.Entry<UUID, List<VariantOffer>> brand : byBrand.entrySet()) {
-            int subtotal = brand.getValue().stream()
-                .mapToInt(o -> o.priceUah() * cart.quantities().get(o.variantId())).sum();
-            UUID brandOrderId = repository.insertBrandOrder(orderId, brand.getKey(), subtotal);
+            subtotals.put(brand.getKey(), brand.getValue().stream()
+                .mapToInt(o -> o.priceUah() * cart.quantities().get(o.variantId())).sum());
+        }
+        Map<UUID, Integer> amounts = split(total, subtotals);
+        for (Map.Entry<UUID, List<VariantOffer>> brand : byBrand.entrySet()) {
+            int subtotal = subtotals.get(brand.getKey());
+            UUID brandOrderId = repository.insertBrandOrder(orderId, brand.getKey(), subtotal,
+                amounts.get(brand.getKey()), status, reservedUntil);
             for (VariantOffer o : brand.getValue()) {
                 repository.insertItem(brandOrderId, new ItemRow(brandOrderId, o.productId(), o.variantId(),
                     o.productName(), o.size(), o.color(), o.sku(), o.photoUrl(), o.priceUah(),
@@ -260,13 +309,51 @@ public class OrderService {
         carts.removeLines(cart.cartId(), cart.quantities().keySet());
         log.info("Order {} placed: {} brand order(s), {} UAH, {}", number, byBrand.size(), total, status);
 
+        List<BrandOrderRow> parts = repository.brandOrdersOf(orderId);
         PaymentRedirect redirect = null;
         if (card) {
-            redirect = payments.start(orderId, number, total);
+            redirect = payments.start(paymentStart(number, parts, parts.get(0)));
         } else {
             notifyConfirmed(orderId);
         }
-        return new OrderViews.Placed(number, status, total, redirect);
+        return new OrderViews.Placed(number, status, total, redirect, brandPayments(parts));
+    }
+
+    /**
+     * What each brand order costs the buyer: its subtotal, or with FULLA's discounts on, the
+     * order's total split in proportion to the subtotals (rounded down, the rest to the largest).
+     */
+    static Map<UUID, Integer> split(int total, Map<UUID, Integer> subtotals) {
+        int all = subtotals.values().stream().mapToInt(Integer::intValue).sum();
+        Map<UUID, Integer> amounts = new LinkedHashMap<>();
+        if (all == total) {
+            amounts.putAll(subtotals);
+            return amounts;
+        }
+        int given = 0;
+        UUID largest = null;
+        for (Map.Entry<UUID, Integer> part : subtotals.entrySet()) {
+            int amount = Math.max(1, (int) ((long) total * part.getValue() / all));
+            amounts.put(part.getKey(), amount);
+            given += amount;
+            if (largest == null || part.getValue() > subtotals.get(largest)) {
+                largest = part.getKey();
+            }
+        }
+        amounts.merge(largest, total - given, Integer::sum);
+        return amounts;
+    }
+
+    private static List<OrderViews.BrandPayment> brandPayments(List<BrandOrderRow> parts) {
+        return parts.stream()
+            .map(bo -> new OrderViews.BrandPayment(bo.id(), bo.brandName(), bo.amountUah(), bo.paymentStatus()))
+            .toList();
+    }
+
+    private static PaymentService.BrandPaymentStart paymentStart(String number, List<BrandOrderRow> parts,
+            BrandOrderRow part) {
+        return new PaymentService.BrandPaymentStart(part.orderId(), part.id(), part.brandId(), number,
+            part.brandName(), part.amountUah(), parts.indexOf(part) + 1, parts.size());
     }
 
     /** The order of this buyer or (guest) browser; anybody else's looks unknown. */
@@ -276,83 +363,113 @@ public class OrderService {
     }
 
     /**
-     * «Спробувати ще раз»: a new card payment of an unpaid order. When its stock was released
-     * (time ran out, the payment failed) it is taken again, or {@code 409 OUT_OF_STOCK}.
+     * «Оплатити» one brand's part (ADR-0033): {@code brandOrderId}, or without it the first part
+     * still unpaid. Its 15 minutes start again; when its stock was released (time ran out, the
+     * payment failed) it is taken again, or {@code 409 OUT_OF_STOCK}.
      */
     @Transactional
-    PaymentRedirect retryPayment(SessionAccount account, HttpServletRequest request, String number) {
+    PaymentRedirect pay(SessionAccount account, HttpServletRequest request, String number, UUID brandOrderId) {
         OrderRow order = owned(account, request, number);
-        if (order.paymentMethod() != PaymentMethod.CARD || !RETRYABLE.contains(order.paymentStatus())) {
-            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.INVALID_STATE, "The order needs no payment");
+        List<BrandOrderRow> parts = repository.brandOrdersOf(order.id());
+        BrandOrderRow part = parts.stream()
+            .filter(bo -> brandOrderId == null ? RETRYABLE.contains(bo.paymentStatus()) : bo.id().equals(brandOrderId))
+            .findFirst()
+            .orElseThrow(() -> brandOrderId == null
+                ? new ApiException(HttpStatus.CONFLICT, ErrorCode.INVALID_STATE, "The order needs no payment")
+                : notFound());
+        if (order.paymentMethod() != PaymentMethod.CARD || !RETRYABLE.contains(part.paymentStatus())
+                || part.status() == BrandOrderStatus.CANCELLED) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.INVALID_STATE, "This part needs no payment");
         }
-        if (order.stockReleasedAt() != null) {
-            for (ItemRow item : repository.heldItems(order.id())) {
+        if (part.stockReleasedAt() != null) {
+            for (ItemRow item : repository.itemsOfBrandOrder(part.id()).stream()
+                    .sorted(Comparator.comparing(ItemRow::variantId)).toList()) {
                 if (!variants.take(item.variantId(), item.quantity())) {
-                    throw outOfStock();
+                    throw outOfStock(); // the transaction gives back what was taken
                 }
             }
-            repository.renewReservation(order.id(), Instant.now().plus(checkout.reservationTtl()));
-        } else if (order.paymentStatus() == PaymentStatus.FAILED) {
-            repository.renewReservation(order.id(), Instant.now().plus(checkout.reservationTtl()));
         }
-        return payments.start(order.id(), order.number(), order.totalUah());
+        repository.renewReservation(part.id(), Instant.now().plus(checkout.reservationTtl()));
+        repository.syncPaymentStatus(order.id());
+        return payments.start(paymentStart(order.number(), parts, part));
     }
 
-    /** The result of a card payment (PaymentService, in the callback's transaction). */
+    /**
+     * The result of one brand's card payment (PaymentService, in the callback's transaction). The
+     * amount was checked against the payment; here once more against the brand order.
+     */
     @EventListener
     @Transactional
     public void onPaymentOutcome(PaymentOutcomeEvent event) {
-        OrderRow order = repository.findById(event.orderId()).orElseThrow();
+        BrandOrderRow part = event.brandOrderId() == null ? null
+            : repository.findBrandOrder(event.brandOrderId()).orElse(null);
+        if (part == null || !part.orderId().equals(event.orderId())) {
+            log.warn("Payment {} is not of a known brand order: ignored", event.paymentId());
+            return;
+        }
+        OrderRow order = repository.findById(part.orderId()).orElseThrow();
         switch (event.outcome()) {
             case PAID -> {
-                if (order.stockReleasedAt() != null) {
-                    // Paid after the 15 minutes: take the stock again if it is still there.
+                if (event.amountUah() != part.amountUah()) {
+                    log.error("Order {}: {} was paid {} UAH instead of {}: not counted, check it by hand",
+                        order.number(), part.brandName(), event.amountUah(), part.amountUah());
+                    return;
+                }
+                if (part.stockReleasedAt() != null) {
+                    // Paid after its 15 minutes: take the stock again if it is still there.
                     boolean all = true;
-                    for (ItemRow item : repository.heldItems(order.id())) {
+                    for (ItemRow item : repository.itemsOfBrandOrder(part.id())) {
                         all &= variants.take(item.variantId(), item.quantity());
                     }
-                    repository.stockTakenAgain(order.id());
+                    repository.stockTakenAgain(part.id());
                     if (!all) {
-                        log.error("Order {} was paid after its reservation and a size is sold out:"
-                            + " the brand has to cancel that part and the money must be refunded", order.number());
+                        log.error("Order {}: {} was paid after its reservation and a size is sold out:"
+                            + " the brand has to cancel and refund it", order.number(), part.brandName());
                     }
                 }
-                if (repository.changePaymentStatus(order.id(), PaymentStatus.PAID,
+                if (repository.changePaymentStatus(part.id(), PaymentStatus.PAID,
                         PaymentStatus.PENDING, PaymentStatus.FAILED)) {
-                    log.info("Order {} is paid", order.number());
-                    notifyConfirmed(order.id());
+                    repository.syncPaymentStatus(order.id());
+                    log.info("Order {}: the part of {} is paid", order.number(), part.brandName());
+                    notifyBrandPaid(order.id(), part.id());
                 }
             }
             case FAILED -> {
-                if (repository.changePaymentStatus(order.id(), PaymentStatus.FAILED, PaymentStatus.PENDING)) {
-                    releaseStock(order.id());
-                    log.info("Order {}: the card payment failed, stock released", order.number());
+                if (repository.changePaymentStatus(part.id(), PaymentStatus.FAILED, PaymentStatus.PENDING)) {
+                    releaseStock(part.id());
+                    repository.syncPaymentStatus(order.id());
+                    log.info("Order {}: the card payment of {} failed, its stock released", order.number(),
+                        part.brandName());
                 }
             }
             case REFUNDED -> {
-                if (repository.changePaymentStatus(order.id(), PaymentStatus.REFUNDED, PaymentStatus.PAID)) {
-                    for (UUID brandOrderId : repository.cancelUnsent(order.id(), "Кошти повернуто покупцю")) {
-                        giveBack(repository.itemsOfBrandOrder(brandOrderId));
-                    }
-                    if (order.buyerId() != null) {
+                // The brand refunded in its own LiqPay cabinet (ADR-0033): the goods go back to stock.
+                if (repository.changePaymentStatus(part.id(), PaymentStatus.REFUNDED, PaymentStatus.PAID)) {
+                    repository.cancelIfUnsent(part.id(), "Кошти повернуто покупцю");
+                    releaseStock(part.id());
+                    repository.syncPaymentStatus(order.id());
+                    if (order.buyerId() != null && repository.brandOrdersOf(order.id()).stream()
+                            .allMatch(bo -> bo.status() == BrandOrderStatus.CANCELLED
+                                || bo.paymentStatus() == PaymentStatus.REFUNDED)) {
                         bonuses.orderCancelled(order.buyerId(), order.id());
                     }
-                    log.info("Order {} was refunded", order.number());
+                    log.info("Order {}: the part of {} was refunded", order.number(), part.brandName());
                 }
             }
             case PENDING -> { }
         }
     }
 
-    /** The reservation job: card orders unpaid after 15 minutes give their stock back. */
+    /** The reservation job: brand orders unpaid after their 15 minutes give their stock back. */
     @Transactional
     public int releaseExpired() {
-        List<UUID> expired = repository.expireReservations();
-        for (UUID orderId : expired) {
-            giveBack(repository.heldItems(orderId));
+        List<OrderRepository.Expired> expired = repository.expireReservations();
+        for (OrderRepository.Expired part : expired) {
+            giveBack(repository.itemsOfBrandOrder(part.brandOrderId()));
         }
+        expired.stream().map(OrderRepository.Expired::orderId).distinct().forEach(repository::syncPaymentStatus);
         if (!expired.isEmpty()) {
-            log.info("Released the stock of {} unpaid order(s)", expired.size());
+            log.info("Released the stock of {} unpaid brand order(s)", expired.size());
         }
         return expired.size();
     }
@@ -375,7 +492,8 @@ public class OrderService {
             int items = repository.itemsOfOrder(order.id()).stream().mapToInt(ItemRow::quantity).sum();
             return new OrderViews.OrderSummary(order.number(), order.createdAt(), order.paymentMethod(),
                 order.paymentStatus(), order.totalUah(), items, brandOrders.stream()
-                    .map(bo -> new OrderViews.BrandStatus(bo.brandName(), bo.status(), bo.ttn())).toList());
+                    .map(bo -> new OrderViews.BrandStatus(bo.brandName(), bo.status(), bo.ttn(), bo.paymentStatus()))
+                    .toList());
         }).toList();
     }
 
@@ -397,7 +515,7 @@ public class OrderService {
             OrderRow order = orders.computeIfAbsent(bo.orderId(), id -> repository.findById(id).orElseThrow());
             list.add(new OrderViews.BrandOrderSummary(bo.id(), order.number(), bo.createdAt(), bo.status(),
                 bo.subtotalUah(), repository.itemCount(bo.id()), order.firstName() + " " + order.lastName(),
-                order.paymentMethod(), order.paymentStatus()));
+                order.paymentMethod(), bo.paymentStatus()));
         }
         int newCount = (int) rows.stream().filter(bo -> bo.status() == BrandOrderStatus.NEW).count();
         return new OrderViews.BrandOrderList(newCount, list);
@@ -425,12 +543,10 @@ public class OrderService {
             List.of(BrandOrderStatus.NEW, BrandOrderStatus.CONFIRMED), null, clean);
         BrandOrderRow bo = repository.visibleBrandOrder(brandId, id).orElseThrow();
         OrderRow order = repository.findById(bo.orderId()).orElseThrow();
-        if (order.stockReleasedAt() == null) {
-            giveBack(repository.itemsOfBrandOrder(id));
-        }
-        if (order.paymentStatus() == PaymentStatus.PAID) {
-            log.warn("Order {}: {} cancelled a paid part ({} UAH): refund it in the provider's cabinet",
-                order.number(), bo.brandName(), bo.subtotalUah());
+        releaseStock(id);
+        if (bo.paymentStatus() == PaymentStatus.PAID) {
+            log.warn("Order {}: {} cancelled a paid part ({} UAH): the brand refunds it in its LiqPay cabinet",
+                order.number(), bo.brandName(), bo.amountUah());
         }
         if (order.buyerId() != null && repository.brandOrdersOf(order.id()).stream()
                 .allMatch(other -> other.status() == BrandOrderStatus.CANCELLED)) {
@@ -461,9 +577,10 @@ public class OrderService {
         step(brandId, id, BrandOrderStatus.DELIVERED, List.of(BrandOrderStatus.SHIPPED), null, null);
         BrandOrderRow bo = repository.visibleBrandOrder(brandId, id).orElseThrow();
         OrderRow order = repository.findById(bo.orderId()).orElseThrow();
-        if (order.buyerId() != null
-                && (order.paymentStatus() == PaymentStatus.PAID || order.paymentStatus() == PaymentStatus.COD)) {
-            bonuses.cashback(order.buyerId(), order.id(), bo.id(), paidShare(order, bo));
+        if (platform.enabled() && order.buyerId() != null
+                && (bo.paymentStatus() == PaymentStatus.PAID || bo.paymentStatus() == PaymentStatus.COD)) {
+            // Cashback is FULLA's money: only with platform-funded discounts on (ADR-0033).
+            bonuses.cashback(order.buyerId(), order.id(), bo.id(), bo.amountUah());
         }
         return brandOrder(brandId, id);
     }
@@ -482,12 +599,18 @@ public class OrderService {
     // ---------- helpers ----------
 
     /**
-     * What the buyer actually paid for one brand's part: the order's total (after every discount
-     * and the bonuses) split by the parts' sums, rounded down.
+     * «Статистика» (ADR-0033): the last 12 Kyiv months of brand_sales_stats, newest first, and the
+     * commission placeholder (nothing is charged while it is off).
      */
-    private int paidShare(OrderRow order, BrandOrderRow part) {
-        long all = repository.brandOrdersOf(order.id()).stream().mapToLong(BrandOrderRow::subtotalUah).sum();
-        return all == 0 ? 0 : (int) ((long) order.totalUah() * part.subtotalUah() / all);
+    @Transactional(readOnly = true)
+    OrderViews.BrandStats stats(UUID brandId) {
+        LocalDate from = LocalDate.now(KYIV).withDayOfMonth(1).minusMonths(11);
+        List<OrderViews.MonthStats> months = repository.monthlyStats(brandId, from).stream()
+            .map(m -> new OrderViews.MonthStats(m.month().toString().substring(0, 7), m.orders(), m.paid(),
+                m.delivered(), m.paidUah(), m.clicks(), m.likes()))
+            .toList();
+        return new OrderViews.BrandStats(months, new OrderViews.Commission(commission.enabled(),
+            commission.ratePercent(), commission.freeUntil(), 0));
     }
 
     /** The discounts of a placed order, in the order they were applied. */
@@ -537,21 +660,24 @@ public class OrderService {
         Map<UUID, List<ItemRow>> items = repository.itemsOfOrder(order.id()).stream()
             .collect(Collectors.groupingBy(ItemRow::brandOrderId, LinkedHashMap::new, Collectors.toList()));
         List<BrandOrderView> brandOrders = repository.brandOrdersOf(order.id()).stream()
-            .map(bo -> new BrandOrderView(bo.id(), bo.brandName(), bo.status(), bo.subtotalUah(), bo.ttn(),
+            .map(bo -> new BrandOrderView(bo.id(), bo.brandName(), bo.status(), bo.subtotalUah(), bo.paymentStatus(),
+                bo.amountUah(), bo.paymentStatus() == PaymentStatus.PENDING ? bo.reservedUntil() : null, bo.ttn(),
                 DeliveryService.trackingUrl(bo.ttn()), bo.cancelReason(),
                 items.getOrDefault(bo.id(), List.of()).stream().map(OrderService::itemView).toList()))
             .sorted(Comparator.comparing(BrandOrderView::brandName))
             .toList();
+        Instant reservedUntil = brandOrders.stream()
+            .filter(bo -> bo.paymentStatus() == PaymentStatus.PENDING && bo.reservedUntil() != null)
+            .map(BrandOrderView::reservedUntil).min(Comparator.naturalOrder()).orElse(null);
         return new OrderDetails(order.number(), order.createdAt(), contact(order), delivery(order),
-            order.paymentMethod(), order.paymentStatus(), order.totalUah(),
-            order.paymentStatus() == PaymentStatus.PENDING ? order.reservedUntil() : null, brandOrders,
+            order.paymentMethod(), order.paymentStatus(), order.totalUah(), reservedUntil, brandOrders,
             order.itemsUah(), discounts(order));
     }
 
     private OrderViews.BrandOrderDetails brandDetails(BrandOrderRow bo) {
         OrderRow order = repository.findById(bo.orderId()).orElseThrow();
         return new OrderViews.BrandOrderDetails(bo.id(), order.number(), bo.createdAt(), bo.status(),
-            bo.subtotalUah(), contact(order), delivery(order), order.paymentMethod(), order.paymentStatus(),
+            bo.subtotalUah(), contact(order), delivery(order), order.paymentMethod(), bo.paymentStatus(),
             bo.ttn(), DeliveryService.trackingUrl(bo.ttn()), bo.cancelReason(),
             repository.itemsOfBrandOrder(bo.id()).stream().map(OrderService::itemView).toList());
     }
@@ -583,9 +709,29 @@ public class OrderService {
         });
     }
 
-    private void releaseStock(UUID orderId) {
-        if (repository.claimStockRelease(orderId)) {
-            giveBack(repository.heldItems(orderId));
+    /**
+     * One brand's part is paid: its brand gets the new order at once; the buyer's confirmation
+     * goes when the last part is paid.
+     */
+    private void notifyBrandPaid(UUID orderId, UUID brandOrderId) {
+        OrderRow order = repository.findById(orderId).orElseThrow();
+        OrderDetails details = details(order);
+        BrandOrderRow part = repository.findBrandOrder(brandOrderId).orElseThrow();
+        BrandOrderView view = details.brandOrders().stream().filter(bo -> bo.id().equals(brandOrderId))
+            .findFirst().orElseThrow();
+        boolean allPaid = order.paymentStatus() == PaymentStatus.PAID;
+        afterCommit(() -> {
+            mailer.newBrandOrder(part.brandEmail(), details.number(), view);
+            if (allPaid) {
+                mailer.orderConfirmed(details);
+            }
+        });
+    }
+
+    /** Gives one brand order's stock back, once. */
+    private void releaseStock(UUID brandOrderId) {
+        if (repository.claimStockRelease(brandOrderId)) {
+            giveBack(repository.itemsOfBrandOrder(brandOrderId));
         }
     }
 

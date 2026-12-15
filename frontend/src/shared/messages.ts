@@ -175,6 +175,15 @@ export const stockTexts: Widen<typeof uk.stockTexts> = EN
 export const termsTexts: Widen<typeof uk.termsTexts> = EN
   ? en.termsTexts
   : uk.termsTexts;
+export const paymentSettingsTexts: Widen<typeof uk.paymentSettingsTexts> = EN
+  ? en.paymentSettingsTexts
+  : uk.paymentSettingsTexts;
+export const brandStatsTexts: Widen<typeof uk.brandStatsTexts> = EN
+  ? en.brandStatsTexts
+  : uk.brandStatsTexts;
+export const brandTermsTexts: Widen<typeof uk.brandTermsTexts> = EN
+  ? en.brandTermsTexts
+  : uk.brandTermsTexts;
 export const styleTexts: Widen<typeof uk.styleTexts> = EN
   ? en.styleTexts
   : uk.styleTexts;

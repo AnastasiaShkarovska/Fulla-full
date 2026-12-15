@@ -16,14 +16,16 @@ import ua.fulla.orders.OrderValues.PaymentStatus;
 
 /**
  * SQL of {@code orders}, {@code brand_orders} and {@code order_items} (ADR-0029). Every brand
- * query filters by the session's brand (INV-07) and shows only orders that are paid or cash on
- * delivery: an order waiting for its card payment is not the brand's business yet.
+ * query filters by the session's brand (INV-07) and shows only brand orders that are paid or cash
+ * on delivery: a part waiting for its card payment is not the brand's business yet. Since
+ * ADR-0033 each brand order has its own payment status and reservation; {@code orders.payment_status}
+ * is their summary ({@link #syncPaymentStatus}).
  */
 @Repository
 class OrderRepository {
 
-    /** Brand orders a brand may see: paid, cash on delivery, or refunded later. */
-    private static final String VISIBLE = "o.payment_status IN ('paid', 'cod', 'refunded')";
+    /** Brand orders a brand may see: its part is paid, cash on delivery, or refunded later. */
+    private static final String VISIBLE = "bo.payment_status IN ('paid', 'cod', 'refunded')";
 
     record OrderRow(UUID id, String number, UUID buyerId, UUID guestToken, String firstName, String lastName,
             String phone, String email, DeliveryMethod deliveryMethod, String cityRef, String cityName,
@@ -33,7 +35,8 @@ class OrderRepository {
             int promoDiscountUah, int plusDiscountUah, int bonusSpentUah) {}
 
     record BrandOrderRow(UUID id, UUID orderId, UUID brandId, String brandName, String brandEmail,
-            BrandOrderStatus status, int subtotalUah, String ttn, String cancelReason, Instant createdAt) {}
+            BrandOrderStatus status, int subtotalUah, String ttn, String cancelReason, Instant createdAt,
+            PaymentStatus paymentStatus, int amountUah, Instant reservedUntil, Instant stockReleasedAt) {}
 
     record ItemRow(UUID brandOrderId, UUID productId, UUID variantId, String productName, String size,
             String color, String sku, String photoUrl, int unitPriceUah, int quantity) {}
@@ -49,7 +52,8 @@ class OrderRepository {
 
     private static final String SELECT_BRAND_ORDER = """
         SELECT bo.id, bo.order_id, bo.brand_id, COALESCE(bp.name, '') AS brand_name, ba.email AS brand_email,
-               bo.status, bo.subtotal_uah, bo.ttn, bo.cancel_reason, bo.created_at
+               bo.status, bo.subtotal_uah, bo.ttn, bo.cancel_reason, bo.created_at,
+               bo.payment_status, bo.amount_uah, bo.reserved_until, bo.stock_released_at
         FROM brand_orders bo
         JOIN orders o ON o.id = bo.order_id
         JOIN brand_accounts ba ON ba.id = bo.brand_id
@@ -106,13 +110,23 @@ class OrderRepository {
             .single();
     }
 
-    UUID insertBrandOrder(UUID orderId, UUID brandId, int subtotalUah) {
+    /** One brand's part: its subtotal, what is paid for it, and (card) its own reservation. */
+    UUID insertBrandOrder(UUID orderId, UUID brandId, int subtotalUah, int amountUah, PaymentStatus paymentStatus,
+            Instant reservedUntil) {
         return jdbc.sql("""
-                INSERT INTO brand_orders (order_id, brand_id, subtotal_uah) VALUES (:order, :brand, :subtotal)
+                INSERT INTO brand_orders (order_id, brand_id, subtotal_uah, amount_uah, payment_status, reserved_until)
+                VALUES (:order, :brand, :subtotal, :amount, :payStatus, :until)
                 RETURNING id
                 """)
             .param("order", orderId).param("brand", brandId).param("subtotal", subtotalUah)
+            .param("amount", amountUah).param("payStatus", OrderValues.db(paymentStatus))
+            .param("until", reservedUntil == null ? null : Timestamp.from(reservedUntil))
             .query(UUID.class).single();
+    }
+
+    Optional<BrandOrderRow> findBrandOrder(UUID id) {
+        return jdbc.sql(SELECT_BRAND_ORDER + " WHERE bo.id = :id").param("id", id)
+            .query(OrderRepository::brandOrder).optional();
     }
 
     void insertItem(UUID brandOrderId, ItemRow item) {
@@ -151,7 +165,7 @@ class OrderRepository {
                 JOIN brand_orders bo ON bo.order_id = o.id
                 JOIN order_items oi ON oi.brand_order_id = bo.id
                 WHERE o.buyer_id = :b AND bo.status <> 'cancelled'
-                  AND o.payment_status NOT IN ('failed', 'refunded')
+                  AND bo.payment_status NOT IN ('failed', 'refunded')
                 GROUP BY oi.product_id
                 ORDER BY max(o.created_at) DESC, oi.product_id
                 LIMIT 200
@@ -177,62 +191,81 @@ class OrderRepository {
             .param("o", orderId).query(OrderRepository::item).list();
     }
 
-    /** The lines whose stock is still taken: the brand orders that are not cancelled. */
-    List<ItemRow> heldItems(UUID orderId) {
-        return jdbc.sql("""
-                SELECT oi.* FROM order_items oi JOIN brand_orders bo ON bo.id = oi.brand_order_id
-                WHERE bo.order_id = :o AND bo.status <> 'cancelled' ORDER BY oi.variant_id
-                """)
-            .param("o", orderId).query(OrderRepository::item).list();
-    }
-
     List<ItemRow> itemsOfBrandOrder(UUID brandOrderId) {
         return jdbc.sql("SELECT * FROM order_items WHERE brand_order_id = :bo ORDER BY product_name, size_label")
             .param("bo", brandOrderId).query(OrderRepository::item).list();
     }
 
-    /** Claims the release of the order's stock once: false = it was released already. */
-    boolean claimStockRelease(UUID orderId) {
-        return jdbc.sql("UPDATE orders SET stock_released_at = now(), updated_at = now() WHERE id = :id AND stock_released_at IS NULL")
-            .param("id", orderId).update() == 1;
+    /** Claims the release of one brand order's stock once: false = it was released already. */
+    boolean claimStockRelease(UUID brandOrderId) {
+        return jdbc.sql("""
+                UPDATE brand_orders SET stock_released_at = now(), updated_at = now()
+                WHERE id = :id AND stock_released_at IS NULL
+                """)
+            .param("id", brandOrderId).update() == 1;
     }
+
+    /** A brand's part takes its stock again (a payment after the reservation): not released any more. */
+    void stockTakenAgain(UUID brandOrderId) {
+        jdbc.sql("UPDATE brand_orders SET stock_released_at = NULL, updated_at = now() WHERE id = :id")
+            .param("id", brandOrderId).update();
+    }
+
+    record Expired(UUID brandOrderId, UUID orderId) {}
 
     /**
-     * Card orders whose 15 minutes are over: FAILED, stock released, in one statement each
-     * (a parallel run claims different rows). Returns their IDs.
+     * Brand orders whose 15 minutes are over unpaid: FAILED, stock released, in one statement
+     * (a parallel run claims different rows).
      */
-    List<UUID> expireReservations() {
+    List<Expired> expireReservations() {
         return jdbc.sql("""
-                UPDATE orders SET payment_status = 'failed', stock_released_at = now(), updated_at = now()
+                UPDATE brand_orders SET payment_status = 'failed', stock_released_at = now(), updated_at = now()
                 WHERE payment_status = 'pending' AND reserved_until < now() AND stock_released_at IS NULL
-                RETURNING id
+                RETURNING id, order_id
                 """)
-            .query(UUID.class).list();
+            .query((rs, n) -> new Expired(rs.getObject("id", UUID.class), rs.getObject("order_id", UUID.class)))
+            .list();
     }
 
-    boolean changePaymentStatus(UUID orderId, PaymentStatus to, PaymentStatus... from) {
+    /** One conditional UPDATE of a brand order's payment status (ADR-0009); false = nothing changed. */
+    boolean changePaymentStatus(UUID brandOrderId, PaymentStatus to, PaymentStatus... from) {
         String[] fromDb = java.util.Arrays.stream(from).map(OrderValues::db).toArray(String[]::new);
         return jdbc.sql("""
-                UPDATE orders SET payment_status = :to, updated_at = now(),
+                UPDATE brand_orders SET payment_status = :to, updated_at = now(),
                     reserved_until = CASE WHEN :to = 'pending' THEN reserved_until ELSE NULL END
                 WHERE id = :id AND payment_status = ANY(:from)
                 """)
-            .param("id", orderId).param("to", OrderValues.db(to)).param("from", fromDb)
+            .param("id", brandOrderId).param("to", OrderValues.db(to)).param("from", fromDb)
             .update() == 1;
     }
 
-    /** A new card attempt: PENDING again, the stock taken again, a new reservation. */
-    void renewReservation(UUID orderId, Instant until) {
+    /** A new card attempt of one brand's part: PENDING again, its stock held, 15 new minutes. */
+    void renewReservation(UUID brandOrderId, Instant until) {
         jdbc.sql("""
-                UPDATE orders SET payment_status = 'pending', stock_released_at = NULL, reserved_until = :until,
+                UPDATE brand_orders SET payment_status = 'pending', stock_released_at = NULL, reserved_until = :until,
                     updated_at = now()
-                WHERE id = :id
+                WHERE id = :id AND payment_status IN ('pending', 'failed')
                 """)
-            .param("id", orderId).param("until", Timestamp.from(until)).update();
+            .param("id", brandOrderId).param("until", Timestamp.from(until)).update();
     }
 
-    void stockTakenAgain(UUID orderId) {
-        jdbc.sql("UPDATE orders SET stock_released_at = NULL, updated_at = now() WHERE id = :id")
+    /**
+     * {@code orders.payment_status} as the summary of its brand orders, in one statement: COD; else
+     * PENDING while a part waits, FAILED while a part failed, PAID once every part is paid (or
+     * refunded later), REFUNDED when all were refunded.
+     */
+    void syncPaymentStatus(UUID orderId) {
+        jdbc.sql("""
+                UPDATE orders o SET payment_status = s.status, updated_at = now(), reserved_until = NULL
+                FROM (SELECT CASE
+                        WHEN bool_or(payment_status = 'cod') THEN 'cod'
+                        WHEN bool_or(payment_status = 'pending') THEN 'pending'
+                        WHEN bool_or(payment_status = 'failed') THEN 'failed'
+                        WHEN bool_or(payment_status = 'paid') THEN 'paid'
+                        ELSE 'refunded' END AS status
+                      FROM brand_orders WHERE order_id = :id) s
+                WHERE o.id = :id AND o.payment_status <> s.status
+                """)
             .param("id", orderId).update();
     }
 
@@ -269,7 +302,7 @@ class OrderRepository {
         };
         return jdbc.sql("UPDATE brand_orders bo SET status = :to, " + timestamp + " = now(), updated_at = now(),"
                 + " ttn = COALESCE(:ttn, bo.ttn), cancel_reason = COALESCE(:reason, bo.cancel_reason)"
-                + " FROM orders o WHERE o.id = bo.order_id AND bo.id = :id AND bo.brand_id = :brand"
+                + " WHERE bo.id = :id AND bo.brand_id = :brand"
                 + " AND bo.status = ANY(:from) AND " + VISIBLE)
             .param("to", OrderValues.db(to))
             .param("ttn", ttn)
@@ -280,15 +313,14 @@ class OrderRepository {
             .update() == 1;
     }
 
-    /** Refund: every brand order not yet sent is cancelled. */
-    List<UUID> cancelUnsent(UUID orderId, String reason) {
+    /** Refund of one brand's part: cancelled if not yet sent; false = it was sent (or cancelled). */
+    boolean cancelIfUnsent(UUID brandOrderId, String reason) {
         return jdbc.sql("""
                 UPDATE brand_orders SET status = 'cancelled', cancelled_at = now(), updated_at = now(),
                     cancel_reason = :reason
-                WHERE order_id = :o AND status IN ('new', 'confirmed')
-                RETURNING id
+                WHERE id = :id AND status IN ('new', 'confirmed')
                 """)
-            .param("o", orderId).param("reason", reason).query(UUID.class).list();
+            .param("id", brandOrderId).param("reason", reason).update() == 1;
     }
 
     SalesRow sales(UUID brandId, Instant from, Instant toExclusive) {
@@ -298,9 +330,8 @@ class OrderRepository {
                        COALESCE(sum(oi.quantity * oi.unit_price_uah), 0) AS sales,
                        COALESCE(sum(oi.quantity * oi.unit_price_uah) FILTER (WHERE bo.status = 'delivered'), 0) AS delivered
                 FROM brand_orders bo
-                JOIN orders o ON o.id = bo.order_id
                 JOIN order_items oi ON oi.brand_order_id = bo.id
-                WHERE bo.brand_id = :brand AND bo.status <> 'cancelled' AND o.payment_status IN ('paid', 'cod')
+                WHERE bo.brand_id = :brand AND bo.status <> 'cancelled' AND bo.payment_status IN ('paid', 'cod')
                   AND bo.created_at >= :from AND bo.created_at < :to
                 """)
             .param("brand", brandId).param("from", Timestamp.from(from)).param("to", Timestamp.from(toExclusive))
@@ -310,6 +341,25 @@ class OrderRepository {
     }
 
     record SalesRow(int orders, int items, long sales, long delivered) {}
+
+    /** One month of «Статистика» (the view brand_sales_stats, ADR-0033). */
+    record MonthRow(java.time.LocalDate month, int orders, int paid, int delivered, long paidUah, long clicks,
+            long likes) {}
+
+    /** The brand's months from {@code fromMonth} (the first day of a month), newest first. */
+    List<MonthRow> monthlyStats(UUID brandId, java.time.LocalDate fromMonth) {
+        return jdbc.sql("""
+                SELECT month, orders, paid, delivered, paid_uah, clicks, likes
+                FROM brand_sales_stats
+                WHERE brand_id = :brand AND month >= :from
+                ORDER BY month DESC
+                """)
+            .param("brand", brandId).param("from", fromMonth)
+            .query((rs, n) -> new MonthRow(rs.getObject("month", java.time.LocalDate.class), rs.getInt("orders"),
+                rs.getInt("paid"), rs.getInt("delivered"), rs.getLong("paid_uah"), rs.getLong("clicks"),
+                rs.getLong("likes")))
+            .list();
+    }
 
     private static OrderRow order(ResultSet rs, int n) throws SQLException {
         return new OrderRow(
@@ -353,7 +403,11 @@ class OrderRepository {
             rs.getInt("subtotal_uah"),
             rs.getString("ttn"),
             rs.getString("cancel_reason"),
-            instant(rs, "created_at"));
+            instant(rs, "created_at"),
+            OrderValues.fromDb(PaymentStatus.class, rs.getString("payment_status")),
+            rs.getInt("amount_uah"),
+            instant(rs, "reserved_until"),
+            instant(rs, "stock_released_at"));
     }
 
     private static ItemRow item(ResultSet rs, int n) throws SQLException {

@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import ua.fulla.payments.PaymentCapability;
 
 /** SQL of {@code product_variants} (ADR-0029). No DELETE: a removed variant becomes inactive. */
 @Repository
@@ -196,8 +197,15 @@ class VariantRepository {
                 rs.getString("sku"),
                 (Integer) rs.getObject("stock"),
                 rs.getBoolean("purchasable"),
-                (Integer) rs.getObject("old_price_uah")))
+                (Integer) rs.getObject("old_price_uah"),
+                PaymentCapability.NONE))
             .list();
+    }
+
+    /** The brand account of a card; empty for a demo-import card (no account). */
+    java.util.Optional<UUID> brandOf(UUID productId) {
+        return jdbc.sql("SELECT brand_id FROM products WHERE id = :id AND brand_id IS NOT NULL")
+            .param("id", productId).query(UUID.class).optional();
     }
 
     /**

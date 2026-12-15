@@ -21,3 +21,12 @@ export function useAppConfig() {
 export function useCheckoutEnabled(): boolean {
   return useAppConfig().data?.checkoutEnabled === true;
 }
+
+/**
+ * ADR-0033: FULLA's own discounts (promo codes, bonuses, «Щасливий свайп», FULLA+ −5 %). False
+ * while loading, on any error and while `fulla.platform-funded-discounts` is off: then nothing
+ * of them is shown (the code and the tables stay).
+ */
+export function usePlatformDiscounts(): boolean {
+  return useAppConfig().data?.platformFundedDiscounts === true;
+}

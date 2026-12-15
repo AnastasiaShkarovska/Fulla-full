@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useLogoutBrand } from "../features/cabinet-auth/api";
 import { BrandOrdersNavLink } from "../features/orders/BrandOrdersPage";
 import { BrandReviewsNavLink } from "../features/cabinet-reviews/BrandReviewsPage";
+import { BrandPaymentsNavLink } from "../features/cabinet-payments/BrandPaymentsPage";
+import { BrandStatsNavLink } from "../features/cabinet-payments/BrandStatsPage";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { BuyerHeader } from "./BuyerHeader";
 import { FavoritesLimitDialog } from "./FavoritesLimitDialog";
@@ -86,6 +88,8 @@ export function Layout() {
                 <NavLink to="/brand/profile">{h.profile}</NavLink>
                 <NavLink to="/brand/products">{h.products}</NavLink>
                 <BrandOrdersNavLink />
+                <BrandPaymentsNavLink />
+                <BrandStatsNavLink />
                 <BrandReviewsNavLink />
                 <button
                   type="button"
