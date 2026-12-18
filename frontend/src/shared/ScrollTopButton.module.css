@@ -2,8 +2,9 @@
    black with an off-white arrow; fades in after scrolling down, under dialogs and drawers. */
 .button {
   position: fixed;
-  right: var(--space-3);
-  bottom: var(--space-3);
+  /* Clear of the iPhone's home indicator and, in landscape, of the notch (0 elsewhere). */
+  right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-dropdown);
   display: inline-flex;
   align-items: center;

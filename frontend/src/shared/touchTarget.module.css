@@ -1,0 +1,22 @@
+/* Touch targets on a phone: every button and link at least --touch-target-min (40px) in both
+   directions. A phone = a screen under 768px, or a touch screen under 1024px (a phone in
+   landscape, a tablet); the desktop (≥ 1024px) keeps its sizes. Used with `composes:` by the
+   components, so each keeps its own look. The same media query is repeated where a component
+   sets its own touch size.
+
+   .textLink — a link in a sentence or a line of text: its touch area grows to 40px tall with
+     padding, and an equal negative margin keeps the text exactly where it was (no layout
+     change; on an inline link the vertical margin does nothing and the padding does not move
+     the line either).
+   .control — an icon or a small button: at least 40×40. */
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .textLink {
+    padding-block: calc((var(--touch-target-min) - 1em) / 2);
+    margin-block: calc((var(--touch-target-min) - 1em) / -2);
+  }
+
+  .control {
+    min-width: var(--touch-target-min);
+    min-height: var(--touch-target-min);
+  }
+}

@@ -52,7 +52,7 @@
 
 /* «Примірка»: the native modal <dialog>; no padding on it, so a click on it is the backdrop. */
 .dialog {
-  width: min(720px, calc(100vw - 2 * var(--space-2)));
+  width: min(720px, calc(100% - 2 * var(--space-2)));
   max-width: none;
   max-height: calc(100dvh - 2 * var(--space-2));
   /* Taller than the screen: the window scrolls inside, from its very top (never clipped). */
@@ -173,7 +173,7 @@
    whole window fits a 768–800px screen without scrolling inside it. */
 @media (min-width: 1024px) {
   .dialog {
-    width: min(960px, calc(100vw - 2 * var(--space-4)));
+    width: min(960px, calc(100% - 2 * var(--space-4)));
   }
 
   .content {

@@ -7,7 +7,16 @@ import {
 } from "../../shared/cart/OrderDetailsView";
 import styles from "../../shared/cart/shop.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
-import { myOrdersTexts as t, orderStatusTexts } from "../../shared/messages";
+import {
+  myOrdersTexts as t,
+  orderStatusTexts,
+  returnsTexts,
+} from "../../shared/messages";
+import type { EligibleReturnOrder } from "../../api/types";
+import { ReturnIcon } from "../../shared/icons";
+import { eligibleReturnsKey, getEligibleReturnOrders } from "../returns/api";
+import { returnFormPath } from "../returns/ReturnsPage";
+import returnStyles from "../returns/Returns.module.css";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
 import { getMyOrder, getMyOrders } from "./api";
@@ -20,6 +29,12 @@ export function MyOrdersPage() {
   const orders = useQuery({
     queryKey: ["my-orders"],
     queryFn: getMyOrders,
+    enabled,
+  });
+  // «Повернути або обміняти» (ADR-0034): beside each order with a brand part that still fits.
+  const eligible = useQuery({
+    queryKey: eligibleReturnsKey,
+    queryFn: getEligibleReturnOrders,
     enabled,
   });
   if (config.isPending) return <p role="status">{t.loading}</p>;
@@ -59,6 +74,11 @@ export function MyOrdersPage() {
                 )
                 .join(" · ")}
             </p>
+            <ReturnLinks
+              parts={(eligible.data ?? []).filter(
+                (part) => part.orderNumber === order.number,
+              )}
+            />
           </li>
         ))}
       </ul>
@@ -99,5 +119,29 @@ export function MyOrderPage() {
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * «Повернути або обміняти» under an order: one link per brand part that can still get a request,
+ * straight to its form on /returns (with the brand's name when the order has several).
+ */
+export function ReturnLinks({ parts }: { parts: EligibleReturnOrder[] }) {
+  if (parts.length === 0) return null;
+  return (
+    <p className={returnStyles.actions}>
+      {parts.map((part) => (
+        <Link
+          key={part.brandOrderId}
+          to={returnFormPath(part.brandOrderId)}
+          className={returnStyles.secondary}
+        >
+          <ReturnIcon className={returnStyles.icon} />
+          {parts.length > 1
+            ? returnsTexts.orderActionOf(part.brandName)
+            : returnsTexts.orderAction}
+        </Link>
+      ))}
+    </p>
   );
 }

@@ -52,6 +52,11 @@ class SchemaMigrationTest {
             // product reviews: the buyer's rating and text, the brand's reply (not yet in data-model.md)
             "product_reviews",
             // payments to each brand's own LiqPay (ADR-0033); brand_sales_stats is a view
-            "brand_payment_settings", "brand_sales_stats");
+            "brand_payment_settings", "brand_sales_stats",
+            // returns and exchanges, the FULLA administrator (ADR-0034)
+            "admin_accounts", "brand_return_settings", "return_requests", "return_items", "return_photos",
+            "return_status_history", "return_refunds",
+            // «Запитати бренд»: question threads, their messages and reports (ADR-0035)
+            "product_questions", "question_messages", "question_reports");
     }
 }

@@ -299,16 +299,25 @@ describe("/info/:slug", () => {
     );
 
   // «Бонуси» shows the real account (or the rules) instead of a stub: its own test below.
-  it.each(INFO_SLUGS.filter((slug) => slug !== "bonuses"))(
-    "%s: its title, its text and «Сторінка в розробці»",
-    (slug) => {
-      const out = page(`/info/${slug}`);
-      const text = infoTexts.pages[slug];
-      expect(out).toContain(`>${text.title}</h1>`);
-      expect(out).toContain(text.body[0]?.replace(/'/g, "&#x27;") ?? "");
-      expect(out).toContain(infoTexts.inProgress);
-    },
-  );
+  it.each(
+    INFO_SLUGS.filter((slug) => slug !== "bonuses" && slug !== "returns"),
+  )("%s: its title, its text and «Сторінка в розробці»", (slug) => {
+    const out = page(`/info/${slug}`);
+    const text = infoTexts.pages[slug];
+    expect(out).toContain(`>${text.title}</h1>`);
+    expect(out).toContain(text.body[0]?.replace(/'/g, "&#x27;") ?? "");
+    expect(out).toContain(infoTexts.inProgress);
+  });
+
+  it("returns: the real rules and a link to /returns, no «Сторінка в розробці» (ADR-0034)", () => {
+    const out = page("/info/returns");
+    const text = infoTexts.pages.returns;
+    expect(out).toContain(`>${text.title}</h1>`);
+    for (const paragraph of text.body)
+      expect(out).toContain(paragraph.replace(/'/g, "&#x27;"));
+    expect(out).toContain('href="/returns"');
+    expect(out).not.toContain(infoTexts.inProgress);
+  });
 
   it("contacts: the placeholder email and «Київ, Україна»", () => {
     const out = renderToString(<InfoPageView slug="contacts" />);

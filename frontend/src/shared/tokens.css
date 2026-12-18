@@ -20,7 +20,7 @@
   --color-olive-light: #8a8c6e; /* khaki: secondary elements; black text on it 5.6:1 */
   --color-black: #0d0d0d; /* text, buttons, the top bar */
   --color-white: #ffffff;
-  --color-offwhite: #f4f4f2; /* page background */
+  --color-offwhite: #fafaf8; /* page background: a soft white */
   --color-gray-border: #d4d4cf; /* thin borders of cards and fields */
   --color-gray-text: #6b6b66; /* secondary text; 4.9:1 on --color-offwhite */
   /* «ПЕРЕВЕРНУТИ» / «НАЗАД» on the swipe feed's card (shared/ProductCard/FlipButton): its text
@@ -62,10 +62,10 @@
      the gold (black text on it 18:1, --color-text-muted 5.0:1, --color-gold-text 4.6:1), and a
      thin warm frame for the white cards on it, instead of the gray one. */
   --color-cream: #faf6ec;
-  /* The buyer pages' background (Layout.tsx layout--buyer): the warm milky of the cabinets, so
-     the whole site is one warm palette; the white product cards still stand out on it. The
-     dark themes keep their dark page (themes.css). */
-  --color-page-buyer: var(--color-cream);
+  /* The buyer pages' background (Layout.tsx layout--buyer): a soft white (--color-offwhite);
+     the white product cards still stand out on it. The dark themes keep their dark page
+     (themes.css). */
+  --color-page-buyer: var(--color-offwhite);
   /* The site's one cherry: every cherry button and panel of the buyer (the hero's «Почати
      свайпати», the brands' panels, «Свайпати …» in the «Каталог» menu, the city picker) reads
      these through --hero-cta-* below. White text on it 10.5:1. */
@@ -310,8 +310,14 @@
   /* Side column of such a form on desktop (the photo block). */
   --form-aside-width: 320px;
   /* Side padding of the page (and of the header, the menus): equal on both sides, growing
-     with the window — 16px on a phone, 3vw between, 48px from 1600px. */
-  --layout-gutter: clamp(16px, 3vw, 48px);
+     with the window — 16px on a phone, 3vw between, 48px from 1600px. A phone in landscape
+     (viewport-fit=cover in index.html) keeps the content clear of the notch: never less than
+     the safe area on either side (0 everywhere else, so the desktop is unchanged). */
+  --layout-gutter: max(
+    clamp(16px, 3vw, 48px),
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px)
+  );
   /* Auth pages (/login, /register, /brand/register): one card size for all three. The width
      follows the screen: the whole column on a phone, ~80vw from --bp-tablet,
      clamp(320px, 50vw, 880px) from --bp-desktop (set in the media queries at the end). */
@@ -553,6 +559,9 @@
   --icon-size-sm: 16px;
   /* Touch target of an icon link (WCAG 2.5.5 recommends 44 px). */
   --icon-button-size: 44px;
+  /* The smallest touch target on a phone (< 768px): every button and link is at least this
+     tall and wide there (shared/touchTarget.module.css). The desktop keeps its sizes. */
+  --touch-target-min: 40px;
   /* Underline of the active header icon. */
   --indicator-width: 2px;
   --header-menu-width: 240px;

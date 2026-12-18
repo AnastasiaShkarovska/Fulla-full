@@ -61,3 +61,11 @@
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
 }
+
+/* Phones (touchTarget.module.css): «Фільтри» and the quick chips are 40px tall, the row 48px
+   (on /feed: FeedPage.module.css --feed-filters-height follows). */
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .bar {
+    --filters-chip-height: var(--touch-target-min);
+  }
+}

@@ -2,7 +2,7 @@
    the actions in one row of equal buttons at the bottom (one under another when they do not fit). */
 .dialog {
   composes: dialog from "./ConfirmDialog.module.css";
-  width: min(var(--dialog-wide-max-width), calc(100vw - 2 * var(--space-2)));
+  width: min(var(--dialog-wide-max-width), calc(100% - 2 * var(--space-2)));
 }
 
 /* Positioned: the ✕ sits in its corner. */

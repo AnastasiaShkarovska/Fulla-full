@@ -371,3 +371,12 @@
     box-shadow: none;
   }
 }
+
+/* Phones (touchTarget.module.css): «Очистити» and «Назад» are full touch targets (40×40, the icon stays). */
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .search .clear,
+  .search .back {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+  }
+}

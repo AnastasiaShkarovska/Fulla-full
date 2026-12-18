@@ -1,0 +1,166 @@
+/* «Мої питання» (/questions, ADR-0035): the list of threads and one thread as a chat. FULLA's
+   green #4fa34a, no black (the darkest ink is green mixed into the theme's text colour). */
+
+.page {
+  --q-green: #4fa34a;
+  --q-green-faint: color-mix(in srgb, #4fa34a 7%, var(--color-surface));
+  --q-ink: color-mix(in srgb, #4fa34a 30%, var(--color-text));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-2)
+    calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-tight);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--touch-target-min);
+  color: var(--q-ink);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 14px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.item:hover {
+  border-color: var(--q-green);
+}
+
+.item[data-unread="true"] {
+  border-color: var(--q-green);
+  background-color: var(--q-green-faint);
+}
+
+.photo {
+  flex: none;
+  width: 52px;
+  height: 66px;
+  border-radius: 8px;
+  object-fit: cover;
+  background-color: var(--color-surface-2);
+}
+
+.body {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.preview {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status {
+  flex: none;
+  padding: 2px var(--space-1);
+  border-radius: 999px;
+  border: var(--border-width) solid var(--color-border);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.status[data-status="ANSWERED"] {
+  border-color: var(--q-green);
+  color: var(--q-ink);
+}
+
+.new {
+  flex: none;
+  padding: 2px var(--space-1);
+  border-radius: 999px;
+  background-color: #4fa34a;
+  color: var(--color-white);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-3);
+  border-radius: 999px;
+  background-color: #4fa34a;
+  color: var(--color-white);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}

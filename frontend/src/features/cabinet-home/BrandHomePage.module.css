@@ -302,3 +302,13 @@
   font-size: var(--font-size-xs);
   overflow-wrap: anywhere;
 }
+
+/* Phones (touchTarget.module.css): «Сайт бренду» and «Усі товари» get a 40px touch area
+   without moving. */
+.website {
+  composes: textLink from "../../shared/touchTarget.module.css";
+}
+
+.allProducts {
+  composes: textLink from "../../shared/touchTarget.module.css";
+}

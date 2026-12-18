@@ -9,9 +9,9 @@ spring:
   servlet:
     multipart:
       # Image uploads (ADR-0007): 5MB = 5 242 880 bytes per file; a bigger file -> 400 IMAGE_INVALID.
-      # The request may be a little larger because of the multipart headers.
+      # A return request carries up to 3 photos of 5MB (ADR-0034), plus the multipart headers.
       max-file-size: 5MB
-      max-request-size: 6MB
+      max-request-size: 16MB
   autoconfigure:
     # No default in-memory user (it logs a generated password); accounts come from our own tables.
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
@@ -79,6 +79,20 @@ fulla:
     # false = never call out (tests): the feed then uses the season alone.
     enabled: ${FULLA_WEATHER_ENABLED:true}
     base-url: https://api.open-meteo.com/v1/forecast
+  returns:
+    # Returns and exchanges (ADR-0034). The deadlines are counted in days from the last state change.
+    window-days: 14
+    brand-response-days: 3
+    close-after-days: 14
+    # New return requests per buyer and minute; above it -> 429
+    max-requests-per-minute: 3
+    job-interval: PT10M
+  questions:
+    # «Запитати бренд» (ADR-0035): per buyer and hour; above it -> 429
+    max-questions-per-hour: 5
+    max-messages-per-hour: 30
+    # An OPEN question waiting longer than this is highlighted in the brand cabinet
+    answer-hours: 24
   auth:
     # Login + register attempts per minute from one IP address; above it -> 429 (ADR-0006)
     max-attempts-per-minute: 10

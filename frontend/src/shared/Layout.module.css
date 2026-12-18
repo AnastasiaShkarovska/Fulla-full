@@ -1,0 +1,24 @@
+/* The brand cabinet's bar. Its base styles are the .layout-* rules of index.css; this only lets
+   it fit any screen. Its items (the links, «Повернення (N нових)» of ADR-0034 and «Вийти») never
+   fit one row of a phone, nor of a tablet: they wrap into as many rows as needed instead of
+   running past the screen's right edge, where .layout's overflow-x: clip used to cut «Відгуки»
+   and «Вийти» off. Where they fit one row (a laptop), wrapping changes nothing. */
+.nav {
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  row-gap: 0;
+}
+
+.nav > * {
+  min-width: 0;
+}
+
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  /* index.css (.layout-nav .layout-logout, loaded after the modules): 32px tall, so the frame
+     never touches the bar; on a phone a full touch target. button.logout outweighs it. */
+  .nav > button.logout {
+    min-width: var(--touch-target-min);
+    min-height: var(--touch-target-min);
+    height: auto;
+  }
+}

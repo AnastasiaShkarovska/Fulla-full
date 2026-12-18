@@ -15,7 +15,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
 
 /**
  * Access rules, CSRF and the 401/403 envelopes (ADR-0006).
- * Login itself is added by the brandauth and buyer features.
+ * Login itself is added by the brandauth, buyer and admin features.
  */
 @Configuration
 public class SecurityConfig {
@@ -28,6 +28,13 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/brand/register", "/api/brand/login").permitAll()
                 .requestMatchers("/api/brand/**").hasRole("BRAND")
+                // Returns and exchanges (ADR-0034): the buyer's requests, the brand's, the administrator's.
+                .requestMatchers("/api/returns", "/api/returns/**").hasRole("BUYER")
+                // «Запитати бренд» (ADR-0035): the buyer's own threads; the brand's are under /api/cabinet.
+                .requestMatchers("/api/questions", "/api/questions/**").hasRole("BUYER")
+                .requestMatchers("/api/cabinet/**").hasRole("BRAND")
+                .requestMatchers("/api/admin/login").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/me/**").hasRole("BUYER")
                 .requestMatchers("/api/buyer/logout", "/api/buyer/me").hasRole("BUYER")
                 // «Знижки й акції»: the bonus account, «Вподобане подешевшало», «Щасливий свайп».

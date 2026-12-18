@@ -14,6 +14,12 @@ interface ImageStore {
     /** Stores the bytes, already checked by {@link ImageService}, and returns the new image ID. */
     UUID save(UUID uploadedBy, String contentType, byte[] bytes);
 
+    /**
+     * Stores checked bytes as a private image (ADR-0034): no uploading brand, and the public
+     * {@code GET /api/images/{id}} never serves it; only the feature that keeps its ID does.
+     */
+    UUID savePrivate(String contentType, byte[] bytes);
+
     Optional<StoredImage> get(UUID id);
 
     /** T-8: whether the image exists and was uploaded by this brand; does not load the bytes. */

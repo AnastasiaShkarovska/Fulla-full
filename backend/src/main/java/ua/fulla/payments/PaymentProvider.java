@@ -29,6 +29,26 @@ interface PaymentProvider {
      */
     Callback verify(Map<String, String> params, MerchantKeys keys);
 
+    /**
+     * Gives back part of a paid payment (ADR-0034): one server-to-server call, signed with the
+     * brand's keys. Never throws for an answer of the provider: a refused or unanswered call is a
+     * {@link RefundResult} too.
+     *
+     * @param keys the brand's merchant keys; null for the fake provider
+     */
+    RefundResult refund(RefundRequest refund, MerchantKeys keys);
+
+    /** What to give back: {@code paymentId} is the order ID the provider knows the payment by. */
+    record RefundRequest(UUID paymentId, int amountUah) {}
+
+    /**
+     * @param outcome  SUCCESS = the money went back; FAILED = the provider refused; UNKNOWN = no answer
+     * @param response the provider's answer as it came (never the request, never a key); null without one
+     */
+    record RefundResult(RefundOutcome outcome, String response) {}
+
+    enum RefundOutcome { SUCCESS, FAILED, UNKNOWN }
+
     /** A brand's LiqPay keys, decrypted only for the moment of one call. Never logged. */
     record MerchantKeys(String publicKey, String privateKey, boolean sandbox) {
         @Override

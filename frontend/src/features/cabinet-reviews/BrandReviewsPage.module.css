@@ -345,3 +345,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Phones (touchTarget.module.css): the filter chips are 40px tall; the product select is 16px,
+   so iPhone does not zoom in on it. */
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .chip {
+    min-height: var(--touch-target-min);
+  }
+
+  .select,
+  .textarea {
+    font-size: max(var(--font-size-md), 1em);
+  }
+}

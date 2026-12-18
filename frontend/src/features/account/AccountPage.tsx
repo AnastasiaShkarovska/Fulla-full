@@ -18,6 +18,8 @@ import {
   buyerProfileTexts as t,
   orderStatusTexts,
   plusTexts,
+  questionTexts,
+  returnsTexts,
 } from "../../shared/messages";
 import {
   HangerIcon,
@@ -25,8 +27,12 @@ import {
   OrdersIcon,
   ParcelIcon,
   PencilIcon,
+  MessageIcon,
+  ReturnIcon,
   UserIcon,
 } from "../../shared/icons";
+import { useMyQuestionsUnread } from "../../shared/questions/useQuestionsBadge";
+import questionStyles from "../../shared/questions/Questions.module.css";
 import {
   favoriteList,
   useProductList,
@@ -53,6 +59,7 @@ export function AccountPage() {
   const logout = useBuyerLogout();
   const plus = usePlus();
   const orders = useAccountOrders();
+  const questionsUnread = useMyQuestionsUnread();
   const [confirming, setConfirming] = useState(false);
   const greetingName = useVocativeName(buyer?.name ?? "");
   const skipped =
@@ -77,6 +84,7 @@ export function AccountPage() {
         hedgehogName={avatar.hedgehogName}
         plusActive={plus.status === null ? null : plus.status.active}
         orders={orders}
+        questionsUnread={questionsUnread}
         activeSection={location.hash}
         delivery={<DeliveryProfileBlock initialBuyerName={buyer.name} />}
         plus={<PlusAccountBlock photoOnly />}
@@ -157,6 +165,8 @@ interface AccountViewProps {
   plusActive?: boolean | null;
   /** «Мої замовлення» card (null: not shown). */
   orders?: AccountOrders;
+  /** «Мої питання» (ADR-0035): brand answers not opened yet. */
+  questionsUnread?: number;
   /** location.hash: the menu item of that card is the active one («Профіль» by default). */
   activeSection?: string;
   /** «Дані для доставки», beside «Особисті дані». */
@@ -186,6 +196,7 @@ export function AccountView({
   hedgehogName = null,
   plusActive = null,
   orders = null,
+  questionsUnread = 0,
   activeSection = "",
   delivery = null,
   plus = null,
@@ -252,6 +263,20 @@ export function AccountView({
                 text={t.navOrders}
               />
             )}
+            {orders !== null && (
+              <SectionLink
+                to="/returns"
+                icon={<ReturnIcon />}
+                text={returnsTexts.menu}
+              />
+            )}
+            <SectionLink
+              to="/questions"
+              icon={<MessageIcon />}
+              text={questionTexts.menu}
+              count={questionsUnread}
+              countLabel={questionTexts.newAnswers(questionsUnread)}
+            />
             <SectionLink
               to="/favorites"
               icon={<HeartIcon />}
@@ -383,12 +408,17 @@ function SectionLink({
   icon,
   text,
   current = false,
+  count = 0,
+  countLabel,
 }: {
   href?: string;
   to?: string;
   icon: ReactNode;
   text: string;
   current?: boolean;
+  /** A green badge after the text (0: none), read out as `countLabel`. */
+  count?: number;
+  countLabel?: string;
 }) {
   const content = (
     <>
@@ -396,6 +426,11 @@ function SectionLink({
         {icon}
       </span>
       {text}
+      {count > 0 && (
+        <span className={questionStyles.badge} aria-label={countLabel}>
+          {count > 99 ? "99+" : count}
+        </span>
+      )}
     </>
   );
   return (

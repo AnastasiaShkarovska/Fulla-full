@@ -110,6 +110,15 @@ export const messages: Record<ErrorCode, string> = {
   // PROVISIONAL: no story gives a text for these codes (Q-08, Q-13).
   // To be replaced by the designer/lead.
   PASSWORD_TOO_SHORT: "Пароль має містити від 8 до 72 символів",
+  RETURN_INVALID:
+    "Перевірте заявку: тип, причину, товари й коментар до 500 символів",
+  RETURN_PHOTO_REQUIRED:
+    "Додайте хоча б одне фото: для браку чи не того товару воно обовʼязкове",
+  RETURN_WINDOW_CLOSED:
+    "Повернути чи обміняти можна протягом 14 днів після отримання замовлення",
+  RETURN_QUANTITY_EXCEEDED: "Ця річ уже є в іншій заявці на повернення",
+  EXCHANGE_VARIANT_UNAVAILABLE:
+    "Такого розміру чи кольору цього товару зараз немає в наявності",
   TOO_MANY_REQUESTS: "Забагато спроб. Спробуйте ще раз за хвилину",
   REVIEW_TEXT_REJECTED:
     "У тексті є неприпустимі слова. Перепишіть, будь ласка, без них",
@@ -1931,6 +1940,258 @@ export const myOrdersTexts = {
   loading: "Завантаження…",
 } as const;
 
+/** «Повернення і обмін» (/returns, /returns/:id; ADR-0034). */
+export const returnsTexts = {
+  title: "Повернення і обмін",
+  loading: "Завантаження…",
+  intro:
+    "Повернути або обміняти річ можна протягом 14 днів після того, як ви отримали замовлення.",
+  rulesTitle: "Правила",
+  rules: [
+    "14 днів від дня, коли замовлення отримано у відділенні чи від курʼєра.",
+    "Річ без слідів носіння, з бирками й в оригінальному пакуванні.",
+    "Обміняти можна на інший розмір або колір того самого товару, якщо він є в наявності. Ціна та сама, без доплат.",
+    "Хто оплачує доставку повернення, визначає бренд. Ви побачите це в заявці ще до того, як її надішлете.",
+    "Для браку чи не того товару додайте хоча б одне фото.",
+    "Гроші повертаються за товар, доставку замовлення не повертаємо.",
+  ],
+  guestLogin: "Увійти, щоб оформити",
+  start: "Оформити повернення або обмін",
+  pickTitle: "Оберіть замовлення",
+  pickEmpty:
+    "Зараз немає замовлень, які можна повернути: заявку можна подати протягом 14 днів після отримання.",
+  pickOrder: (number: string) => `Замовлення ${number}`,
+  until: (date: string) => `Можна до ${date}`,
+  returnable: (count: number) =>
+    `${count} ${pluralUk(count, ["річ", "речі", "речей"])} можна повернути`,
+  cancelPick: "Не зараз",
+  myRequests: "Мої заявки",
+  noRequests: "Заявок ще немає.",
+  request: (number: string) => `Заявка до замовлення ${number}`,
+  itemsCount: (count: number) =>
+    `${count} ${pluralUk(count, ["річ", "речі", "речей"])}`,
+  from: (date: string) => `від ${date}`,
+  // ---------- the form ----------
+  formTitle: (number: string, brand: string) =>
+    `Замовлення ${number} · ${brand}`,
+  otherOrder: "Обрати інше замовлення",
+  closed: "Термін повернення для цього замовлення минув.",
+  nothingLeft: "Усі речі цього замовлення вже в заявках.",
+  itemsLegend: "Що повертаєте",
+  quantity: "Кількість",
+  inOtherRequest: "Уже в іншій заявці",
+  typeLegend: "Що зробити",
+  exchangeTo: "Обміняти на",
+  exchangeNone: "Іншого розміру чи кольору зараз немає в наявності",
+  exchangeLeft: (count: number) => `залишилось ${count}`,
+  reasonLegend: "Причина",
+  comment: "Коментар",
+  commentOptional: "необовʼязково",
+  commentCount: (count: number, max: number) => `${count}/${max}`,
+  photos: "Фото",
+  photosHint: "До 3 фото: PNG, JPG або WEBP, до 5 МБ кожне.",
+  photosRequired: "Для браку чи не того товару фото обовʼязкове.",
+  addPhoto: "Додати фото",
+  removePhoto: (name: string) => `Прибрати фото ${name}`,
+  payerLine: (who: string) => `Доставку повернення оплачує: ${who}`,
+  payer: { BUYER: "покупець", BRAND: "бренд" },
+  payerBySetting: {
+    BUYER: "покупець",
+    BRAND: "бренд",
+    BRAND_IF_DEFECT: "бренд, якщо брак або не той товар; інакше покупець",
+  },
+  refundLine: (sum: string) => `До повернення за товар: ${sum}`,
+  refundNote:
+    "Точна сума залежить від знижок замовлення; доставка не повертається.",
+  submit: "Надіслати заявку",
+  sending: "Надсилаємо…",
+  pickItem: "Оберіть хоча б одну річ",
+  pickExchange: "Оберіть розмір чи колір для обміну",
+  pickReason: "Оберіть причину",
+  commentTooLong: "Коментар до 500 символів",
+  tooManyPhotos: "Не більше 3 фото",
+  // ---------- labels ----------
+  types: { RETURN: "Повернути", EXCHANGE: "Обміняти" },
+  typeNames: { RETURN: "Повернення", EXCHANGE: "Обмін" },
+  reasons: {
+    WRONG_SIZE: "Не підійшов розмір",
+    DISLIKED: "Не сподобалось",
+    DEFECT: "Брак",
+    WRONG_ITEM: "Прийшов не той товар",
+    OTHER: "Інше",
+  },
+  statuses: {
+    REQUESTED: "Заявку надіслано",
+    APPROVED: "Бренд погодив",
+    REJECTED: "Бренд відмовив",
+    DISPUTE: "Розглядає FULLA",
+    CANCELLED: "Скасовано",
+    SHIPPED_BACK: "Річ у дорозі до бренду",
+    RECEIVED: "Бренд отримав річ",
+    REFUND_FAILED: "Повернення коштів затримується",
+    REFUNDED: "Гроші повернено",
+    EXCHANGE_SHIPPED: "Новий розмір надіслано",
+    CLOSED: "Заявку закрито",
+  },
+  // ---------- one request ----------
+  backToList: "Усі заявки",
+  requestTitle: (type: string, number: string) =>
+    `${type} · замовлення ${number}`,
+  timeline: "Етапи заявки",
+  stepDone: "пройдено",
+  stepNext: "далі",
+  nextTitle: "Що зробити далі",
+  next: {
+    REQUESTED:
+      "Бренд розгляне заявку протягом 3 днів. Якщо не відповість, заявку розгляне FULLA.",
+    APPROVED:
+      "Надішліть річ Новою поштою на адресу бренду нижче і введіть номер ТТН.",
+    REJECTED: "Не згодні з відмовою? Оскаржте її, і рішення ухвалить FULLA.",
+    DISPUTE: "Заявку розглядає FULLA. Ми повідомимо про рішення тут.",
+    CANCELLED: "Заявку скасовано. Нічого робити не потрібно.",
+    SHIPPED_BACK: "Посилка в дорозі. Бренд підтвердить, коли отримає річ.",
+    RECEIVED: "Бренд отримав річ і зараз оформлює повернення.",
+    REFUND_FAILED:
+      "Платіжна система не провела повернення з першого разу. Бренд спробує ще раз.",
+    REFUNDED:
+      "Гроші за товар повернено. На картку вони зазвичай надходять за кілька днів.",
+    EXCHANGE_SHIPPED:
+      "Бренд надіслав новий розмір. Відстежуйте посилку за ТТН.",
+    CLOSED: "Заявку закрито.",
+  },
+  addressTitle: "Адреса відділення бренду",
+  addressMissing:
+    "Бренд ще не вказав адресу для повернень. Він надішле її після погодження.",
+  recipient: "Отримувач",
+  phone: "Телефон",
+  city: "Місто",
+  warehouse: "Відділення",
+  ttnLabel: "Номер ТТН Нової пошти",
+  ttnHint: "14 цифр, як у квитанції",
+  ttnSubmit: "Надіслати ТТН",
+  backTtn: (ttn: string) => `ТТН повернення: ${ttn}`,
+  exchangeTtn: (ttn: string) => `ТТН нової посилки: ${ttn}`,
+  refundAmount: (sum: string) => `Сума повернення: ${sum}`,
+  rejectReason: (reason: string) => `Причина відмови: ${reason}`,
+  adminComment: (comment: string) => `Рішення FULLA: ${comment}`,
+  disputeLabel: "Чому ви не згодні (необовʼязково)",
+  dispute: "Оскаржити",
+  cancel: "Скасувати заявку",
+  cancelQuestion: "Скасувати заявку на повернення?",
+  cancelConfirm: "Скасувати заявку",
+  cancelKeep: "Залишити",
+  details: "Деталі заявки",
+  reason: "Причина",
+  yourComment: "Ваш коментар",
+  yourPhotos: "Ваші фото",
+  photoAlt: (n: number) => `Фото ${n}`,
+  exchangeFor: (size: string) => `на ${size}`,
+  // «Мої замовлення»
+  orderAction: "Повернути або обміняти",
+  orderActionOf: (brand: string) => `Повернути або обміняти: ${brand}`,
+  menu: "Повернення і обмін",
+  infoLink: "Оформити повернення або обмін",
+} as const;
+
+/** «Повернення» of the brand cabinet (/brand/returns) and its settings on /brand/profile (ADR-0034). */
+export const brandReturnsTexts = {
+  title: "Повернення",
+  navLabel: (count: number) =>
+    count > 0 ? `Повернення (${count} нових)` : "Повернення",
+  newCount: (count: number) =>
+    `${count} ${pluralUk(count, ["нова", "нові", "нових"])}`,
+  loading: "Завантаження…",
+  emptyTitle: "Заявок на повернення ще немає",
+  emptyText:
+    "Вони зʼявляться тут, щойно покупець оформить повернення чи обмін.",
+  filterLabel: "Показати",
+  filterAll: "Усі",
+  card: (number: string) => `Замовлення ${number}`,
+  line: (name: string, size: string, qty: number) =>
+    `${name} · ${size} × ${qty}`,
+  arrow: (size: string) => `→ ${size}`,
+  reason: (reason: string) => `Причина: ${reason}`,
+  approve: "Схвалити",
+  reject: "Відхилити",
+  rejectReason: "Причина відмови",
+  rejectConfirm: "Відхилити заявку",
+  rejectCancel: "Не відхиляти",
+  receiveRefund: (sum: string) => `Річ отримано → повернути ${sum}`,
+  receive: "Річ отримано",
+  markRefunded: (sum: string) => `Кошти повернено (${sum})`,
+  shipExchange: "Відправити обмін",
+  exchangeTtn: "ТТН нової посилки",
+  retry: "Спробувати ще",
+  refundFailed:
+    "LiqPay не провів повернення. Перевірте кабінет LiqPay: якщо гроші вже повернуто, не повторюйте.",
+  more: "Деталі",
+  less: "Згорнути",
+  comment: (text: string) => `Коментар покупця: ${text}`,
+  photos: "Фото покупця",
+  photoAlt: (n: number) => `Фото ${n}`,
+  backTtn: (ttn: string) => `ТТН повернення: ${ttn}`,
+  history: "Історія",
+  actors: {
+    BUYER: "покупець",
+    BRAND: "бренд",
+    ADMIN: "FULLA",
+    SYSTEM: "автоматично",
+  },
+  liqpay: (result: string) => `Відповідь LiqPay: ${result}`,
+  payer: (who: string) => `Доставку повернення оплачує ${who}`,
+  // ---------- settings (/brand/profile) ----------
+  settingsTitle: "Повернення",
+  settingsIntro:
+    "Покупці бачать ці умови ще до того, як надішлють заявку. Змінене правило діє для нових заявок.",
+  payerLegend: "Хто платить за доставку повернення",
+  payerOptions: {
+    BUYER: "Завжди покупець",
+    BRAND: "Завжди бренд",
+    BRAND_IF_DEFECT: "Бренд, якщо брак або не той товар",
+  },
+  addressLegend: "Адреса для повернень (відділення Нової пошти)",
+  addressHint:
+    "Покупець побачить її, коли ви погодите заявку. Заповніть усі поля або залиште всі порожніми.",
+  recipient: "Отримувач",
+  phone: "Телефон",
+  city: "Місто",
+  warehouse: "Відділення або поштомат",
+  warehousePlaceholder: "Відділення №12, вул. Хрещатик, 1",
+  save: "Зберегти",
+  saving: "Зберігаємо…",
+  saved: "Збережено",
+  addressIncomplete: "Заповніть усі поля адреси або очистьте їх",
+} as const;
+
+/** The administrator (/admin/login, /admin/returns; ADR-0034). */
+export const adminTexts = {
+  loginTitle: "Вхід адміністратора",
+  email: "Пошта",
+  password: "Пароль",
+  login: "Увійти",
+  loggingIn: "Входимо…",
+  logout: "Вийти",
+  nav: "Адмінка FULLA",
+  returnsTitle: "Повернення",
+  tabs: {
+    ALL: "Усі",
+    DISPUTE: "Спори",
+    REFUND_FAILED: "Повернення коштів не вдалося",
+  },
+  empty: "Заявок немає.",
+  card: (number: string, brand: string) => `Замовлення ${number} · ${brand}`,
+  open: "Відкрити",
+  back: "Усі заявки",
+  decisionTitle: "Рішення в спорі",
+  decisionComment: "Коментар (побачать покупець і бренд)",
+  forBuyer: "На користь покупця",
+  forBrand: "На користь бренду",
+  forBuyerHint: "Заявку буде погоджено: покупець надішле річ бренду.",
+  forBrandHint: "Заявку буде закрито без повернення.",
+  disputeComment: (text: string) => `Покупець: ${text}`,
+  loading: "Завантаження…",
+} as const;
+
 export const brandOrdersTexts = {
   title: "Замовлення",
   navLabel: (count: number) =>
@@ -2189,7 +2450,10 @@ export const infoTexts = {
     returns: {
       title: "Обмін і повернення",
       body: [
-        "Умови обміну й повернення встановлює кожен бренд. Тут згодом буде зрозуміла інструкція, як повернути або обміняти річ.",
+        "Повернути або обміняти річ, куплену на FULLA, можна протягом 14 днів після того, як ви отримали замовлення. Річ має бути без слідів носіння, з бирками й в оригінальному пакуванні.",
+        "Обміняти можна на інший розмір або колір того самого товару, якщо він є в наявності: ціна та сама, без доплат.",
+        "Хто оплачує доставку повернення, вирішує бренд, і ви бачите це ще до того, як надішлете заявку. Для браку чи не того товару додайте хоча б одне фото.",
+        "Після погодження надішліть річ Новою поштою на адресу бренду й введіть номер ТТН. Коли бренд отримає річ, гроші за товар повернуться на картку; доставку замовлення не повертаємо. Якщо бренд відмовив або не відповідає 3 дні, заявку розгляне FULLA.",
       ],
     },
     delivery: {
@@ -2644,4 +2908,123 @@ export const filtersBarTexts = {
   /** «Фільтри · 3»: the number of active filters (no number while there are none). */
   filtersCount: (count: number) => `Фільтри · ${count}`,
   activeFilters: (count: number) => `активних фільтрів: ${count}`,
+} as const;
+
+/* ---------- «Запитати бренд» (ADR-0035) ---------- */
+
+export const questionTexts = {
+  ask: "Запитати бренд",
+  /** The guest's dialog: asking needs an account, browsing doesn't (BR-03). */
+  loginTitle: "Увійдіть, щоб запитати",
+  loginText:
+    "Питання бачить лише бренд, а відповідь прийде в «Мої питання». Дивитися й купувати можна без входу.",
+  loginCta: "Увійти",
+  registerCta: "Зареєструватися",
+  cancel: "Скасувати",
+  close: "Закрити",
+  modalTitle: "Запитати бренд",
+  topicLabel: "Тема питання",
+  topics: {
+    SIZE: "Розмір і заміри",
+    MATERIAL: "Склад і догляд",
+    STOCK: "Наявність",
+    DELIVERY: "Доставка",
+    OTHER: "Інше",
+  },
+  textLabel: "Ваше питання",
+  placeholder: "Наприклад: які заміри грудей у розмірі M?",
+  hint: "Відповідь прийде в «Мої питання»",
+  counter: (length: number, max: number) => `${length}/${max}`,
+  send: "Надіслати",
+  sending: "Надсилаємо…",
+  topicRequired: "Оберіть тему питання.",
+  textRequired: "Напишіть питання — до 1000 символів.",
+  tooMany: "Забагато питань за годину. Спробуйте трохи пізніше.",
+  sentTitle: "Питання надіслано",
+  sentText:
+    "Бренд відповість у «Мої питання». Ми покажемо там позначку нової відповіді.",
+  openMine: "Мої питання",
+  /** The public block on the open card. */
+  qaTitle: (count: number) => `Питання і відповіді · ${count}`,
+  qaEmpty: "Питань ще немає. Запитайте першими.",
+  showMore: "Показати ще",
+  showLess: "Згорнути",
+  buyer: "Покупець",
+  brandAnswer: "Відповідь бренду",
+  /** «Мої питання». */
+  myTitle: "Мої питання",
+  menu: "Мої питання",
+  newAnswers: (count: number) =>
+    `${count} ${pluralUk(count, ["нова відповідь", "нові відповіді", "нових відповідей"])}`,
+  empty:
+    "Питань ще немає. Запитайте бренд на картці товару — відповідь з'явиться тут.",
+  toCatalog: "До каталогу",
+  statuses: {
+    OPEN: "Чекає відповіді",
+    ANSWERED: "Є відповідь",
+    CLOSED: "Закрито",
+  },
+  newAnswer: "Нова відповідь",
+  back: "Усі питання",
+  threadLabel: "Листування з брендом",
+  write: "Написати…",
+  writeLabel: "Повідомлення",
+  sendMessage: "Надіслати",
+  closedNote:
+    "Бренд закрив це питання. Нове питання можна поставити на картці товару.",
+  hiddenMessage: "Повідомлення приховано модератором",
+  report: "Поскаржитися",
+  reportConfirm: "Надіслати скаргу?",
+  reported: "Скаргу надіслано",
+  you: "Ви",
+  notFound: "Питання не знайдено.",
+  loading: "Завантаження…",
+} as const;
+
+export const brandQuestionTexts = {
+  nav: "Питання",
+  navNew: (count: number) =>
+    `${count} ${pluralUk(count, ["питання без відповіді", "питання без відповіді", "питань без відповіді"])}`,
+  title: "Питання покупців",
+  tabsLabel: "Питання за станом",
+  tabs: { NEW: "Нові", ANSWERED: "Відповіли", CLOSED: "Закриті" },
+  tabCount: (label: string, count: number) => `${label} · ${count}`,
+  empty: {
+    NEW: "Нових питань немає.",
+    ANSWERED: "Тут будуть питання, на які ви відповіли.",
+    CLOSED: "Закритих питань немає.",
+  },
+  overdue: "Понад 24 год без відповіді",
+  overdueSummary: (count: number) =>
+    `${count} ${pluralUk(count, ["питання чекає", "питання чекають", "питань чекають"])} відповіді понад 24 години`,
+  publicLabel: "Показати всім на сторінці товару",
+  publicHint:
+    "Покупці побачать перше питання й вашу першу відповідь — без імені покупця.",
+  publicNeedsAnswer: "Спершу відповідайте на питання.",
+  close: "Закрити",
+  closeHint: "Покупець більше не зможе дописати в це питання.",
+  write: "Написати відповідь…",
+  choose: "Оберіть питання зі списку.",
+  closed: "Питання закрито.",
+  back: "До списку",
+} as const;
+
+export const adminQuestionTexts = {
+  nav: "Скарги на питання",
+  title: "Скарги на питання",
+  tabs: { OPEN: "Нові", RESOLVED: "Розглянуті" },
+  empty: "Скарг немає.",
+  reporter: { BUYER: "Скаржиться покупець", BRAND: "Скаржиться бренд" },
+  author: { BUYER: "Повідомлення покупця", BRAND: "Повідомлення бренду" },
+  reason: (reason: string) => `Причина: ${reason}`,
+  count: (count: number) => `Скарг на це повідомлення: ${count}`,
+  product: (name: string, brand: string) => `${name} · ${brand}`,
+  hide: "Приховати повідомлення",
+  dismiss: "Відхилити скаргу",
+  resolutions: {
+    DISMISSED: "Скаргу відхилено",
+    HIDDEN: "Повідомлення приховано",
+  },
+  hiddenNote:
+    "Приховано — покупець і бренд бачать «Повідомлення приховано модератором».",
 } as const;

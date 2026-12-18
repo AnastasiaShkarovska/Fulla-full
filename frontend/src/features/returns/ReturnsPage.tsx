@@ -1,0 +1,234 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router";
+import type {
+  EligibleReturnOrder,
+  ReturnStatus,
+  ReturnSummary,
+} from "../../api/types";
+import { useAppConfig } from "../../shared/appConfig";
+import { useBuyerSession } from "../../shared/buyerSession";
+import { formatOrderDate } from "../../shared/cart/OrderDetailsView";
+import { useDocumentTitle } from "../../shared/documentTitle";
+import { ReturnIcon } from "../../shared/icons";
+import { loginPathWithNext } from "../../shared/loginNext";
+import { returnsTexts as t } from "../../shared/messages";
+import { formatPrice } from "../../shared/price";
+import {
+  eligibleReturnsKey,
+  getEligibleReturnOrders,
+  getMyReturns,
+  returnsKey,
+} from "./api";
+import { ReturnForm } from "./ReturnForm";
+import styles from "./Returns.module.css";
+
+/** Where «Повернути або обміняти» of «Мої замовлення» leads: the form of that brand order. */
+export function returnFormPath(brandOrderId: string): string {
+  return `/returns?${new URLSearchParams({ order: brandOrderId }).toString()}`;
+}
+
+/** Where «Оформити повернення або обмін» leads: the choice of the order. */
+export const RETURNS_PICK_PATH = "/returns?step=pick";
+
+/**
+ * /returns «Повернення і обмін» (ADR-0034), open to everyone. A guest reads the rules and logs
+ * in; a buyer starts a request (?step=pick → the orders that fit the 14 days, ?order=<id> → the
+ * form) and sees «Мої заявки» below. Without checkout on the platform: the rules only.
+ */
+export function ReturnsPage() {
+  useDocumentTitle(`${t.title} — FULLA`);
+  const config = useAppConfig();
+  const session = useBuyerSession();
+  const [params] = useSearchParams();
+  const enabled = config.data?.checkoutEnabled === true;
+  const loggedIn = session.isLoggedIn;
+  const active = enabled && loggedIn;
+  const step = params.get("step");
+  const order = params.get("order");
+
+  const requests = useQuery({
+    queryKey: returnsKey,
+    queryFn: getMyReturns,
+    enabled: active,
+  });
+  const eligible = useQuery({
+    queryKey: eligibleReturnsKey,
+    queryFn: getEligibleReturnOrders,
+    enabled: active && step === "pick",
+  });
+
+  if (config.isPending || session.isPending)
+    return <p role="status">{t.loading}</p>;
+
+  return (
+    <section className={styles.page} aria-labelledby="returns-title">
+      <h1 id="returns-title" className={styles.title}>
+        {t.title}
+      </h1>
+      {!active ? (
+        <ReturnsGuestView loggedIn={loggedIn} enabled={enabled} />
+      ) : order !== null ? (
+        <ReturnForm brandOrderId={order} />
+      ) : (
+        <>
+          {step === "pick" ? (
+            <OrderPicker
+              orders={eligible.data}
+              pending={eligible.isPending}
+              failed={eligible.isError}
+            />
+          ) : (
+            <Link to={RETURNS_PICK_PATH} className={styles.primary}>
+              <ReturnIcon className={styles.icon} />
+              {t.start}
+            </Link>
+          )}
+          <MyRequests requests={requests.data} pending={requests.isPending} />
+          <details className={styles.card}>
+            <summary className={styles.strong}>{t.rulesTitle}</summary>
+            <Rules />
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** A guest (or the platform's checkout off): the rules and «Увійти, щоб оформити». */
+export function ReturnsGuestView({
+  loggedIn,
+  enabled,
+}: {
+  loggedIn: boolean;
+  enabled: boolean;
+}) {
+  return (
+    <>
+      <p className={styles.text}>{t.intro}</p>
+      <div className={styles.card}>
+        <h2 className={styles.subtitle}>{t.rulesTitle}</h2>
+        <Rules />
+      </div>
+      {!loggedIn && enabled && (
+        <Link to={loginPathWithNext("/returns")} className={styles.primary}>
+          {t.guestLogin}
+        </Link>
+      )}
+    </>
+  );
+}
+
+function Rules() {
+  return (
+    <ul className={styles.rules}>
+      {t.rules.map((rule) => (
+        <li key={rule}>{rule}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** «Оберіть замовлення»: brand orders delivered ≤ 14 days ago with an item left. */
+export function OrderPicker({
+  orders,
+  pending,
+  failed = false,
+}: {
+  orders: EligibleReturnOrder[] | undefined;
+  pending: boolean;
+  failed?: boolean;
+}) {
+  return (
+    <div className={styles.card}>
+      <h2 className={styles.subtitle}>{t.pickTitle}</h2>
+      {pending && !failed && <p role="status">{t.loading}</p>}
+      {orders?.length === 0 && <p className={styles.muted}>{t.pickEmpty}</p>}
+      {orders !== undefined && orders.length > 0 && (
+        <ul className={styles.list}>
+          {orders.map((order) => (
+            <li key={order.brandOrderId}>
+              <Link
+                to={returnFormPath(order.brandOrderId)}
+                className={styles.orderButton}
+              >
+                <span className={styles.row}>
+                  <span className={styles.strong}>
+                    {t.pickOrder(order.orderNumber)}
+                  </span>
+                  <span>{order.brandName}</span>
+                </span>
+                <span className={styles.muted}>
+                  {t.returnable(order.returnableQuantity)} ·{" "}
+                  {t.until(formatOrderDate(order.deadline))}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to="/returns" className={styles.link}>
+        {t.cancelPick}
+      </Link>
+    </div>
+  );
+}
+
+/** The colour of a status badge: green while it moves, red when refused, grey when over. */
+export function statusTone(status: ReturnStatus): "go" | "stop" | "quiet" {
+  if (status === "REJECTED" || status === "REFUND_FAILED") return "stop";
+  if (status === "CANCELLED" || status === "CLOSED") return "quiet";
+  return "go";
+}
+
+export function StatusBadge({ status }: { status: ReturnStatus }) {
+  return (
+    <span className={styles.badge} data-tone={statusTone(status)}>
+      {t.statuses[status]}
+    </span>
+  );
+}
+
+/** «Мої заявки», newest first. */
+export function MyRequests({
+  requests,
+  pending,
+}: {
+  requests: ReturnSummary[] | undefined;
+  pending: boolean;
+}) {
+  return (
+    <section className={styles.form} aria-labelledby="my-returns-title">
+      <h2 id="my-returns-title" className={styles.subtitle}>
+        {t.myRequests}
+      </h2>
+      {pending && <p role="status">{t.loading}</p>}
+      {requests?.length === 0 && <p className={styles.muted}>{t.noRequests}</p>}
+      {requests !== undefined && requests.length > 0 && (
+        <ul className={styles.list}>
+          {requests.map((request) => (
+            <li key={request.id}>
+              <Link
+                to={`/returns/${encodeURIComponent(request.id)}`}
+                className={styles.orderButton}
+              >
+                <span className={styles.row}>
+                  <span className={styles.strong}>
+                    {t.typeNames[request.type]} ·{" "}
+                    {t.pickOrder(request.orderNumber)}
+                  </span>
+                  <StatusBadge status={request.status} />
+                </span>
+                <span className={styles.muted}>
+                  {request.brandName} · {t.itemsCount(request.itemsCount)} ·{" "}
+                  {t.from(formatOrderDate(request.createdAt))}
+                  {request.type === "RETURN" &&
+                    ` · ${formatPrice(request.refundAmountUah)}`}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

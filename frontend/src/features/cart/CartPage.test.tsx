@@ -405,7 +405,7 @@ describe("/cart: the summary card", () => {
     const desktop = rule(".summary", "@media (min-width: 1024px)");
     expect(desktop).toMatch(/position: sticky;/);
     expect(desktop).toMatch(
-      /min-height: min\(\s*760px,\s*calc\(\s*100vh - var\(--header-compact-offset\) - var\(--space-4\) - var\(--space-2\) -\s*var\(--icon-button-size\) - var\(--space-3\) - var\(--space-4\)\s*\)\s*\);/,
+      /min-height: min\(\s*760px,\s*calc\(\s*100dvh\s+-\s+var\(--header-compact-offset\)\s+-\s+var\(--space-4\)\s+-\s+var\(--space-2\)\s+-\s+var\(--icon-button-size\)\s+-\s+var\(--space-3\)\s+-\s+var\(--space-4\)\s*\)\s*\);/,
     );
     expect(rule(".page .card.summary")).not.toMatch(/min-height/);
   });

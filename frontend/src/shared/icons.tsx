@@ -517,3 +517,35 @@ export function MicIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A parcel with an arrow back: «Повернення і обмін» (ADR-0034). */
+export function ReturnIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={2} {...props}>
+      <path d="M3.5 4.5h17v4h-17Z" />
+      <path d="M5 8.5V20h14V8.5" />
+      <path d="M9 12.5h5a2.5 2.5 0 0 1 0 5h-2" />
+      <path d="M11 10.5 9 12.5l2 2" />
+    </Icon>
+  );
+}
+
+/** A camera: «Додати фото» of a return request. */
+export function CameraIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={2} {...props}>
+      <path d="M4 8h3l1.5-2.5h7L17 8h3v11H4Z" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </Icon>
+  );
+}
+
+/** A speech bubble: «Запитати бренд» and «Мої питання» (ADR-0035). */
+export function MessageIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 5.5h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5v-3.5h-1a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z" />
+      <path d="M8 10h8M8 13h5" />
+    </Icon>
+  );
+}

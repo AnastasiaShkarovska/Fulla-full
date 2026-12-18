@@ -85,6 +85,13 @@ class FakePaymentProvider implements PaymentProvider {
             body.path("amount").asInt(), "fake-" + body.path("event").asString());
     }
 
+    /** The fake page has no money: a refund always succeeds and nothing is called (ADR-0034). */
+    @Override
+    public RefundResult refund(RefundRequest refund, MerchantKeys keys) {
+        return new RefundResult(RefundOutcome.SUCCESS,
+            "{\"result\":\"ok\",\"status\":\"reversed\",\"provider\":\"fake\",\"amount\":" + refund.amountUah() + "}");
+    }
+
     private String sign(String data) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");

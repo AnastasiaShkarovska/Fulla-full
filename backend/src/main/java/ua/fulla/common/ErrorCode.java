@@ -112,6 +112,17 @@ public enum ErrorCode {
     TRY_ON_GARMENT_UNSUPPORTED,
     /** Product reviews: the text contains a word of the swear-word list (reviews/banned-words.txt). */
     REVIEW_TEXT_REJECTED,
+    // Returns and exchanges (ADR-0034)
+    /** A field of the request is wrong (type, reason, comment, lines, photos, a reason to reject…): see {@code fields}. */
+    RETURN_INVALID,
+    /** «Брак» and «Прийшов не той товар» need at least one photo. */
+    RETURN_PHOTO_REQUIRED,
+    /** The brand order is not delivered, or its 14 days after delivery are over. */
+    RETURN_WINDOW_CLOSED,
+    /** More items than were bought and are not in another request already. */
+    RETURN_QUANTITY_EXCEEDED,
+    /** The exchange size or colour is not another variant of the same product, or is not in stock. */
+    EXCHANGE_VARIANT_UNAVAILABLE,
     TOO_MANY_REQUESTS,
     SERVICE_UNAVAILABLE
 }

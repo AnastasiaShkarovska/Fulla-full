@@ -141,3 +141,8 @@
   outline: var(--focus-ring-width) solid var(--color-auth-accent-hover);
   outline-offset: var(--focus-ring-width);
 }
+
+/* Phones (touchTarget.module.css): «Забули поточний пароль?» gets a 40px touch area. */
+.forgotLink {
+  composes: textLink from "../../shared/touchTarget.module.css";
+}

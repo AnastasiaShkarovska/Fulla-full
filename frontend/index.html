@@ -2,7 +2,13 @@
 <html lang="uk">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: the page reaches the screen's edges on iPhones with a notch and
+         a home indicator; the header, the gutters and the bottom buttons keep clear of them
+         with env(safe-area-inset-*) (tokens.css). -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <!-- «Тема сайту» before any CSS, so the first paint has the right colours (no flash): the
          choice of localStorage "fulla-theme" (shared/theme/theme.ts), «Авто» or nothing = the
          system's prefers-color-scheme. Kept tiny and dependency-free; theme.ts does the rest. -->

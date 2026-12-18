@@ -1,9 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import {
   INFO_SLUGS,
   infoTexts as t,
+  returnsTexts,
   type InfoSlug,
 } from "../../shared/messages";
 import { useAppConfig } from "../../shared/appConfig";
@@ -78,7 +79,15 @@ export function InfoPageView({
       {slug === "bonuses" &&
         (bonuses ?? <BonusesView state={{ kind: "guest" }} />)}
       {slug === "tracking" && <TrackingForm />}
-      {slug !== "bonuses" && <p className={styles.soon}>{t.inProgress}</p>}
+      {/* «Обмін і повернення» (ADR-0034): the rules above, the request on /returns. */}
+      {slug === "returns" && (
+        <Link to="/returns" className={styles.returnsLink}>
+          {returnsTexts.infoLink}
+        </Link>
+      )}
+      {slug !== "bonuses" && slug !== "returns" && (
+        <p className={styles.soon}>{t.inProgress}</p>
+      )}
     </article>
   );
 }

@@ -1203,3 +1203,35 @@
     transition: none;
   }
 }
+
+/* ---------- Phones: touch targets of at least 40px (touchTarget.module.css) ---------- */
+/* The brand name: its touch area grows to 40px tall, the text stays where it is. */
+.brandLink {
+  composes: textLink from "../touchTarget.module.css";
+}
+
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  /* ♥ never shrinks under its 40px in a full row (the back side's bar squeezed it to 24px). */
+  .heart {
+    flex-shrink: 0;
+    min-width: var(--touch-target-min);
+  }
+
+  /* A colour circle keeps its 25px look (the swatch and, when chosen, the thin black ring)
+     inside a 40px target: a transparent border makes up the rest, the ring is an inset
+     shadow, and an equal negative margin keeps the circles' spacing. */
+  .colorButton {
+    --color-target-extra: calc((var(--touch-target-min) - 25px) / 2);
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+    min-height: var(--touch-target-min);
+    margin: calc(-1 * var(--color-target-extra));
+    border: var(--color-target-extra) solid transparent;
+    background-clip: padding-box;
+  }
+
+  .colorButton[data-active="true"] {
+    border-color: transparent;
+    box-shadow: inset 0 0 0 var(--border-width) var(--color-black);
+  }
+}

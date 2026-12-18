@@ -38,6 +38,8 @@ import {
   PinIcon,
   PercentIcon,
   PlayStoreIcon,
+  MessageIcon,
+  ReturnIcon,
   SparkleIcon,
   StoreIcon,
 } from "../icons";
@@ -47,10 +49,13 @@ import {
   filtersBarTexts,
   INFO_MENU_SLUGS,
   infoTexts,
+  questionTexts,
+  returnsTexts,
   sideMenuTexts as t,
   type InfoSlug,
 } from "../messages";
 import { useBonuses } from "../bonuses";
+import { useMyQuestionsUnread } from "../questions/useQuestionsBadge";
 import { SALES_PATH, useSalesCount } from "../salesSummary";
 import { isBackdropClick, lockPageScroll, openModal } from "../modalControl";
 import { usePlus } from "../plus/plusApi";
@@ -61,6 +66,10 @@ import styles from "./SideMenu.module.css";
 
 /** Where «Мої замовлення» leads: the buyer's orders, a guest to /login first. */
 export const ORDERS_PATH = "/account/orders";
+/** «Повернення і обмін» (ADR-0034): open to guests too (the rules and «Увійти, щоб оформити»). */
+export const RETURNS_PATH = "/returns";
+/** «Мої питання» (ADR-0035): a logged-in buyer only. */
+export const QUESTIONS_PATH = "/questions";
 export const FOR_YOU_PATH = "/favorites?tab=for-you";
 
 /**
@@ -150,6 +159,7 @@ function SideMenuDialog({
   const salesCount = useSalesCount();
   const bonuses = useBonuses();
   const platformDiscounts = usePlatformDiscounts();
+  const questionsUnread = useMyQuestionsUnread();
   // «Привіт, Анастасіє!», as on /account; the name as it is while the vocative loads.
   const greetingName = useVocativeName(buyer?.name ?? "");
   const filters = useHeaderFiltersState();
@@ -209,6 +219,7 @@ function SideMenuDialog({
       salesCount={salesCount}
       bonusBalance={bonuses.query.data?.balanceUah ?? null}
       platformDiscounts={platformDiscounts}
+      questionsUnread={questionsUnread}
       city={
         <CityPicker
           value={city}
@@ -270,6 +281,8 @@ export interface SideMenuViewProps {
    * default): no «Бонусний рахунок», no «Бонуси» in «Інформація», no «−5%» of FULLA+.
    */
   platformDiscounts?: boolean;
+  /** «Мої питання» (ADR-0035): brand answers not opened yet (a buyer only). */
+  questionsUnread?: number;
   dialogRef?: Ref<HTMLDialogElement>;
   closeRef?: Ref<HTMLButtonElement>;
 }
@@ -301,6 +314,7 @@ export function SideMenuView({
   salesCount = 0,
   bonusBalance = null,
   platformDiscounts = false,
+  questionsUnread = 0,
   dialogRef,
   closeRef,
 }: SideMenuViewProps) {
@@ -455,6 +469,20 @@ export function SideMenuView({
               icon={<OrdersIcon />}
               label={t.orders}
             />
+            <MenuRow
+              to={RETURNS_PATH}
+              icon={<ReturnIcon />}
+              label={returnsTexts.menu}
+            />
+            {/* «Мої питання» (ADR-0035): a buyer's questions to brands, with new answers. */}
+            {loggedIn && (
+              <MenuRow
+                to={QUESTIONS_PATH}
+                icon={<MessageIcon />}
+                label={questionTexts.menu}
+                count={questionsUnread}
+              />
+            )}
             <MenuRow
               to={infoPath("tracking")}
               icon={<ParcelIcon />}

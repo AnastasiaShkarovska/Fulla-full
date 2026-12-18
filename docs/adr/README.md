@@ -39,6 +39,8 @@ Short records of decisions that are expensive to reverse. Options and ratings ar
 | [0031](0031-swipe-feed-ranking.md) | Ranking of the swipe feed: fair brand windows of 20, 25 % exploration, 14 days without repeats, season and Open-Meteo weather, «Новинка», «Популярне», surprise after 10 skips, collections | Proposed |
 | [0032](0032-brand-hero-banner-modes.md) | Банер бренду: три режими — AUTO (FULLA chooses two product photos), WIDE (one landscape photo of the brand), PAIR (two portrait photos, uploaded or from its products) | Proposed |
 | [0033](0033-payments-to-brand-liqpay.md) | Payments go to each brand's own LiqPay: one payment per brand order, encrypted brand keys, platform-funded discounts off, sales record for a future commission (changes the payment part of ADR-0029) | Proposed |
+| [0034](0034-returns-and-exchanges.md) | Returns and exchanges: buyer requests within 14 days of delivery, brand's return-shipping rule, refund through the brand's LiqPay API with its keys, disputes decided by a new FULLA administrator role | Proposed |
+| [0035](0035-ask-the-brand.md) | «Запитати бренд»: buyer questions about a product as brand threads (topics, OPEN/ANSWERED/CLOSED), public Q&A chosen by the brand, reports to the FULLA administrator, 24 h highlight | Proposed |
 
 Status flow: **Proposed** → **Accepted** (the team lead marks it after team review) → **Superseded by ADR-NNNN** (never edit an accepted decision; write a new ADR). While an ADR is Proposed, it is revised in place, with a note in its Status line.
 

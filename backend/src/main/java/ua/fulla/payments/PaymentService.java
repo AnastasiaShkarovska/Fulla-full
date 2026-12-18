@@ -123,6 +123,13 @@ public class PaymentService {
         }
         log.info("Payment {}: {} reports {}", payment.id(), providerCode, callback.reportedStatus());
         PaymentOutcome outcome = callback.outcome();
+        if (outcome == PaymentOutcome.REFUNDED && payment.refundedUah() > 0) {
+            // LiqPay's own report of a refund FULLA made for a return (ADR-0034): the return
+            // already counted it; the rest of the brand order stays delivered and paid.
+            log.info("Payment {}: {} reports a refund made for a return, nothing else changes", payment.id(),
+                providerCode);
+            return;
+        }
         if (outcome == PaymentOutcome.PAID
                 && (callback.amountUah() == null || callback.amountUah() != payment.amountUah())) {
             log.error("Payment {}: paid {} UAH instead of {}: not counted as paid, check it by hand",
@@ -139,6 +146,59 @@ public class PaymentService {
             events.publishEvent(new PaymentOutcomeEvent(payment.orderId(), payment.brandOrderId(), payment.id(),
                 outcome, payment.amountUah()));
         }
+    }
+
+    /** What one refund attempt for a return did (ADR-0034). */
+    public enum RefundStatus { SUCCESS, FAILED, UNKNOWN }
+
+    /**
+     * @param paymentId the payment refunded from; null when there was none to refund from
+     * @param amountUah what was asked back (capped at what is left of the payment)
+     * @param response  the provider's answer, or FULLA's own reason when nothing was sent; never a key
+     */
+    public record RefundAttempt(UUID paymentId, int amountUah, RefundStatus status, String response) {}
+
+    /**
+     * Gives back up to {@code amountUah} of the paid card payment of a brand order (ADR-0034), with
+     * the provider it was paid with and the keys of the brand that was paid. Not in a transaction:
+     * the caller commits its own state before and after the network call. Logs IDs, amounts and
+     * the outcome only.
+     */
+    public RefundAttempt refund(UUID brandOrderId, int amountUah) {
+        PaymentRepository.Payment payment = repository.paidOfBrandOrder(brandOrderId).orElse(null);
+        if (payment == null) {
+            log.warn("Refund for brand order {}: no paid card payment", brandOrderId);
+            return new RefundAttempt(null, amountUah, RefundStatus.FAILED, "{\"fulla\":\"no paid card payment\"}");
+        }
+        int amount = Math.min(amountUah, payment.amountUah() - payment.refundedUah());
+        if (amount <= 0) {
+            log.warn("Refund for brand order {}: payment {} has nothing left to refund", brandOrderId, payment.id());
+            return new RefundAttempt(payment.id(), 0, RefundStatus.FAILED, "{\"fulla\":\"nothing left to refund\"}");
+        }
+        PaymentProvider provider = providers.get(payment.provider());
+        PaymentProvider.MerchantKeys keys = null;
+        if (provider == null) {
+            return new RefundAttempt(payment.id(), amount, RefundStatus.FAILED, "{\"fulla\":\"unknown provider\"}");
+        }
+        if (!"fake".equals(provider.code())) {
+            keys = settings.keys(payment.brandId()).orElse(null);
+            if (keys == null) {
+                log.warn("Refund for brand order {}: the brand has no LiqPay keys", brandOrderId);
+                return new RefundAttempt(payment.id(), amount, RefundStatus.FAILED, "{\"fulla\":\"no brand keys\"}");
+            }
+        }
+        PaymentProvider.RefundResult result =
+            provider.refund(new PaymentProvider.RefundRequest(payment.id(), amount), keys);
+        RefundStatus status = switch (result.outcome()) {
+            case SUCCESS -> RefundStatus.SUCCESS;
+            case FAILED -> RefundStatus.FAILED;
+            case UNKNOWN -> RefundStatus.UNKNOWN;
+        };
+        if (status == RefundStatus.SUCCESS && !repository.addRefunded(payment.id(), amount)) {
+            log.error("Payment {}: refunded {} UAH, more than was left: check it by hand", payment.id(), amount);
+        }
+        log.info("Refund of {} UAH from payment {} (brand order {}): {}", amount, payment.id(), brandOrderId, status);
+        return new RefundAttempt(payment.id(), amount, status, result.response());
     }
 
     private static ApiException rejected(String providerCode, String reason) {

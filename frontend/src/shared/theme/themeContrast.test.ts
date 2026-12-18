@@ -174,7 +174,7 @@ describe("contrast of the themes", () => {
 
   it("light stays the current colours", () => {
     const light = palette("light");
-    expect(hex(light, "--color-bg")).toBe("#f4f4f2");
+    expect(hex(light, "--color-bg")).toBe("#fafaf8");
     expect(hex(light, "--color-surface")).toBe("#ffffff");
     expect(hex(light, "--color-text")).toBe("#0d0d0d");
     expect(hex(light, "--color-header-bg")).toBe("#0d0d0d");

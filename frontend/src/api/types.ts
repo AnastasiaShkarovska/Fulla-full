@@ -75,6 +75,12 @@ export type ErrorCode =
   | "PROMO_MIN_ORDER"
   | "PROMO_ALREADY_USED"
   | "REVIEW_TEXT_REJECTED"
+  // Returns and exchanges (ADR-0034)
+  | "RETURN_INVALID"
+  | "RETURN_PHOTO_REQUIRED"
+  | "RETURN_WINDOW_CLOSED"
+  | "RETURN_QUANTITY_EXCEEDED"
+  | "EXCHANGE_VARIANT_UNAVAILABLE"
   | "TOO_MANY_REQUESTS"
   | "SERVICE_UNAVAILABLE";
 
@@ -92,7 +98,7 @@ export type ProfileState = "INCOMPLETE" | "ACTIVE" | "CONSENTED";
 
 /** GET /api/session (api.md §2.2); both fields are null when nobody is logged in. */
 export interface SessionResponse {
-  accountType: "BRAND" | "BUYER" | null;
+  accountType: "BRAND" | "BUYER" | "ADMIN" | null;
   email: string | null;
 }
 
@@ -1478,4 +1484,321 @@ export interface ReviewInsight {
   name: string;
   fit: ReviewFit;
   share: number;
+}
+
+// ---------- Returns and exchanges (ADR-0034, docs/architecture/api.md §2.6) ----------
+
+export type ReturnType = "RETURN" | "EXCHANGE";
+export type ReturnReason =
+  "WRONG_SIZE" | "DISLIKED" | "DEFECT" | "WRONG_ITEM" | "OTHER";
+export type ReturnStatus =
+  | "REQUESTED"
+  | "APPROVED"
+  | "REJECTED"
+  | "DISPUTE"
+  | "CANCELLED"
+  | "SHIPPED_BACK"
+  | "RECEIVED"
+  | "REFUND_FAILED"
+  | "REFUNDED"
+  | "EXCHANGE_SHIPPED"
+  | "CLOSED";
+export type ReturnShippingPayer = "BUYER" | "BRAND";
+export type ReturnShippingPayerSetting = "BUYER" | "BRAND" | "BRAND_IF_DEFECT";
+export type ReturnActor = "BUYER" | "BRAND" | "ADMIN" | "SYSTEM";
+
+/** GET /api/returns/eligible: a brand order a request can still be made for. */
+export interface EligibleReturnOrder {
+  brandOrderId: string;
+  orderNumber: string;
+  brandName: string;
+  deliveredAt: string;
+  deadline: string;
+  returnableQuantity: number;
+}
+
+export interface ReturnExchangeOption {
+  variantId: string;
+  size: string;
+  color?: string | null;
+  stock?: number | null;
+}
+
+export interface ReturnOptionLine {
+  orderItemId: string;
+  productName: string;
+  size: string;
+  color?: string | null;
+  photoUrl?: string | null;
+  unitPriceUah: number;
+  quantity: number;
+  returnableQuantity: number;
+  exchangeOptions: ReturnExchangeOption[];
+}
+
+/** GET /api/returns/options?brandOrderId=: what can be returned, and who pays the shipping. */
+export interface ReturnOptions {
+  brandOrderId: string;
+  orderNumber: string;
+  brandName: string;
+  deliveredAt?: string | null;
+  deadline?: string | null;
+  open: boolean;
+  paymentMethod: "CARD" | "COD";
+  returnShippingPayer: ReturnShippingPayerSetting;
+  shippingPayerByReason: Record<ReturnReason, ReturnShippingPayer>;
+  photoRequiredFor: ReturnReason[];
+  items: ReturnOptionLine[];
+}
+
+/** POST /api/returns: the part `request` (JSON) of the multipart body. */
+export interface CreateReturnRequest {
+  brandOrderId: string;
+  type: ReturnType;
+  reason: ReturnReason;
+  comment?: string;
+  items: {
+    orderItemId: string;
+    quantity: number;
+    exchangeVariantId?: string;
+  }[];
+}
+
+export interface ReturnSummary {
+  id: string;
+  status: ReturnStatus;
+  type: ReturnType;
+  reason: ReturnReason;
+  orderNumber: string;
+  brandName: string;
+  itemsCount: number;
+  refundAmountUah: number;
+  paymentMethod: "CARD" | "COD";
+  /** «Сукня · S → M × 1» of the list cards. */
+  items: ReturnSummaryLine[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReturnSummaryLine {
+  productName: string;
+  size: string;
+  color?: string | null;
+  quantity: number;
+  exchangeSize?: string | null;
+  exchangeColor?: string | null;
+}
+
+/** Where the buyer sends the item back (from APPROVED on). */
+export interface ReturnAddress {
+  recipient: string;
+  phone: string;
+  city: string;
+  warehouse: string;
+}
+
+export interface ReturnLine {
+  orderItemId: string;
+  productName: string;
+  size: string;
+  color?: string | null;
+  photoUrl?: string | null;
+  unitPriceUah: number;
+  quantity: number;
+  exchangeVariantId?: string | null;
+  exchangeSize?: string | null;
+  exchangeColor?: string | null;
+}
+
+export interface ReturnHistoryEntry {
+  from?: ReturnStatus | null;
+  to: ReturnStatus;
+  actor: ReturnActor;
+  note?: string | null;
+  at: string;
+}
+
+export interface ReturnDetails {
+  id: string;
+  status: ReturnStatus;
+  type: ReturnType;
+  reason: ReturnReason;
+  comment?: string | null;
+  shippingPayer: ReturnShippingPayer;
+  paymentMethod: "CARD" | "COD";
+  refundAmountUah: number;
+  orderNumber: string;
+  brandOrderId: string;
+  brandName: string;
+  deliveredAt?: string | null;
+  rejectReason?: string | null;
+  disputeComment?: string | null;
+  adminComment?: string | null;
+  backTtn?: string | null;
+  exchangeTtn?: string | null;
+  returnAddress?: ReturnAddress | null;
+  items: ReturnLine[];
+  photos: string[];
+  history: ReturnHistoryEntry[];
+  refunds: {
+    amountUah: number;
+    result: "SUCCESS" | "FAILED" | "UNKNOWN";
+    /** LiqPay's answer: the brand and the administrator only. */
+    response?: string | null;
+    at: string;
+  }[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** GET/PUT /api/cabinet/returns/settings. */
+export interface ReturnSettings {
+  returnShippingPayer: ReturnShippingPayerSetting;
+  shippingPayerByReason: Record<ReturnReason, ReturnShippingPayer>;
+  returnAddress?: ReturnAddress | null;
+}
+
+export interface ReturnSettingsRequest {
+  returnShippingPayer: ReturnShippingPayerSetting;
+  returnAddress: ReturnAddress | null;
+}
+
+/** POST /api/admin/returns/{id}/resolve: «На користь покупця» = APPROVE. */
+export interface ResolveReturnRequest {
+  decision: "APPROVE" | "REJECT";
+  comment?: string;
+}
+
+export interface AdminLoginRequest {
+  email: string;
+  password: string;
+}
+
+// ---------- «Запитати бренд» (ADR-0035, docs/architecture/api.md §2.7) ----------
+
+export const QUESTION_TOPICS = [
+  "SIZE",
+  "MATERIAL",
+  "STOCK",
+  "DELIVERY",
+  "OTHER",
+] as const;
+export type QuestionTopic = (typeof QUESTION_TOPICS)[number];
+export type QuestionStatus = "OPEN" | "ANSWERED" | "CLOSED";
+export type QuestionAuthor = "BUYER" | "BRAND";
+/** The cabinet's tabs: «Нові» (OPEN), «Відповіли», «Закриті». */
+export type BrandQuestionFilter = "NEW" | "ANSWERED" | "CLOSED";
+
+/** The product a thread is about (the mini card). */
+export interface QuestionProductRef {
+  id: string;
+  name: string;
+  photoUrl?: string | null;
+  priceUah: number;
+  brandName: string;
+}
+
+export interface QuestionMessage {
+  id: string;
+  author: QuestionAuthor;
+  /** null when the administrator hid it. */
+  text?: string | null;
+  hidden: boolean;
+  /** Written by the side that reads it. */
+  mine: boolean;
+  reportedByMe: boolean;
+  createdAt: string;
+}
+
+export interface QuestionThread {
+  id: string;
+  product: QuestionProductRef;
+  topic: QuestionTopic;
+  status: QuestionStatus;
+  isPublic: boolean;
+  /** «Олена К.», «Олена» or null («Покупець»). */
+  askedBy?: string | null;
+  /** OPEN and waiting for the brand for more than 24 hours. */
+  overdue: boolean;
+  canReply: boolean;
+  messages: QuestionMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QuestionSummary {
+  id: string;
+  product: QuestionProductRef;
+  topic: QuestionTopic;
+  status: QuestionStatus;
+  isPublic: boolean;
+  askedBy?: string | null;
+  /** ≤ 140 characters; null when hidden. */
+  lastMessage?: string | null;
+  lastAuthor: QuestionAuthor;
+  /** Buyer: a brand answer not opened yet. Brand: waits for an answer. */
+  unread: boolean;
+  overdue: boolean;
+  messagesCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AskQuestionRequest {
+  productId: string;
+  topic: QuestionTopic;
+  text: string;
+}
+
+export interface QuestionMessageRequest {
+  text: string;
+}
+
+export interface BrandQuestionCounts {
+  open: number;
+  answered: number;
+  closed: number;
+  overdue: number;
+}
+
+export interface ProductQaItem {
+  id: string;
+  topic: QuestionTopic;
+  question: string;
+  askedBy?: string | null;
+  askedAt: string;
+  answer: string;
+  answeredAt: string;
+}
+
+export interface ProductQaPage {
+  count: number;
+  items: ProductQaItem[];
+}
+
+export type QuestionReportStatus = "OPEN" | "RESOLVED";
+export type QuestionReportAction = "DISMISS" | "HIDE";
+
+export interface QuestionReport {
+  id: string;
+  status: QuestionReportStatus;
+  resolution?: "DISMISSED" | "HIDDEN" | null;
+  reporterType: QuestionAuthor;
+  reason?: string | null;
+  createdAt: string;
+  resolvedAt?: string | null;
+  message: {
+    id: string;
+    author: QuestionAuthor;
+    text: string;
+    hiddenAt?: string | null;
+    createdAt: string;
+  };
+  questionId: string;
+  topic: QuestionTopic;
+  productId: string;
+  productName: string;
+  brandName: string;
+  /** Every report of the same message. */
+  reportsCount: number;
 }

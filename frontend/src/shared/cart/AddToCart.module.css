@@ -237,7 +237,7 @@
    cards' frame and shadow. No padding on the element itself: a click that targets the <dialog>
    is then always a click on the backdrop. */
 .picker {
-  width: min(360px, calc(100vw - 2 * var(--space-2)));
+  width: min(360px, calc(100% - 2 * var(--space-2)));
   max-width: none;
   padding: 0;
   border: var(--border-width) solid var(--color-gray-border);
