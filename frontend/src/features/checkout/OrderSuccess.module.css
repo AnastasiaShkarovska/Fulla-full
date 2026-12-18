@@ -99,3 +99,54 @@
     flex: 1 1 100%;
   }
 }
+
+/* ---------- /checkout/pay: one payment per brand (ADR-0033) ---------- */
+
+.paidNote {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background-color: var(--color-offwhite);
+  color: var(--color-success);
+  font-weight: var(--font-weight-semibold);
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-half) var(--space-2);
+  align-items: center;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.part[data-current="true"] {
+  border-color: var(--color-text);
+  box-shadow: inset 3px 0 0 var(--color-text);
+}
+
+.partBrand {
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.partStatus {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.part[data-paid="true"] .partStatus {
+  color: var(--color-success);
+}

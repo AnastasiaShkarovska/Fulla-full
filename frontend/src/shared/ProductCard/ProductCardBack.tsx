@@ -24,6 +24,8 @@ import {
 } from "../cart/AddToCart";
 import type { CardLayout } from "./ProductCardFront";
 import { CardReviews } from "../reviews/CardReviews";
+import { AskBrandButton } from "../questions/AskBrand";
+import { CardQa } from "../questions/CardQa";
 
 export interface ProductCardBackProps {
   card: FeedCard;
@@ -132,6 +134,8 @@ export function ProductCardBack({
         {!hasDetails && <p className={styles.noDetails}>{t.noDetails}</p>}
         {/* «Відгуки · N» after the description, on the open card only (tiles stay small). */}
         {layout === "full" && <CardReviews card={card} />}
+        {/* «Питання і відповіді · N» (ADR-0035): what the brand showed to everyone. */}
+        {layout === "full" && <CardQa productId={card.id} />}
       </div>
 
       <SalePrice
@@ -148,6 +152,8 @@ export function ProductCardBack({
         )}
         {heart !== undefined && <HeartButton heart={heart} placement="row" />}
       </div>
+      {/* «Запитати бренд» (ADR-0035) under «Додати в кошик», on the open card only. */}
+      {layout === "full" && <AskBrandButton card={card} />}
       <CartStatus className={styles.backStatus} />
     </CartChoiceProvider>
   );

@@ -1,0 +1,543 @@
+/* «Запитати бренд» (ADR-0035): the card's button and Q&A, the dialogs and the chat. FULLA's green
+   #4fa34a; no black: the darkest ink is the green mixed into the theme's text colour, so the dark
+   themes stay readable. */
+
+.root,
+.section,
+.dialog,
+.chat,
+.askButton {
+  --q-green: #4fa34a;
+  --q-green-hover: color-mix(in srgb, #4fa34a 82%, var(--color-surface));
+  --q-green-soft: color-mix(in srgb, #4fa34a 16%, var(--color-surface));
+  --q-green-faint: color-mix(in srgb, #4fa34a 7%, var(--color-surface));
+  --q-ink: color-mix(in srgb, #4fa34a 30%, var(--color-text));
+  --q-gray-bubble: color-mix(
+    in srgb,
+    var(--color-text-muted) 12%,
+    var(--color-surface)
+  );
+}
+
+/* ---------- The card: «Запитати бренд» under «Додати в кошик» ---------- */
+
+.askButton {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--touch-target-min);
+  margin: var(--space-1) 0 0;
+  padding: 0 var(--space-2);
+  border: 1.5px solid var(--q-green);
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--q-ink);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.askButton:hover {
+  background-color: var(--q-green-faint);
+  border-color: var(--q-green-hover);
+}
+
+.askButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--q-green);
+  outline-offset: 2px;
+}
+
+.askIcon {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  color: var(--q-green);
+}
+
+/* ---------- The card: «Питання і відповіді · N» ---------- */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+  cursor: auto;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.qaList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qaItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.qaMeta {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.qaQuestion {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.qaAnswer {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-left: 3px solid var(--q-green);
+  border-radius: var(--radius-sm);
+  background-color: var(--q-green-faint);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.qaAnswerLabel {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--q-ink);
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.linkButton {
+  align-self: flex-start;
+  min-height: var(--touch-target-min);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--q-ink);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+  cursor: pointer;
+}
+
+/* ---------- The dialogs (the question, «Увійдіть, щоб запитати») ---------- */
+
+.dialog {
+  width: min(32rem, calc(100% - 2 * var(--space-2)));
+  max-width: none;
+  max-height: min(90dvh, 48rem);
+  padding: 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 16px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop {
+  background-color: var(--color-backdrop);
+}
+
+.dialogContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.dialogHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
+}
+
+.close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  min-height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+/* The mini card of the product. */
+.mini {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 12px;
+  background-color: var(--q-green-faint);
+}
+
+.miniPhoto {
+  flex: none;
+  width: 56px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+  background-color: var(--color-surface-2);
+}
+
+.miniText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.miniName {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.miniMeta {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.chip {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-2);
+  border: 1.5px solid var(--color-border);
+  border-radius: 999px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--q-green);
+  background-color: var(--q-green-soft);
+  color: var(--q-ink);
+  font-weight: var(--font-weight-semibold);
+}
+
+.chip:focus-visible {
+  outline: var(--focus-ring-width) solid var(--q-green);
+  outline-offset: 2px;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 7rem;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 10px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  /* 16px: iPhone does not zoom in on focus. */
+  font: inherit;
+  font-size: max(16px, var(--font-size-md));
+  resize: vertical;
+}
+
+.textarea:focus-visible {
+  outline: var(--focus-ring-width) solid var(--q-green);
+  outline-offset: 1px;
+}
+
+.textFoot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.error {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-error);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-3);
+  border: 1.5px solid var(--q-green);
+  border-radius: 999px;
+  background-color: var(--q-green);
+  color: var(--color-white);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary:hover {
+  background-color: var(--q-green-hover);
+}
+
+.primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-3);
+  border: 1.5px solid var(--q-green);
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--q-ink);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.text {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+}
+
+/* Phones: a bottom sheet over the whole width, clear of the home indicator. */
+@media (max-width: 767px) {
+  .dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    border: none;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .dialogContent {
+    padding: var(--space-2) var(--space-2)
+      calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(var(--space-2) + env(safe-area-inset-left, 0px));
+    padding-right: calc(var(--space-2) + env(safe-area-inset-right, 0px));
+  }
+
+  /* The grab handle of a sheet. */
+  .dialogContent::before {
+    content: "";
+    align-self: center;
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--color-border);
+  }
+
+  .actions .primary {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- The chat (a thread: «Мої питання» and the cabinet) ---------- */
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 100%;
+}
+
+.message[data-mine="true"] {
+  align-items: flex-end;
+}
+
+.bubble {
+  max-width: min(85%, 36rem);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 16px 16px 16px 4px;
+  background-color: var(--q-gray-bubble);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.message[data-mine="true"] .bubble {
+  border-radius: 16px 16px 4px 16px;
+  background-color: var(--q-green-soft);
+  color: var(--q-ink);
+}
+
+.message[data-hidden="true"] .bubble {
+  font-style: italic;
+  color: var(--color-text-muted);
+}
+
+.messageMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.reportButton {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-half);
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+  cursor: pointer;
+}
+
+.reportButton:hover {
+  color: var(--color-error);
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.composer .textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 3rem;
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 10px;
+  background-color: var(--q-green-faint);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* The badge of new answers / open questions. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4em;
+  height: 1.4em;
+  margin-left: var(--space-half);
+  padding: 0 0.35em;
+  border-radius: 999px;
+  background-color: #4fa34a;
+  color: var(--color-white);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: rise 160ms ease-out;
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}

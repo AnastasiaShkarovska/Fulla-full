@@ -393,10 +393,10 @@ class ReviewsTest {
                 """).param("n", number).param("b", buyerId).query(UUID.class).single();
         UUID brandOrder = jdbc.sql("""
                 INSERT INTO brand_orders (order_id, brand_id, status, subtotal_uah, cancel_reason, cancelled_at,
-                                          ttn)
+                                          ttn, payment_status, amount_uah)
                 VALUES (:o, :brand, :s, 1200, CASE WHEN :s = 'cancelled' THEN 'test' END,
                         CASE WHEN :s = 'cancelled' THEN now() END,
-                        CASE WHEN :s IN ('shipped', 'delivered') THEN '20450000000000' END)
+                        CASE WHEN :s IN ('shipped', 'delivered') THEN '20450000000000' END, 'paid', 1200)
                 RETURNING id
                 """).param("o", orderId).param("brand", brandId).param("s", brandStatus).query(UUID.class).single();
         jdbc.sql("INSERT INTO product_variants (product_id, size_label) VALUES (:p, 'M') ON CONFLICT DO NOTHING")

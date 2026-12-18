@@ -241,3 +241,33 @@
   outline: var(--focus-ring-width) solid var(--color-olive-dark);
   outline-offset: var(--focus-ring-width);
 }
+
+/* Phones (touchTarget.module.css): «+N» keeps its pill (the dots' size) inside a 40px target.
+   A transparent border makes up the rest; the pill's frame (dashed; solid on hover / open) is
+   drawn by an outline pulled in onto the pill's edge; a negative margin keeps the row's height
+   and spacing. Only the button: the invisible measuring copy (li.more) keeps the pill's size,
+   so the same number of sizes fits as before. The selectors outweigh .row .more:hover. */
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .row .moreItem > .more,
+  .row .moreItem > .more:hover:not(:disabled),
+  .row .moreItem > .more[aria-expanded="true"] {
+    --more-extra: max(0px, (var(--touch-target-min) - var(--dot)) / 2);
+    min-width: calc(var(--dot) + 2 * var(--more-extra));
+    height: calc(var(--dot) + 2 * var(--more-extra));
+    margin: calc(-1 * var(--more-extra));
+    border: var(--more-extra) solid transparent;
+    background-clip: padding-box;
+    outline: var(--border-width) dashed var(--color-black);
+    outline-offset: calc(-1 * var(--more-extra) - var(--border-width));
+  }
+
+  .row .moreItem > .more:hover:not(:disabled),
+  .row .moreItem > .more[aria-expanded="true"] {
+    outline-style: solid;
+  }
+
+  .row .moreItem > .more:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-olive-dark);
+    outline-offset: calc(var(--focus-ring-width) - var(--more-extra));
+  }
+}

@@ -16,8 +16,19 @@ public final class CheckoutTestSupport {
 
     private CheckoutTestSupport() {}
 
-    /** A brand account with a name and the consent (it may publish). */
+    /**
+     * A brand account with a name and the consent (it may publish) that takes cash on delivery
+     * (ADR-0033: {@code cod_enabled}); cards with the fake provider of the tests.
+     */
     public static UUID brand(JdbcClient jdbc, String name) {
+        UUID id = brandWithoutPayments(jdbc, name);
+        jdbc.sql("INSERT INTO brand_payment_settings (brand_id, cod_enabled) VALUES (:id, true)")
+            .param("id", id).update();
+        return id;
+    }
+
+    /** A brand that has not set up payments at all (no keys, no COD). */
+    public static UUID brandWithoutPayments(JdbcClient jdbc, String name) {
         UUID id = jdbc.sql("INSERT INTO brand_accounts (email, password_hash) VALUES (:email, 'x') RETURNING id")
             .param("email", "brand-" + UUID.randomUUID() + "@example.com").query(UUID.class).single();
         jdbc.sql("""

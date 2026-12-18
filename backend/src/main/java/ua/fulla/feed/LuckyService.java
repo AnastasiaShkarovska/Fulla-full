@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.fulla.buyer.SwipeHistoryService;
+import ua.fulla.common.PlatformDiscounts;
 import ua.fulla.products.VariantService;
 
 /**
@@ -15,6 +16,8 @@ import ua.fulla.products.VariantService;
  * decides: the buyer's swipes since the last offer (buyer_swipes) against a threshold that looks
  * random but is fixed for each buyer and offer number, so asking again changes nothing. At most
  * one active offer per buyer; never for a card that can only be bought on the brand's site.
+ * Paid by FULLA, so off while {@code fulla.platform-funded-discounts} is false (ADR-0033): no
+ * new offers, and an earlier one is neither shown nor applied.
  */
 @Service
 public class LuckyService {
@@ -30,11 +33,14 @@ public class LuckyService {
     private final LuckyRepository repository;
     private final SwipeHistoryService swipes;
     private final VariantService variants;
+    private final PlatformDiscounts platform;
 
-    LuckyService(LuckyRepository repository, SwipeHistoryService swipes, VariantService variants) {
+    LuckyService(LuckyRepository repository, SwipeHistoryService swipes, VariantService variants,
+            PlatformDiscounts platform) {
         this.repository = repository;
         this.swipes = swipes;
         this.variants = variants;
+        this.platform = platform;
     }
 
     /** 40…60: the swipes the buyer's offer number {@code n} needs (pseudo-random, stable). */
@@ -46,6 +52,9 @@ public class LuckyService {
     /** The buyer's active offer, if any (the feed, the cart and the order). */
     @Transactional(readOnly = true)
     public Optional<Offer> active(UUID buyerId) {
+        if (!platform.enabled()) {
+            return Optional.empty();
+        }
         return repository.active(buyerId);
     }
 
@@ -55,6 +64,9 @@ public class LuckyService {
      */
     @Transactional
     public Optional<Offer> next(UUID buyerId, UUID productId) {
+        if (!platform.enabled()) {
+            return Optional.empty();
+        }
         repository.lockBuyer(buyerId);
         Optional<Offer> active = repository.active(buyerId);
         if (active.isPresent()) {

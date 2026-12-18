@@ -28,13 +28,31 @@ import {
   OrderFailedPage,
   OrderSuccessPage,
   PaymentReturnPage,
+  PayStepsPage,
 } from "./features/checkout/ResultPages";
 import { TermsPage } from "./features/checkout/TermsPage";
 import { BrandOrdersPage } from "./features/orders/BrandOrdersPage";
+import { BrandPaymentsPage } from "./features/cabinet-payments/BrandPaymentsPage";
+import { BrandStatsPage } from "./features/cabinet-payments/BrandStatsPage";
 import { MyOrderPage, MyOrdersPage } from "./features/orders/MyOrdersPage";
 import { PlusPage } from "./features/plus/PlusPage";
 import { StylePage } from "./features/account/StylePage";
 import { InfoPage } from "./features/info/InfoPage";
+import { ReturnsPage } from "./features/returns/ReturnsPage";
+import { BrandReturnsPage } from "./features/cabinet-returns/BrandReturnsPage";
+import {
+  AdminLoginPage,
+  AdminReturnPage,
+  AdminReturnsPage,
+  RequireAdmin,
+} from "./features/admin/AdminPages";
+import { ReturnDetailsPage } from "./features/returns/ReturnDetailsPage";
+import {
+  MyQuestionPage,
+  MyQuestionsPage,
+} from "./features/questions/MyQuestionsPage";
+import { BrandQuestionsPage } from "./features/cabinet-questions/BrandQuestionsPage";
+import { AdminQuestionReportsPage } from "./features/admin/QuestionReportsPage";
 
 /**
  * Routes from ADR-0008 and overview.md §5. A page that throws shows the hedgehog's full-screen
@@ -63,6 +81,7 @@ export const routes: RouteObject[] = [
           { path: "/cart", element: <CartPage /> },
           { path: "/checkout", element: <CheckoutPage /> },
           { path: "/checkout/pay/fake", element: <FakePayPage /> },
+          { path: "/checkout/pay", element: <PayStepsPage /> },
           { path: "/checkout/return", element: <PaymentReturnPage /> },
           { path: "/checkout/success", element: <OrderSuccessPage /> },
           { path: "/checkout/failed", element: <OrderFailedPage /> },
@@ -73,6 +92,8 @@ export const routes: RouteObject[] = [
           { path: "/plus", element: <PlusPage /> },
           // «Твій стиль»: open to guests too (kept in this browser, moved to the account at login).
           { path: "/account/style", element: <StylePage /> },
+          // «Повернення і обмін» (ADR-0034): the rules for everyone, the request for a buyer.
+          { path: "/returns", element: <ReturnsPage /> },
           { path: "/register", element: <BuyerRegisterPage /> },
           { path: "/login", element: <LoginPage /> },
           {
@@ -83,6 +104,10 @@ export const routes: RouteObject[] = [
               { path: "/account/profile", element: <BuyerProfilePage /> },
               { path: "/account/orders", element: <MyOrdersPage /> },
               { path: "/account/orders/:number", element: <MyOrderPage /> },
+              { path: "/returns/:id", element: <ReturnDetailsPage /> },
+              // «Мої питання» (ADR-0035): the buyer's questions to brands.
+              { path: "/questions", element: <MyQuestionsPage /> },
+              { path: "/questions/:id", element: <MyQuestionPage /> },
             ],
           },
           { path: "/forgot-password", element: <ForgotPasswordPage /> },
@@ -97,7 +122,25 @@ export const routes: RouteObject[] = [
               { path: "/brand/products", element: <BrandProductsPage /> },
               { path: "/brand/products/:id", element: <BrandProductPage /> },
               { path: "/brand/orders", element: <BrandOrdersPage /> },
+              { path: "/brand/returns", element: <BrandReturnsPage /> },
+              { path: "/brand/payments", element: <BrandPaymentsPage /> },
+              { path: "/brand/stats", element: <BrandStatsPage /> },
               { path: "/brand/reviews", element: <BrandReviewsPage /> },
+              { path: "/brand/questions", element: <BrandQuestionsPage /> },
+            ],
+          },
+          // The administrator (ADR-0034): no registration, accounts from `npm run admin:create`.
+          { path: "/admin/login", element: <AdminLoginPage /> },
+          {
+            element: <RequireAdmin />,
+            children: [
+              { path: "/admin", element: <AdminReturnsPage /> },
+              { path: "/admin/returns", element: <AdminReturnsPage /> },
+              { path: "/admin/returns/:id", element: <AdminReturnPage /> },
+              {
+                path: "/admin/questions",
+                element: <AdminQuestionReportsPage />,
+              },
             ],
           },
           { path: "*", element: <NotFoundPage /> },

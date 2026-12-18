@@ -54,6 +54,31 @@ public class ImageService {
         return store.save(null, contentType.get(), bytes);
     }
 
+    /**
+     * A private photo of another feature (ADR-0034: a return request): the same checks as an
+     * upload (1 byte to 5 MB, PNG/JPEG/WEBP by magic bytes, never by name or Content-Type), stored
+     * through {@link ImageStore} but never served by the public endpoint.
+     *
+     * @throws ApiException 400 IMAGE_INVALID
+     */
+    public UUID uploadPrivate(byte[] bytes) {
+        if (bytes == null || bytes.length == 0 || bytes.length > MAX_BYTES) {
+            throw invalidImage("image must be 1 to " + MAX_BYTES + " bytes");
+        }
+        String contentType = detectContentType(bytes)
+            .orElseThrow(() -> invalidImage("image must be PNG, JPEG or WEBP"));
+        return store.savePrivate(contentType, bytes);
+    }
+
+    /** A private image (type and bytes) for the feature that checked who may see it. */
+    public Optional<PrivateImage> privateImage(UUID id) {
+        return store.get(id).filter(StoredImage::privateImage)
+            .map(image -> new PrivateImage(image.contentType(), image.bytes()));
+    }
+
+    /** The bytes and type of a private image. */
+    public record PrivateImage(String contentType, byte[] bytes) {}
+
     /** {@link #detectContentType} for other features: whether these bytes could be stored. */
     public static Optional<String> contentTypeOf(byte[] bytes) {
         return detectContentType(bytes);
@@ -61,11 +86,12 @@ public class ImageService {
 
     /** The bytes of a stored image (the demo try-on draws a card's own photo, ADR-0030). */
     public Optional<byte[]> bytesOf(UUID id) {
-        return store.get(id).map(StoredImage::bytes);
+        return store.get(id).filter(image -> !image.privateImage()).map(StoredImage::bytes);
     }
 
+    /** The public read: a private image (a return photo) is unknown here (404). */
     StoredImage get(UUID id) {
-        return store.get(id)
+        return store.get(id).filter(image -> !image.privateImage())
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "No such image"));
     }
 

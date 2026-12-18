@@ -9,7 +9,7 @@ import {
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { Cart, CartLine, FeedCard } from "../../api/types";
 import { ApiError } from "../../api/client";
-import { useAppConfig } from "../../shared/appConfig";
+import { useAppConfig, usePlatformDiscounts } from "../../shared/appConfig";
 import {
   useCart,
   useCartLineError,
@@ -84,9 +84,13 @@ export function CartView({ cart }: { cart: Cart }) {
   const feed = useFeed({ enabled: cart.groups.length > 0 });
   // «Щасливий свайп»: the server's quote without a promo code shows its line here too.
   const quote = useCartQuote(cart);
-  const lucky = (quote.data?.discounts ?? []).filter(
-    (d) => d.kind === "LUCKY" && d.amountUah > 0,
-  );
+  // ADR-0033: FULLA's own discounts are hidden while they are off.
+  const platformDiscounts = usePlatformDiscounts();
+  const lucky = platformDiscounts
+    ? (quote.data?.discounts ?? []).filter(
+        (d) => d.kind === "LUCKY" && d.amountUah > 0,
+      )
+    : [];
   const totalUah =
     cart.totalUah - lucky.reduce((sum, d) => sum + d.amountUah, 0);
   const cards = useMemo(() => feed.data?.items ?? [], [feed.data]);

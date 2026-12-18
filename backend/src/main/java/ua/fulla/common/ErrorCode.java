@@ -87,6 +87,15 @@ public enum ErrorCode {
     RESERVATION_EXPIRED,
     /** A payment callback whose signature does not match (never processed). */
     PAYMENT_SIGNATURE_INVALID,
+    // Payments to each brand's own LiqPay (ADR-0033)
+    /** The brand can take neither cards (verified keys) nor COD: its cards can't go to the cart. */
+    PAYMENT_NOT_CONFIGURED,
+    /** A brand of the cart does not accept the chosen payment method. */
+    PAYMENT_METHOD_UNAVAILABLE,
+    /** «Оплата» in the cabinet: a key is missing or not in LiqPay's format. */
+    PAYMENT_SETTINGS_INVALID,
+    /** «Перевірити ключі»: LiqPay did not accept the keys. */
+    PAYMENT_KEYS_INVALID,
     /** «ТТН»: 14 digits of a Nova Poshta waybill. */
     TTN_INVALID,
     CANCEL_REASON_REQUIRED,
@@ -103,6 +112,17 @@ public enum ErrorCode {
     TRY_ON_GARMENT_UNSUPPORTED,
     /** Product reviews: the text contains a word of the swear-word list (reviews/banned-words.txt). */
     REVIEW_TEXT_REJECTED,
+    // Returns and exchanges (ADR-0034)
+    /** A field of the request is wrong (type, reason, comment, lines, photos, a reason to reject…): see {@code fields}. */
+    RETURN_INVALID,
+    /** «Брак» and «Прийшов не той товар» need at least one photo. */
+    RETURN_PHOTO_REQUIRED,
+    /** The brand order is not delivered, or its 14 days after delivery are over. */
+    RETURN_WINDOW_CLOSED,
+    /** More items than were bought and are not in another request already. */
+    RETURN_QUANTITY_EXCEEDED,
+    /** The exchange size or colour is not another variant of the same product, or is not in stock. */
+    EXCHANGE_VARIANT_UNAVAILABLE,
     TOO_MANY_REQUESTS,
     SERVICE_UNAVAILABLE
 }

@@ -504,8 +504,9 @@
     min-height: min(
       760px,
       calc(
-        100vh - var(--header-compact-offset) - var(--space-4) - var(--space-2) -
-          var(--icon-button-size) - var(--space-3) - var(--space-4)
+        100dvh - var(--header-compact-offset) - var(--space-4) -
+          var(--space-2) - var(--icon-button-size) - var(--space-3) -
+          var(--space-4)
       )
     );
   }

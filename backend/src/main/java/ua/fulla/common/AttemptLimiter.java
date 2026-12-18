@@ -48,6 +48,14 @@ public class AttemptLimiter {
         check(request.getRemoteAddr(), System.currentTimeMillis());
     }
 
+    /**
+     * Counts one attempt for any key, not only an IP address (ADR-0034: new return requests per
+     * buyer); throws 429 TOO_MANY_REQUESTS above the limit.
+     */
+    public void check(String key) {
+        check(key, System.currentTimeMillis());
+    }
+
     void check(String ip, long now) {
         if (windows.size() > CLEANUP_SIZE) {
             windows.values().removeIf(window -> now - window.startedAt() >= WINDOW_MILLIS);

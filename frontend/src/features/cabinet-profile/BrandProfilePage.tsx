@@ -15,6 +15,7 @@ import { useSaveBrandProfile } from "./api";
 import { LogoField, type LogoChoice } from "./LogoField";
 import { StoreCitiesField } from "./StoreCitiesField";
 import { HeroBannerField } from "./HeroBannerField";
+import { ReturnSettingsPanel } from "../cabinet-returns/ReturnSettingsPanel";
 import styles from "./BrandProfilePage.module.css";
 import {
   consentCheckbox,
@@ -45,6 +46,8 @@ export function BrandProfilePage() {
       </div>
       {/* ADR-0032: wider than the profile card, so the preview shows the desktop slide. */}
       {profile.isSuccess && <HeroBannerField profile={profile.data} />}
+      {/* ADR-0034: who pays the return shipping and where items come back. */}
+      {profile.isSuccess && <ReturnSettingsPanel />}
     </>
   );
 }

@@ -120,3 +120,40 @@ a.button {
   align-self: flex-start;
   text-decoration: none;
 }
+
+/* Phones (touchTarget.module.css): the contact links get a 40px touch area without moving;
+   the TTN field is 16px, so iPhone does not zoom in on it. */
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .contacts a {
+    padding-block: calc((var(--touch-target-min) - 1em) / 2);
+    margin-block: calc((var(--touch-target-min) - 1em) / -2);
+  }
+
+  .input {
+    font-size: max(var(--font-size-md), 1em);
+  }
+}
+
+/* «Оформити повернення або обмін» under the rules of /info/returns: the green main button of
+   /returns (--search-find-background), a 44px touch target. */
+.returnsLink {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--search-find-background);
+  color: var(--color-on-sage);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.returnsLink:hover {
+  background-color: var(--search-find-background-hover);
+}
+
+.returnsLink:focus-visible {
+  outline: 2px solid var(--color-olive-dark);
+  outline-offset: 2px;
+}

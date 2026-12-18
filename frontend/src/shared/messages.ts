@@ -163,6 +163,15 @@ export const paymentTexts: Widen<typeof uk.paymentTexts> = EN
 export const orderStatusTexts: Widen<typeof uk.orderStatusTexts> = EN
   ? en.orderStatusTexts
   : uk.orderStatusTexts;
+export const brandReturnsTexts: Widen<typeof uk.brandReturnsTexts> = EN
+  ? en.brandReturnsTexts
+  : uk.brandReturnsTexts;
+export const adminTexts: Widen<typeof uk.adminTexts> = EN
+  ? en.adminTexts
+  : uk.adminTexts;
+export const returnsTexts: Widen<typeof uk.returnsTexts> = EN
+  ? en.returnsTexts
+  : uk.returnsTexts;
 export const myOrdersTexts: Widen<typeof uk.myOrdersTexts> = EN
   ? en.myOrdersTexts
   : uk.myOrdersTexts;
@@ -175,6 +184,15 @@ export const stockTexts: Widen<typeof uk.stockTexts> = EN
 export const termsTexts: Widen<typeof uk.termsTexts> = EN
   ? en.termsTexts
   : uk.termsTexts;
+export const paymentSettingsTexts: Widen<typeof uk.paymentSettingsTexts> = EN
+  ? en.paymentSettingsTexts
+  : uk.paymentSettingsTexts;
+export const brandStatsTexts: Widen<typeof uk.brandStatsTexts> = EN
+  ? en.brandStatsTexts
+  : uk.brandStatsTexts;
+export const brandTermsTexts: Widen<typeof uk.brandTermsTexts> = EN
+  ? en.brandTermsTexts
+  : uk.brandTermsTexts;
 export const styleTexts: Widen<typeof uk.styleTexts> = EN
   ? en.styleTexts
   : uk.styleTexts;
@@ -214,3 +232,12 @@ export const voiceSearchTexts: Widen<typeof uk.voiceSearchTexts> = EN
 export const filtersBarTexts: Widen<typeof uk.filtersBarTexts> = EN
   ? en.filtersBarTexts
   : uk.filtersBarTexts;
+export const questionTexts: Widen<typeof uk.questionTexts> = EN
+  ? en.questionTexts
+  : uk.questionTexts;
+export const brandQuestionTexts: Widen<typeof uk.brandQuestionTexts> = EN
+  ? en.brandQuestionTexts
+  : uk.brandQuestionTexts;
+export const adminQuestionTexts: Widen<typeof uk.adminQuestionTexts> = EN
+  ? en.adminQuestionTexts
+  : uk.adminQuestionTexts;

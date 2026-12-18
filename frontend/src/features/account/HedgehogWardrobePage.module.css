@@ -429,3 +429,10 @@
     top: calc(var(--header-compact-offset, 0px) + var(--space-2));
   }
 }
+
+/* Phones (touchTarget.module.css): the name field is 16px, so iPhone does not zoom in on it. */
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .nameInput {
+    font-size: var(--font-size-md);
+  }
+}

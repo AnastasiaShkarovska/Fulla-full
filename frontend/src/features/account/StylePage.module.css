@@ -339,3 +339,11 @@
 .links a {
   color: var(--color-olive-dark);
 }
+
+/* Phones (touchTarget.module.css): «До стрічки» and the other links get a 40px touch area. */
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .links a {
+    padding-block: calc((var(--touch-target-min) - 1em) / 2);
+    margin-block: calc((var(--touch-target-min) - 1em) / -2);
+  }
+}

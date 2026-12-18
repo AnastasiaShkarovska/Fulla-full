@@ -43,7 +43,11 @@
   display: flex;
   flex-direction: column;
   max-height: var(--city-popup-max-height);
-  padding: var(--space-2) var(--space-2) var(--space-1);
+  /* The phone's sheet at the bottom: its last row stays above the home indicator, the sides
+     clear of the notch in landscape (env() is 0 elsewhere). */
+  padding: var(--space-2) calc(var(--space-2) + env(safe-area-inset-right, 0px))
+    calc(var(--space-1) + env(safe-area-inset-bottom, 0px))
+    calc(var(--space-2) + env(safe-area-inset-left, 0px));
   border-radius: var(--city-popup-radius) var(--city-popup-radius) 0 0;
   background-color: var(--city-popup-background);
   color: var(--color-text);

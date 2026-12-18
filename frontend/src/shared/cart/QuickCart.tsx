@@ -32,21 +32,28 @@ const CLOSED: SizePickerState = { open: false, pendingId: null, error: null };
 /**
  * What a double tap on a feed card does with its sizes (pure, the tests call it):
  * - checkout off, or a card sold only on the brand's site: «можна купити на сайті бренду»;
+ * - the brand has not set up payments (ADR-0033): «Бренд ще не налаштував оплату»;
  * - no size in stock: «немає в наявності»;
  * - one size in stock (or «one size»): added at once;
  * - several: the size window opens.
  */
 export function quickCartStep(
   checkout: boolean,
-  data: { purchasable: boolean; variants: readonly ProductVariant[] } | null,
+  data: {
+    purchasable: boolean;
+    variants: readonly ProductVariant[];
+    paymentReady?: boolean;
+  } | null,
 ):
   | { kind: "brandOnly" }
+  | { kind: "paymentNotReady" }
   | { kind: "soldOut" }
   | { kind: "add"; variantId: string }
   | { kind: "pick" } {
   if (!checkout || data === null || !data.purchasable) {
     return { kind: "brandOnly" };
   }
+  if (data.paymentReady === false) return { kind: "paymentNotReady" };
   const available = data.variants.filter((variant) => variant.available);
   if (available.length === 0) return { kind: "soldOut" };
   if (available.length === 1)
@@ -138,6 +145,8 @@ export function useQuickCart(): {
         const step = quickCartStep(checkout, data);
         if (step.kind === "brandOnly" || step.kind === "soldOut") {
           show({ kind: step.kind });
+        } else if (step.kind === "paymentNotReady") {
+          show({ kind: "error", text: t.paymentNotReady });
         } else if (step.kind === "add") {
           addVariant(card, step.variantId, false);
         } else if (data !== null) {

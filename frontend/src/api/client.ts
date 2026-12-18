@@ -88,6 +88,12 @@ function redirectToLogin(path: string): void {
   if (path.startsWith("/api/me/") || path === "/api/try-on") {
     loginPage = "/login";
   }
+  // Returns and exchanges (ADR-0034): the brand's and the buyer's; the admin login is its own.
+  if (path.startsWith("/api/cabinet/")) loginPage = "/login?tab=brand";
+  if (path === "/api/returns" || path.startsWith("/api/returns/"))
+    loginPage = "/login";
+  if (path.startsWith("/api/admin/") && path !== "/api/admin/login")
+    loginPage = "/admin/login";
   if (loginPage === null || typeof location === "undefined") return;
   if (location.pathname + location.search !== loginPage) {
     location.assign(loginPage);

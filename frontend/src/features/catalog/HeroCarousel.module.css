@@ -229,3 +229,27 @@
     transform: scale(calc(1 - 0.08 * var(--hero-progress, 0)));
   }
 }
+
+/* Phones (touchTarget.module.css): the arrows are 40px squares; each dot keeps its 10px look
+   inside a 40px target, the row moves down by the extra half, so the dots stay where they were. */
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .carousel {
+    --arrow-size: max(36px, var(--touch-target-min));
+  }
+
+  .dot {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+  }
+
+  .dots {
+    gap: 0;
+    bottom: calc(var(--dots-bottom) - (var(--touch-target-min) - 24px) / 2);
+  }
+}
+
+@media (min-width: 768px) and (pointer: coarse) and (not (min-width: 1024px)) {
+  .carousel {
+    --arrow-size: 44px;
+  }
+}

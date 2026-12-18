@@ -185,9 +185,9 @@
 /* ---------- The dialogs («Усі відгуки», the form) ---------- */
 
 .dialog {
-  width: min(var(--dialog-wide-max-width), calc(100vw - 2 * var(--space-2)));
+  width: min(var(--dialog-wide-max-width), calc(100% - 2 * var(--space-2)));
   max-width: none;
-  max-height: min(90vh, 52rem);
+  max-height: min(90dvh, 52rem);
   padding: 0;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -349,4 +349,12 @@
   border-color: var(--color-danger);
   background-color: transparent;
   color: var(--color-danger);
+}
+
+/* Phones (touchTarget.module.css): «Залишити відгук» is 40px tall. */
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .section .outlined {
+    height: var(--touch-target-min);
+    min-height: var(--touch-target-min);
+  }
 }

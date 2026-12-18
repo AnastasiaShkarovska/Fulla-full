@@ -32,8 +32,25 @@ class PostgresImageStore implements ImageStore {
     }
 
     @Override
+    public UUID savePrivate(String contentType, byte[] bytes) {
+        return jdbc.sql("""
+                INSERT INTO images (uploaded_by, content_type, size_bytes, bytes, private)
+                VALUES (NULL, :contentType, :sizeBytes, :bytes, true)
+                RETURNING id
+                """)
+            .param("contentType", contentType)
+            .param("sizeBytes", bytes.length)
+            .param("bytes", bytes)
+            .query(UUID.class)
+            .single();
+    }
+
+    @Override
     public Optional<StoredImage> get(UUID id) {
-        return jdbc.sql("SELECT id, uploaded_by, content_type, size_bytes, bytes, created_at FROM images WHERE id = :id")
+        return jdbc.sql("""
+                SELECT id, uploaded_by, content_type, size_bytes, bytes, created_at, private
+                FROM images WHERE id = :id
+                """)
             .param("id", id)
             .query((rs, rowNum) -> new StoredImage(
                 rs.getObject("id", UUID.class),
@@ -41,7 +58,8 @@ class PostgresImageStore implements ImageStore {
                 rs.getString("content_type"),
                 rs.getInt("size_bytes"),
                 rs.getBytes("bytes"),
-                Timestamps.instant(rs, "created_at")))
+                Timestamps.instant(rs, "created_at"),
+                rs.getBoolean("private")))
             .optional();
     }
 

@@ -890,3 +890,14 @@
     margin-left: var(--space-1);
   }
 }
+
+/* Phones (touchTarget.module.css): the thin bar's hedgehog link is a full touch target (40×40); the image
+   keeps its size in the middle. */
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .header .barLogo {
+    min-width: var(--touch-target-min);
+    min-height: var(--touch-target-min);
+    align-items: center;
+    justify-content: center;
+  }
+}

@@ -1,0 +1,5 @@
+# Mobile audit (Playwright, e2e/): screenshots, results and the local test accounts.
+e2e/screenshots/
+e2e/.auth/
+test-results/
+playwright-report/

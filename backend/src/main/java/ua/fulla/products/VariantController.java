@@ -34,7 +34,9 @@ class VariantController {
         }
     }
 
-    record PublicVariantsResponse(UUID productId, boolean purchasable, List<VariantResponse> variants) {}
+    /** {@code paymentReady}: the brand takes some payment (ADR-0033); else «В кошик» stays disabled. */
+    record PublicVariantsResponse(UUID productId, boolean purchasable, List<VariantResponse> variants,
+            boolean paymentReady) {}
 
     record VariantsRequest(
             @NotNull(message = "VARIANTS_INVALID: variants is required")
@@ -51,7 +53,7 @@ class VariantController {
     PublicVariantsResponse publicVariants(@PathVariable UUID id) {
         VariantService.PublicVariants result = service.publicVariants(id);
         return new PublicVariantsResponse(result.productId(), result.purchasable(),
-            result.variants().stream().map(VariantResponse::of).toList());
+            result.variants().stream().map(VariantResponse::of).toList(), result.paymentReady());
     }
 
     @GetMapping("/api/brand/products/{id}/variants")

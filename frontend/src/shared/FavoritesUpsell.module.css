@@ -17,3 +17,8 @@
   outline: var(--focus-ring-width) solid var(--color-olive-dark);
   outline-offset: 2px;
 }
+
+/* Phones (touchTarget.module.css): the upsell link gets a 40px touch area without moving. */
+.upsell {
+  composes: textLink from "./touchTarget.module.css";
+}

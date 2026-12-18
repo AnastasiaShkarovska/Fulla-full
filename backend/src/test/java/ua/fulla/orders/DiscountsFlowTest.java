@@ -46,6 +46,9 @@ import ua.fulla.bonus.BonusService;
     "fulla.checkout.enabled=true",
     "fulla.payments.provider=fake",
     "fulla.checkout.max-orders-per-minute=1000",
+    // FULLA's own discounts are off by default since ADR-0033; this class covers the model in which
+    // FULLA pays for them (PlatformDiscountsOffTest covers the default)
+    "fulla.platform-funded-discounts=true",
     // its own context and database: the orders made here don't show up in OrderFlowTest
     "fulla.test.context=discounts",
 })

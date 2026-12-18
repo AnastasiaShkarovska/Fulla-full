@@ -727,3 +727,13 @@ a.plusBadge:focus-visible {
   color: var(--color-error);
   font-size: var(--font-size-sm);
 }
+
+/* Phones (touchTarget.module.css): «… →» links and «Отримати FULLA+» get a 40px touch area
+   without moving. */
+.cardLink {
+  composes: textLink from "../../shared/touchTarget.module.css";
+}
+
+.plusBadge {
+  composes: textLink from "../../shared/touchTarget.module.css";
+}

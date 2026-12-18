@@ -161,6 +161,13 @@
   cursor: progress;
 }
 
+/* ADR-0033: the brand has not set up payments; «Бренд ще не налаштував оплату» is under it. */
+.add[data-payment-ready="false"]:disabled,
+.cardAdd[data-payment-ready="false"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .message {
   min-height: 1.2em;
   margin: 0;
@@ -230,7 +237,7 @@
    cards' frame and shadow. No padding on the element itself: a click that targets the <dialog>
    is then always a click on the backdrop. */
 .picker {
-  width: min(360px, calc(100vw - 2 * var(--space-2)));
+  width: min(360px, calc(100% - 2 * var(--space-2)));
   max-width: none;
   padding: 0;
   border: var(--border-width) solid var(--color-gray-border);

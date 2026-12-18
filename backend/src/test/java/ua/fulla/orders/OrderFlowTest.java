@@ -203,7 +203,11 @@ class OrderFlowTest {
         addToCart(asBuyer(buyer), dressS, 2);
         String number = JsonPath.read(place(asBuyer(buyer), "CARD", 4800).andReturn().getResponse()
             .getContentAsString(), "$.orderNumber");
-        jdbc.sql("UPDATE orders SET reserved_until = now() - interval '1 minute' WHERE number = :n")
+        // ADR-0033: the reservation is the brand order's
+        jdbc.sql("""
+                UPDATE brand_orders SET reserved_until = now() - interval '1 minute'
+                WHERE order_id = (SELECT id FROM orders WHERE number = :n)
+                """)
             .param("n", number).update();
 
         assertThat(orders.releaseExpired()).isEqualTo(1);

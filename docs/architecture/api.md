@@ -175,6 +175,90 @@ Shapes:
 
 **Checkout on the platform (2026-12-04, ADR-0029, Proposed, behind the flag `fulla.checkout.enabled`, off by default):** `GET /api/config` → `{ "checkoutEnabled": boolean }` is always on. The cart, variants, delivery, checkout, payment, buyer-order and brand-order endpoints are listed in [ADR-0029 «API»](../adr/0029-platform-checkout.md#api-all-404-while-the-flag-is-off); while the flag is off each of them answers `404 NOT_FOUND` before the body is read. Their error codes are in the ADR and in `ErrorCode.java` / `frontend/src/api/types.ts`.
 
+**Payments to each brand's own LiqPay (2026-12-15, ADR-0033, Proposed, same flag):** changes the payment part of ADR-0029.
+
+| Endpoint | Access | Notes |
+|---|---|---|
+| `GET /api/config` | public | adds `platformFundedDiscounts: boolean` (FULLA's own discounts, default `false`) and `freeUntil: "YYYY-MM-DD" \| null` (/terms for brands) |
+| `GET /api/brand/payment-settings` | brand | `{ provider: "LIQPAY", publicKey, privateKeyMask: "••••v9fw", sandbox, codEnabled, status: "NOT_CONFIGURED" \| "NOT_VERIFIED" \| "VERIFIED" \| "ERROR", verifiedAt, updatedAt, cardPayments }`. The private key is never returned |
+| `PUT /api/brand/payment-settings` | brand | `{ publicKey, privateKey, sandbox, codEnabled }`; `privateKey: ""` keeps the stored key, both keys `""` remove them. New keys clear the check. `400 PAYMENT_SETTINGS_INVALID` (`fields.publicKey` / `fields.privateKey`) |
+| `POST /api/brand/payment-settings/verify` | brand | a test request to LiqPay with the stored keys → the settings with `VERIFIED`; `409 PAYMENT_KEYS_INVALID` (saved as `ERROR`), `409 PAYMENT_SETTINGS_INVALID` without keys, `503 SERVICE_UNAVAILABLE` when LiqPay does not answer |
+| `GET /api/brand/stats` | brand (always on) | `{ months: [{ month: "YYYY-MM", orders, paid, delivered, paidUah, clicks, likes }], commission: { enabled, ratePercent, freeUntil?, chargedUah } }`, the last 12 Kyiv months, newest first |
+| `GET /api/products/{id}/variants` | public | adds `paymentReady: boolean`: false = the brand takes neither cards nor COD; `POST /api/cart/items` for it → `409 PAYMENT_NOT_CONFIGURED` |
+| `POST /api/checkout/quote`, `/promo` | public | add `paymentMethods: ("CARD" \| "COD")[]` (accepted by every brand of the cart). While `platformFundedDiscounts` is false: no discounts but the brand's sale price; a promo code → `404 PROMO_NOT_FOUND` |
+| `POST /api/checkout/orders` | public | `409 PAYMENT_METHOD_UNAVAILABLE` (`fields.paymentMethod`); the answer adds `brandPayments: [{ brandOrderId, brandName, amountUah, paymentStatus }]`, and `payment` is the first brand's redirect |
+| `POST /api/checkout/orders/{number}/pay` | public | optional body `{ brandOrderId }` (none = the next unpaid part) → that brand's `PaymentRedirect`; `409 INVALID_STATE` when nothing is left to pay |
+| `GET /api/checkout/orders/{number}`, `GET /api/me/orders/{number}` | buyer / guest cookie | each `brandOrders[]` adds `paymentStatus`, `amountUah`, `reservedUntil?`; the order's `paymentStatus` is their summary |
+| `GET /api/me/orders` | buyer | each `brands[]` adds `paymentStatus` |
+| `POST /api/payments/liqpay/callback/{brandOrderId}` | LiqPay (form, signed with that brand's key) | replaces `POST /api/payments/liqpay/callback`. `400 PAYMENT_SIGNATURE_INVALID` for another brand's key or another brand order's payment |
+
+New error codes: `PAYMENT_NOT_CONFIGURED`, `PAYMENT_METHOD_UNAVAILABLE`, `PAYMENT_SETTINGS_INVALID`, `PAYMENT_KEYS_INVALID` (like the ADR-0029 codes, listed in the ADR, `ErrorCode.java` and `frontend/src/api/types.ts`).
+
+### 2.6. Returns and exchanges, the administrator (ADR-0034, Proposed)
+
+Behind `fulla.checkout.enabled` like the rest of checkout: off → every endpoint below answers `404 NOT_FOUND` (except the admin login). JSON enums: `type` `RETURN | EXCHANGE`; `reason` `WRONG_SIZE | DISLIKED | DEFECT | WRONG_ITEM | OTHER`; `status` `REQUESTED | APPROVED | REJECTED | DISPUTE | CANCELLED | SHIPPED_BACK | RECEIVED | REFUND_FAILED | REFUNDED | EXCHANGE_SHIPPED | CLOSED`; `shippingPayer` `BUYER | BRAND`; `returnShippingPayer` `BUYER | BRAND | BRAND_IF_DEFECT`; history `actor` `BUYER | BRAND | ADMIN | SYSTEM`. Another account's request or brand order is `404 NOT_FOUND`; a step from the wrong state is `409 INVALID_STATE`.
+
+`ReturnDetails` = `{ id, status, type, reason, comment?, shippingPayer, paymentMethod: "CARD"|"COD", refundAmountUah, orderNumber, brandOrderId, brandName, deliveredAt, rejectReason?, disputeComment?, adminComment?, backTtn?, exchangeTtn?, returnAddress? (the brand's current `returnAddress`, from `APPROVED` on, while there is something to send: `APPROVED`…`EXCHANGE_SHIPPED`), items: [{ orderItemId, productName, size, color, photoUrl?, unitPriceUah, quantity, exchangeVariantId?, exchangeSize?, exchangeColor? }], photos: string[] (URLs of this side's photo endpoint), history: [{ from?, to, actor, note?, at }], refunds: [{ amountUah, result: "SUCCESS"|"FAILED"|"UNKNOWN", response? (brand and admin only), at }], createdAt, updatedAt }`. `ReturnSummary` = `{ id, status, type, reason, orderNumber, brandName, itemsCount, refundAmountUah, paymentMethod, items: [{ productName, size, color, quantity, exchangeSize?, exchangeColor? }], createdAt, updatedAt }`.
+
+Letters (ADR-0034, the DEMO mail of ADR-0029: the backend log, `[DEMO MAIL]`, after the commit): the brand about a new request, the buyer about every status, with the brand's reason of a rejection.
+
+| Endpoint | Access | Contract |
+|---|---|---|
+| `GET /api/returns/options?brandOrderId=` | buyer | `{ brandOrderId, orderNumber, brandName, deliveredAt, deadline, open, paymentMethod, returnShippingPayer, shippingPayerByReason: {REASON: "BUYER"\|"BRAND"}, photoRequiredFor: ["DEFECT","WRONG_ITEM"], items: [{ orderItemId, productName, size, color, photoUrl?, unitPriceUah, quantity, returnableQuantity, exchangeOptions: [{ variantId, size, color, stock? }] }] }` — who pays the shipping **before** the request is sent |
+| `POST /api/returns` | buyer | `multipart/form-data`: part `request` (JSON `{ brandOrderId, type, reason, comment?, items: [{ orderItemId, quantity, exchangeVariantId? }] }`) + up to 3 parts `photos`; or the same JSON as `application/json` without photos → `201 ReturnDetails`. `400 RETURN_INVALID` (`fields.brandOrderId/type/reason/items/comment/photos`), `400 RETURN_PHOTO_REQUIRED` (`DEFECT`, `WRONG_ITEM` without a photo), `400 IMAGE_INVALID`, `409 RETURN_WINDOW_CLOSED` (not delivered, or 14 days after delivery are over), `409 RETURN_QUANTITY_EXCEEDED`, `409 EXCHANGE_VARIANT_UNAVAILABLE`, `429 TOO_MANY_REQUESTS` (> 3 a minute per buyer) |
+| `GET /api/returns/eligible` | buyer | `[{ brandOrderId, orderNumber, brandName, deliveredAt, deadline, returnableQuantity }]`: the buyer's brand orders delivered ≤ 14 days ago with an item not yet in a request, newest delivery first |
+| `GET /api/returns` | buyer | `ReturnSummary[]`, newest first |
+| `GET /api/returns/{id}` | buyer | `ReturnDetails` |
+| `POST /api/returns/{id}/cancel` | buyer | `REQUESTED`/`APPROVED` → `CANCELLED` (an approved exchange gives its stock back) |
+| `POST /api/returns/{id}/ship-back` | buyer | `{ ttn }` (14 digits, spaces ignored) `APPROVED` → `SHIPPED_BACK`; `400 TTN_INVALID` |
+| `POST /api/returns/{id}/dispute` | buyer | `{ comment? }` (≤ 500) `REJECTED` → `DISPUTE` |
+| `POST /api/returns/{id}/close` | buyer | `REFUNDED`/`EXCHANGE_SHIPPED` → `CLOSED` |
+| `GET /api/returns/{id}/photos/{imageId}` | buyer | the photo (private, `Cache-Control: no-store, private`); never served by `GET /api/images/{id}` (404) |
+| `GET /api/cabinet/returns?status=` | brand | `ReturnSummary[]` of its own orders |
+| `GET`/`PUT /api/cabinet/returns/settings` | brand | `{ returnShippingPayer, shippingPayerByReason, returnAddress? }`; `PUT { returnShippingPayer, returnAddress? }` where `returnAddress` = `{ recipient (≤ 100), phone (+380…, saved as +380XXXXXXXXX), city (≤ 200), warehouse (≤ 300) }`, all four or none (none removes it); `400 RETURN_INVALID` (`fields.returnShippingPayer`, `fields["returnAddress.recipient"]` …). No row = `BRAND_IF_DEFECT`, no address. A request keeps the payer it was made with |
+| `GET /api/cabinet/returns/{id}` | brand | `ReturnDetails` |
+| `POST /api/cabinet/returns/{id}/approve` | brand | `REQUESTED` → `APPROVED`; an exchange takes its stock, `409 OUT_OF_STOCK` when gone |
+| `POST /api/cabinet/returns/{id}/reject` | brand | `{ reason }` (1–500) `REQUESTED` → `REJECTED`; `400 RETURN_INVALID` (`fields.reason`) |
+| `POST /api/cabinet/returns/{id}/receive` | brand | «Річ отримано»: `SHIPPED_BACK` → `RECEIVED`; a card `RETURN` is then refunded through the brand's LiqPay (`action=refund`, the brand's keys) → `REFUNDED` or `REFUND_FAILED` (still `200`) |
+| `POST /api/cabinet/returns/{id}/retry-refund` | brand | «Спробувати ще»: `REFUND_FAILED` → a new refund attempt |
+| `POST /api/cabinet/returns/{id}/mark-refunded` | brand | «Кошти повернено», cash on delivery only: `RECEIVED` → `REFUNDED` |
+| `POST /api/cabinet/returns/{id}/ship-exchange` | brand | `{ ttn }` `RECEIVED` (exchange) → `EXCHANGE_SHIPPED` |
+| `GET /api/cabinet/returns/{id}/photos/{imageId}` | brand | as for the buyer |
+| `POST /api/admin/login` | public | `{ email, password }` → `{ email }`, session of `ROLE_ADMIN`; `401 INVALID_CREDENTIALS` for any wrong field; the login limiter. No registration endpoint (`npm run admin:create`) |
+| `POST /api/admin/logout` | admin | `204` |
+| `GET /api/admin/returns?status=` | admin | `ReturnSummary[]` of every brand and buyer |
+| `GET /api/admin/returns/{id}`, `…/photos/{imageId}` | admin | as above |
+| `POST /api/admin/returns/{id}/resolve` | admin | `{ decision: "APPROVE"\|"REJECT", comment? }` `DISPUTE` → `APPROVED` / `CLOSED`; `400 RETURN_INVALID` (`fields.decision`) |
+
+`GET /api/session` may now answer `accountType: "ADMIN"`. The deadlines job: `REQUESTED` 3 days → `DISPUTE` (actor `SYSTEM`); `REJECTED`, `REFUNDED`, `EXCHANGE_SHIPPED` 14 days → `CLOSED`.
+
+New error codes: `RETURN_INVALID`, `RETURN_PHOTO_REQUIRED`, `RETURN_WINDOW_CLOSED`, `RETURN_QUANTITY_EXCEEDED`, `EXCHANGE_VARIANT_UNAVAILABLE`.
+
+### 2.7. «Запитати бренд» — questions about a product (ADR-0035, Proposed)
+
+Not behind a flag. JSON enums: `topic` `SIZE | MATERIAL | STOCK | DELIVERY | OTHER`; `status` `OPEN | ANSWERED | CLOSED`; `author` / `reporterType` `BUYER | BRAND`. Another account's thread or message is `404 NOT_FOUND`; a write to a closed thread is `409 INVALID_STATE`. Text: 1–1000 characters after trimming, plain text (no HTML; links and phones kept); `400 VALIDATION_FAILED` with `fields.text`. No new error codes.
+
+`ProductRef` = `{ id, name, photoUrl?, priceUah, brandName }`. `QuestionMessage` = `{ id, author, text? (null when hidden), hidden, mine, reportedByMe, createdAt }`. `QuestionThread` = `{ id, product: ProductRef, topic, status, isPublic, askedBy?, overdue, canReply, messages: QuestionMessage[], createdAt, updatedAt }`. `QuestionSummary` = `{ id, product, topic, status, isPublic, askedBy?, lastMessage? (≤ 140 characters, null when hidden), lastAuthor, unread, overdue, messagesCount, createdAt, updatedAt }`. `askedBy` = «Олена К.» (first name + initial of the last), the first name alone, or `null` («Покупець»).
+
+| Endpoint | Access | Contract |
+|---|---|---|
+| `POST /api/questions` | buyer | `{ productId, topic, text }` → `201 QuestionThread` (`OPEN`). `404` unknown or unpublished product; `400 VALIDATION_FAILED` (`fields.productId/topic/text`); `429 TOO_MANY_REQUESTS` (> 5 new questions an hour per buyer). The brand gets a demo mail |
+| `GET /api/questions` | buyer | `QuestionSummary[]`, newest activity first; `unread` = a brand answer not opened yet |
+| `GET /api/questions/unread-count` | buyer | `{ count }` — the badge of «Мої питання» |
+| `GET /api/questions/{id}` | buyer | `QuestionThread`; opening it clears `unread` |
+| `POST /api/questions/{id}/messages` | buyer | `{ text }` → `QuestionThread`; `ANSWERED` → `OPEN`; `409` when `CLOSED`; `429` (> 30 follow-ups an hour) |
+| `POST /api/questions/messages/{messageId}/report` | buyer | `{ reason? ≤ 500 }` → `204`; only the brand's message in an own thread (own message → `400`); repeated = one report |
+| `GET /api/cabinet/questions?filter=` | brand | `filter` `NEW` (default, `OPEN`) \| `ANSWERED` \| `CLOSED` → `QuestionSummary[]` of its own products; `NEW` lists the overdue ones first. `unread` = `OPEN`, `overdue` = `OPEN` and waiting > 24 h |
+| `GET /api/cabinet/questions/counts` | brand | `{ open, answered, closed, overdue }` — the tabs and the menu badge (`open`) |
+| `GET /api/cabinet/questions/{id}` | brand | `QuestionThread` |
+| `POST /api/cabinet/questions/{id}/messages` | brand | `{ text }` → `QuestionThread` (`ANSWERED`); `409` when `CLOSED`. The buyer gets a demo mail (if it has an e-mail) |
+| `POST /api/cabinet/questions/{id}/close` | brand | `OPEN`/`ANSWERED` → `CLOSED` |
+| `PUT /api/cabinet/questions/{id}/public` | brand | `{ isPublic }` → `QuestionThread`; `true` without a visible brand answer → `409 INVALID_STATE` |
+| `POST /api/cabinet/questions/messages/{messageId}/report` | brand | as for the buyer, about the buyer's message |
+| `GET /api/products/{id}/qa` | public | `{ count, items: [{ id, topic, question, askedBy?, askedAt, answer, answeredAt }] }` — only `isPublic` threads of a published product, only the first question and the first brand answer, newest answer first, at most 50 items; a hidden message removes the thread |
+| `GET /api/admin/question-reports?status=` | admin | `status` `OPEN` \| `RESOLVED` \| none → `[{ id, status, resolution? ("DISMISSED"\|"HIDDEN"), reporterType, reason?, createdAt, resolvedAt?, message: { id, author, text, hiddenAt?, createdAt }, questionId, topic, productId, productName, brandName, reportsCount }]`, open ones first |
+| `POST /api/admin/question-reports/{id}/resolve` | admin | `{ action: "DISMISS"\|"HIDE" }` → `204`; `HIDE` hides the message for everyone and resolves every open report of it; `409 INVALID_STATE` when already resolved |
+
 ---
 
 ## 3. Errors
@@ -252,7 +336,12 @@ Outside the 400–409 range, same envelope:
 | 409 | `PRODUCT_NOT_ON_SITE` | `POST /api/brand/products/{id}/publish` of a card the brand's site no longer lists («Немає на сайті»); UI text «Цього товару більше немає на сайті бренду» | ADR-0017 |
 | — | `IMPORT_FAILED` | `ImportStatus.errorCode` only: an unexpected error or a restart interrupted the import | ADR-0017 |
 | 400 | `RESET_CODE_INVALID` | `POST /api/buyer/password-reset/confirm`: the code is wrong, expired (15 min), already used or replaced by a newer one, tried 5 times, or the email has no account | «Код неправильний або застарів. Перевірте його або запросіть новий» (PROVISIONAL) | DEMO reset by code (2026-12-02) |
-| 429 | `TOO_MANY_REQUESTS` | > ~10 login/register attempts per minute per IP (also password-reset requests and confirms); also a second site check of a brand within 30 s | ADR-0006, Q-13, ADR-0017 |
+| 400 | `RETURN_INVALID` | Returns (§2.6): a field of the request, a reason to reject, a decision or the brand's setting is wrong; see `fields` | ADR-0034 |
+| 400 | `RETURN_PHOTO_REQUIRED` | `POST /api/returns`: «Брак» or «Прийшов не той товар» without a photo | ADR-0034 |
+| 409 | `RETURN_WINDOW_CLOSED` | `POST /api/returns`: the brand order is not delivered, or 14 days after delivery are over | ADR-0034 |
+| 409 | `RETURN_QUANTITY_EXCEEDED` | `POST /api/returns`: more items than were bought and are not in another request | ADR-0034 |
+| 409 | `EXCHANGE_VARIANT_UNAVAILABLE` | `POST /api/returns`: the exchange size / colour is not another variant of the same product in stock | ADR-0034 |
+| 429 | `TOO_MANY_REQUESTS` | > ~10 login/register attempts per minute per IP (also password-reset requests and confirms); also a second site check of a brand within 30 s; > 3 new return requests per minute per buyer | ADR-0006, Q-13, ADR-0017 |
 | 503 | `SERVICE_UNAVAILABLE` | DB unreachable; feed/«Вподобане» show retry, local favourites kept | `integrations.md` §4 |
 
 Texts that the frontend shows **without** an API error (pure UI states), for completeness: «Ви переглянули всі доступні речі» (US-08.1), «У вас поки немає збережених речей» (US-16 S2), «Тимчасово недоступно на сайті бренду» (US-19 S2, `available: false`), «Зображення не завантажилося — перевірте файл або посилання на фото перед публікацією» (US-25.2 S2, image `onerror` in preview).

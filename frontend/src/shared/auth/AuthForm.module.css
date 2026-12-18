@@ -373,3 +373,16 @@
   outline: var(--focus-ring-width) solid var(--color-text);
   outline-offset: var(--focus-ring-width);
 }
+
+/* Phones (touchTarget.module.css): «Забули пароль?» and the links under the forms («Увійти»,
+   «Зареєструватися», «Повернутися до входу») get a 40px touch area without moving. */
+.forgotLink {
+  composes: textLink from "../touchTarget.module.css";
+}
+
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .footer a {
+    padding-block: calc((var(--touch-target-min) - 1em) / 2);
+    margin-block: calc((var(--touch-target-min) - 1em) / -2);
+  }
+}

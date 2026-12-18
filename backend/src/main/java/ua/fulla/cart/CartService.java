@@ -173,7 +173,7 @@ public class CartService {
             if (offer == null) {
                 continue;
             }
-            ErrorCode problem = !offer.purchasable() ? ErrorCode.PRODUCT_UNAVAILABLE
+            ErrorCode problem = !offer.buyable() ? offer.unavailableReason()
                 : !offer.hasStockFor(line.quantity()) ? ErrorCode.OUT_OF_STOCK
                 : null;
             int lineTotal = offer.priceUah() * line.quantity();
@@ -205,9 +205,9 @@ public class CartService {
         if (offer == null) {
             throw new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "Unknown variant");
         }
-        if (!offer.purchasable()) {
-            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PRODUCT_UNAVAILABLE,
-                "This product can't be bought on FULLA");
+        if (!offer.buyable()) {
+            throw new ApiException(HttpStatus.CONFLICT, offer.unavailableReason(),
+                offer.purchasable() ? "The brand has not set up payments yet" : "This product can't be bought on FULLA");
         }
         return offer;
     }

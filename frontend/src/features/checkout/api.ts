@@ -8,6 +8,7 @@ import type {
   DeliveryProfile,
   DeliveryProfileRequest,
   OrderDetails,
+  PayRequest,
   PaymentRedirect,
   PlaceOrderRequest,
   PlacedOrder,
@@ -45,9 +46,18 @@ export function getCheckoutOrder(number: string): Promise<OrderDetails> {
   );
 }
 
-export function retryPayment(number: string): Promise<PaymentRedirect> {
+/**
+ * Starts the card payment of one brand's part (ADR-0033): `brandOrderId`, or without it the next
+ * unpaid part. Its 15-minute reservation starts again.
+ */
+export function retryPayment(
+  number: string,
+  brandOrderId?: string,
+): Promise<PaymentRedirect> {
+  const body: PayRequest = brandOrderId === undefined ? {} : { brandOrderId };
   return apiPost<PaymentRedirect>(
     `/api/checkout/orders/${encodeURIComponent(number)}/pay`,
+    body,
   );
 }
 

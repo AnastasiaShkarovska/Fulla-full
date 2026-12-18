@@ -1,20 +1,32 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLogoutBrand } from "../features/cabinet-auth/api";
 import { BrandOrdersNavLink } from "../features/orders/BrandOrdersPage";
+import { BrandReturnsNavLink } from "../features/cabinet-returns/BrandReturnsPage";
 import { BrandReviewsNavLink } from "../features/cabinet-reviews/BrandReviewsPage";
+import { BrandQuestionsNavLink } from "../features/cabinet-questions/BrandQuestionsPage";
+import { BrandPaymentsNavLink } from "../features/cabinet-payments/BrandPaymentsPage";
+import { BrandStatsNavLink } from "../features/cabinet-payments/BrandStatsPage";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { BuyerHeader } from "./BuyerHeader";
 import { FavoritesLimitDialog } from "./FavoritesLimitDialog";
 import { errorMessage } from "./errors";
 import { HedgehogIcon } from "./HedgehogIcon";
 import { ScrollTopButton } from "./ScrollTopButton";
-import { cabinetHeaderTexts as h, confirmTexts } from "./messages";
+import {
+  adminQuestionTexts,
+  adminTexts,
+  cabinetHeaderTexts as h,
+  confirmTexts,
+} from "./messages";
+import { adminLogout } from "../features/admin/api";
 import { useFavoritesSync } from "./favoritesSync";
 import { useStyleSync } from "./style/styleSync";
 import { StyleOffer } from "./style/StyleOffer";
-import { useSession } from "./session";
+import { sessionQueryKey, useSession } from "./session";
 import { useThemeSync } from "./theme/theme";
+import styles from "./Layout.module.css";
 
 export function Layout() {
   // Loaded on every page: the first POST of a form needs the CSRF cookie it sets.
@@ -32,7 +44,8 @@ export function Layout() {
   // ADR-0002: the cabinet (/brand/...) is desktop-first and gets the wide container,
   // buyer pages stay in the narrow one. Widths are tokens in tokens.css.
   const { pathname } = useLocation();
-  const isCabinet = isBrandCabinetPath(pathname);
+  // The administrator's pages (ADR-0034) look like the brand cabinet: its cream and its bar.
+  const isCabinet = isBrandCabinetPath(pathname) || isAdminPath(pathname);
   // The catalogue home page, the feed (buttons beside the card) and the «Вподобане» grid need the room on a laptop;
   // the pages themselves keep their content narrow where needed.
   const isWide =
@@ -78,7 +91,7 @@ export function Layout() {
               <HedgehogIcon className="layout-logo-image" />
             </Link>
             {session.data?.accountType === "BRAND" && (
-              <nav className="layout-nav" aria-label={h.nav}>
+              <nav className={`layout-nav ${styles.nav}`} aria-label={h.nav}>
                 {/* end: «Головна» is not highlighted on /brand/profile and /brand/products. */}
                 <NavLink to="/brand" end>
                   {h.home}
@@ -86,10 +99,14 @@ export function Layout() {
                 <NavLink to="/brand/profile">{h.profile}</NavLink>
                 <NavLink to="/brand/products">{h.products}</NavLink>
                 <BrandOrdersNavLink />
+                <BrandReturnsNavLink />
+                <BrandPaymentsNavLink />
+                <BrandStatsNavLink />
                 <BrandReviewsNavLink />
+                <BrandQuestionsNavLink />
                 <button
                   type="button"
-                  className="layout-logout"
+                  className={`layout-logout ${styles.logout}`}
                   disabled={logout.isPending}
                   onClick={() => setConfirmLogout(true)}
                 >
@@ -97,6 +114,7 @@ export function Layout() {
                 </button>
               </nav>
             )}
+            {session.data?.accountType === "ADMIN" && <AdminNav />}
             {logout.isError && <p role="alert">{errorMessage(logout.error)}</p>}
           </div>
         </header>
@@ -136,6 +154,11 @@ export function isBrandCabinetPath(pathname: string): boolean {
   return pathname === "/brand" || pathname.startsWith("/brand/");
 }
 
+/** The administrator (ADR-0034): /admin/login, /admin/returns … */
+export function isAdminPath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
 /**
  * The layout's classes:
  * - `layout--account` gives the buyer's cabinet at least a screen of height (index.css), so
@@ -154,11 +177,40 @@ export function layoutClassName(pathname: string, isWide: boolean): string {
     "layout",
     isWide && "layout--wide",
     isAccountPath(pathname) && "layout--account",
-    (isAccountPath(pathname) || isBrandCabinetPath(pathname)) &&
+    (isAccountPath(pathname) ||
+      isBrandCabinetPath(pathname) ||
+      isAdminPath(pathname)) &&
       "layout--cabinet",
-    isBrandCabinetPath(pathname) && "layout--brand",
-    !isBrandCabinetPath(pathname) && "layout--buyer",
+    (isBrandCabinetPath(pathname) || isAdminPath(pathname)) && "layout--brand",
+    !isBrandCabinetPath(pathname) && !isAdminPath(pathname) && "layout--buyer",
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/** The administrator's bar: «Повернення» and «Вийти» (ADR-0034). */
+function AdminNav() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const logout = useMutation({
+    mutationFn: adminLogout,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
+      void navigate("/admin/login");
+    },
+  });
+  return (
+    <nav className={`layout-nav ${styles.nav}`} aria-label={adminTexts.nav}>
+      <NavLink to="/admin/returns">{adminTexts.returnsTitle}</NavLink>
+      <NavLink to="/admin/questions">{adminQuestionTexts.nav}</NavLink>
+      <button
+        type="button"
+        className={`layout-logout ${styles.logout}`}
+        disabled={logout.isPending}
+        onClick={() => logout.mutate()}
+      >
+        {adminTexts.logout}
+      </button>
+    </nav>
+  );
 }

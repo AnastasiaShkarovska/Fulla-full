@@ -42,6 +42,12 @@ class BrandOrdersController {
         return service.report(brand.accountId(), from, to);
     }
 
+    /** «Статистика» (ADR-0033): orders, payments, deliveries, clicks and likes per month. */
+    @GetMapping("/api/brand/stats")
+    OrderViews.BrandStats stats(@AuthenticationPrincipal SessionAccount brand) {
+        return service.stats(brand.accountId());
+    }
+
     @GetMapping("/api/brand/orders/{id}")
     OrderViews.BrandOrderDetails order(@AuthenticationPrincipal SessionAccount brand, @PathVariable UUID id) {
         return service.brandOrder(brand.accountId(), id);

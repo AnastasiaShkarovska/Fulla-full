@@ -56,6 +56,11 @@ export interface CartChoice {
   /** A size in the window: added at once, no confirm button. */
   pick: (variantId: string) => void;
   closePicker: () => void;
+  /**
+   * ADR-0033: false = the brand takes neither cards nor COD yet; «Додати в кошик» stays,
+   * disabled, with «Бренд ще не налаштував оплату» under it.
+   */
+  paymentReady: boolean;
 }
 
 /** What a failed «add» says to the buyer. */
@@ -99,6 +104,7 @@ function useCartChoice(productId: string): CartChoice | null {
     setChosenId,
     setMessage,
     setPicker,
+    paymentReady: variants.data.paymentReady !== false,
   });
 }
 
@@ -116,6 +122,8 @@ export interface CartChoiceDeps {
   setChosenId: (variantId: string) => void;
   setMessage: (message: CartMessage) => void;
   setPicker: (picker: SizePickerState) => void;
+  /** Default true (an older backend says nothing about it). */
+  paymentReady?: boolean;
 }
 
 /**
@@ -135,6 +143,7 @@ export function cartChoiceOf({
   setChosenId,
   setMessage,
   setPicker,
+  paymentReady = true,
 }: CartChoiceDeps): CartChoice {
   const selected = chosenVariant(variants, chosenId);
   return {
@@ -143,11 +152,13 @@ export function cartChoiceOf({
     pending,
     message,
     picker,
+    paymentReady,
     choose: (variantId) => {
       setChosenId(variantId);
       setMessage(null);
     },
     submit: () => {
+      if (!paymentReady) return;
       setMessage(null);
       // No size chosen on the card (and more than one to choose from): the window asks.
       if (selected === null) {
@@ -165,7 +176,7 @@ export function cartChoiceOf({
       );
     },
     pick: (variantId) => {
-      if (pending) return;
+      if (pending || !paymentReady) return;
       setPicker({ open: true, pendingId: variantId, error: null });
       mutate(
         { variantId },
@@ -296,8 +307,14 @@ export function CartAddButton({ fallback }: { fallback: ReactNode }) {
         data-no-flip=""
         data-no-swipe=""
         draggable={false}
-        aria-haspopup={choice.selected === null ? "dialog" : undefined}
-        disabled={choice.pending && !choice.picker.open}
+        aria-haspopup={
+          choice.selected === null && choice.paymentReady ? "dialog" : undefined
+        }
+        title={choice.paymentReady ? undefined : t.paymentNotReady}
+        disabled={
+          !choice.paymentReady || (choice.pending && !choice.picker.open)
+        }
+        data-payment-ready={choice.paymentReady}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => {
           event.stopPropagation();
@@ -462,7 +479,16 @@ export function SizePickerView({
 export function CartStatus({ className = "" }: { className?: string }) {
   const choice = useContext(CartChoiceContext);
   if (choice === null) return null;
-  return <StatusLine message={choice.message} className={className} />;
+  return (
+    <StatusLine
+      message={
+        choice.paymentReady
+          ? choice.message
+          : { kind: "error", text: t.paymentNotReady }
+      }
+      className={className}
+    />
+  );
 }
 
 export function StatusLine({
@@ -550,17 +576,28 @@ function AddToCartInner({ productId, tone = "light" }: AddToCartProps) {
         ref={addRef}
         type="button"
         className={styles.add}
-        aria-haspopup={choice.selected === null ? "dialog" : undefined}
+        aria-haspopup={
+          choice.selected === null && choice.paymentReady ? "dialog" : undefined
+        }
         onClick={(event) => {
           event.stopPropagation();
           choice.submit();
         }}
-        disabled={choice.pending && !choice.picker.open}
+        disabled={
+          !choice.paymentReady || (choice.pending && !choice.picker.open)
+        }
+        data-payment-ready={choice.paymentReady}
       >
         {choice.pending && !choice.picker.open ? t.adding : t.addToCart}
       </button>
       <SizePicker choice={choice} opener={addRef} />
-      <StatusLine message={choice.message} />
+      <StatusLine
+        message={
+          choice.paymentReady
+            ? choice.message
+            : { kind: "error", text: t.paymentNotReady }
+        }
+      />
     </div>
   );
 }

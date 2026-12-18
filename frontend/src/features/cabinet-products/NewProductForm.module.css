@@ -226,3 +226,8 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
+
+/* Phones (touchTarget.module.css): «До списку товарів» gets a 40px touch area. */
+.backLink {
+  composes: textLink from "../../shared/touchTarget.module.css";
+}

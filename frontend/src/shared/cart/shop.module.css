@@ -470,3 +470,22 @@
 .table input {
   min-width: 0;
 }
+
+/* ADR-0033: a payment method some brand of the cart does not accept. */
+.choice[data-unavailable] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Phones (touchTarget.module.css): links in the text («умовами покупки») get a 40px touch
+   area without moving; the fields are 16px, so iPhone does not zoom in on them (they inherit
+   the 14px of a label in the brand's sales report). */
+.link {
+  composes: textLink from "../touchTarget.module.css";
+}
+
+@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
+  .input {
+    font-size: max(var(--font-size-md), 1em);
+  }
+}

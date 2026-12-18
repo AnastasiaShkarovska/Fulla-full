@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
 import { Link, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
-import type { Cart } from "../../api/types";
+import type { Cart, PaymentMethod } from "../../api/types";
 import {
   BonusToggle,
   DiscountLines,
@@ -136,6 +136,17 @@ function CheckoutForm({ cart }: { cart: Cart }) {
   const discounts = useCheckoutQuote(cart);
   const [promoInput, setPromoInput] = useState("");
   const totalUah = discounts.quote?.totalUah ?? cart.totalUah;
+  // ADR-0033: FULLA's own discounts are off while the money goes to the brands.
+  const platformDiscounts =
+    useAppConfig().data?.platformFundedDiscounts === true;
+  // The methods every brand of the cart accepts; an older backend says nothing (= both).
+  const methods = discounts.quote?.paymentMethods ?? ALL_METHODS;
+  const brandCount = cart.groups.length;
+  // A method a brand does not accept is never sent: the first accepted one takes its place.
+  const paymentMethod: PaymentMethod =
+    methods.includes(values.paymentMethod) || methods.length === 0
+      ? values.paymentMethod
+      : methods[0]!;
   const saveProfile = shouldSaveProfile(
     buyer !== null,
     saveChoice,
@@ -241,7 +252,7 @@ function CheckoutForm({ cart }: { cart: Cart }) {
     setFormError(null);
     try {
       const placed = await placeOrder({
-        ...toRequest(values, totalUah),
+        ...toRequest({ ...values, paymentMethod }, totalUah),
         promoCode: discounts.promoCode,
         useBonuses: discounts.useBonuses,
       });
@@ -252,7 +263,12 @@ function CheckoutForm({ cart }: { cart: Cart }) {
       if (saved !== null && buyer !== null) {
         queryClient.setQueryData(deliveryProfileQueryKey(buyer.id), saved);
       }
-      if (placed.payment !== undefined) {
+      if ((placed.brandPayments?.length ?? 0) > 1) {
+        // ADR-0033: one payment per brand, «Оплата 1 з N» first.
+        await navigate(
+          `/checkout/pay?order=${encodeURIComponent(placed.orderNumber)}`,
+        );
+      } else if (placed.payment !== undefined) {
         goToPayment(placed.payment, (path) => void navigate(path));
       } else {
         await navigate(
@@ -367,12 +383,15 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             done={stepDone(2, values, steps)}
             onToggle={toggle}
             summary={
-              values.paymentMethod === "CARD"
-                ? t.payCardSummary
-                : t.payCodSummary
+              paymentMethod === "CARD" ? t.payCardSummary : t.payCodSummary
             }
           >
-            <PaymentStep values={values} update={update} />
+            <PaymentStep
+              values={{ ...values, paymentMethod }}
+              update={update}
+              methods={methods}
+              brandCount={brandCount}
+            />
             <button
               type="button"
               className={`${styles.primary} ${css.stepButton}`}
@@ -405,8 +424,13 @@ function CheckoutForm({ cart }: { cart: Cart }) {
               </span>
             </label>
             <FieldError code={errors.acceptTerms} />
-            {values.paymentMethod === "CARD" && (
+            {paymentMethod === "CARD" && (
               <p className={styles.muted}>{t.reservationNote}</p>
+            )}
+            {methods.length === 0 && (
+              <p className={styles.problem} role="alert">
+                {t.noPaymentMethod}
+              </p>
             )}
             {formError !== null && (
               <p className={styles.problem} role="alert">
@@ -416,12 +440,12 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             <button
               type="button"
               className={`${styles.primary} ${css.stepButton}`}
-              disabled={submitting}
+              disabled={submitting || methods.length === 0}
               onClick={() => void submit()}
             >
               {submitting
                 ? t.submitting
-                : values.paymentMethod === "CARD"
+                : paymentMethod === "CARD"
                   ? `${t.submitCard} · ${formatPrice(totalUah)}`
                   : `${t.submitCod} · ${formatPrice(totalUah)}`}
             </button>
@@ -432,23 +456,27 @@ function CheckoutForm({ cart }: { cart: Cart }) {
           totalUah={totalUah}
           discounts={
             <>
-              <PromoField
-                value={promoInput}
-                onChange={setPromoInput}
-                applied={discounts.promoCode}
-                onApply={() => discounts.apply(promoInput)}
-                onRemove={() => {
-                  discounts.removePromo();
-                  setPromoInput("");
-                }}
-                error={discounts.promoError}
-                applying={discounts.applying}
-              />
-              <BonusToggle
-                bonuses={discounts.quote?.bonuses}
-                on={discounts.useBonuses}
-                onToggle={discounts.setUseBonuses}
-              />
+              {platformDiscounts && (
+                <PromoField
+                  value={promoInput}
+                  onChange={setPromoInput}
+                  applied={discounts.promoCode}
+                  onApply={() => discounts.apply(promoInput)}
+                  onRemove={() => {
+                    discounts.removePromo();
+                    setPromoInput("");
+                  }}
+                  error={discounts.promoError}
+                  applying={discounts.applying}
+                />
+              )}
+              {platformDiscounts && (
+                <BonusToggle
+                  bonuses={discounts.quote?.bonuses}
+                  on={discounts.useBonuses}
+                  onToggle={discounts.setUseBonuses}
+                />
+              )}
               {discounts.quote !== undefined && (
                 <DiscountLines quote={discounts.quote} />
               )}
@@ -565,12 +593,22 @@ function ChevronIcon() {
   );
 }
 
-function PaymentStep({
+const ALL_METHODS: readonly PaymentMethod[] = ["CARD", "COD"];
+
+/**
+ * «Оплата»: card or cash on delivery. ADR-0033: a method some brand of the cart does not accept
+ * is disabled with a note; card payments of several brands are paid one by one.
+ */
+export function PaymentStep({
   values,
   update,
+  methods = ALL_METHODS,
+  brandCount = 1,
 }: {
   values: CheckoutValues;
   update: (patch: Partial<CheckoutValues>) => void;
+  methods?: readonly PaymentMethod[];
+  brandCount?: number;
 }) {
   return (
     <fieldset className={styles.choices}>
@@ -579,21 +617,35 @@ function PaymentStep({
           ["CARD", t.payCard, t.payCardHint],
           ["COD", t.payCod, t.payCodHint],
         ] as const
-      ).map(([method, label, hint]) => (
-        <label key={method} className={styles.choice}>
-          <input
-            type="radio"
-            name="paymentMethod"
-            checked={values.paymentMethod === method}
-            onChange={() => update({ paymentMethod: method })}
-          />
-          <span>
-            <strong>{label}</strong>
-            <br />
-            <span className={styles.muted}>{hint}</span>
-          </span>
-        </label>
-      ))}
+      ).map(([method, label, hint]) => {
+        const available = methods.includes(method);
+        return (
+          <label
+            key={method}
+            className={styles.choice}
+            data-unavailable={!available || undefined}
+          >
+            <input
+              type="radio"
+              name="paymentMethod"
+              checked={values.paymentMethod === method}
+              disabled={!available}
+              onChange={() => update({ paymentMethod: method })}
+            />
+            <span>
+              <strong>{label}</strong>
+              <br />
+              <span className={styles.muted}>
+                {!available
+                  ? t.payUnavailable
+                  : method === "CARD" && brandCount > 1
+                    ? `${hint} ${t.splitPayments(brandCount)}`
+                    : hint}
+              </span>
+            </span>
+          </label>
+        );
+      })}
     </fieldset>
   );
 }
