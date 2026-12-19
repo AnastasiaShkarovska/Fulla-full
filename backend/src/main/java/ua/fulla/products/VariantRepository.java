@@ -202,6 +202,39 @@ class VariantRepository {
             .list();
     }
 
+    /** What decides why a cart line can't be ordered (cart.CartService); unknown IDs left out. */
+    List<VariantAvailability> availability(Collection<UUID> variantIds, boolean demoImport) {
+        if (variantIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                SELECT v.id, v.active,
+                       (p.status = 'published' AND p.missing_since IS NULL) AS listed,
+                       ((p.brand_id IS NOT NULL AND bp.consent_given_at IS NOT NULL)
+                        OR (:demoImport AND p.brand_id IS NULL AND p.source_id IS NOT NULL)) AS brand_accepts,
+                       EXISTS (SELECT 1 FROM product_variants o
+                               WHERE o.product_id = p.id AND o.color = v.color AND o.active
+                                 AND (o.stock IS NULL OR o.stock > 0)) AS color_in_stock,
+                       EXISTS (SELECT 1 FROM product_variants o
+                               WHERE o.product_id = p.id AND o.active
+                                 AND (o.stock IS NULL OR o.stock > 0)) AS product_in_stock
+                FROM product_variants v
+                JOIN products p ON p.id = v.product_id
+                LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
+                WHERE v.id = ANY(:ids)
+                """)
+            .param("ids", variantIds.toArray(new UUID[0]))
+            .param("demoImport", demoImport)
+            .query((rs, n) -> new VariantAvailability(
+                rs.getObject("id", UUID.class),
+                rs.getBoolean("active"),
+                rs.getBoolean("listed"),
+                rs.getBoolean("brand_accepts"),
+                rs.getBoolean("color_in_stock"),
+                rs.getBoolean("product_in_stock")))
+            .list();
+    }
+
     /** The brand account of a card; empty for a demo-import card (no account). */
     java.util.Optional<UUID> brandOf(UUID productId) {
         return jdbc.sql("SELECT brand_id FROM products WHERE id = :id AND brand_id IS NOT NULL")

@@ -1,9 +1,12 @@
 /**
- * «Тема сайту»: auto | light | dark | eye.
+ * «Тема сайту»: auto | dark | eye.
  *
  * - The page's colours come from data-theme on <html> (shared/themes.css): light, dark or eye.
- * - «Авто» (the default) follows the system: prefers-color-scheme dark → dark, else light, and
- *   it follows a change of the system theme while the page is open.
+ * - The first choice, "auto" (the default; shown as «Світла»), is always the site's light theme,
+ *   whatever the system's dark mode (prefers-color-scheme is not read anywhere): dark only when
+ *   «Темна» is chosen. The value stays "auto" in localStorage and on the server. A stored "light"
+ *   (the old fourth choice) is read as "auto" and rewritten (LEGACY_LIGHT; the server's
+ *   V20270109_1200 migration does the same).
  * - The choice is kept in localStorage (THEME_STORAGE_KEY). index.html reads the same key in a
  *   tiny inline script before the CSS, so the first paint already has the right colours.
  * - A logged-in buyer's choice is also on the server (GET / PATCH /api/me/settings): after
@@ -19,13 +22,14 @@ import {
   type KeyValueStorage,
 } from "../storage";
 
-export const THEME_CHOICES = ["auto", "light", "dark", "eye"] as const;
+export const THEME_CHOICES = ["auto", "dark", "eye"] as const;
 export type ThemeChoice = (typeof THEME_CHOICES)[number];
 /** What data-theme on <html> can be. */
-export type ResolvedTheme = Exclude<ThemeChoice, "auto">;
+export type ResolvedTheme = "light" | Exclude<ThemeChoice, "auto">;
+/** The old separate «Світла»: stored by older versions, now "auto" (the same light theme). */
+export const LEGACY_LIGHT = "light";
 
 export const THEME_STORAGE_KEY = "fulla-theme";
-export const DARK_QUERY = "(prefers-color-scheme: dark)";
 export const DEFAULT_THEME: ThemeChoice = "auto";
 
 export function isThemeChoice(value: unknown): value is ThemeChoice {
@@ -35,20 +39,23 @@ export function isThemeChoice(value: unknown): value is ThemeChoice {
   );
 }
 
-/** auto → by the system; the other choices are themselves. */
-export function resolveTheme(
-  choice: ThemeChoice,
-  systemDark: boolean,
-): ResolvedTheme {
-  if (choice !== "auto") return choice;
-  return systemDark ? "dark" : "light";
+/** auto → light, always (never by the system); the other choices are themselves. */
+export function resolveTheme(choice: ThemeChoice): ResolvedTheme {
+  return choice === "auto" ? "light" : choice;
 }
 
-/** The stored choice; anything unknown (or nothing) is «Авто». */
+/**
+ * The stored choice; anything unknown (or nothing) is "auto" (light). A stored "light" is migrated:
+ * rewritten as "auto", so it is read as "auto" from now on.
+ */
 export function readThemeChoice(
   storage: KeyValueStorage | undefined = browserStorage(),
 ): ThemeChoice {
   const stored = safeGet(storage, THEME_STORAGE_KEY);
+  if (stored === LEGACY_LIGHT) {
+    safeSet(storage, THEME_STORAGE_KEY, DEFAULT_THEME);
+    return DEFAULT_THEME;
+  }
   return isThemeChoice(stored) ? stored : DEFAULT_THEME;
 }
 
@@ -68,13 +75,6 @@ export function applyTheme(root: ThemeRoot, theme: ResolvedTheme): void {
   root.style.colorScheme = theme === "dark" ? "dark" : "light";
 }
 
-/** The system's dark-mode media query, or null where there is none (tests, old browsers). */
-function systemQuery(): MediaQueryList | null {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function")
-    return null;
-  return window.matchMedia(DARK_QUERY);
-}
-
 /**
  * The choice of this browser, shared by every switcher on the page. `set` stores it and
  * repaints at once; listeners (the switchers) re-render.
@@ -83,7 +83,6 @@ export function createThemeStore(
   storage: KeyValueStorage | undefined = browserStorage(),
   root: () => ThemeRoot | null = () =>
     typeof document === "undefined" ? null : document.documentElement,
-  systemDark: () => boolean = () => systemQuery()?.matches === true,
 ) {
   let choice = readThemeChoice(storage);
   const listeners = new Set<() => void>();
@@ -101,7 +100,7 @@ export function createThemeStore(
         THEME_FADE_MS,
       );
     }
-    applyTheme(html, resolveTheme(choice, systemDark()));
+    applyTheme(html, resolveTheme(choice));
   };
   return {
     get: (): ThemeChoice => choice,
@@ -112,8 +111,6 @@ export function createThemeStore(
       paint(true);
       listeners.forEach((listener) => listener());
     },
-    /** Repaint: the system theme changed (matters for «Авто» only). */
-    repaint: () => paint(true),
     /** The first paint without the fade (index.html has usually done it already). */
     paintNow: () => paint(false),
     subscribe(listener: () => void): () => void {
@@ -150,13 +147,17 @@ export const themeServer: ThemeServer = {
   patch: (body) => apiPatch<BuyerSettings>(SETTINGS_PATH, body),
 };
 
-/** After login (and on every visit with a BUYER session): the account's theme wins. */
+/**
+ * After login (and on every visit with a BUYER session): the account's theme wins. A "light"
+ * from an older server is "auto".
+ */
 export async function syncThemeFromServer(
   store: ThemeStore = themeStore,
   server: ThemeServer = themeServer,
 ): Promise<void> {
-  const saved = await server.get();
-  if (isThemeChoice(saved.theme)) store.set(saved.theme);
+  const saved: unknown = (await server.get()).theme;
+  if (saved === LEGACY_LIGHT) store.set(DEFAULT_THEME);
+  else if (isThemeChoice(saved)) store.set(saved);
 }
 
 /**
@@ -179,17 +180,12 @@ export async function chooseTheme(
 }
 
 /**
- * Rendered once (Layout): repaints on a change of the system theme («Авто»), and with a BUYER
- * session takes the account's theme.
+ * Rendered once (Layout): paints the stored choice, and with a BUYER session takes the
+ * account's theme. The system's dark mode is never followed.
  */
 export function useThemeSync(store: ThemeStore = themeStore): void {
   useEffect(() => {
     store.paintNow();
-    const query = systemQuery();
-    if (query === null) return;
-    const onChange = () => store.repaint();
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
   }, [store]);
   const isBuyer = useSession().data?.accountType === "BUYER";
   useEffect(() => {

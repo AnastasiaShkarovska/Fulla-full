@@ -9,7 +9,7 @@ import {
 } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getBrands, getSearchPage } from "../../api/client";
+import { getBrands, getCatalogCounts, getSearchPage } from "../../api/client";
 import type {
   BrandSummary,
   FeedCard,
@@ -26,6 +26,8 @@ import {
 } from "../../shared/messages";
 import { SEARCH_SORTS } from "../../shared/productSort";
 import { isColorKey } from "../../shared/colors";
+import { SEASONS, type SeasonOption } from "../../shared/seasons";
+import { seasonOf } from "../feed/season";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
 import { favoriteList, useProductList } from "../../shared/productLists";
 import { ProductModal } from "../../shared/SavedProducts/ProductModal";
@@ -35,7 +37,12 @@ import { SortSelect } from "../../shared/SortSelect/SortSelect";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import { compareSizes } from "../../shared/sizes";
 import { CATEGORY_KEYS } from "../../shared/categories";
-import { CATEGORIES_PATH } from "../../shared/CatalogMenu/catalogMenuRules";
+import {
+  CATEGORIES_PATH,
+  countsOf,
+} from "../../shared/CatalogMenu/catalogMenuRules";
+import { catalogCountsKey } from "../../shared/CatalogMenu/CatalogMenu";
+import { featuredCategories } from "../looks/rotation";
 import {
   isLogoColor,
   logoBackgroundsByKey,
@@ -96,7 +103,13 @@ const DRAWER_QUERY = "(max-width: 1023px)";
 /** The filter panel's options from the server's facets (over every match of the query). */
 export function facetOptions(facets: SearchFacets | undefined) {
   if (facets === undefined) {
-    return { brands: null, categories: null, sizes: null, colors: null };
+    return {
+      brands: null,
+      categories: null,
+      sizes: null,
+      colors: null,
+      seasons: null,
+    };
   }
   const brands: BrandOption[] = facets.brands.map((b) => ({ ...b }));
   const categories: CategoryOption[] = CATEGORY_KEYS.flatMap((key) => {
@@ -112,7 +125,12 @@ export function facetOptions(facets: SearchFacets | undefined) {
   const colors: ColorOption[] = facets.colors
     .filter((c) => isColorKey(c.key))
     .map((c) => ({ key: c.key, label: colorLabels[c.key], count: c.count }));
-  return { brands, categories, sizes, colors };
+  // The seasons the server counted, always all four in the year's order (0 when missing).
+  const seasons: SeasonOption[] = SEASONS.map((key) => ({
+    key,
+    count: facets.seasons?.find((s) => s.key === key)?.count ?? 0,
+  }));
+  return { brands, categories, sizes, colors, seasons };
 }
 
 /**
@@ -221,6 +239,7 @@ export function SearchPage({
     toggleBrand,
     toggleSize,
     toggleColor,
+    toggleSeason,
     applyPrice: applyPriceRange,
     resetPrice,
     removeChip,
@@ -385,6 +404,13 @@ export function SearchPage({
               options: options.colors,
               selected: filters.colors ?? [],
               onToggle: toggleColor,
+            }}
+            // The server counts the seasons under the other filters (facets.seasons).
+            season={{
+              options: options.seasons,
+              selected: filters.seasons ?? [],
+              current: seasonOf(new Date()),
+              onToggle: toggleSeason,
             }}
             onResetAll={onResetAll}
             resultCount={total}
@@ -638,7 +664,18 @@ function PopularLinks() {
     .slice(0, 6);
   const logos = logosByKey(brands.data);
   const backgrounds = logoBackgroundsByKey(brands.data);
-  const categories = CATEGORY_KEYS.filter((key) => key !== "other").slice(0, 6);
+  // Half the most popular categories (by the number of things), half seeded by the 3-day
+  // period from the others (features/looks/rotation.ts): the same for everyone.
+  const counts = useQuery({
+    queryKey: catalogCountsKey,
+    queryFn: getCatalogCounts,
+    staleTime: 5 * 60_000,
+  });
+  const categories = featuredCategories(
+    new Date(),
+    countsOf(counts.data, null) ?? {},
+    CATEGORY_KEYS.filter((key) => key !== "other" && key !== "home"),
+  );
   return (
     <div className={styles.popular}>
       {popular.length > 0 && (

@@ -19,6 +19,8 @@ record ProductCard(
         String productUrl,
         ProductStatus status,
         Instant publishedAt,
+        /** ADR-0036: the first publication, never reset; null for a card never published. */
+        Instant firstPublishedAt,
         Instant createdAt,
         Instant updatedAt,
         /** Where the brand-site import read the card (ADR-0017); null for a hand-made card. */

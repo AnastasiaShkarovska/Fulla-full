@@ -638,7 +638,10 @@ class CatalogSyncTest {
         Map<String, Object> card = feedCard(json, id);
 
         assertThat(card).containsOnlyKeys("id", "name", "brandName", "priceUah", "photoUrl", "productUrl",
-            "category", "gender", "brandStoreCities", "sizes", "colors", "material", "description", "publishedAt");
+            "category", "gender", "brandStoreCities", "sizes", "colors", "material", "description", "publishedAt",
+            // ADR-0036: the first import publishes it, so it is «Новинка».
+            "firstPublishedAt", "isNew", "newUntil");
+        assertThat(card.get("isNew")).isEqualTo(true);
         assertThat(card.get("category")).as("ADR-0019: «Футболка» in the name").isEqualTo("tops");
         assertThat(card.get("gender")).as("nothing says who it is for").isEqualTo("UNISEX");
         assertThat(card.get("brandName")).isEqualTo("Barricade");
@@ -682,8 +685,9 @@ class CatalogSyncTest {
         String json = mvc.perform(get("/api/feed?limit=1000")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
 
+        // + isNew (ADR-0036; false: published by SQL, never by the first publication).
         assertThat(feedCard(json, id)).containsOnlyKeys("id", "name", "brandName", "priceUah", "photoUrl", "productUrl",
-                "category", "gender", "brandStoreCities", "publishedAt")
+                "category", "gender", "brandStoreCities", "publishedAt", "isNew")
             .containsEntry("brandName", "Lileya")
             .containsEntry("gender", "WOMEN");
     }

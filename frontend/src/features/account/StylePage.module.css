@@ -1,36 +1,44 @@
-/* /account/style «Налаштуй стрічку під себе»: the card of /account (warm frame, white surface),
-   mobile-first: one column on a phone, wider with more tiles per row from --bp-tablet. Choices
-   are pressed toggles: an olive fill when on, a light frame when off. */
+/* /account/style «Налаштуй стрічку під себе» as a panel with a summary: the whole content width
+   (the catalogue's container and gutters) on the warm milky page of the cabinets
+   (.layout--cabinet). Desktop: «Твоя стрічка» (~300px, sticky) on the left, the groups as cards
+   on the right — the brands across, colours and styles side by side, then the rest. Phones
+   (< 768px): one column, the summary a bar fixed at the bottom. Only tokens: cherry, olive /
+   sage, gold, milky (dark and «Для очей» follow themes.css). */
 .page {
-  width: min(100%, 760px);
-  margin: var(--space-2) auto var(--space-4);
-}
-
-.card {
+  /* The cherry of the count and of the chosen tiles; the dark theme lightens it to read on the
+     dark cards (as /plus). */
+  --style-accent: var(--color-cherry);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  width: 100%;
   min-width: 0;
-  padding: var(--space-3) var(--space-2);
-  border: var(--border-width) solid var(--color-cream-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface);
-  box-shadow: var(--shadow-md);
+  padding-block: var(--space-3) var(--space-4);
 }
 
-@media (min-width: 768px) {
-  .card {
-    padding: var(--space-4);
-  }
+:global([data-theme="dark"]) .page {
+  --style-accent: color-mix(
+    in srgb,
+    var(--color-cherry) 40%,
+    var(--color-fixed-white)
+  );
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 720px;
 }
 
 .title {
   margin: 0;
-  color: var(--color-olive-dark);
+  color: var(--color-text);
   font-family: var(--font-heading);
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-heading);
-  text-align: center;
+  letter-spacing: var(--letter-spacing-logo);
+  text-transform: uppercase;
 }
 
 .intro,
@@ -41,23 +49,68 @@
 }
 
 .intro {
-  text-align: center;
+  font-size: var(--font-size-md);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .layout {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+}
+
+/* ---------- The groups: cards in the style of the cabinet ---------- */
+.groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Wide enough: two cards side by side (colours | styles, then the rest in pairs). */
+@media (min-width: 1100px) {
+  .groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .groupWide {
+    grid-column: 1 / -1;
+  }
 }
 
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding-top: var(--space-2);
-  border-top: var(--border-width) solid var(--color-border);
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
 }
 
+@media (max-width: 359px) {
+  .group {
+    padding: var(--space-2);
+  }
+}
+
+/* Gold capitals (the deep gold reads on white: 5.0:1). */
 .groupTitle {
   margin: 0;
   color: var(--color-gold-text);
   font-family: var(--font-body);
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 .row {
@@ -75,8 +128,8 @@
 
 .chips,
 .colors,
-.brands,
-.styleCards {
+.styleCards,
+.chosen {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
@@ -85,11 +138,12 @@
   list-style: none;
 }
 
-/* A pressed toggle: the shared look of chips, brand tiles and style cards. */
+/* Chips (sizes, categories, fit, occasion): a light frame; chosen — the cherry frame. The global
+   button hover (a dark fill) is replaced by their own. */
 .chip,
-.brand,
-.styleCard {
+.chip:hover:not(:disabled) {
   min-height: 44px;
+  padding: 0 var(--space-2);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-pill);
   background-color: var(--color-surface);
@@ -97,94 +151,123 @@
   font: inherit;
   font-size: var(--font-size-sm);
   cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s,
-    color 0.15s;
 }
 
-.chip {
-  padding: 0 var(--space-2);
-}
-
-.chip:hover,
-.brand:hover,
-.styleCard:hover {
-  border-color: var(--color-olive-light);
+.chip:hover:not(:disabled) {
+  border-color: var(--style-accent);
 }
 
 .chip[aria-pressed="true"],
-.brand[aria-pressed="true"],
-.styleCard[aria-pressed="true"] {
-  border-color: var(--color-olive);
-  background-color: var(--color-olive);
-  color: var(--color-on-primary);
-}
-
-.chip:focus-visible,
-.brand:focus-visible,
-.styleCard:focus-visible,
-.color:focus-visible {
-  outline: 2px solid var(--color-olive-dark);
-  outline-offset: 2px;
-}
-
-/* Brand tiles: the logo (or the first letter) and the name; two per row on a phone. */
-.brands > li {
-  flex: 1 1 calc(50% - var(--space-1));
-  min-width: 0;
-}
-
-@media (min-width: 768px) {
-  .brands > li {
-    flex-basis: calc(25% - var(--space-1));
-    flex-grow: 0;
-  }
-}
-
-.brand {
-  display: flex;
-  gap: var(--space-1);
-  align-items: center;
-  width: 100%;
-  padding: var(--space-half) var(--space-1);
-  border-radius: var(--radius-md);
-  text-align: start;
-}
-
-.logo {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  overflow: hidden;
-  border-radius: 50%;
-  background-color: var(--color-cream);
-  color: var(--color-olive-dark);
+.chip[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--style-accent);
+  box-shadow: inset 0 0 0 1px var(--style-accent);
   font-weight: var(--font-weight-semibold);
 }
 
-/* A real logo: on the light plate of every theme (logos are never recoloured). */
-.logo:has(img) {
-  background-color: var(--color-logo-plate);
+.chip:focus-visible,
+.brandTile:focus-visible,
+.styleCard:focus-visible,
+.color:focus-visible,
+.chosenChip:focus-visible,
+.save:focus-visible,
+.reset:focus-visible,
+.chipsToggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold);
+  outline-offset: 2px;
 }
 
-.logo img {
+/* ---------- Brands: only the logo, a grid across the column ---------- */
+.brands {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The tile: the brand's own background (--tile-bg, as the catalogue's tiles: white behind most
+   logos, the logo's colour, the dark one behind a white logo), the logo contained, never cut. */
+.brandTile,
+.brandTile:hover:not(:disabled) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  padding: 14%;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--tile-bg);
+  color: var(--tile-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.brandTile:hover:not(:disabled) {
+  border-color: var(--style-accent);
+}
+
+.brandTile[aria-pressed="true"],
+.brandTile[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--style-accent);
+  box-shadow: 0 0 0 1px var(--style-accent);
+}
+
+.brandLogo {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+  pointer-events: none;
 }
 
-.brandName {
+/* A logo that is a coloured square with its own fill (Gepur's pink, Mamakazala's black): the
+   picture covers the tile, so the name stays as big as on the brand's own site. */
+.brandTile[data-logo-fill] {
+  padding: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-/* Colour circles: a ring when chosen; «Не люблю» crossed out when chosen. */
-.color {
+.brandTile[data-logo-fill] .brandLogo {
+  object-fit: cover;
+}
+
+/* No logo: the name, on one or two lines, whole words (never «BEVZA(DEM…»). */
+.brandTile:has(.brandText) {
+  padding: var(--space-1);
+}
+
+.brandText {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+
+/* The small ♥ in the corner of a chosen tile. */
+.tileHeart {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-cherry);
+  color: var(--color-fixed-white);
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* ---------- Colours: one row, three states ---------- */
+.color,
+.color:hover:not(:disabled) {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -198,8 +281,8 @@
   cursor: pointer;
 }
 
-.color[aria-pressed="true"] {
-  border-color: var(--color-olive);
+.color:hover:not(:disabled) {
+  border-color: var(--color-border);
 }
 
 .swatch {
@@ -209,48 +292,96 @@
   border-radius: 50%;
 }
 
-.dislike[aria-pressed="true"] {
-  border-color: var(--color-danger);
+/* «Люблю»: the olive (sage) ring and a ♥. */
+.color[data-color-state="liked"],
+.color[data-color-state="liked"]:hover:not(:disabled) {
+  border-color: var(--color-sage);
 }
 
-.dislike[aria-pressed="true"]::after {
+.colorHeart {
   position: absolute;
-  width: 34px;
-  height: 2px;
-  background-color: var(--color-danger);
-  transform: rotate(-45deg);
-  content: "";
+  right: -3px;
+  bottom: -3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-sage);
+  color: var(--color-on-sage);
+  font-size: 10px;
+  line-height: 1;
 }
 
-/* Style cards: the icon over the name; three per row on a phone. */
-.styleCards > li {
-  flex: 1 1 calc(33.333% - var(--space-1));
-  min-width: 0;
+/* «Не люблю»: muted, a cherry ✕ over it. */
+.color[data-color-state="disliked"] .swatch {
+  opacity: 0.35;
 }
 
-@media (min-width: 768px) {
-  .styleCards > li {
-    flex-basis: calc(20% - var(--space-1));
-    flex-grow: 0;
-  }
+.colorCross {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--style-accent);
+  font-size: 20px;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
 }
 
-.styleCard {
+/* ---------- Styles: the icon and the name ---------- */
+.styleCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+}
+
+.styleCard,
+.styleCard:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: var(--space-half);
   align-items: center;
+  justify-content: center;
   width: 100%;
+  height: 100%;
+  min-height: 88px;
   padding: var(--space-1) var(--space-half);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
   text-align: center;
+  cursor: pointer;
+}
+
+.styleCard:hover:not(:disabled) {
+  border-color: var(--style-accent);
+}
+
+.styleCard[aria-pressed="true"],
+.styleCard[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--style-accent);
+  box-shadow: inset 0 0 0 1px var(--style-accent);
 }
 
 .styleIcon {
   width: 32px;
   height: 32px;
+  color: var(--color-olive-dark);
 }
 
+.styleName {
+  letter-spacing: 0.02em;
+  line-height: var(--line-height-tight);
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+/* ---------- Budget ---------- */
 .budget {
   display: flex;
   flex-direction: column;
@@ -276,43 +407,147 @@
   accent-color: var(--color-olive);
 }
 
+/* ---------- «Твоя стрічка» ---------- */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-gold);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 768px) {
+  .summary {
+    position: sticky;
+    top: calc(var(--header-compact-offset) + var(--space-2));
+    max-height: calc(100dvh - var(--header-compact-offset) - var(--space-4));
+    overflow-y: auto;
+  }
+}
+
+.summaryTitle {
+  margin: 0;
+  color: var(--color-gold-text);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.count {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.number {
+  margin: 0;
+  color: var(--style-accent);
+  font-family: var(--font-heading);
+  font-size: clamp(2.5rem, 4vw, 3.25rem);
+  font-weight: var(--font-weight-heading);
+  line-height: 1;
+}
+
+.numberLabel {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+}
+
+.nothing {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+}
+
+/* The phone bar's short count and the chips' toggle: phones only. */
+.barCount,
+.chipsToggle {
+  display: none;
+}
+
+.chosenChip,
+.chosenChip:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-height: 36px;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-gold-tint);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.chosenChip:hover:not(:disabled) {
+  border-color: var(--style-accent);
+}
+
+.chosenChip[data-chip-kind="brand"] {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.chipX {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+}
+
 .actions {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
 
-@media (min-width: 768px) {
-  .actions {
-    flex-direction: row;
-    justify-content: center;
-  }
-}
-
+/* «ЗБЕРЕГТИ»: the cherry button as wide as the card. */
 .save,
-.reset {
+.save:hover:not(:disabled) {
+  width: 100%;
   min-height: 48px;
   padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-cherry);
   border-radius: var(--radius-pill);
+  background-color: var(--color-cherry);
+  color: var(--color-fixed-white);
   font: inherit;
   font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
-.save {
-  border: none;
-  background-color: var(--color-olive);
-  color: var(--color-on-primary);
-}
-
 .save:hover:not(:disabled) {
-  background-color: var(--color-olive-hover);
+  border-color: var(--color-cherry-hover);
+  background-color: var(--color-cherry-hover);
 }
 
-.reset {
-  border: var(--border-width) solid var(--color-olive);
+/* «Скинути все»: a quiet link under it. */
+.reset,
+.reset:hover:not(:disabled) {
+  align-self: center;
+  min-height: 36px;
+  padding: 0 var(--space-1);
+  border: none;
   background: none;
-  color: var(--color-olive-dark);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.reset:hover:not(:disabled) {
+  color: var(--color-text);
 }
 
 .save:disabled,
@@ -324,7 +559,7 @@
 .status {
   min-height: 1.5em;
   margin: 0;
-  color: var(--color-olive-dark);
+  color: var(--color-text-muted);
   font-size: var(--font-size-sm);
   text-align: center;
 }
@@ -340,10 +575,107 @@
   color: var(--color-olive-dark);
 }
 
-/* Phones (touchTarget.module.css): «До стрічки» and the other links get a 40px touch area. */
-@media (max-width: 767px), (pointer: coarse) and (not (min-width: 1024px)) {
-  .links a {
-    padding-block: calc((var(--touch-target-min) - 1em) / 2);
-    margin-block: calc((var(--touch-target-min) - 1em) / -2);
+/* ---------- Phones: the summary as a bar at the bottom ---------- */
+@media (max-width: 767px) {
+  /* Room under the last card for the bar. */
+  .page {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .summary {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-header);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    max-height: 70dvh;
+    padding: var(--space-1) var(--space-2)
+      calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    border-width: var(--border-width) 0 0;
+    border-radius: 0;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .summaryTitle,
+  .number,
+  .numberLabel,
+  .links {
+    display: none;
+  }
+
+  .count {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .barCount {
+    display: block;
+    margin: 0;
+    color: var(--style-accent);
+    font-family: var(--font-heading);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-heading);
+  }
+
+  .nothing {
+    font-size: var(--font-size-sm);
+  }
+
+  .actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .save {
+    width: auto;
+    min-height: 44px;
+  }
+
+  /* «Скинути все» and the status: only in the opened bar. */
+  .reset,
+  .status:empty {
+    display: none;
+  }
+
+  .status {
+    grid-column: 1 / -1;
+    min-height: 0;
+  }
+
+  .chipsToggle,
+  .chipsToggle:hover:not(:disabled) {
+    display: inline-flex;
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 36px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  .chosen {
+    display: none;
+    grid-column: 1 / -1;
+  }
+
+  .summary[data-open] .chosen {
+    display: flex;
+  }
+
+  .summary[data-open] .reset {
+    display: inline-flex;
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 }

@@ -414,6 +414,11 @@
   white-space: nowrap;
 }
 
+/* ADR-0037: the brand's awards, centred under the name. */
+.brandAwards {
+  justify-content: center;
+}
+
 @media (min-width: 768px) {
   .brandHeader {
     /* 1fr | auto | 1fr, the middle one capped: fit-content() sizes to the name like auto, but a
@@ -442,6 +447,11 @@
     grid-column: 3;
     grid-row: 1;
     justify-self: start;
+  }
+
+  .brandAwards {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }
 
@@ -827,6 +837,11 @@
 
 .groupTitle {
   flex: none;
+}
+
+/* «· 2» after the title: how many values the section holds, seen while it is collapsed. */
+.groupCount {
+  color: var(--filters-selected-text);
 }
 
 /* The choice on the right: dark gold; «Будь-який» / «Усі» in grey while nothing is chosen. */
@@ -1732,4 +1747,11 @@
   margin: 0 0 var(--space-2);
   color: var(--color-gray-text);
   font-size: var(--font-size-xs);
+}
+
+/* «Сезон»: «· зараз» after the current season, small and muted. */
+.seasonNow {
+  color: var(--filters-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
 }

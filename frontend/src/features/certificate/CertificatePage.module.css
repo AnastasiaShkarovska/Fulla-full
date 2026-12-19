@@ -1,0 +1,404 @@
+/* /certificate («Сертифікат FULLA»): on the warm milky page of the buyer (the layout's
+   --color-page-buyer, as /plus), the cherry certificate on the left and the choice on the right,
+   ~50/50; phones: the certificate on top at full width, then the rest. Only colour tokens: the
+   certificate stays cherry with gold and white in every theme (fixed colours), the text around it
+   follows themes.css (dark, «Для очей»). */
+.page {
+  /* The cherry of the pills and the button; in the dark theme the counter's warning reads in
+     the lightened cherry (as /plus). */
+  --certificate-accent-text: var(--color-cherry);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  width: min(100%, var(--container-wide));
+  margin: var(--auth-page-offset) auto 0;
+}
+
+:global([data-theme="dark"]) .page {
+  --certificate-accent-text: color-mix(
+    in srgb,
+    var(--color-cherry) 40%,
+    var(--color-fixed-white)
+  );
+}
+
+@media (min-width: 768px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: calc(var(--space-4) * 1.5);
+    align-items: start;
+  }
+
+  /* The certificate in the middle of its column, height-wise (the right side is taller). */
+  .cardColumn {
+    align-self: center;
+  }
+}
+
+.cardColumn {
+  min-width: 0;
+}
+
+/* ---------- The certificate ---------- */
+.card {
+  /* The project's --radius-lg is 2px (a sharp look); the certificate is a card with soft corners.
+     On the card itself: the miniature of the confirmation is outside .page. */
+  --certificate-radius: 20px;
+  /* The light cream of «ПОДАРУНКОВИЙ СЕРТИФІКАТ»: white warmed by the gold, the same in every
+     theme (--color-cream turns dark in the dark theme). */
+  --certificate-cream: color-mix(
+    in srgb,
+    var(--color-gold) 30%,
+    var(--color-fixed-white)
+  );
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  /* % of the width (the card is as wide as its column): the same proportions at any size. */
+  padding: 7% 7% 6%;
+  overflow: hidden;
+  border-radius: var(--certificate-radius);
+  background: var(--color-cherry);
+  color: var(--color-fixed-white);
+  box-shadow: var(--shadow-lg);
+  container-type: inline-size;
+}
+
+/* Sizes follow the card's own width (cqw): the same certificate big on the page and small in
+   the confirmation. */
+.cardTop,
+.cardBottom {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cardTop {
+  gap: 1.5cqw;
+}
+
+.cardBrand {
+  color: var(--color-gold);
+  font-family: var(--font-heading);
+  font-size: 9cqw;
+  font-weight: var(--font-weight-heading);
+  letter-spacing: 0.35em;
+  line-height: 1;
+}
+
+.cardKind {
+  color: var(--certificate-cream);
+  font-size: max(10px, 2.4cqw);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.cardBottom {
+  gap: 1cqw;
+  /* Room for the hedgehog in the corner. */
+  padding-right: 22cqw;
+}
+
+.cardSum {
+  font-family: var(--font-heading);
+  font-size: 12cqw;
+  font-weight: var(--font-weight-heading);
+  line-height: 1;
+  white-space: nowrap;
+  animation: certificate-fade 200ms ease-out;
+}
+
+.cardFor {
+  color: var(--certificate-cream);
+  font-size: max(11px, 3cqw);
+}
+
+.hedgehog {
+  position: absolute;
+  right: 4cqw;
+  bottom: 4cqw;
+  width: 18cqw;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+@keyframes certificate-fade {
+  from {
+    opacity: 0.35;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardSum {
+    animation: none;
+  }
+}
+
+.cardSmall {
+  --certificate-radius: 14px;
+  box-shadow: var(--shadow-md);
+}
+
+/* ---------- The choice ---------- */
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-xl);
+  letter-spacing: var(--letter-spacing-logo);
+  text-transform: uppercase;
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-md);
+}
+
+.amountsBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* «НОМІНАЛ»: the gold caption with wide spacing (the deep gold text reads on the page). */
+.caption {
+  margin: 0;
+  color: var(--color-gold-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+/* Phones: 3 in a row; from --bp-tablet: 4 in a row. */
+.amounts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+@media (min-width: 768px) {
+  .amounts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The pills: white with a thin gold frame; the chosen one cherry with white text. The global
+   button hover (a dark fill) is replaced by their own. */
+.pill,
+.pill:hover:not(:disabled) {
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: var(--border-width) solid var(--color-gold);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill:hover:not(:disabled) {
+  border-color: var(--color-cherry);
+}
+
+.pillChosen,
+.pillChosen:hover:not(:disabled) {
+  border-color: var(--color-cherry);
+  background: var(--color-cherry);
+  color: var(--color-fixed-white);
+}
+
+.pill:focus-visible,
+.buy:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold);
+  outline-offset: var(--focus-ring-width);
+}
+
+.benefits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.benefit {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+/* The olive ticks (in the dark theme --color-olive-dark is the light accent). */
+.check {
+  flex: none;
+  margin-top: 0.2em;
+  color: var(--color-olive-dark);
+  font-size: 1.15em;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Labels as large as the inputs (16 px), as in the cabinet. */
+.field label {
+  font-size: var(--font-size-md);
+}
+
+.optional {
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+}
+
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.counter {
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.counterOver {
+  color: var(--certificate-accent-text);
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.error {
+  margin-top: var(--space-half);
+}
+
+/* The cherry button as wide as the column. */
+.buy,
+.buy:hover:not(:disabled) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-cherry);
+  border-radius: var(--radius-pill);
+  background: var(--color-cherry);
+  color: var(--color-fixed-white);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.buy:hover:not(:disabled) {
+  border-color: var(--color-cherry-hover);
+  background: var(--color-cherry-hover);
+}
+
+.demo {
+  margin: 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+/* ---------- The demo confirmation ---------- */
+.dialog {
+  width: min(440px, calc(100% - 2 * var(--space-2)));
+  max-width: none;
+  padding: 0;
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop {
+  background-color: var(--color-backdrop);
+}
+
+.dialogContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.dialogTitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-logo);
+  text-transform: uppercase;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.summary dt {
+  color: var(--color-gold-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.greetingText {
+  white-space: pre-line;
+}
+
+.dialogDemo {
+  margin: 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-sm);
+}

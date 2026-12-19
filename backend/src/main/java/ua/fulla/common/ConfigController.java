@@ -13,8 +13,11 @@ class ConfigController {
     /**
      * @param platformFundedDiscounts promo codes, bonuses, «Щасливий свайп», FULLA+ −5 % (ADR-0033)
      * @param freeUntil               until when FULLA is free for brands (/terms); null = not announced
+     * @param newArrivalDays          «Новинки» (ADR-0036): a card is new this many days after its first
+     *                                publication — {@link NewArrivals#NEW_ARRIVAL_DAYS}, for the page's texts
      */
-    record ConfigResponse(boolean checkoutEnabled, boolean platformFundedDiscounts, LocalDate freeUntil) {}
+    record ConfigResponse(boolean checkoutEnabled, boolean platformFundedDiscounts, LocalDate freeUntil,
+            int newArrivalDays) {}
 
     private final CheckoutProperties checkout;
     private final PlatformDiscounts discounts;
@@ -28,6 +31,7 @@ class ConfigController {
 
     @GetMapping("/api/config")
     ConfigResponse config() {
-        return new ConfigResponse(checkout.enabled(), discounts.enabled(), commission.freeUntil());
+        return new ConfigResponse(checkout.enabled(), discounts.enabled(), commission.freeUntil(),
+            NewArrivals.NEW_ARRIVAL_DAYS);
     }
 }

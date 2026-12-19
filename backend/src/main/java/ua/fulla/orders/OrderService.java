@@ -219,20 +219,23 @@ public class OrderService {
             .orElseThrow(OrderService::cartEmpty);
 
         Map<UUID, VariantOffer> offers = variants.offers(cart.quantities().keySet());
+        // Only the lines that can be ordered now go into the order, like the cart's total and the
+        // quote; the others stay in the cart (the cart shows why). None left = an empty cart.
+        Map<UUID, Integer> quantities = new LinkedHashMap<>();
         List<Discounts.Line> lines = new ArrayList<>();
         for (Map.Entry<UUID, Integer> line : cart.quantities().entrySet()) {
             VariantOffer offer = offers.get(line.getKey());
-            if (offer == null || !offer.buyable()) {
-                throw new ApiException(HttpStatus.CONFLICT,
-                    offer == null ? ErrorCode.PRODUCT_UNAVAILABLE : offer.unavailableReason(),
-                    "A product in the cart can't be bought any more");
+            if (offer == null || !offer.buyable() || !offer.hasStockFor(line.getValue())) {
+                continue;
             }
-            if (!offer.hasStockFor(line.getValue())) {
-                throw outOfStock();
-            }
+            quantities.put(line.getKey(), line.getValue());
             lines.add(new Discounts.Line(offer.productId(), offer.priceUah(), offer.oldPriceUah(), line.getValue()));
         }
-        if (!paymentMethods(List.copyOf(offers.values())).contains(valid.paymentMethod())) {
+        if (lines.isEmpty()) {
+            throw cartEmpty();
+        }
+        List<VariantOffer> orderable = quantities.keySet().stream().map(offers::get).toList();
+        if (!paymentMethods(orderable).contains(valid.paymentMethod())) {
             throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PAYMENT_METHOD_UNAVAILABLE,
                 "A brand in the cart does not accept " + valid.paymentMethod(),
                 Map.of("paymentMethod", ErrorCode.PAYMENT_METHOD_UNAVAILABLE));
@@ -251,9 +254,9 @@ public class OrderService {
                 "The total is now " + total + " UAH");
         }
         // Sorted by ID, so two orders never wait for each other's rows (no deadlock).
-        List<UUID> sorted = cart.quantities().keySet().stream().sorted().toList();
+        List<UUID> sorted = quantities.keySet().stream().sorted().toList();
         for (UUID variantId : sorted) {
-            if (!variants.take(variantId, cart.quantities().get(variantId))) {
+            if (!variants.take(variantId, quantities.get(variantId))) {
                 throw outOfStock(); // the transaction gives back what was taken
             }
         }
@@ -277,7 +280,7 @@ public class OrderService {
 
         Map<UUID, List<VariantOffer>> byBrand = new LinkedHashMap<>();
         UUID demoOwner = null;
-        for (UUID variantId : cart.quantities().keySet()) {
+        for (UUID variantId : quantities.keySet()) {
             VariantOffer offer = offers.get(variantId);
             UUID brandId = offer.brandId();
             if (brandId == null) {
@@ -293,7 +296,7 @@ public class OrderService {
         Map<UUID, Integer> subtotals = new LinkedHashMap<>();
         for (Map.Entry<UUID, List<VariantOffer>> brand : byBrand.entrySet()) {
             subtotals.put(brand.getKey(), brand.getValue().stream()
-                .mapToInt(o -> o.priceUah() * cart.quantities().get(o.variantId())).sum());
+                .mapToInt(o -> o.priceUah() * quantities.get(o.variantId())).sum());
         }
         Map<UUID, Integer> amounts = split(total, subtotals);
         for (Map.Entry<UUID, List<VariantOffer>> brand : byBrand.entrySet()) {
@@ -303,10 +306,10 @@ public class OrderService {
             for (VariantOffer o : brand.getValue()) {
                 repository.insertItem(brandOrderId, new ItemRow(brandOrderId, o.productId(), o.variantId(),
                     o.productName(), o.size(), o.color(), o.sku(), o.photoUrl(), o.priceUah(),
-                    cart.quantities().get(o.variantId())));
+                    quantities.get(o.variantId())));
             }
         }
-        carts.removeLines(cart.cartId(), cart.quantities().keySet());
+        carts.removeLines(cart.cartId(), quantities.keySet());
         log.info("Order {} placed: {} brand order(s), {} UAH, {}", number, byBrand.size(), total, status);
 
         List<BrandOrderRow> parts = repository.brandOrdersOf(orderId);

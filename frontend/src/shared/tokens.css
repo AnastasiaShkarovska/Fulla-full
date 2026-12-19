@@ -72,6 +72,12 @@
   --color-cherry: #6b2a33;
   --color-cherry-hover: #561f28;
   --color-cream-border: #e2d3ad;
+  /* The «Каталог» menu: a barely milky, not yellow panel on the soft white page (the cabinets
+     keep --color-cream). The dark and eye themes point it back to their cream (themes.css). */
+  --color-catalog-bg: #f5f4f0;
+  --color-catalog-line: #e6e4de;
+  /* Its muted text: headings, the inactive left items, «Бренди / Образи / Новинки». */
+  --catalog-muted: #8a867c;
   /* «Вийти» on hover/focus: a very light gold fill under a deeper gold text and frame —
      5.3:1 on the fill, 6.1:1 on white (WCAG AA for the 14px text). */
   --color-gold-tint: #f7edd3;
@@ -538,6 +544,11 @@
   --color-header-highlight: var(--color-white);
   /* Hover and keyboard focus on the header's icons, logo and selects. */
   --color-header-hover: #6b8f4e; /* moss green: icons and links of the header on hover */
+  /* The chosen «Тема сайту» (ThemeSwitcher): a 1.5px frame in the header's dark green.
+     «Для очей» points it at its header colour (themes.css): its hover gold is too light on
+     the paper. */
+  --color-choice-ring: var(--color-header-hover);
+  --choice-ring-width: 1.5px;
   /* ✕ «Закрити меню» of the side menu (shared/SideMenu): a 48px circle; on hover it fills with
      the dark olive it always showed (the global button hover) and its ✕ turns white. */
   --side-menu-close-size: 48px;

@@ -42,6 +42,8 @@ interface ProductCardProps {
   photoOverlay?: ReactNode;
   /** «Магазин у Львові» under the brand (catalog.ts storeBadge); null = none. */
   storeBadge?: string | null;
+  /** «Вподобане»: the price at the like; a higher one is shown struck through (SalePrice). */
+  priceWasUah?: number;
   /**
    * A click anywhere on the card (photo, name, price, the text on the back — not its buttons and
    * links) flips it, and so do Enter and Space on it: the full card and the swipe card. Off for
@@ -196,6 +198,7 @@ export function ProductCardView({
   titleId,
   photoOverlay,
   storeBadge,
+  priceWasUah,
   flipOnClick = false,
   onDoubleTap,
   onSelectColor,
@@ -242,6 +245,7 @@ export function ProductCardView({
             photoOverlay={photoOverlay}
             titleId={titleId}
             storeBadge={storeBadge}
+            priceWasUah={priceWasUah}
             onPhotoError={onPhotoError}
             onSelectColor={isOpenCard ? onSelectColor : undefined}
           />

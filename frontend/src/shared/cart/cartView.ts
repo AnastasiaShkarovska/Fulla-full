@@ -48,3 +48,61 @@ export function stockLimitNote(
   }
   return line.stock <= 5 ? t.leftPieces(line.stock) : t.noMoreInStock;
 }
+
+/** The pill of a line that can't be ordered: «Розміру L немає в наявності»; null when it can. */
+export function unavailableText(
+  line: Pick<
+    CartLine,
+    "available" | "unavailableReason" | "size" | "color" | "stock"
+  >,
+): string | null {
+  if (line.available || line.unavailableReason === undefined) return null;
+  return t.unavailable[line.unavailableReason]({
+    ...line,
+    size: sizeName(line.size),
+  });
+}
+
+/**
+ * What an unavailable line offers under its pill (✕ «Прибрати» is always there):
+ * «Обрати інший розмір» when only its size or colour is gone, «Зменшити до N» when fewer are
+ * left, «У вподобане» always.
+ */
+export function unavailableActions(
+  line: Pick<CartLine, "available" | "unavailableReason" | "stock">,
+): { otherSize: boolean; reduceTo: number | null } {
+  if (line.available) return { otherSize: false, reduceTo: null };
+  const reason = line.unavailableReason;
+  return {
+    otherSize:
+      reason === "SIZE_OUT_OF_STOCK" || reason === "COLOR_OUT_OF_STOCK",
+    reduceTo:
+      reason === "NOT_ENOUGH_QUANTITY" &&
+      line.stock !== undefined &&
+      line.stock > 0
+        ? line.stock
+        : null,
+  };
+}
+
+/** The cart as the order will be: only the available lines, brands without any left out. */
+export function availableGroups<G extends { items: readonly CartLine[] }>(
+  groups: readonly G[],
+): G[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((line) => line.available),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+/** How many lines can't be ordered now. */
+export function unavailableCount(
+  groups: readonly { items: readonly CartLine[] }[],
+): number {
+  return groups.reduce(
+    (sum, group) => sum + group.items.filter((line) => !line.available).length,
+    0,
+  );
+}

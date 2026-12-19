@@ -51,12 +51,13 @@ interface SavedProductsProps {
    * «Очистити все» is left, on its own row, right-aligned.
    */
   titleOutside?: boolean;
-  /** Above the grid (/favorites: «Подешевшало: 3 речі», a filter toggle). */
-  aboveGrid?: ReactNode;
-  /** Only these products are in the grid (a filter); null / omitted = all. */
-  only?: ReadonlySet<string> | null;
-  /** Under a tile, outside the shared card (/favorites: «Подешевшало на 300 грн»). */
-  itemNote?: (item: DetailedProduct) => ReactNode;
+  /**
+   * /favorites: a product that got cheaper since the like — its price now and the price of the
+   * like (shown struck through beside it, SalePrice); undefined = no drop.
+   */
+  priceDropOf?: (
+    item: DetailedProduct,
+  ) => { priceUah: number; wasUah: number } | undefined;
 }
 
 const NO_SEARCH = new URLSearchParams();
@@ -100,9 +101,7 @@ export function SavedProductsView({
   limitHint,
   onClearAll,
   titleOutside = false,
-  aboveGrid,
-  only = null,
-  itemNote,
+  priceDropOf,
   state,
   dispatch,
   reduceMotion,
@@ -111,11 +110,9 @@ export function SavedProductsView({
   titleRef,
 }: SavedProductsViewProps) {
   // Up to 36 products: one grid, no pages. More: 36 a page, ?page= in the URL.
-  const visible =
-    only === null ? items : items.filter((item) => only.has(item.id));
-  const totalPages = totalPagesOf(visible.length);
+  const totalPages = totalPagesOf(items.length);
   const page = clampPage(pageInUrl(search), totalPages);
-  const shown = totalPages > 1 ? pageSlice(visible, page) : visible;
+  const shown = totalPages > 1 ? pageSlice(items, page) : items;
   const openItem = items.find((item) => item.id === state.openId) ?? null;
 
   const remove = (id: string) => {
@@ -161,8 +158,6 @@ export function SavedProductsView({
         <div className={styles.limitHint}>{limitHint}</div>
       )}
 
-      {items.length > 0 && aboveGrid}
-
       {items.length === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyText}>{emptyText}</p>
@@ -185,6 +180,7 @@ export function SavedProductsView({
           <AnimatePresence initial={false}>
             {shown.map((item) => {
               const open = () => dispatch({ type: "open", id: item.id });
+              const drop = priceDropOf?.(item);
               return (
                 <motion.li
                   key={item.id}
@@ -197,14 +193,18 @@ export function SavedProductsView({
                 >
                   {/* The same tile as in the catalogue; «✕» instead of ♥ removes at once. */}
                   <ProductTile
-                    card={item}
+                    card={
+                      drop === undefined
+                        ? item
+                        : { ...item, priceUah: drop.priceUah }
+                    }
                     cornerAction={{
                       label: t.removeItemLabel(removeLabel, item.name),
                       onClick: () => remove(item.id),
                     }}
                     onOpen={open}
+                    priceWasUah={drop?.wasUah}
                   />
-                  {itemNote?.(item)}
                 </motion.li>
               );
             })}
@@ -215,7 +215,7 @@ export function SavedProductsView({
       <PaginationView
         page={page}
         totalPages={totalPages}
-        totalItems={visible.length}
+        totalItems={items.length}
         search={search}
       />
 

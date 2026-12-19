@@ -30,8 +30,7 @@ import {
 } from "./brandAffinity";
 import { FEED_RULES, type CardReason } from "./feedRules";
 import {
-  catalogBaseline,
-  isFresh,
+  isNew,
   noveltyFactor,
   popularityFactor,
   type Popularity,
@@ -49,23 +48,27 @@ export type DeckCard = Omit<RankableCard, "category"> & {
   collectionName?: string;
   modelKey?: string;
   publishedAt?: string;
+  /** ADR-0036 «Новинка»: the server's rule and its dates (freshness.ts). */
+  isNew?: boolean;
+  firstPublishedAt?: string;
+  newUntil?: string;
   brandStoreCities?: readonly string[];
 };
 
 /** Everything the ranking needs besides the cards. */
 export interface RankContext {
   now: number;
-  /**
-   * When most of the catalogue was published (catalogBaseline); only cards a day newer are
-   * «Новинка». Left out: arrangeSmartDeck works it out from its cards.
-   */
-  catalogSince?: number | null;
   scores: BrandScores;
   /** The buyer's style; counts only while «Персональна стрічка» is on. */
   prefs: StylePreferences;
   seasonal: SeasonalProfile;
   popularity: Popularity;
   memory: SwipeMemory;
+  /**
+   * ADR-0037: the server's soft multiplier per brand (brandKey → 1.0–1.56: the level, the
+   * new-brand boost); a brand that isn't listed has 1. Applied last, never a filter.
+   */
+  brandBoosts?: ReadonlyMap<string, number>;
 }
 
 export interface Weighed {
@@ -88,13 +91,15 @@ export function cardWeight(card: DeckCard, ctx: RankContext): Weighed {
   const seasonal = seasonalFactor(card, ctx.seasonal);
   weight *= seasonal.factor;
   if (seasonal.cold) reasons.push("cold");
-  if (isFresh(card.publishedAt, ctx.now, ctx.catalogSince)) {
-    weight *= noveltyFactor(card.publishedAt, ctx.now);
+  // «Новинка» (ADR-0036): the server's isNew, the boost by the first publication.
+  if (isNew(card, ctx.now)) {
+    weight *= noveltyFactor(card, ctx.now);
     reasons.push("new");
   }
   weight *= popularityFactor(card.id, ctx.popularity);
   if (ctx.popularity.top.has(card.id)) reasons.push("popular");
   weight *= similarSkipFactor(card, ctx.memory);
+  weight *= ctx.brandBoosts?.get(brandKey(card.brandName)) ?? 1;
   return { weight, reasons };
 }
 
@@ -397,9 +402,6 @@ export function arrangeSmartDeck<T extends DeckCard>(
     recentBrands = [],
   }: SmartDeckOptions,
 ): DeckEntry<T>[] {
-  if (ctx.catalogSince === undefined) {
-    ctx = { ...ctx, catalogSince: catalogBaseline(cards) };
-  }
   const byId = new Map(cards.map((card) => [card.id, card]));
   const weights = new Map(
     cards.map((card) => [card.id, cardWeight(card, ctx)]),

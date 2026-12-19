@@ -1,25 +1,32 @@
-/* /plus (FULLA+, ADR-0030): one card like /account, mobile-first from 320 px. */
+/* /plus (FULLA+, ADR-0030) as a plan card: on the warm milky page (the layout's
+   --color-page-buyer), the try-on example on cream (55%) beside the plan card (45%), then the
+   questions. Phones: the plan card first (the price and the button at once), the example, the
+   questions. Only tokens: cherry, gold, olive, milky, cream (dark and «Для очей» follow
+   themes.css). */
 .page {
-  width: min(100%, var(--account-card-width));
+  /* The cherry of the price and the button; in the dark theme the price is the cherry
+     lightened to read on the dark card (as the hero's arrows, themes.css). */
+  --plus-price-color: var(--color-cherry);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(100%, var(--container-wide));
   margin: var(--auth-page-offset) auto 0;
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--auth-card-padding);
-  border: var(--border-width) solid var(--color-gray-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface);
-  box-shadow: var(--shadow-md);
+:global([data-theme="dark"]) .page {
+  --plus-price-color: color-mix(
+    in srgb,
+    var(--color-cherry) 40%,
+    var(--color-fixed-white)
+  );
 }
 
-@media (max-width: 359px) {
-  .card {
-    padding: var(--space-3) var(--space-2);
-  }
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  text-align: center;
 }
 
 .heading {
@@ -27,109 +34,138 @@
   font-family: var(--font-heading);
   font-size: var(--font-size-xl);
   letter-spacing: var(--letter-spacing-logo);
-  text-align: center;
 }
 
-.lead {
+.subtitle {
   margin: 0;
   color: var(--color-gray-text);
-  text-align: center;
+  font-size: var(--font-size-md);
 }
 
-.benefits {
+/* ---------- The example and the plan card ---------- */
+.offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .offer {
+    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  }
+
+  /* The plan card is first in the markup (phones); on wider screens it stands on the right. */
+  .example {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .plan {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
+.plan {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
+  padding: 28px;
+  border: 1.5px solid var(--color-gold);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+@media (max-width: 359px) {
+  .plan {
+    padding: var(--space-3) var(--space-2);
+  }
+}
+
+.planName {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-logo);
+}
+
+.priceLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.price {
+  color: var(--plus-price-color);
+  font-family: var(--font-heading);
+  font-size: clamp(2.5rem, 8vw, 3.25rem);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.perMonth {
+  color: var(--color-gray-text);
+  font-size: var(--font-size-md);
+}
+
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.benefit {
+.feature {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-half);
-  padding: var(--space-2);
-  border: var(--border-width) solid var(--color-gray-border);
-  border-radius: var(--radius-lg);
-}
-
-/* The main benefit: «Приміряй одяг на себе». */
-.benefit[data-main] {
-  border-color: var(--color-olive-dark);
-  background-color: var(--color-offwhite);
-}
-
-.benefitTitle {
-  font-size: var(--font-size-md);
-}
-
-.benefitText {
-  color: var(--color-gray-text);
-  font-size: var(--font-size-sm);
-}
-
-.demo {
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border: 1px dashed var(--color-olive-dark);
-  border-radius: var(--radius-lg);
-  color: var(--color-olive-dark);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  text-align: center;
-}
-
-.actions {
-  display: flex;
-  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-1);
+  overflow-wrap: anywhere;
 }
 
-.active {
+/* The olive ticks (in the dark theme --color-olive-dark is the light accent). */
+.check {
+  flex: none;
+  margin-top: 0.2em;
+  color: var(--color-olive-dark);
+  font-size: 1.15em;
+}
+
+/* The cherry button as wide as the card (a <button>, or the login <a> of a guest). The global
+   button hover (a dark fill) is replaced by the cherry's own hover. */
+.primary,
+.primary:hover:not(:disabled) {
   display: flex;
-  flex-direction: column;
-  margin: 0;
-  font-weight: var(--font-weight-semibold);
-  text-align: center;
-}
-
-.since {
-  color: var(--color-gray-text);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-regular);
-}
-
-.hint {
-  margin: 0;
-  color: var(--color-gray-text);
-  text-align: center;
-}
-
-/* The site's olive, not the cabinet's gold: /plus is a buyer page, not a cabinet. */
-.primary {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: var(--space-1);
   padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-olive-dark);
+  border: var(--border-width) solid var(--color-cherry);
   border-radius: 999px;
-  background: var(--color-olive-dark);
-  color: var(--color-white);
+  background: var(--color-cherry);
+  color: var(--color-fixed-white);
   font: inherit;
   font-weight: var(--font-weight-semibold);
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
 
 .primary:hover:not(:disabled) {
-  background: var(--color-white);
-  color: var(--color-olive-dark);
+  border-color: var(--color-cherry-hover);
+  background: var(--color-cherry-hover);
 }
 
 .primary:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline: var(--focus-ring-width) solid var(--color-gold);
   outline-offset: var(--focus-ring-width);
 }
 
@@ -139,20 +175,61 @@
   cursor: default;
 }
 
-.secondary {
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
+.loading {
+  margin: var(--space-1) 0 0;
+  color: var(--color-gray-text);
+  text-align: center;
 }
 
-.secondary:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+/* «Підписка активна» + «Керувати» in place of the button. */
+.activeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-gold);
+  border-radius: 999px;
+  background: var(--color-gold-tint);
+}
+
+.activeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  margin: 0;
+  color: var(--color-gold-text-deep);
+  font-weight: var(--font-weight-semibold);
+}
+
+.activeIcon {
+  flex: none;
+  color: var(--color-olive-dark);
+}
+
+.manageLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-gold-text-deep);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.manageLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold);
   outline-offset: var(--focus-ring-width);
+}
+
+/* «Демо-режим: оплата з'явиться згодом»: small and grey under the button. */
+.demo {
+  margin: 0;
+  color: var(--color-gray-text);
+  font-size: var(--font-size-xs);
+  text-align: center;
 }
 
 .error {
@@ -161,29 +238,143 @@
   text-align: center;
 }
 
-/* «Фото для примірки» under the FULLA+ card, as wide as the card. */
-.photoHere {
-  width: min(100%, var(--account-card-width));
-  margin: var(--space-3) auto 0;
+/* ---------- The try-on example ---------- */
+.example {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background-color: var(--hero-hedgehog-bg);
 }
 
-/* Laptops: the card as wide as the cabinet forms and the three benefits in one row, so the
-   offer and «Підписатись» fit a 768–800px screen without scrolling. */
-@media (min-width: 1024px) {
-  .page,
-  .photoHere {
-    width: min(100%, var(--container-form));
-  }
+.examplePhoto {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 5;
+  max-height: 560px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background-color: var(--hero-photo-bg);
+}
 
-  .benefits {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.exampleImage {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 
-  .demo,
-  .actions,
-  .hint {
-    align-self: center;
-    width: min(100%, var(--container-narrow));
-  }
+.exampleMark {
+  color: var(--color-gold-text-deep);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-xl);
+  letter-spacing: var(--letter-spacing-logo);
+}
+
+.exampleCaption {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+}
+
+/* ---------- «Керування підпискою» and «Питання й відповіді» ---------- */
+.manage,
+.faq {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(100%, var(--container-form));
+  margin: 0 auto;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-logo);
+}
+
+/* As the cabinet's cards (/account). */
+.manageCard,
+.question {
+  min-width: 0;
+  border: var(--border-width) solid var(--account-card-border);
+  border-radius: var(--account-card-radius);
+  background-color: var(--account-card-background);
+}
+
+.manageCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--account-card-padding);
+}
+
+.since {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.secondary,
+.secondary:hover:not(:disabled) {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-cherry);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--plus-price-color);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.secondary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold);
+  outline-offset: var(--focus-ring-width);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 52px;
+  padding: var(--space-1) var(--account-card-padding);
+  font-weight: var(--font-weight-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+/* «+» that turns into «−» when the answer is open. */
+.summary::after {
+  content: "+";
+  flex: none;
+  color: var(--color-gold-text-deep);
+  font-size: 1.4em;
+  line-height: 1;
+}
+
+.question[open] > .summary::after {
+  content: "−";
+}
+
+.summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-gold);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.answer {
+  margin: 0;
+  padding: 0 var(--account-card-padding) var(--account-card-padding);
+  color: var(--color-gray-text);
+  overflow-wrap: anywhere;
 }

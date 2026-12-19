@@ -4,64 +4,40 @@
 import type { PopularProduct } from "../../api/types";
 import { FEED_RULES } from "./feedRules";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Days since publishing; null for a card without a (valid) date. */
-function ageDays(publishedAt: string | undefined, now: number): number | null {
-  if (publishedAt === undefined) return null;
-  const time = Date.parse(publishedAt);
-  if (Number.isNaN(time)) return null;
-  return Math.max(0, (now - time) / DAY_MS);
-}
-
-/** «Новинка»: published less than newForDays days ago. */
-export function isNew(publishedAt: string | undefined, now: number): boolean {
-  const age = ageDays(publishedAt, now);
-  return age !== null && age < FEED_RULES.newForDays;
+/** What «Новинка» needs of a card: the server's rule and its dates (api/types.ts FeedCard). */
+export interface NewArrivalFields {
+  isNew?: boolean;
+  firstPublishedAt?: string;
+  newUntil?: string;
 }
 
 /**
- * When most of the catalogue was published: the median publishing time of the cards (null
- * without dates). A whole catalogue imported at once is not «Новинка», only what came after it.
+ * «Новинка» (ADR-0036): the server's ONE rule — first published within the last
+ * `newArrivalDays` (14) days, `isNew` on every card. A republished or re-imported card is not
+ * new again; the feed has no rule of its own. With `now`, a card whose `newUntil` has passed
+ * since it was loaded is no longer new.
  */
-export function catalogBaseline(
-  cards: readonly { publishedAt?: string }[],
-): number | null {
-  const times = cards
-    .map((card) =>
-      card.publishedAt === undefined ? NaN : Date.parse(card.publishedAt),
-    )
-    .filter((time) => !Number.isNaN(time))
-    .sort((a, b) => a - b);
-  if (times.length === 0) return null;
-  return times[Math.floor(times.length / 2)] ?? null;
+export function isNew(card: NewArrivalFields, now?: number): boolean {
+  if (card.isNew !== true) return false;
+  if (now === undefined || card.newUntil === undefined) return true;
+  const until = Date.parse(card.newUntil);
+  return Number.isNaN(until) || now < until;
 }
 
 /**
- * «Новинка» in the deck: published less than newForDays days ago AND at least a day after most
- * of the catalogue (catalogBaseline); without a baseline it is just isNew.
+ * The boost of a new card: newMaxBoost on the day of its first publication, falling linearly to
+ * 1 at `newUntil` (and 1 for a card that isn't new, or without its dates).
  */
-export function isFresh(
-  publishedAt: string | undefined,
-  now: number,
-  baseline: number | null | undefined,
-): boolean {
-  if (!isNew(publishedAt, now)) return false;
-  if (baseline === null || baseline === undefined) return true;
-  return Date.parse(publishedAt!) - baseline >= DAY_MS;
-}
-
-/**
- * The boost of a new card: newMaxBoost on the day of publishing, falling linearly to 1 on day
- * newForDays (and 1 after it, or without a date).
- */
-export function noveltyFactor(
-  publishedAt: string | undefined,
-  now: number,
-): number {
-  const age = ageDays(publishedAt, now);
-  if (age === null || age >= FEED_RULES.newForDays) return 1;
-  return 1 + (FEED_RULES.newMaxBoost - 1) * (1 - age / FEED_RULES.newForDays);
+export function noveltyFactor(card: NewArrivalFields, now: number): number {
+  if (!isNew(card, now)) return 1;
+  if (card.firstPublishedAt === undefined || card.newUntil === undefined) {
+    return 1;
+  }
+  const first = Date.parse(card.firstPublishedAt);
+  const until = Date.parse(card.newUntil);
+  if (Number.isNaN(first) || Number.isNaN(until) || until <= first) return 1;
+  const left = Math.min(1, Math.max(0, (until - now) / (until - first)));
+  return 1 + (FEED_RULES.newMaxBoost - 1) * left;
 }
 
 /** The likes of the last popularWindowHours per product, and the «Популярне» ones. */

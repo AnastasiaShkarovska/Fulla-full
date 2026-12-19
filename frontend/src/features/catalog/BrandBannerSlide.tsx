@@ -1,7 +1,8 @@
 import { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { recordBrandClick } from "../../shared/brandClicks";
-import { catalogTexts as t } from "../../shared/messages";
+import { CrownIcon } from "../../shared/icons";
+import { catalogTexts as t, rewardsTexts } from "../../shared/messages";
 import {
   photosBySize,
   photoTooSmall,
@@ -178,6 +179,25 @@ export function BrandBannerSlideView({
       )}
       <div className={styles.inner}>
         <div className={styles.text}>
+          {slide.ribbon !== undefined && (
+            <p className={styles.ribbon}>
+              <CrownIcon className={styles.ribbonIcon} />
+              <span>{slide.ribbon}</span>
+            </p>
+          )}
+          {slide.logo !== undefined && (
+            // ADR-0037: «Бренд тижня» shows the brand's logo over its name.
+            <span className={styles.logoBox}>
+              <img
+                className={styles.logo}
+                src={slide.logo}
+                alt={rewardsTexts.brandOfWeekLogo(slide.label)}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                draggable={false}
+              />
+            </span>
+          )}
           <h2
             className={styles.name}
             style={
@@ -192,14 +212,18 @@ export function BrandBannerSlideView({
           <Link
             to={brandHref(slide.key)}
             className={styles.cta}
-            aria-label={t.brandBannerCtaLabel(slide.label, slide.count)}
+            aria-label={
+              slide.cta === undefined
+                ? t.brandBannerCtaLabel(slide.label, slide.count)
+                : `${slide.cta} ${slide.label}`
+            }
             // The brand page starts at its top, like «← Увесь каталог».
             onClick={() => {
               recordBrandClick(slide.key);
               window.scrollTo({ top: 0 });
             }}
           >
-            {t.brandBannerCta}
+            {slide.cta ?? t.brandBannerCta}
           </Link>
         </div>
       </div>

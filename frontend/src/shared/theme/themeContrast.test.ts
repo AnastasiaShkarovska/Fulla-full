@@ -144,6 +144,19 @@ describe("contrast of the themes", () => {
     });
   }
 
+  // The chosen «Тема сайту» is only a frame (no fill): ≥ 3:1 on the paper (WCAG 1.4.11).
+  for (const theme of THEMES) {
+    it(`${theme}: the chosen theme's frame is ≥ 3:1 on the surface`, () => {
+      const tokens = palette(theme);
+      expect(
+        contrast(
+          hex(tokens, "--color-choice-ring"),
+          hex(tokens, "--color-white"),
+        ),
+      ).toBeGreaterThanOrEqual(3);
+    });
+  }
+
   it("dark and «Для очей» use the agreed colours", () => {
     const dark = palette("dark");
     expect(hex(dark, "--color-bg")).toBe("#141414");

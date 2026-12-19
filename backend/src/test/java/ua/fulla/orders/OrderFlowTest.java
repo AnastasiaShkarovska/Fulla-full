@@ -106,9 +106,10 @@ class OrderFlowTest {
     void stockAndPricesAreCheckedAgainWhenTheOrderIsPlaced() throws Exception {
         addToCart(asBuyer(buyer), dressS, 3);
         jdbc.sql("UPDATE product_variants SET stock = 2 WHERE id = :v").param("v", dressS).update();
+        // the only line can't be ordered now: nothing to order
         place(asBuyer(buyer), "COD", 7200)
             .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.error.code").value("OUT_OF_STOCK"));
+            .andExpect(jsonPath("$.error.code").value("CART_EMPTY"));
 
         jdbc.sql("UPDATE product_variants SET stock = 5 WHERE id = :v").param("v", dressS).update();
         jdbc.sql("UPDATE products SET price_uah = 2500 WHERE id = (SELECT product_id FROM product_variants WHERE id = :v)")
@@ -118,8 +119,40 @@ class OrderFlowTest {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value("PRICE_CHANGED"));
         place(asBuyer(buyer), "COD", 7500).andExpect(status().isCreated());
-        assertThat(jdbc.sql("SELECT unit_price_uah FROM order_items").query(Integer.class).single()).isEqualTo(2500);
+        assertThat(jdbc.sql("SELECT unit_price_uah FROM order_items WHERE variant_id = :v").param("v", dressS)
+            .query(Integer.class).single()).isEqualTo(2500);
         assertThat(stock(jdbc, dressS)).isEqualTo(2);
+    }
+
+    @Test
+    void onlyTheAvailableLinesAreOrderedTheOthersStayInTheCart() throws Exception {
+        addToCart(asBuyer(buyer), dressS, 1);
+        addToCart(asBuyer(buyer), coatM, 1);
+        // the coat is withdrawn while it is in the cart
+        jdbc.sql("UPDATE products SET status = 'draft', published_at = NULL WHERE id = (SELECT product_id FROM product_variants WHERE id = :v)")
+            .param("v", coatM).update();
+        mvc.perform(get("/api/cart").with(asBuyer(buyer)))
+            .andExpect(jsonPath("$.totalUah").value(2400))
+            .andExpect(jsonPath("$.readyForCheckout").value(true));
+
+        String placed = place(asBuyer(buyer), "COD", 2400)
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.totalUah").value(2400))
+            .andReturn().getResponse().getContentAsString();
+        String number = JsonPath.read(placed, "$.orderNumber");
+        mvc.perform(get("/api/me/orders/{n}", number).with(asBuyer(buyer)))
+            .andExpect(jsonPath("$.brandOrders.length()").value(1))
+            .andExpect(jsonPath("$.brandOrders[0].brandName").value("Lileya"));
+        assertThat(stock(jdbc, dressS)).isEqualTo(4);
+        // the withdrawn coat is still in the cart, and the cart can't be ordered again
+        mvc.perform(get("/api/cart").with(asBuyer(buyer)))
+            .andExpect(jsonPath("$.groups.length()").value(1))
+            .andExpect(jsonPath("$.groups[0].items[0].name").value("Пальто"))
+            .andExpect(jsonPath("$.groups[0].items[0].unavailableReason").value("WITHDRAWN"))
+            .andExpect(jsonPath("$.readyForCheckout").value(false));
+        place(asBuyer(buyer), "COD", 7000)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("CART_EMPTY"));
     }
 
     @Test

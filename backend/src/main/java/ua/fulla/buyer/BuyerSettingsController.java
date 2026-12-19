@@ -17,7 +17,7 @@ class BuyerSettingsController {
     /** PATCH body: a missing (null) field keeps its stored value. */
     record SettingsRequest(String theme) {}
 
-    /** {@code theme}: auto | light | dark | eye. */
+    /** {@code theme}: auto | dark | eye; "auto" = «Світла», always the light theme. */
     record SettingsResponse(String theme) {}
 
     private final BuyerSettingsService service;

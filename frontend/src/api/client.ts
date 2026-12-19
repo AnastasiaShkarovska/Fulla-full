@@ -1,6 +1,8 @@
 import { htmlLang } from "../shared/language";
 import { APP_LANGUAGE } from "../shared/locale";
 import type {
+  CabinetRewards,
+  PublicRewards,
   CsvImportReport,
   ApiErrorBody,
   BrandCard,
@@ -226,6 +228,15 @@ export function getFeedPage(
 }
 
 /** The «сезонний профіль» and the popular products for the feed (ADR-0031); `place` as cities.ts stores it. */
+/** ADR-0037: «Бренд тижня» and the brands' levels, badges and feed boosts. */
+export function getRewards(): Promise<PublicRewards> {
+  return apiGet<PublicRewards>("/api/rewards");
+}
+
+export function getCabinetRewards(): Promise<CabinetRewards> {
+  return apiGet<CabinetRewards>("/api/cabinet/rewards");
+}
+
 export function getFeedSignals(place: string): Promise<FeedSignals> {
   const query = new URLSearchParams({ place });
   return apiGet<FeedSignals>(`/api/feed/signals?${query.toString()}`);

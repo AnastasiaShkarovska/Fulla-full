@@ -1,0 +1,162 @@
+/* Brand awards (ADR-0037): small chips in FULLA's warm palette — gold for «Бренд тижня» and
+   the levels, cream and olive for the badges. No dark fills. The hint opens above the chip on
+   hover, keyboard focus or a tap (data-open). */
+
+.chip {
+  --chip-border: var(--color-cream-border);
+  --chip-bg: var(--color-cream);
+  --chip-fg: var(--color-olive-dark);
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+.chip[data-kind="BRAND_OF_WEEK"],
+.chip[data-kind="GOLD"] {
+  --chip-border: var(--color-gold);
+  --chip-bg: var(--color-gold-tint);
+  --chip-fg: var(--color-gold-text-deep);
+}
+
+.chip[data-kind="SILVER"] {
+  --chip-border: var(--color-olive-light);
+}
+
+/* The global button look (index.css: --control-height, the dark hover fill) is not a chip's:
+   small and in its own colours, hover included (no dark fills). */
+.button,
+.button:hover:not(:disabled) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 3px 9px 3px 7px;
+  border: 1px solid var(--chip-border);
+  border-radius: var(--radius-pill);
+  background: var(--chip-bg);
+  color: var(--chip-fg);
+  text-transform: none;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  cursor: help;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.chip[data-kind="BRAND_OF_WEEK"] .icon {
+  color: var(--color-cherry);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  font-size: 14px;
+}
+
+.word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A finger-sized target around the small chip, without making it look bigger. */
+.button::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+
+/* On a product card: smaller still, and never wider than the card's text column. */
+.chip[data-size="sm"] .button,
+.chip[data-size="sm"] .button:hover:not(:disabled) {
+  padding: 2px 7px 2px 5px;
+  font-size: 11px;
+}
+
+.chip[data-size="sm"] .icon {
+  font-size: 12px;
+}
+
+/* The hint: above the chip, from its left edge; hidden until hover, focus or a tap. */
+.hint {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-dropdown);
+  width: max-content;
+  max-width: min(240px, 70vw);
+  padding: var(--space-2);
+  border: 1px solid var(--color-cream-border);
+  border-radius: 8px;
+  background: var(--color-cream);
+  box-shadow: 0 4px 16px rgb(63 66 49 / 0.18);
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.4;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.15s ease,
+    visibility 0.15s;
+  pointer-events: none;
+}
+
+.hint strong {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.chip[data-open] .hint,
+.button:focus-visible + .hint {
+  visibility: visible;
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .chip:hover .hint {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint {
+    transition: none;
+  }
+}
+
+/* A brand's awards in a row (brand page, brand tile). */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row > li {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}

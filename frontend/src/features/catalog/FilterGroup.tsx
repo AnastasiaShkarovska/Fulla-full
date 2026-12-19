@@ -16,17 +16,21 @@ interface FilterGroupProps {
   summary: ReactNode;
   /** «Будь-який» / «Будь-яка» / «Усі» while nothing is chosen. */
   empty: string;
-  /** Open when the panel appears (a section with a choice, or «Розмір» when none has one). */
-  initialOpen?: boolean;
+  /**
+   * How many values are chosen in the section: «Розмір · 2» in the heading, so a collapsed
+   * section still shows that it holds a choice. 0 or omitted: the title alone.
+   */
+  count?: number;
   children: ReactNode;
 }
 
-/** A section of the filter panel: a white card; the whole heading row opens and closes it. */
-export function FilterGroup({
-  initialOpen = false,
-  ...props
-}: FilterGroupProps) {
-  const [open, setOpen] = useState(initialOpen);
+/**
+ * A section of the filter panel: a white card; the whole heading row opens and closes it.
+ * Every section starts collapsed, a section with a choice too: the panel unmounts on close,
+ * so its open sections are never kept between two openings (nothing is stored either).
+ */
+export function FilterGroup(props: FilterGroupProps) {
+  const [open, setOpen] = useState(false);
   const reduceMotion = useReducedMotion() ?? false;
   return (
     <FilterGroupView
@@ -38,7 +42,7 @@ export function FilterGroup({
   );
 }
 
-interface FilterGroupViewProps extends Omit<FilterGroupProps, "initialOpen"> {
+interface FilterGroupViewProps extends FilterGroupProps {
   open: boolean;
   onToggle: () => void;
   reduceMotion: boolean;
@@ -55,6 +59,7 @@ export function FilterGroupView({
   icon,
   summary,
   empty,
+  count = 0,
   children,
   open,
   onToggle,
@@ -81,7 +86,12 @@ export function FilterGroupView({
           <span className={styles.groupIcon} aria-hidden="true">
             {icon}
           </span>
-          <span className={styles.groupTitle}>{title}</span>
+          <span className={styles.groupTitle}>
+            {title}
+            {count > 0 && (
+              <span className={styles.groupCount}>{` · ${count}`}</span>
+            )}
+          </span>
           <span
             className={styles.groupCurrent}
             data-empty={chosen ? undefined : ""}

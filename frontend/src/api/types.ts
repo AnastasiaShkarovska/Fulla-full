@@ -420,6 +420,18 @@ export type FeedCard = PublicCard & {
    */
   publishedAt?: string;
   /**
+   * ADR-0036 «Новинки»: when the card was published for the FIRST time, ISO-8601 UTC. Never
+   * reset (a republish or a re-import moves `publishedAt` only). Left out for a card never published.
+   */
+  firstPublishedAt?: string;
+  /**
+   * ADR-0036: the server's ONE rule — first published within the last 14 days
+   * (`AppConfig.newArrivalDays`). Optional for data saved before it.
+   */
+  isNew?: boolean;
+  /** Until when the card is new (firstPublishedAt + 14 days); left out without firstPublishedAt. */
+  newUntil?: string;
+  /**
    * Colour switching (api.md §2.2, 2026-12-10): the model this card is one colour of, the same
    * opaque text on each of its colours. Left out for a card that is no colour of a model. The
    * catalogue and the swipe feed show one card per model.
@@ -631,6 +643,15 @@ export interface SearchFacets {
    * OTHER filters; a base colour counts its shades too. In the list's order.
    */
   colors: { key: ColorKey; count: number }[];
+  /**
+   * The four seasons in the year's order, each counted over the matches that pass the OTHER
+   * filters; an all-season card (one that fits no season) counts in every season. Optional:
+   * an older server has none.
+   */
+  seasons?: {
+    key: "WINTER" | "SPRING" | "SUMMER" | "AUTUMN";
+    count: number;
+  }[];
   price: { min: number; max: number } | null;
 }
 
@@ -648,6 +669,11 @@ export interface SearchPageResponse {
   /** ⌈totalItems / pageSize⌉; 0 when nothing matches. */
   totalPages: number;
   facets: SearchFacets;
+  /**
+   * With `new=true` only (ADR-0036): the days the results cover — 14, or 30 while fewer than 12
+   * cards are new («за останній місяць»).
+   */
+  newWindowDays?: number;
 }
 
 /** GET /api/search/suggest: what the search box offers while the buyer types. */
@@ -737,6 +763,12 @@ export type BrandCard = PublicCard & {
   photoImageId: string | null;
   status: "DRAFT" | "PUBLISHED";
   publishedAt: string | null;
+  /** ADR-0036: the first publication (never reset); left out for a card never published. */
+  firstPublishedAt?: string;
+  /** ADR-0036: «Новинка до ДД.ММ» in the cabinet while true (see FeedCard); always sent. */
+  isNew?: boolean;
+  /** Until when it is new; left out for a card never published. */
+  newUntil?: string;
   createdAt: string;
   /** Only on a card imported from the brand's site (ADR-0017): where it was read. */
   sourceUrl?: string;
@@ -913,6 +945,8 @@ export interface AppConfig {
   platformFundedDiscounts?: boolean;
   /** Until when FULLA is free for brands (/terms), "YYYY-MM-DD"; null = not announced. */
   freeUntil?: string | null;
+  /** ADR-0036: a card is new this many days after its first publication (14). */
+  newArrivalDays?: number;
 }
 
 /** One size of a card; `stock` left out = «під замовлення / уточнюється». */
@@ -950,7 +984,14 @@ export interface VariantInput {
   stock: number | null;
 }
 
-export type CartProblem = "OUT_OF_STOCK" | "PRODUCT_UNAVAILABLE";
+/** Why a cart line can't be ordered now (api.md «Unavailable cart lines»); not an ErrorCode. */
+export type CartUnavailableReason =
+  | "WITHDRAWN"
+  | "BRAND_UNAVAILABLE"
+  | "OUT_OF_STOCK"
+  | "COLOR_OUT_OF_STOCK"
+  | "SIZE_OUT_OF_STOCK"
+  | "NOT_ENOUGH_QUANTITY";
 
 export interface CartLine {
   variantId: string;
@@ -968,9 +1009,11 @@ export interface CartLine {
   discountPercent?: number;
   quantity: number;
   lineTotalUah: number;
+  /** How many are left, when known (with NOT_ENOUGH_QUANTITY: how many it can be reduced to). */
   stock?: number;
-  /** Why the line can't be ordered now; left out when it can. */
-  problem?: CartProblem;
+  /** It goes into the order; false = it stays in the cart, `unavailableReason` says why. */
+  available: boolean;
+  unavailableReason?: CartUnavailableReason;
 }
 
 export interface CartBrandGroup {
@@ -979,7 +1022,10 @@ export interface CartBrandGroup {
   subtotalUah: number;
 }
 
-/** GET /api/cart and the answer of every cart change. */
+/**
+ * GET /api/cart and the answer of every cart change. The sums count the available lines only;
+ * `readyForCheckout` = at least one available line (the order is made of them).
+ */
 export interface Cart {
   groups: CartBrandGroup[];
   totalUah: number;
@@ -1801,4 +1847,115 @@ export interface QuestionReport {
   brandName: string;
   /** Every report of the same message. */
   reportsCount: number;
+}
+
+// ---- Brand rewards (ADR-0037) ---------------------------------------------------------------
+
+export type RewardTier = "NEW" | "SILVER" | "GOLD";
+export type RewardBadge =
+  "BUYERS_FAVORITE" | "FAST_SHIPPING" | "FAST_REPLIES" | "FEW_RETURNS";
+
+/** GET /api/rewards: «Бренд тижня» now and the brands with a level, a badge or the new-brand boost. */
+export interface PublicRewards {
+  brandOfWeek: { brandName: string; startsAt: string; endsAt: string } | null;
+  brands: PublicBrandRewards[];
+}
+
+export interface PublicBrandRewards {
+  brandName: string;
+  tier: RewardTier;
+  badges: RewardBadge[];
+  /** The swipe feed's soft multiplier of the brand's cards (1.0–1.56). */
+  feedBoost: number;
+  newBrand: boolean;
+}
+
+/** GET /api/cabinet/rewards: the brand's level, badges and what is missing. */
+export interface CabinetRewards {
+  tier: RewardTier;
+  feedBoost: number;
+  newBrandUntil?: string;
+  nextTier?: {
+    tier: RewardTier;
+    orders: number;
+    ordersNeeded: number;
+    ordersMissing: number;
+    ratingNeeded?: number;
+    rating?: number;
+  };
+  badges: {
+    badge: RewardBadge;
+    earned: boolean;
+    revoked: boolean;
+    revokedUntil?: string;
+    value?: number | null;
+    target: number;
+    sample: number;
+    minSample: number;
+    missing: number;
+  }[];
+  brandOfWeek: {
+    current: boolean;
+    eligible: boolean;
+    orders: number;
+    items: number;
+    leaderOrders: number;
+    ordersMissing: number;
+    itemsMissing: number;
+    minItems: number;
+    weekEndsAt: string;
+  };
+  /** The brand's weeks as «Бренд тижня», newest first (at most 20). */
+  history: { startsAt: string; endsAt: string; revoked: boolean }[];
+  period?: string;
+}
+
+/** What the administrator can remove: a badge, the level (back to NEW) or «Бренд тижня». */
+export type RewardKind = RewardBadge | "TIER" | "BRAND_OF_WEEK";
+
+/** GET /api/admin/rewards (and the answer of POST /api/admin/rewards/{brandId}/revoke). */
+export interface AdminRewards {
+  brandOfWeek?: {
+    brandId: string;
+    brandName: string;
+    startsAt: string;
+    endsAt: string;
+    completedOrders: number;
+    items: number;
+    amountUah: number;
+    reviews: number;
+  };
+  brands: AdminBrandRewards[];
+}
+
+export interface AdminBrandRewards {
+  brandId: string;
+  brandName: string;
+  period?: string;
+  tier: RewardTier;
+  badges: RewardBadge[];
+  feedBoost: number;
+  numbers: {
+    completedOrders90d: number;
+    verifiedReviews: number;
+    ratingAverage: number | null;
+    shippedFast: number;
+    shippingSample: number;
+    replyMedianHours: number | null;
+    replySample: number;
+    returnedItems90d: number;
+    soldItems90d: number;
+  };
+  revocations: {
+    reward: RewardKind;
+    reason: string;
+    createdAt: string;
+    until: string;
+  }[];
+}
+
+/** POST /api/admin/rewards/{brandId}/revoke: `reason` 1–500 characters. */
+export interface RevokeRewardRequest {
+  reward: RewardKind;
+  reason: string;
 }

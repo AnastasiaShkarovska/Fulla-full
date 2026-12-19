@@ -19,6 +19,7 @@ import ua.fulla.common.GuestToken;
 import ua.fulla.common.SessionAccount;
 import ua.fulla.common.SessionAccount.AccountType;
 import ua.fulla.products.Sale;
+import ua.fulla.products.VariantAvailability;
 import ua.fulla.products.VariantOffer;
 import ua.fulla.products.VariantService;
 
@@ -32,7 +33,10 @@ public class CartService {
 
     public static final int MAX_QUANTITY = 99;
 
-    /** One line as the buyer sees it; {@code problem} = why it can't be ordered now (null if it can). */
+    /**
+     * One line as the buyer sees it. {@code available}: it goes into the order; otherwise
+     * {@code unavailableReason} says why (and {@code stock} how many are left).
+     */
     public record CartLine(
             UUID variantId,
             UUID productId,
@@ -47,7 +51,8 @@ public class CartService {
             int quantity,
             int lineTotalUah,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer stock,
-            @JsonInclude(JsonInclude.Include.NON_NULL) ErrorCode problem,
+            boolean available,
+            @JsonInclude(JsonInclude.Include.NON_NULL) UnavailableReason unavailableReason,
             /** The price before the brand's sale while it is on (products.Sale); left out otherwise. */
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer oldPriceUah,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer discountPercent) {}
@@ -56,8 +61,10 @@ public class CartService {
     public record BrandGroup(String brandName, List<CartLine> items, int subtotalUah) {}
 
     /**
-     * @param totalUah         the lines that can be ordered
-     * @param readyForCheckout not empty and no line with a problem
+     * @param totalUah         the available lines only
+     * @param itemCount        the items of the available lines only
+     * @param readyForCheckout at least one available line: the order is made of the available
+     *                         lines, the others stay in the cart
      */
     public record CartView(List<BrandGroup> groups, int totalUah, int itemCount, boolean readyForCheckout) {
 
@@ -163,37 +170,37 @@ public class CartService {
 
     private CartView render(UUID cartId) {
         List<CartRepository.Line> lines = repository.lines(cartId);
-        Map<UUID, VariantOffer> offers = variants.offers(lines.stream().map(CartRepository.Line::variantId).toList());
+        List<UUID> ids = lines.stream().map(CartRepository.Line::variantId).toList();
+        Map<UUID, VariantOffer> offers = variants.offers(ids);
+        Map<UUID, VariantAvailability> facts = variants.availability(ids);
         Map<String, List<CartLine>> byBrand = new LinkedHashMap<>();
         int total = 0;
         int count = 0;
-        boolean problems = false;
+        boolean anyAvailable = false;
         for (CartRepository.Line line : lines) {
             VariantOffer offer = offers.get(line.variantId());
-            if (offer == null) {
+            VariantAvailability fact = facts.get(line.variantId());
+            if (offer == null || fact == null) {
                 continue;
             }
-            ErrorCode problem = !offer.buyable() ? offer.unavailableReason()
-                : !offer.hasStockFor(line.quantity()) ? ErrorCode.OUT_OF_STOCK
-                : null;
+            UnavailableReason reason = UnavailableReason.of(offer, fact, line.quantity());
             int lineTotal = offer.priceUah() * line.quantity();
-            if (problem == null) {
+            if (reason == null) {
                 total += lineTotal;
                 count += line.quantity();
-            } else {
-                problems = true;
+                anyAvailable = true;
             }
             byBrand.computeIfAbsent(offer.brandName(), k -> new ArrayList<>()).add(new CartLine(
                 offer.variantId(), offer.productId(), offer.productName(), offer.brandName(), offer.photoUrl(),
-                offer.productUrl(), offer.size(), offer.color(), offer.priceUah(), line.quantity(), lineTotal, offer.stock(), problem,
+                offer.productUrl(), offer.size(), offer.color(), offer.priceUah(), line.quantity(), lineTotal, offer.stock(), reason == null, reason,
                 offer.oldPriceUah(),
                 offer.oldPriceUah() == null ? null : Sale.percent(offer.oldPriceUah(), offer.priceUah())));
         }
         List<BrandGroup> groups = byBrand.entrySet().stream()
             .map(e -> new BrandGroup(e.getKey(), e.getValue(), e.getValue().stream()
-                .filter(l -> l.problem() == null).mapToInt(CartLine::lineTotalUah).sum()))
+                .filter(CartLine::available).mapToInt(CartLine::lineTotalUah).sum()))
             .toList();
-        return new CartView(groups, total, count, !groups.isEmpty() && !problems);
+        return new CartView(groups, total, count, anyAvailable);
     }
 
     private VariantOffer purchasableOffer(UUID variantId) {

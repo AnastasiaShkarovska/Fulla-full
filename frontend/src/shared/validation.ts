@@ -20,9 +20,9 @@ import {
  * Same pattern as StrictEmailValidator.EMAIL on the backend: name@domain.tld, one @, and no
  * whitespace, control characters (\p{Cc}) or Unicode separators (\p{Z}) anywhere.
  */
-const EMAIL =
+export const EMAIL =
   /^[^@\s\p{Cc}\p{Z}]+@[^@\s\p{Cc}\p{Z}.]+(\.[^@\s\p{Cc}\p{Z}.]+)+$/u;
-const EMAIL_MAX = 254;
+export const EMAIL_MAX = 254;
 /** Same as PasswordLengthValidator.MIN_CHARACTERS on the backend (api.md §2.3). */
 export const PASSWORD_MIN = 8;
 /** BCrypt limit, counted in UTF-8 bytes like the backend does (Q-11). */

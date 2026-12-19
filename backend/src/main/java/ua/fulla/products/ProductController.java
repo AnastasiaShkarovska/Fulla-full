@@ -26,6 +26,7 @@ import ua.fulla.common.ApiException;
 import ua.fulla.common.ErrorCode;
 import ua.fulla.common.HttpUrl;
 import ua.fulla.common.HttpsUrl;
+import ua.fulla.common.NewArrivals;
 import ua.fulla.common.SessionAccount;
 
 /** {@code /api/brand/products} (api.md §2.1); ROLE_BRAND is required by SecurityConfig. */
@@ -94,6 +95,12 @@ class ProductController {
             UUID photoImageId,
             ProductStatus status,
             Instant publishedAt,
+            /** ADR-0036: the first publication (never reset); left out for a card never published. */
+            @JsonInclude(JsonInclude.Include.NON_NULL) Instant firstPublishedAt,
+            /** «Новинка до ДД.ММ»: first published within the last 14 days (NewArrivals). */
+            @com.fasterxml.jackson.annotation.JsonProperty("isNew") boolean isNew,
+            /** Until when it is new; left out for a card never published. */
+            @JsonInclude(JsonInclude.Include.NON_NULL) Instant newUntil,
             Instant createdAt,
             @JsonInclude(JsonInclude.Include.NON_NULL) String sourceUrl,
             @JsonInclude(JsonInclude.Include.NON_NULL) List<String> editedFields,
@@ -128,6 +135,9 @@ class ProductController {
                 card.photoImageId(),
                 card.status(),
                 card.publishedAt(),
+                card.firstPublishedAt(),
+                NewArrivals.isNew(card.firstPublishedAt(), Instant.now()),
+                NewArrivals.newUntil(card.firstPublishedAt()),
                 card.createdAt(),
                 card.sourceUrl(),
                 // Only an imported card has the list (ADR-0017); hand-made cards leave the key out.

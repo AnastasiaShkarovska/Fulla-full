@@ -200,6 +200,49 @@
 }
 
 /* One line; a long name ends in «…». */
+/* ADR-0037: «Бренд тижня» over the name of the hero's first slide. */
+.ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1.5px solid var(--slide-fg);
+  border-radius: 999px;
+  color: var(--slide-fg);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+/* ADR-0037: the crown of «Бренд тижня» in its ribbon. */
+.ribbonIcon {
+  flex: none;
+  font-size: 1.1em;
+}
+
+/* ADR-0037: the brand's logo on «Бренд тижня», on a light square of its own. */
+.logoBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 0 var(--space-2);
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--color-white);
+}
+
+.logo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
 .collection {
   max-width: 100%;
   margin: var(--space-1) 0 0;

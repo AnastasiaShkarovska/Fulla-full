@@ -1,7 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { AUTH_DIR } from "./paths";
+import { mockNewArrivals } from "./newArrivalsMocks";
 import { mockReturns, type ReturnsMock } from "./returnsMocks";
+import { mockRewards, type RewardsMock } from "./rewardsMocks";
 
 /**
  * Mobile audit: every page of the site (routes.tsx) on eight phone screens and a tablet. On each:
@@ -37,8 +39,11 @@ type Route = {
   path: string;
   who?: Who;
   overlays?: Overlay[];
-  /** Returns and exchanges (ADR-0034): their API answered by e2e/returnsMocks.ts. */
-  mock?: ReturnsMock;
+  /**
+   * Returns and exchanges (ADR-0034): their API answered by e2e/returnsMocks.ts; «Новинки»
+   * (ADR-0036): GET /api/search?new=true by e2e/newArrivalsMocks.ts.
+   */
+  mock?: ReturnsMock | RewardsMock | "new-arrivals";
 };
 
 const INFO_SLUGS = [
@@ -62,6 +67,15 @@ const ROUTES: Route[] = [
     overlays: ["menu", "catalog", "filters", "card"],
   },
   { name: "feed", path: "/feed", overlays: ["menu", "filters"] },
+  // «Образи» (ADR-0031 п. 8): every look of these 3 days.
+  { name: "looks", path: "/looks", overlays: ["menu"] },
+  // «Новинки» (ADR-0036): the menus' link, its own page.
+  {
+    name: "new-arrivals",
+    path: "/categories?new=true",
+    overlays: ["menu", "card"],
+    mock: "new-arrivals",
+  },
   {
     name: "search",
     path: "/search?q=сукня",
@@ -142,6 +156,32 @@ const ROUTES: Route[] = [
     mock: "admin",
   },
   { name: "admin-return", path: "/admin/returns/r-e2e", mock: "admin" },
+  // Brand rewards (ADR-0037): «Бренд тижня» first on the home page, the award chips on cards,
+  // tiles and the brand page, the cabinet's «Нагороди» and «Як це працює», the admin's tab.
+  {
+    name: "rewards-home",
+    path: "/",
+    overlays: ["card"],
+    mock: "rewards-buyer",
+  },
+  {
+    name: "rewards-brand-page",
+    path: "/?brand=andre%20tan",
+    mock: "rewards-buyer",
+  },
+  {
+    name: "brand-rewards",
+    path: "/brand/rewards",
+    who: "brand",
+    mock: "rewards-brand",
+  },
+  {
+    name: "brand-rewards-how",
+    path: "/brand/rewards/how",
+    who: "brand",
+    mock: "rewards-brand",
+  },
+  { name: "admin-rewards", path: "/admin/rewards", mock: "rewards-admin" },
 ];
 
 const OPENERS: Record<Exclude<Overlay, "card" | "ask">, RegExp> = {
@@ -414,7 +454,11 @@ for (const screen of SCREENS) {
           mkdirSync(data, { recursive: true });
 
           const states: Record<string, Audit> = {};
-          if (route.mock !== undefined) await mockReturns(page, route.mock);
+          if (route.mock === "new-arrivals") await mockNewArrivals(page);
+          else if (route.mock?.startsWith("rewards-"))
+            await mockRewards(page, route.mock as RewardsMock);
+          else if (route.mock !== undefined)
+            await mockReturns(page, route.mock as ReturnsMock);
           await open(page, route.path);
           states.page = await page.evaluate(audit);
           await page.screenshot({

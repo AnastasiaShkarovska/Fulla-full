@@ -14,7 +14,7 @@ import { PROMO_ERRORS, useCheckoutQuote } from "../../shared/cart/quote";
 import { useAppConfig } from "../../shared/appConfig";
 import { useBuyerSession } from "../../shared/buyerSession";
 import { cartQueryKey, useCart } from "../../shared/cart/cartApi";
-import { sizeName } from "../../shared/cart/cartView";
+import { availableGroups, sizeName } from "../../shared/cart/cartView";
 import styles from "../../shared/cart/shop.module.css";
 import css from "./CheckoutPage.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
@@ -141,7 +141,8 @@ function CheckoutForm({ cart }: { cart: Cart }) {
     useAppConfig().data?.platformFundedDiscounts === true;
   // The methods every brand of the cart accepts; an older backend says nothing (= both).
   const methods = discounts.quote?.paymentMethods ?? ALL_METHODS;
-  const brandCount = cart.groups.length;
+  // Only the brands with an available line ship a parcel (the others stay in the cart).
+  const brandCount = availableGroups(cart.groups).length;
   // A method a brand does not accept is never sent: the first accepted one takes its place.
   const paymentMethod: PaymentMethod =
     methods.includes(values.paymentMethod) || methods.length === 0
@@ -692,7 +693,8 @@ export function OrderSummary({
         {t.summary}
       </h2>
       <div id={bodyId} className={css.summaryBody} data-expanded={expanded}>
-        {cart.groups.map((group) => (
+        {/* The order is made of the available lines only; the others stay in the cart. */}
+        {availableGroups(cart.groups).map((group) => (
           <div key={group.brandName} className={css.brand}>
             <p className={css.brandName}>{group.brandName}</p>
             <ul className={css.items}>

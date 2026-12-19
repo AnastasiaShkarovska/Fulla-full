@@ -1,5 +1,6 @@
 /* «Тема сайту» (shared/theme/theme.ts): data-theme on <html> = light | dark | eye.
-   index.html sets it before the first paint; «Авто» resolves to light or dark by the system.
+   index.html sets it before the first paint; "auto" («Світла») is always light, never by the
+   system's dark mode (no prefers-color-scheme here): dark only when «Темна» is chosen.
 
    Light is tokens.css as it is. Dark and «Для очей» re-point the palette there: the page's CSS
    Modules use the palette by its role in the light theme, so the roles are re-pointed, not the
@@ -120,6 +121,8 @@
   --color-header-text: #efe2c4; /* 10.4:1 */
   --color-header-highlight: #fff8e8;
   --color-header-hover: #d9c48f;
+  /* The chosen «Тема сайту»: its frame in the header colour, 10:1 on the paper. */
+  --color-choice-ring: var(--color-header-bg);
   --color-accent: #5b5a3e;
   --color-accent-text: #f7f0e1;
   --color-sale: #a3242c;
@@ -179,6 +182,9 @@
    and dark veils. */
 [data-theme="dark"],
 [data-theme="eye"] {
+  --color-catalog-bg: var(--color-cream);
+  --color-catalog-line: var(--color-cream-border);
+  --catalog-muted: var(--color-text-muted);
   /* The header follows its own pair (the light theme keeps tokens.css's black bar). */
   --color-header-background: var(--color-header-bg);
   --color-on-header: var(--color-header-text);

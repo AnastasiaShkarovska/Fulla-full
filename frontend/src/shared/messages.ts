@@ -241,3 +241,15 @@ export const brandQuestionTexts: Widen<typeof uk.brandQuestionTexts> = EN
 export const adminQuestionTexts: Widen<typeof uk.adminQuestionTexts> = EN
   ? en.adminQuestionTexts
   : uk.adminQuestionTexts;
+export const newArrivalsTexts: Widen<typeof uk.newArrivalsTexts> = EN
+  ? en.newArrivalsTexts
+  : uk.newArrivalsTexts;
+export const looksTexts: Widen<typeof uk.looksTexts> = EN
+  ? en.looksTexts
+  : uk.looksTexts;
+export const rewardsTexts: Widen<typeof uk.rewardsTexts> = EN
+  ? en.rewardsTexts
+  : uk.rewardsTexts;
+export const certificateTexts: Widen<typeof uk.certificateTexts> = EN
+  ? en.certificateTexts
+  : uk.certificateTexts;

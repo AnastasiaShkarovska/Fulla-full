@@ -18,11 +18,7 @@ import {
   createTwoStepConfirm,
 } from "../../shared/twoStepConfirm";
 import { cartQueryKey, createCartSync } from "../../shared/cart/cartSync";
-import {
-  cartTexts as t,
-  errorText,
-  savedProductsTexts,
-} from "../../shared/messages";
+import { cartTexts as t } from "../../shared/messages";
 import {
   CartHead,
   nextRemoveTarget,
@@ -30,7 +26,10 @@ import {
   CartView,
   LineName,
   LinePhoto,
+  otherSizes,
 } from "./CartPage";
+import { unavailableText } from "../../shared/cart/cartView";
+import { cartTexts as enCartTexts } from "../../shared/messages.en";
 
 const css = readFileSync("src/features/cart/CartPage.module.css", "utf8");
 
@@ -47,6 +46,7 @@ function line(id: string, quantity: number): CartLine {
     priceUah: 2299,
     quantity,
     lineTotalUah: 2299 * quantity,
+    available: true,
   };
 }
 
@@ -510,7 +510,7 @@ describe("/cart: the prices are a step bigger", () => {
   });
 });
 
-describe("/cart: a line that can't be bought now (PRODUCT_UNAVAILABLE)", () => {
+describe("/cart: a line that can't be ordered now (unavailableReason)", () => {
   const blouse: CartLine = {
     ...line("v9", 1),
     name: "Блуза блакитного кольору зі шлейфом",
@@ -518,90 +518,227 @@ describe("/cart: a line that can't be bought now (PRODUCT_UNAVAILABLE)", () => {
     productUrl: "https://onebyone.example/blouse?ref=1#top",
     priceUah: 3200,
     lineTotalUah: 3200,
-    problem: "PRODUCT_UNAVAILABLE",
+    available: false,
+    unavailableReason: "WITHDRAWN",
   };
-  /** One brand with only the unavailable line, one with a normal line. */
+  const noSize: CartLine = {
+    ...line("v3", 1),
+    size: "L",
+    available: false,
+    unavailableReason: "SIZE_OUT_OF_STOCK",
+  };
+  const short: CartLine = {
+    ...line("v4", 3),
+    stock: 1,
+    available: false,
+    unavailableReason: "NOT_ENOUGH_QUANTITY",
+  };
+  /** One brand with only the withdrawn line, one with a normal and a sold-out size. */
   const mixed: Cart = {
     groups: [
       { brandName: "One By One", items: [blouse], subtotalUah: 0 },
-      { brandName: "CHER'17", items: [line("v1", 1)], subtotalUah: 2299 },
+      {
+        brandName: "CHER'17",
+        items: [line("v1", 1), noSize],
+        subtotalUah: 2299,
+      },
     ],
     totalUah: 2299,
     itemCount: 1,
-    readyForCheckout: false,
+    readyForCheckout: true,
   };
   /** The markup of one line (its <li>). */
   const lineOf = (html: string, name: string) =>
     new RegExp(`<li[^>]*>(?:(?!</li>).)*${name}(?:(?!</li>).)*</li>`, "s").exec(
       html,
     )?.[0] ?? "";
+  /** The hook-free line with spies behind its actions. */
+  const markup = (value: CartLine) => {
+    const spies = {
+      quantity: vi.fn<(quantity: number) => void>(),
+      otherSize: vi.fn(),
+      favorites: vi.fn(),
+    };
+    const all = elements(
+      CartLineMarkup({
+        line: value,
+        error: null,
+        confirming: false,
+        onRemovePress: () => {},
+        onAskRemove: () => {},
+        onCancelRemove: () => {},
+        onChangeQuantity: spies.quantity,
+        onChooseOtherSize: spies.otherSize,
+        onMoveToFavorites: spies.favorites,
+      }),
+    );
+    const button = (text: string) =>
+      all.find((e) => e.type === "button" && textOf(e) === text);
+    return { all, button, spies };
+  };
 
-  it("no quantity, the message, «Перейти на сайт бренду» (UTM, new tab) and «Видалити»", () => {
+  it("gray, the price struck through, the reason in a pill instead of the quantity", () => {
     const item = lineOf(render(mixed), blouse.name);
+    expect(item).toContain("data-unavailable-line");
     expect(item).not.toContain("_stepper_");
-    expect(item).not.toContain(`aria-label="${t.increase}"`);
-    expect(item).toContain(errorText("PRODUCT_UNAVAILABLE"));
-    const link = /<a [^>]*>([^<]*)<\/a>/.exec(item);
-    expect(link?.[1]).toBe(savedProductsTexts.goToBrandSite);
-    expect(link?.[0]).toContain(
-      'href="https://onebyone.example/blouse?ref=1&amp;utm_source=fulla#top"',
+    expect(item).toMatch(
+      /<p class="[^"]*_reasonPill_[^"]*">Знято з продажу<\/p>/,
     );
-    expect(link?.[0]).toContain('target="_blank"');
-    expect(link?.[0]).toContain('rel="noopener noreferrer"');
-    // The link comes under the message.
-    expect(item.indexOf(errorText("PRODUCT_UNAVAILABLE"))).toBeLessThan(
-      item.indexOf(savedProductsTexts.goToBrandSite),
+    expect(item).toMatch(
+      /<p class="[^"]*_priceOut_[^"]*"><s>3200 грн<\/s><\/p>/,
     );
+    expect(item).toMatch(
+      /<s class="[^"]*_lineTotal_[^"]*_excluded_[^"]*">3200 грн<\/s>/,
+    );
+    // ✕ «Прибрати» stays.
     expect(item).toMatch(
       new RegExp(`<button[^>]*aria-label="${t.removeLabel(blouse.name)}"`),
     );
-    expect(item).not.toMatch(/<button[^>]*_remove_[^>]*disabled/);
-  });
-
-  it("its line total is gray and struck through; a normal line's is not", () => {
-    const html = render(mixed);
-    expect(lineOf(html, blouse.name)).toMatch(
-      /<s class="[^"]*_lineTotal_[^"]*_excluded_[^"]*">3200 грн<\/s>/,
+    // A withdrawn card: its brand's site may still sell it.
+    expect(item).toContain(
+      'href="https://onebyone.example/blouse?ref=1&amp;utm_source=fulla#top"',
     );
-    const normal = lineOf(html, "Блуза з високою стійкою");
-    expect(normal).toMatch(/<span class="_lineTotal_\w+">2299 грн<\/span>/);
-    expect(normal).not.toContain("_excluded_");
-    expect(rule(".excluded")).toMatch(/color: var\(--color-text-muted\);/);
-    expect(rule(".excluded")).toMatch(/text-decoration: line-through;/);
+    expect(rule(".line[data-unavailable-line] .photo")).toMatch(
+      /filter: grayscale\(1\);\s*opacity: 0.55;/,
+    );
+    expect(rule(".priceOut")).toMatch(/color: var\(--color-text-muted\);/);
   });
 
-  it("no brand shows «Разом у бренду» (removed from the group head), so no «0 грн» either", () => {
-    const html = render(mixed);
-    expect(html).not.toContain("Разом у бренду");
-    expect(html).not.toContain(">0 грн<");
+  it("a screen reader hears «Недоступно: <причина>» on the line", () => {
+    const item = lineOf(render(mixed), blouse.name);
+    const id = /<li[^>]*aria-describedby="([^"]+)"/.exec(item)?.[1];
+    expect(id).toBe("cart-unavailable-v9");
+    expect(item).toContain(`<span id="${id}"`);
+    expect(item).toContain("Недоступно: Знято з продажу");
   });
 
-  it("«Оформити замовлення» is disabled and explained", () => {
-    const html = render(mixed);
-    expect(html).not.toContain('href="/checkout"');
-    const button = /<button[^>]*_checkout_[^>]*>/.exec(html)?.[0] ?? "";
-    expect(button).toContain("disabled");
-    expect(button).toContain('aria-describedby="cart-fix-problems"');
-    expect(html).toMatch(
-      new RegExp(`<p id="cart-fix-problems"[^>]*>${t.fixProblems}</p>`),
+  it("every reason has its words, in both languages", () => {
+    const of = (reason: CartLine["unavailableReason"], patch = {}) =>
+      unavailableText({ ...noSize, unavailableReason: reason, ...patch });
+    expect(of("SIZE_OUT_OF_STOCK")).toBe("Розміру L немає в наявності");
+    expect(of("OUT_OF_STOCK")).toBe("Немає в наявності");
+    expect(of("NOT_ENOUGH_QUANTITY", { stock: 1 })).toBe(
+      "Лишилось лише 1 — зменш кількість",
+    );
+    expect(of("WITHDRAWN")).toBe("Знято з продажу");
+    expect(of("BRAND_UNAVAILABLE")).toBe(
+      "Бренд тимчасово не приймає замовлення",
+    );
+    expect(of("COLOR_OUT_OF_STOCK")).toBe("Кольору «сірий» немає в наявності");
+    expect(unavailableText(line("v1", 1))).toBeNull();
+    expect(Object.keys(enCartTexts.unavailable).sort()).toEqual(
+      Object.keys(t.unavailable).sort(),
     );
   });
 
-  it("an OUT_OF_STOCK line keeps its quantity (to lower it) and gets no brand link", () => {
-    const short: Cart = {
+  it("«Обрати інший розмір» for a sold-out size: opens the size window with the sizes in stock", () => {
+    const { button, spies } = markup(noSize);
+    expect(button(t.reduceTo(1))).toBeUndefined();
+    const choose = button(t.chooseOtherSize);
+    (choose!.props.onClick as () => void)();
+    expect(spies.otherSize).toHaveBeenCalledTimes(1);
+    // The window offers the sizes in stock only, never the line's own.
+    const sizes = otherSizes(
+      [
+        { id: "v3", size: "L", color: "", available: false },
+        { id: "s", size: "S", color: "", available: true, stock: 2 },
+        { id: "m", size: "M", color: "", available: false },
+        { id: "xl", size: "XL", color: "", available: true },
+      ],
+      "v3",
+    );
+    expect(sizes.map((v) => v.size)).toEqual(["S", "XL"]);
+  });
+
+  it("«Зменшити до N» when fewer are left: the quantity goes down to the stock", () => {
+    const { button, spies, all } = markup(short);
+    expect(button(t.chooseOtherSize)).toBeUndefined();
+    (button("Зменшити до 1")!.props.onClick as () => void)();
+    expect(spies.quantity).toHaveBeenCalledWith(1);
+    expect(
+      all.some((e) => textOf(e) === "Лишилось лише 1 — зменш кількість"),
+    ).toBe(true);
+  });
+
+  it("«У вподобане» on every unavailable line moves it there", () => {
+    for (const value of [blouse, noSize, short]) {
+      const { button, spies } = markup(value);
+      const move = button(t.moveToFavorites);
+      expect(move?.props["aria-label"]).toBe(
+        t.moveToFavoritesLabel(value.name),
+      );
+      (move!.props.onClick as () => void)();
+      expect(spies.favorites).toHaveBeenCalledTimes(1);
+    }
+    // An available line has none of these.
+    const { button } = markup(line("v1", 1));
+    expect(button(t.moveToFavorites)).toBeUndefined();
+  });
+
+  it("the summary counts the available lines only; a calm note with «Показати»; checkout is on", () => {
+    const html = render(mixed);
+    const summary = html.slice(html.indexOf('id="cart-summary-title"'));
+    expect(summary).toContain(">1 товар</h2>");
+    expect(summary).toContain("<dd>2299 грн</dd>");
+    expect(summary).toContain(
+      "2 товари зараз недоступні й не потраплять у замовлення",
+    );
+    expect(summary).toMatch(
+      /<button[^>]*_showUnavailable_[^>]*>Показати<\/button>/,
+    );
+    // Not red: the gray note, not the error style.
+    expect(summary).not.toContain("_problem_");
+    expect(rule(".unavailableNote")).toMatch(
+      /color: var\(--color-text-muted\);/,
+    );
+    // One brand has an available line: one parcel, no «Кожен бренд надсилає…».
+    expect(summary).not.toContain("Кожен бренд надсилає свою посилку");
+    expect(summary).toMatch(
+      /<a [^>]*href="\/checkout"[^>]*>Оформити замовлення<\/a>/,
+    );
+  });
+
+  it("the parcels: only brands with an available line count", () => {
+    const two: Cart = {
       ...mixed,
       groups: [
+        ...mixed.groups,
         {
-          brandName: "CHER'17",
-          items: [{ ...line("v1", 3), stock: 1, problem: "OUT_OF_STOCK" }],
-          subtotalUah: 0,
+          brandName: "Gunia",
+          items: [{ ...line("g1", 1), brandName: "Gunia" }],
+          subtotalUah: 2299,
         },
       ],
     };
-    const html = render(short);
-    expect(html).toContain("_stepper_");
-    expect(html).not.toContain(savedProductsTexts.goToBrandSite);
-    expect(html).toContain("_excluded_");
+    expect(render(two)).toContain(
+      "Кожен бренд надсилає свою посилку: 2 посилки",
+    );
+  });
+
+  it("a brand with every line unavailable: its card muted, «Ці товари зараз недоступні»", () => {
+    const html = render(mixed);
+    expect(html).toMatch(
+      /<section class="[^"]*" aria-label="One By One" data-unavailable="true"><h2[^>]*>One By One<\/h2><p class="[^"]*_brandOut_[^"]*">Ці товари зараз недоступні<\/p>/,
+    );
+    expect(html).not.toMatch(/aria-label="CHER&#x27;17" data-unavailable/);
+  });
+
+  it("nothing available: «Оформити замовлення» disabled with «Усі товари зараз недоступні»", () => {
+    const none: Cart = {
+      groups: [{ brandName: "One By One", items: [blouse], subtotalUah: 0 }],
+      totalUah: 0,
+      itemCount: 0,
+      readyForCheckout: false,
+    };
+    const html = render(none);
+    expect(html).not.toContain('href="/checkout"');
+    const button = /<button[^>]*_checkout_[^>]*>/.exec(html)?.[0] ?? "";
+    expect(button).toContain("disabled");
+    expect(button).toContain('aria-describedby="cart-all-unavailable"');
+    expect(html).toMatch(
+      /<p id="cart-all-unavailable"[^>]*>Усі товари зараз недоступні<\/p>/,
+    );
+    expect(html).not.toContain(">Показати<");
   });
 });
 

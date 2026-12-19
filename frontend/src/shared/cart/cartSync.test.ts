@@ -23,6 +23,7 @@ function line(id: string, quantity: number, priceUah = 1000): CartLine {
     priceUah,
     quantity,
     lineTotalUah: priceUah * quantity,
+    available: true,
   };
 }
 
@@ -232,16 +233,36 @@ describe("cart quantity: optimistic", () => {
     expect(server.calls).toEqual([]);
   });
 
-  it("a known stock reached again clears OUT_OF_STOCK and the line counts again", () => {
+  it("«Зменшити до N»: a known stock reached again makes the line available, it counts again", () => {
     const short = {
       ...line("a1", 3),
       stock: 1,
-      problem: "OUT_OF_STOCK" as const,
+      available: false,
+      unavailableReason: "NOT_ENOUGH_QUANTITY" as const,
     };
     const cart = withLineQuantity(cartOf([short]), "a1", 1);
-    expect(cart.groups[0]?.items[0]?.problem).toBeUndefined();
+    expect(cart.groups[0]?.items[0]?.available).toBe(true);
+    expect(cart.groups[0]?.items[0]?.unavailableReason).toBeUndefined();
     expect(cart.totalUah).toBe(1000);
     expect(cart.readyForCheckout).toBe(true);
+  });
+
+  it("an unavailable line stays out of the sums; one available line is enough to order", () => {
+    const withdrawn = {
+      ...line("b1", 1),
+      available: false,
+      unavailableReason: "WITHDRAWN" as const,
+    };
+    const cart = withLineQuantity(cartOf([line("a1", 1), withdrawn]), "a1", 2);
+    expect(cart.itemCount).toBe(2);
+    expect(cart.readyForCheckout).toBe(true);
+    const none = withLineQuantity(
+      cartOf([line("a1", 1), withdrawn]),
+      "a1",
+      null,
+    );
+    expect(none.totalUah).toBe(0);
+    expect(none.readyForCheckout).toBe(false);
   });
 });
 

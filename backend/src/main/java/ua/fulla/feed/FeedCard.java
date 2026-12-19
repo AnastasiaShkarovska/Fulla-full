@@ -43,6 +43,11 @@ record FeedCard(
          */
         @JsonInclude(JsonInclude.Include.NON_NULL) Instant publishedAt,
         /**
+         * ADR-0036: the card's first publication, never reset (a republish or a re-import moves
+         * publishedAt only). «Новинки» sort by it; left out for a card never published.
+         */
+        @JsonInclude(JsonInclude.Include.NON_NULL) Instant firstPublishedAt,
+        /**
          * Colour switching (2026-12-10): the model the card is one colour of — the same opaque
          * text on every colour of it; left out for a card that is no colour of a model. The
          * catalogue and the swipe feed show one card per model.
@@ -64,15 +69,16 @@ record FeedCard(
     /** A card that is no colour of a model. */
     FeedCard(UUID id, String name, String brandName, String collectionName, int priceUah, String photoUrl,
             String productUrl, String category, ProductGender gender, List<String> brandStoreCities, List<Size> sizes,
-            List<Color> colors, String material, String description, Instant publishedAt) {
+            List<Color> colors, String material, String description, Instant publishedAt, Instant firstPublishedAt) {
         this(id, name, brandName, collectionName, priceUah, photoUrl, productUrl, category, gender, brandStoreCities,
-            sizes, colors, material, description, publishedAt, null, null, null, null, null, null, null);
+            sizes, colors, material, description, publishedAt, firstPublishedAt, null, null, null, null, null, null,
+            null);
     }
 
     /** This card as a colour of a model (or, with nulls, of none). */
     FeedCard withModel(String key, List<ModelColor> colors) {
         return new FeedCard(id, name, brandName, collectionName, priceUah, photoUrl, productUrl, category, gender,
-            brandStoreCities, sizes, this.colors, material, description, publishedAt, key, colors, oldPriceUah,
+            brandStoreCities, sizes, this.colors, material, description, publishedAt, firstPublishedAt, key, colors, oldPriceUah,
             discountPercent, saleEndsAt, reviewsCount, ratingAverage);
     }
 
@@ -80,7 +86,7 @@ record FeedCard(
     FeedCard withSale(Integer old, Instant endsAt) {
         boolean on = old != null && old > priceUah;
         return new FeedCard(id, name, brandName, collectionName, priceUah, photoUrl, productUrl, category, gender,
-            brandStoreCities, sizes, colors, material, description, publishedAt, modelKey, modelColors,
+            brandStoreCities, sizes, colors, material, description, publishedAt, firstPublishedAt, modelKey, modelColors,
             on ? old : null, on ? ua.fulla.products.Sale.percent(old, priceUah) : null, on ? endsAt : null,
             reviewsCount, ratingAverage);
     }
@@ -89,7 +95,7 @@ record FeedCard(
     FeedCard withReviews(int count, Double average) {
         boolean any = count > 0;
         return new FeedCard(id, name, brandName, collectionName, priceUah, photoUrl, productUrl, category, gender,
-            brandStoreCities, sizes, colors, material, description, publishedAt, modelKey, modelColors, oldPriceUah,
+            brandStoreCities, sizes, colors, material, description, publishedAt, firstPublishedAt, modelKey, modelColors, oldPriceUah,
             discountPercent, saleEndsAt, any ? count : null, any ? average : null);
     }
 
@@ -122,4 +128,17 @@ record FeedCard(
 
     /** {@code {"name":"бежевий","hex":"#D9C4A5"}}; {@code hex} is null for an unknown colour name. */
     record Color(String name, String hex) {}
+
+    /** ADR-0036 «Новинка»: first published within the last 14 days (products.NewArrivals). */
+    @com.fasterxml.jackson.annotation.JsonProperty("isNew")
+    public boolean isNew() {
+        return ua.fulla.common.NewArrivals.isNew(firstPublishedAt, Instant.now());
+    }
+
+    /** Until when the card is new; left out for a card never published. */
+    @com.fasterxml.jackson.annotation.JsonProperty("newUntil")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Instant newUntil() {
+        return ua.fulla.common.NewArrivals.newUntil(firstPublishedAt);
+    }
 }

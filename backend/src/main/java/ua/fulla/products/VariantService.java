@@ -136,6 +136,15 @@ public class VariantService {
         return result;
     }
 
+    /** Why each variant may not be orderable now (the cart's unavailableReason); unknown IDs left out. */
+    public Map<UUID, VariantAvailability> availability(Collection<UUID> variantIds) {
+        Map<UUID, VariantAvailability> result = new LinkedHashMap<>();
+        for (VariantAvailability a : repository.availability(variantIds, demoImport)) {
+            result.put(a.variantId(), a);
+        }
+        return result;
+    }
+
     /** Takes items for an order in one conditional UPDATE; false = not enough left. */
     public boolean take(UUID variantId, int quantity) {
         return repository.take(variantId, quantity);

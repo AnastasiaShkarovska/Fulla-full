@@ -129,6 +129,7 @@ The profile state is **derived**, not stored: `name IS NULL` → Incomplete; `co
 | `product_url` | `varchar(2048)` | no | `CHECK (product_url ~* '^https?://[^/\s]+')` | US-26 CL |
 | `status` | `varchar(10)` | no | `CHECK (status IN ('draft','published'))`, default `'draft'` | US-25.1 CL, US-31 CL |
 | `published_at` | `timestamptz` | yes | `CHECK ((status = 'published') = (published_at IS NOT NULL))` | ADR-0009 |
+| `first_published_at` | `timestamptz` | yes | Set by the **first** publication only (`COALESCE(first_published_at, now())`), never reset; index `products_first_published_at_idx` (`DESC`, non-null). «Новинки»: new while within 14 days | ADR-0036 |
 | `created_at`, `updated_at` | `timestamptz` | no | `now()` | ADR-0004 |
 
 No `brand_name` column: it is joined from `brand_profiles` (INV-03). No delete is ever issued (US-31 CL), so FKs need no `ON DELETE` rule.
@@ -415,7 +416,7 @@ Unchanged: `name` 1–100 chars (the importer trims longer names at a word bound
 
 | # | Invariant | Where and how |
 |---|---|---|
-| T-15 | **Imported card upsert** goes through `ProductService` (only `ua.fulla.products` changes status). | One statement per item: `INSERT … ON CONFLICT (source_id, external_id) DO UPDATE SET name, price_uah, photo_url, product_url, sizes, colors, material, description, last_synced_at, updated_at`. Available item → `status='published'`, `published_at = COALESCE(products.published_at, now())` (an existing card keeps its feed position). Not available (no size in stock / `OutOfStock`) → `status='draft'`, `published_at=NULL`. The conflict target only matches rows with `source_id`, so brand cards are never touched. |
+| T-15 | **Imported card upsert** goes through `ProductService` (only `ua.fulla.products` changes status). | One statement per item: `INSERT … ON CONFLICT (source_id, external_id) DO UPDATE SET name, price_uah, photo_url, product_url, sizes, colors, material, description, last_synced_at, updated_at`. Available item → `status='published'`, `published_at = COALESCE(products.published_at, now())` (an existing card keeps its feed position), `first_published_at = COALESCE(products.first_published_at, now())` (ADR-0036: never reset, also not by a Draft in between). Not available (no size in stock / `OutOfStock`) → `status='draft'`, `published_at=NULL`. The conflict target only matches rows with `source_id`, so brand cards are never touched. |
 | T-16 | **Items gone from the source are unpublished, never deleted.** | Only after a run with status `ok`: `UPDATE products SET status='draft', published_at=NULL, updated_at=now() WHERE source_id=:src AND status='published' AND NOT (external_id = ANY(:seenIds))`. Skipped after `partial`/`failed`, so a network error doesn't empty the feed. |
 | T-17 | **Brand cabinet can't see or change imported cards.** | Already true: every brand query filters `brand_id = :sessionBrandId` (T-7), and imported rows have `brand_id IS NULL`. Cover with a repository test. |
 | T-18 | **At most one run per source per 6 hours**, even across restarts. | The run is claimed by a conditional update: `UPDATE catalog_sources SET last_run_at=now() WHERE code=:code AND (last_run_at IS NULL OR last_run_at < now() - interval '6 hours')`; 0 rows → skip (ADR-0009 style, no check-then-act). |

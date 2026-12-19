@@ -18,8 +18,10 @@ import {
   categoryLabels,
   confirmTexts,
   messages,
+  newArrivalsTexts,
   publishTexts,
 } from "../../shared/messages";
+import { newUntilLabel } from "../../shared/newArrivals";
 import { productsTitle, productsDocumentTitle } from "./productsTitle";
 import { CsvImportCard } from "../cabinet-import/CsvImportCard";
 import { SyncNow } from "../cabinet-import/SyncNow";
@@ -378,6 +380,7 @@ export function ProductsListView({
                       >
                         {statusText[displayStatus(card)]}
                       </span>
+                      <NewArrivalBadge card={card} />
                     </p>
                     {notOnSite && (
                       <p id={hintId} className={styles.notOnSiteHint}>
@@ -648,4 +651,34 @@ export function BrandProductsPage() {
       )}
     </section>
   );
+}
+
+/**
+ * «Новинка до 24.01» (ADR-0036) next to a Published card that is new: the server's isNew and
+ * newUntil — 14 days from the FIRST publication, which a republish does not move.
+ */
+export function NewArrivalBadge({ card }: { card: BrandCard }) {
+  if (card.status !== "PUBLISHED" || card.isNew !== true) return null;
+  const until = newUntilLabel(card.newUntil);
+  if (until === null) return null;
+  const days = newArrivalDaysOf(card);
+  return (
+    <span
+      className={styles.newBadge}
+      title={days === null ? undefined : newArrivalsTexts.badgeHint(days)}
+    >
+      {newArrivalsTexts.badgeUntil(until)}
+    </span>
+  );
+}
+
+/** The server's day count, from the card's own dates: newUntil − firstPublishedAt. */
+function newArrivalDaysOf(card: BrandCard): number | null {
+  if (card.firstPublishedAt === undefined || card.newUntil === undefined) {
+    return null;
+  }
+  const days =
+    (Date.parse(card.newUntil) - Date.parse(card.firstPublishedAt)) /
+    (24 * 60 * 60 * 1000);
+  return Number.isFinite(days) && days > 0 ? Math.round(days) : null;
 }

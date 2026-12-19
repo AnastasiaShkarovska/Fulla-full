@@ -271,7 +271,7 @@ describe("the «Розмір» group", () => {
     expect(onToggle).toHaveBeenCalledWith("One size");
   });
 
-  it("is open with the chosen sizes on its heading row and the gold border, and no longer «Скоро»", () => {
+  it("stays collapsed with the chosen sizes on its heading row («Розмір · 2»), the gold border, no «Скоро»", () => {
     const markup = renderToString(
       <FilterPanel
         applied={{ chips: [], onRemove: () => undefined }}
@@ -293,13 +293,14 @@ describe("the «Розмір» group", () => {
       />,
     );
     expect(markup).toMatch(
-      /Розмір<\/span><span[^>]*><span[^>]*>M, One size<\/span>/,
+      /Розмір<span[^>]*> · 2<\/span><\/span><span[^>]*><span[^>]*>M, One size<\/span>/,
     );
     expect(markup).toMatch(
-      /<section[^>]*data-active=""[^>]*><h3[^>]*><button id="f-size-button"[^>]*aria-expanded="true"/,
+      /<section[^>]*data-active=""[^>]*><h3[^>]*><button id="f-size-button"[^>]*aria-expanded="false"/,
     );
     expect(markup).not.toContain("Скоро");
-    expect(markup).toContain('aria-label="Розмір M, 5 товарів"');
+    // Collapsed: the sizes themselves are not rendered until the heading is pressed.
+    expect(markup).not.toContain('aria-label="Розмір M, 5 товарів"');
   });
 });
 
@@ -435,11 +436,10 @@ describe("«Розмір»: XS…XXL always, the rest under «Інші розм�
         announcement={null}
       />,
     );
-    // Two named, the other two as «+2».
+    // Two named, the other two as «+2»; the heading counts all four.
     expect(markup).toMatch(
-      /Розмір<\/span><span[^>]*><span[^>]*>[^<]+, [^<]+ \+2<\/span>/,
+      /Розмір<span[^>]*> · 4<\/span><\/span><span[^>]*><span[^>]*>[^<]+, [^<]+ \+2<\/span>/,
     );
-    expect(markup).toContain('id="f-size-more"');
   });
 });
 

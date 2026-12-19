@@ -1,26 +1,45 @@
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import type { Cart, CartLine, FeedCard } from "../../api/types";
+import type { Cart, CartLine, FeedCard, ProductVariant } from "../../api/types";
 import { ApiError } from "../../api/client";
 import { useAppConfig, usePlatformDiscounts } from "../../shared/appConfig";
 import {
+  getProductVariants,
+  useAddToCart,
   useCart,
   useCartLineError,
   useRemoveCartItem,
   useSetCartQuantity,
 } from "../../shared/cart/cartApi";
 import {
+  availableGroups,
   maxQuantity,
   sizeName,
   stockLimitNote,
+  unavailableActions,
+  unavailableCount,
+  unavailableText,
 } from "../../shared/cart/cartView";
+import {
+  SizePickerView,
+  type SizePickerState,
+} from "../../shared/cart/AddToCart";
+import { openModal } from "../../shared/modalControl";
+import { addToFavorites } from "../../shared/productLists";
+import {
+  showFavoritesLimit,
+  useFavoritesLimit,
+} from "../../shared/favoritesLimit";
 import styles from "../../shared/cart/shop.module.css";
 import css from "./CartPage.module.css";
 import { useDocumentTitle } from "../../shared/documentTitle";
@@ -126,33 +145,39 @@ export function CartView({ cart }: { cart: Cart }) {
       </section>
     );
   }
-  const hasProblems = cart.groups.some((g) =>
-    g.items.some((i) => i.problem !== undefined),
-  );
+  // Lines that can't be ordered now stay in the cart, out of the sums and the order.
+  const unavailable = unavailableCount(cart.groups);
+  const parcels = availableGroups(cart.groups).length;
   return (
     <section className={css.page} aria-labelledby="cart-title">
       <CartHead />
       <div className={css.layout}>
         <div className={css.groups}>
-          {cart.groups.map((group) => (
-            <section
-              key={group.brandName}
-              className={`${styles.panel} ${css.card}`}
-              aria-label={group.brandName}
-            >
-              <h2 className={styles.subtitle}>{group.brandName}</h2>
-              <ul className={css.lines}>
-                {group.items.map((line) => (
-                  <CartLineView
-                    key={line.variantId}
-                    line={line}
-                    card={cardsById.get(line.productId) ?? null}
-                    onOpen={openProduct}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
+          {cart.groups.map((group) => {
+            // Every line of the brand unavailable: the brand's card is muted too.
+            const allOut = group.items.every((line) => !line.available);
+            return (
+              <section
+                key={group.brandName}
+                className={`${styles.panel} ${css.card}`}
+                aria-label={group.brandName}
+                data-unavailable={allOut || undefined}
+              >
+                <h2 className={styles.subtitle}>{group.brandName}</h2>
+                {allOut && <p className={css.brandOut}>{t.brandUnavailable}</p>}
+                <ul className={css.lines}>
+                  {group.items.map((line) => (
+                    <CartLineView
+                      key={line.variantId}
+                      line={line}
+                      card={cardsById.get(line.productId) ?? null}
+                      onOpen={openProduct}
+                    />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
         </div>
         {/* The summary: «N товарів», the rows «Товари» and «Доставка», an empty stretch, a
             line, the big total (read out as «Разом: …»), «Оформити замовлення». */}
@@ -184,20 +209,29 @@ export function CartView({ cart }: { cart: Cart }) {
             </div>
           </dl>
           <p className={css.note}>{t.deliveryPayer}</p>
-          {cart.groups.length > 1 && (
-            <p className={css.note}>{t.parcelsNote(cart.groups.length)}</p>
-          )}
+          {/* Only the brands with an available line send a parcel. */}
+          {parcels > 1 && <p className={css.note}>{t.parcelsNote(parcels)}</p>}
           <div className={css.summarySpacer} />
           <p className={css.total}>
             <span className={css.visuallyHidden}>{`${t.total}: `}</span>
             {formatPrice(totalUah)}
           </p>
-          {hasProblems && (
-            <p
-              id="cart-fix-problems"
-              className={`${styles.problem} ${css.summaryProblem}`}
-            >
-              {t.fixProblems}
+          {/* A calm note (not an error): those lines stay in the cart, the rest is ordered. */}
+          {unavailable > 0 && cart.readyForCheckout && (
+            <p className={css.unavailableNote} data-unavailable-note="">
+              {t.someUnavailable(unavailable)}{" "}
+              <button
+                type="button"
+                className={css.showUnavailable}
+                onClick={showFirstUnavailable}
+              >
+                {t.showUnavailable}
+              </button>
+            </p>
+          )}
+          {!cart.readyForCheckout && (
+            <p id="cart-all-unavailable" className={css.unavailableNote}>
+              {t.allUnavailable}
             </p>
           )}
           {cart.readyForCheckout ? (
@@ -212,7 +246,7 @@ export function CartView({ cart }: { cart: Cart }) {
               type="button"
               className={`${styles.primary} ${css.checkout}`}
               disabled
-              aria-describedby={hasProblems ? "cart-fix-problems" : undefined}
+              aria-describedby="cart-all-unavailable"
             >
               {t.checkout}
             </button>
@@ -309,9 +343,15 @@ interface CartLineMarkupProps {
   onAskRemove: () => void;
   /** Esc on «Точно видалити?»: the ✕ comes back at once. */
   onCancelRemove: () => void;
-  /** «−» at 2 and more, «+». */
+  /** «−» at 2 and more, «+»; «Зменшити до N» of an unavailable line too. */
   onChangeQuantity: (quantity: number) => void;
   removeRef?: RefObject<HTMLButtonElement | null>;
+  /** An unavailable line: «Обрати інший розмір» (the size window with the sizes in stock). */
+  onChooseOtherSize?: () => void;
+  /** An unavailable line: «У вподобане» (saved there, then out of the cart). */
+  onMoveToFavorites?: () => void;
+  /** The size window of «Обрати інший розмір», while it is open. */
+  sizePicker?: ReactNode;
 }
 
 /** Hook-free markup of one line (the tests read its element tree in node). */
@@ -326,16 +366,26 @@ export function CartLineMarkup({
   onCancelRemove,
   onChangeQuantity,
   removeRef,
+  onChooseOtherSize = () => {},
+  onMoveToFavorites = () => {},
+  sizePicker = null,
 }: CartLineMarkupProps) {
   const max = maxQuantity(line);
   // «−» at 1 asks to remove the line, like ✕; it is never disabled for the quantity.
   const removesLine = line.quantity <= 1;
   const limitNote = stockLimitNote(line);
-  // Can't be bought on FULLA now: no quantity to change, a link to the brand's page instead.
-  const unavailable = line.problem === "PRODUCT_UNAVAILABLE";
-  // Not in the sums (the brand's and «Разом»): the line total is gray and struck through.
-  const excluded = line.problem !== undefined;
-  const brandHref = unavailable ? withUtm(line.productUrl) : null;
+  // Can't be ordered now: gray, struck-through price, the reason in a pill instead of the
+  // quantity, and what can be done under it. Out of the sums and of the order.
+  const reason = unavailableText(line);
+  const unavailable = reason !== null;
+  const actions = unavailableActions(line);
+  const reasonId = `cart-unavailable-${line.variantId}`;
+  // Withdrawn, or a brand that takes no orders now: its own site may still sell it.
+  const brandHref =
+    line.unavailableReason === "WITHDRAWN" ||
+    line.unavailableReason === "BRAND_UNAVAILABLE"
+      ? withUtm(line.productUrl)
+      : null;
   const onRemoveKeyDown = (event: KeyboardEvent) => {
     if (!confirming || event.key !== "Escape") return;
     event.preventDefault();
@@ -344,7 +394,18 @@ export function CartLineMarkup({
   };
 
   return (
-    <li className={css.line}>
+    <li
+      className={css.line}
+      data-unavailable-line={unavailable || undefined}
+      // «Показати» of the summary brings the focus here.
+      tabIndex={unavailable ? -1 : undefined}
+      aria-describedby={unavailable ? reasonId : undefined}
+    >
+      {unavailable && (
+        <span id={reasonId} className={css.visuallyHidden}>
+          {t.unavailableDescription(reason)}
+        </span>
+      )}
       {/* The line's content, from the photo's top: the ✕ is placed against it, so it is in the
           same place in every line whatever the space above (none on a group's first line). */}
       <div className={css.lineInner}>
@@ -374,10 +435,14 @@ export function CartLineMarkup({
             {t.sizeLabel(sizeName(line.size))}
             {line.color ? ` · ${line.color}` : ""}
           </p>
-          {/* A brand's sale: the price red, the old one struck through. */}
-          <SalePrice card={line} className={css.price} showEnd={false} />
-          {line.problem !== undefined && (
-            <p className={styles.problem}>{errorText(line.problem)}</p>
+          {/* A brand's sale: the price red, the old one struck through. An unavailable line:
+              the price muted and struck through. */}
+          {unavailable ? (
+            <p className={`${css.price} ${css.priceOut}`}>
+              <s>{formatPrice(line.priceUah)}</s>
+            </p>
+          ) : (
+            <SalePrice card={line} className={css.price} showEnd={false} />
           )}
           {brandHref !== null && (
             <a
@@ -435,7 +500,41 @@ export function CartLineMarkup({
               )}
             </div>
           )}
-          {excluded ? (
+          {unavailable && (
+            <div className={css.outBox}>
+              <p className={css.reasonPill}>{reason}</p>
+              <div className={css.outActions}>
+                {actions.otherSize && (
+                  <button
+                    type="button"
+                    className={css.outAction}
+                    onClick={onChooseOtherSize}
+                  >
+                    {t.chooseOtherSize}
+                  </button>
+                )}
+                {actions.reduceTo !== null && (
+                  <button
+                    type="button"
+                    className={css.outAction}
+                    onClick={() => onChangeQuantity(actions.reduceTo!)}
+                  >
+                    {t.reduceTo(actions.reduceTo)}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={css.outAction}
+                  aria-label={t.moveToFavoritesLabel(line.name)}
+                  onClick={onMoveToFavorites}
+                >
+                  {t.moveToFavorites}
+                </button>
+              </div>
+              {sizePicker}
+            </div>
+          )}
+          {unavailable ? (
             <s className={`${css.lineTotal} ${css.excluded}`}>
               {formatPrice(line.lineTotalUah)}
             </s>
@@ -492,6 +591,86 @@ function CartLineView({ line, card, onOpen }: LineOpenerProps) {
     requestAnimationFrame(() => focusCartTarget(next));
   };
 
+  // «У вподобане»: saved there (the same rule and limit as the heart), then out of the cart.
+  const favoritesLimit = useFavoritesLimit().limit;
+  const moveToFavorites = () => {
+    const result = addToFavorites(
+      {
+        id: line.productId,
+        name: line.name,
+        brandName: line.brandName,
+        priceUah: line.priceUah,
+        photoUrl: line.photoUrl ?? "",
+        productUrl: line.productUrl,
+      },
+      undefined,
+      favoritesLimit,
+    );
+    if (result === "limit") {
+      showFavoritesLimit();
+      return;
+    }
+    removeLine();
+  };
+
+  // «Обрати інший розмір»: the size window with only the sizes in stock; the chosen one goes
+  // into the cart in place of this line (as many as fit), and this line leaves.
+  const client = useQueryClient();
+  const add = useAddToCart();
+  const [sizes, setSizes] = useState<readonly ProductVariant[] | null>(null);
+  const [picker, setPicker] = useState<SizePickerState>(PICKER_CLOSED);
+  const chooseOtherSize = () => {
+    void client
+      .fetchQuery({
+        queryKey: ["variants", line.productId],
+        queryFn: () => getProductVariants(line.productId),
+        staleTime: 0,
+      })
+      .then((data) => {
+        setSizes(otherSizes(data.variants, line.variantId));
+        setPicker({ open: true, pendingId: null, error: null });
+      })
+      .catch(() => {
+        setSizes([]);
+        setPicker({
+          open: true,
+          pendingId: null,
+          error: errorText("SERVICE_UNAVAILABLE"),
+        });
+      });
+  };
+  const pickSize = (variantId: string) => {
+    const variant = sizes?.find((v) => v.id === variantId);
+    const quantity = Math.max(
+      1,
+      Math.min(line.quantity, variant?.stock ?? line.quantity),
+    );
+    setPicker({ open: true, pendingId: variantId, error: null });
+    add.mutate(
+      { variantId, quantity },
+      {
+        onSuccess: () => {
+          setPicker(PICKER_CLOSED);
+          setSizes(null);
+          remove(line.variantId);
+        },
+        onError: (error) =>
+          setPicker({
+            open: true,
+            pendingId: null,
+            error:
+              error instanceof ApiError
+                ? errorText(error.code)
+                : errorText("SERVICE_UNAVAILABLE"),
+          }),
+      },
+    );
+  };
+  const closePicker = () => {
+    setPicker(PICKER_CLOSED);
+    setSizes(null);
+  };
+
   return (
     <CartLineMarkup
       line={
@@ -517,6 +696,74 @@ function CartLineView({ line, card, onOpen }: LineOpenerProps) {
         setQuantity(line.variantId, next);
       }}
       removeRef={removeRef}
+      onChooseOtherSize={chooseOtherSize}
+      onMoveToFavorites={moveToFavorites}
+      sizePicker={
+        picker.open && sizes !== null ? (
+          <CartSizePicker
+            picker={picker}
+            variants={sizes}
+            onPick={pickSize}
+            onClose={closePicker}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
+const PICKER_CLOSED: SizePickerState = {
+  open: false,
+  pendingId: null,
+  error: null,
+};
+
+/**
+ * The sizes «Обрати інший розмір» offers: in stock now, not the line's own (exported for the
+ * tests).
+ */
+export function otherSizes(
+  variants: readonly ProductVariant[],
+  currentId: string,
+): ProductVariant[] {
+  return variants.filter(
+    (variant) => variant.available && variant.id !== currentId,
+  );
+}
+
+/** The site's size window (shared/cart/AddToCart.tsx), opened as a modal over the cart. */
+function CartSizePicker({
+  picker,
+  variants,
+  onPick,
+  onClose,
+}: {
+  picker: SizePickerState;
+  variants: readonly ProductVariant[];
+  onPick: (variantId: string) => void;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const firstRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog === null) return;
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    return openModal(dialog, opener, firstRef.current);
+  }, []);
+  return (
+    <SizePickerView
+      picker={picker}
+      variants={variants}
+      titleId={titleId}
+      onPick={onPick}
+      onClose={onClose}
+      dialogRef={dialogRef}
+      firstRef={firstRef}
     />
   );
 }
@@ -550,4 +797,16 @@ function focusCartTarget(variantId: string | null) {
           `[data-cart-remove="${CSS.escape(variantId)}"]`,
         );
   (button ?? document.getElementById("cart-title"))?.focus();
+}
+
+/** «Показати»: the first unavailable line comes into view and takes the focus. */
+function showFirstUnavailable() {
+  const line = document.querySelector<HTMLElement>("[data-unavailable-line]");
+  if (line === null) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  line.scrollIntoView({
+    behavior: reduce ? "auto" : "smooth",
+    block: "center",
+  });
+  line.focus({ preventScroll: true });
 }

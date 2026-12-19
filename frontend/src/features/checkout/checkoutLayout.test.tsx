@@ -33,6 +33,7 @@ const cart: Cart = {
           priceUah: 2400,
           quantity: 2,
           lineTotalUah: 4800,
+          available: true,
         },
       ],
     },

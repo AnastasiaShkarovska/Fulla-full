@@ -40,6 +40,12 @@ export interface BrandBannerSlide {
   collection: string | null;
   /** Load the photo at once (the first brand slide); else lazily. */
   eagerPhoto: boolean;
+  /** ADR-0037: a ribbon over the name («Бренд тижня»); absent on the other slides. */
+  ribbon?: string;
+  /** ADR-0037: the brand's logo beside the name (only «Бренд тижня»; a safe URL). */
+  logo?: string;
+  /** ADR-0037: the button's own text («Дивитись бренд»); absent → «Переглянути». */
+  cta?: string;
 }
 
 /** The brand's own hero photos (ADR-0032): «wide» = one, «pair» = two, in the brand's order. */

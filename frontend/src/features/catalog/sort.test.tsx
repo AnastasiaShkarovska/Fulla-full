@@ -21,6 +21,27 @@ import { FilterPanel } from "./FilterPanel";
 
 // «Сортування» in the filter panel (catalogue and search) and the search's list: one ?sort=.
 
+// Every group of the panel starts collapsed (its body is not rendered); the test of the list
+// inside «Ціна» renders the groups open with `groups.open`.
+const groups = vi.hoisted(() => ({ open: false }));
+vi.mock("./FilterGroup", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./FilterGroup")>();
+  return {
+    ...original,
+    FilterGroup: (props: Parameters<typeof original.FilterGroup>[0]) =>
+      groups.open ? (
+        <original.FilterGroupView
+          {...props}
+          open
+          onToggle={() => undefined}
+          reduceMotion
+        />
+      ) : (
+        <original.FilterGroup {...props} />
+      ),
+  };
+});
+
 vi.mock("../../shared/reveal", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../shared/reveal")>()),
   useReveal: () => () => undefined,
@@ -224,13 +245,27 @@ describe("the filter panel's «Сортування»", () => {
     announcement: null,
   };
 
-  it("under the price slider: a «Сортування» list with the chosen value; the price group opens for it", () => {
+  it("a chosen order: «Ціна» stays collapsed, its heading counts it («Ціна · 1»)", () => {
     const html = renderToString(
       <FilterPanel
         {...props}
         sort={{ value: "price_desc", onChange: () => undefined }}
       />,
     );
+    expect(html).toMatch(/id="[^"]*-price-button"[^>]*aria-expanded="false"/);
+    expect(html).toMatch(/Ціна<span[^>]*> · 1<\/span>/);
+    expect(html).not.toContain("<select");
+  });
+
+  it("under the price slider: a «Сортування» list with the chosen value", () => {
+    groups.open = true;
+    const html = renderToString(
+      <FilterPanel
+        {...props}
+        sort={{ value: "price_desc", onChange: () => undefined }}
+      />,
+    );
+    groups.open = false;
     // No pills any more: one native list.
     expect(html).not.toContain('type="radio"');
     expect(html).not.toContain("<legend");

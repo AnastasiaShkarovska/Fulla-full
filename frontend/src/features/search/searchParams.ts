@@ -11,7 +11,7 @@ import {
 
 /**
  * The URL of the page /search (ADR-0025): ?q= plus the catalogue's filter parameters
- * (category, brand, size, color, minPrice, maxPrice) and ?sort=. The URL is the source of
+ * (category, brand, size, color, season, minPrice, maxPrice) and ?sort=. The URL is the source of
  * truth, so a link can be copied and «Назад» works.
  */
 
@@ -32,6 +32,8 @@ const PASSED = [
   "color",
   "minPrice",
   "maxPrice",
+  // ?season=winter (repeated): the seasons, filtered on the server like the colours.
+  "season",
   // «Зі знижкою» (?sale=1): only cards with an active brand sale.
   "sale",
 ];

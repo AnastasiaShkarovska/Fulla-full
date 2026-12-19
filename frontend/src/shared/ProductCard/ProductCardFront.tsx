@@ -4,6 +4,8 @@ import { productCardTexts as t, savedProductsTexts } from "../messages";
 import { modelColorsOf } from "../modelColors";
 import { SalePrice } from "../SalePrice/SalePrice";
 import { StoreBadge } from "../StoreBadge";
+import { AwardChip } from "../RewardBadge/AwardChip";
+import { useBrandAwards } from "../rewards";
 import { TryOnButton } from "../plus/TryOn";
 import { FlipButton } from "./FlipButton";
 import {
@@ -58,6 +60,8 @@ export interface ProductCardFrontProps {
   storeBadge?: string | null;
   /** The photo did not load: the catalogue and the swipe feed hide the card. */
   onPhotoError?: () => void;
+  /** «Вподобане»: the price at the like; a higher one is shown struck through (SalePrice). */
+  priceWasUah?: number;
   /** The open card: a click on another colour of the model shows its card (ProductCard). */
   onSelectColor?: (productId: string) => void;
 }
@@ -83,6 +87,7 @@ export function ProductCardFront({
   storeBadge,
   onPhotoError,
   onSelectColor,
+  priceWasUah,
 }: ProductCardFrontProps) {
   return (
     <>
@@ -108,14 +113,14 @@ export function ProductCardFront({
       {/* Plain calls, not components: the front's whole tree stays one element tree. */}
       {layout === "full"
         ? openCardInfo({ card, titleId, storeBadge, onFlip, onSelectColor })
-        : tileInfo({ card, titleId, storeBadge })}
+        : tileInfo({ card, titleId, storeBadge, priceWasUah })}
     </>
   );
 }
 
 type InfoProps = Pick<
   ProductCardFrontProps,
-  "card" | "titleId" | "storeBadge" | "onFlip" | "onSelectColor"
+  "card" | "titleId" | "storeBadge" | "onFlip" | "onSelectColor" | "priceWasUah"
 >;
 
 /**
@@ -149,6 +154,7 @@ function openCardInfo({
         <BrandName card={card} />
         <CollectionLine name={card.collectionName} />
         <StoreBadge label={storeBadge} />
+        <CardAward brandName={card.brandName} />
       </div>
       <h2
         id={titleId}
@@ -187,7 +193,7 @@ function openCardInfo({
  * to the bottom so every tile of a row lines up, a thin line and the price. The colour and
  * collection rows keep their place when empty.
  */
-function tileInfo({ card, titleId, storeBadge }: InfoProps) {
+function tileInfo({ card, titleId, storeBadge, priceWasUah }: InfoProps) {
   return (
     <div className={styles.info}>
       <h2 id={titleId} className={styles.name} title={card.name}>
@@ -206,13 +212,29 @@ function tileInfo({ card, titleId, storeBadge }: InfoProps) {
           <div className={styles.reserveCollectionRow} aria-hidden="true" />
         )}
         <StoreBadge label={storeBadge} />
+        <CardAward brandName={card.brandName} />
       </div>
       <SizeRow sizes={card.sizes} variant="tile" />
       <AvailabilityLine sizes={card.sizes} />
       {/* The line and the price at the bottom: on one level across the row. */}
       <div className={styles.tileFoot}>
-        <SalePrice card={card} className={styles.price} />
+        {/* «Вподобане»: a product that got cheaper since the like shows both prices. */}
+        <SalePrice card={card} className={styles.price} wasUah={priceWasUah} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * ADR-0037: the brand's heaviest award, small, under the brand (never more than one on a
+ * card); nothing for a brand without awards. The same on every card, open or tile.
+ */
+function CardAward({ brandName }: { brandName: string }) {
+  const [top] = useBrandAwards(brandName);
+  if (top === undefined) return null;
+  return (
+    <div className={styles.award}>
+      <AwardChip kind={top} size="sm" />
     </div>
   );
 }

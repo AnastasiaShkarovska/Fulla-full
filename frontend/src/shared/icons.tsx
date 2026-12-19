@@ -497,17 +497,6 @@ export function MoonIcon(props: IconProps) {
   );
 }
 
-/** «Тема сайту: Авто»: a circle half sun (rays), half moon (filled half). */
-export function AutoThemeIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <circle cx="12" cy="12" r="5.5" />
-      <path d="M12 6.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" />
-      <path d="M12 2.5v1.5M12 20v1.5M2.5 12H4M4.9 4.9l1.1 1.1M4.9 19.1l1.1-1.1" />
-    </Icon>
-  );
-}
-
 /** «Пошук голосом» in the header search: a microphone. */
 export function MicIcon(props: IconProps) {
   return (
@@ -546,6 +535,51 @@ export function MessageIcon(props: IconProps) {
     <Icon {...props}>
       <path d="M4.5 5.5h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5v-3.5h-1a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z" />
       <path d="M8 10h8M8 13h5" />
+    </Icon>
+  );
+}
+
+/** «Бренд тижня» (ADR-0037): a crown. */
+export function CrownIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 17.5 3 7.5l5 4 4-6 4 6 5-4-1 10Z" />
+      <path d="M4.5 20.5h15" />
+    </Icon>
+  );
+}
+
+/** A brand's level (ADR-0037, «Срібний» / «Золотий»): a medal on a ribbon. */
+export function MedalIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8 3h3l1.5 5M16 3h-3l-1.5 5" />
+      <circle cx="12" cy="14.5" r="5.5" />
+      <path d="m12 12 .9 1.8 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3Z" />
+    </Icon>
+  );
+}
+
+/** «Швидка відправка» (ADR-0037): a delivery van. */
+export function TruckIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 6.5h11v9h-11ZM13.5 9.5h4l3 3.2v2.8h-7Z" />
+      <circle cx="6.5" cy="17.5" r="1.8" />
+      <circle cx="17" cy="17.5" r="1.8" />
+    </Icon>
+  );
+}
+
+/** A gift box with a bow: «Сертифікат FULLA» in the side menu. */
+export function GiftIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="8" width="17" height="4" rx="0.5" />
+      <path d="M5 12v8.5h14V12" />
+      <path d="M12 8v12.5" />
+      <path d="M12 8c-1.2-2.6-4.6-3.6-5.4-1.7C5.9 8 9.6 8 12 8Z" />
+      <path d="M12 8c1.2-2.6 4.6-3.6 5.4-1.7C18.1 8 14.4 8 12 8Z" />
     </Icon>
   );
 }

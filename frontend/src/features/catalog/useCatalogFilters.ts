@@ -5,6 +5,7 @@ import { CATEGORY_PARAM, GENDER_PARAM } from "../../shared/filterLinks";
 import { browserStorage } from "../../shared/storage";
 import { withoutPage } from "../../shared/pagination";
 import type { ColorKey } from "../../shared/colors";
+import type { Season } from "../feed/feedRules";
 import {
   applyPriceFilter,
   countActiveFilters,
@@ -17,6 +18,7 @@ import {
   withCollection,
   withColorToggled,
   withNearbyToggled,
+  withSeasonToggled,
   withSizeToggled,
   withoutFilter,
   withoutFilters,
@@ -180,6 +182,12 @@ export function useCatalogFilters({
     [searchParams, change],
   );
 
+  /** A season click applies at once, like a colour; the panel stays open for more. */
+  const toggleSeason = useCallback(
+    (key: Season) => change(withSeasonToggled(searchParams, key), true),
+    [searchParams, change],
+  );
+
   /**
    * A collection pill of a brand page (ADR-0020): one collection or, with null, «Усі». A new
    * history entry like every filter, so «Назад» returns to the previous collection.
@@ -233,6 +241,7 @@ export function useCatalogFilters({
     toggleNearby,
     toggleSize,
     toggleColor,
+    toggleSeason,
     selectCollection,
     applyPrice,
     resetPrice,

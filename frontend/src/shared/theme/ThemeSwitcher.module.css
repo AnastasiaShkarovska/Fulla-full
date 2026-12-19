@@ -1,5 +1,7 @@
-/* «Тема сайту» (ThemeSwitcher): four equal segments in one frame; the chosen one filled with
-   the accent. Colours from the theme tokens only (shared/themes.css). */
+/* «Тема сайту» (ThemeSwitcher): three equal segments in one frame, in one row from 320 px.
+   The chosen one is not filled: the paper background, a 1.5px dark green frame
+   (--color-choice-ring: the header's green) and bold text. Colours from the theme tokens
+   only (shared/themes.css). */
 .switcher {
   display: grid;
   gap: var(--space-1);
@@ -15,7 +17,7 @@
 
 .group {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
@@ -52,10 +54,12 @@
   background-color: var(--color-surface-2);
 }
 
+/* The frame is an inset ring, so the chosen segment keeps the same size as the others. */
 .option[aria-checked="true"] {
-  background-color: var(--color-accent);
-  color: var(--color-accent-text);
-  font-weight: var(--font-weight-semibold);
+  background-color: var(--color-white);
+  box-shadow: inset 0 0 0 var(--choice-ring-width) var(--color-choice-ring);
+  color: var(--color-text);
+  font-weight: var(--font-weight-bold);
 }
 
 .option:focus-visible {
@@ -70,10 +74,4 @@
 
 .text {
   overflow-wrap: anywhere;
-}
-
-.hint {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
 }

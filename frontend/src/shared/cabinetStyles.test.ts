@@ -37,6 +37,14 @@ const ALLOWED = new Set([
   "features/feed/FeedPage.module.css",
   // «Тема сайту»: the dark and «Для очей» values of every token, the cabinet ones included.
   "shared/themes.css",
+  // ADR-0037: the brand awards' chips (cards, tiles, brand pages) are FULLA's gold and cream.
+  "shared/RewardBadge/AwardChip.module.css",
+  // ADR-0037: the administrator's «Нагороди» look like the brand cabinet (like its other pages).
+  "features/admin/RewardsAdmin.module.css",
+  // /plus: the FULLA+ plan card's gold frame and the gold «Підписка активна».
+  "features/plus/PlusPage.module.css",
+  // /certificate: «FULLA» in gold on the cherry certificate, the gold frames of the amounts.
+  "features/certificate/CertificatePage.module.css",
 ]);
 const CABINET_TOKEN = /--color-cream|--color-gold|goldButton\.module\.css/;
 

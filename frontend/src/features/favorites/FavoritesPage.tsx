@@ -1,6 +1,6 @@
 import { favoritesTexts as t, forYouTexts } from "../../shared/messages";
 import { useFavoritesLimit } from "../../shared/favoritesLimit";
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useMemo, useRef, type KeyboardEvent } from "react";
 import { useSearchParams } from "react-router";
 import { useFeed } from "../../shared/feedQuery";
 import {
@@ -18,7 +18,6 @@ import { usePageScroll } from "../../shared/Pagination/Pagination";
 import { FavoritesUpsell } from "../../shared/FavoritesUpsell";
 import { ForYou } from "./ForYou";
 import { usePriceDrops } from "../../shared/priceDrops";
-import { PriceDropNote, PriceDropToggle } from "./PriceDrops";
 import { tabAfterKey, tabOf, withTab, type FavoritesTab } from "./forYouRules";
 import styles from "./FavoritesPage.module.css";
 
@@ -148,11 +147,9 @@ function FavoritesList() {
     [saved, feed.data, feed.isError],
   );
   const { limit, tier } = useFavoritesLimit();
-  // «Вподобане подешевшало»: «Подешевшало: K речей» filters the grid to them.
+  // «Вподобане подешевшало»: the tile shows the new price red and the price of the like struck
+  // through beside it (SalePrice).
   const drops = usePriceDrops();
-  const [onlyDropped, setOnlyDropped] = useState(false);
-  const dropped = useMemo(() => new Set(drops.keys()), [drops]);
-  const filtered = onlyDropped && dropped.size > 0;
 
   return (
     <SavedProducts
@@ -171,15 +168,12 @@ function FavoritesList() {
       onClearAll={() => clearFavorites(favoriteList)}
       limit={limit}
       limitHint={<FavoritesUpsell tier={tier} />}
-      aboveGrid={
-        <PriceDropToggle
-          count={dropped.size}
-          on={filtered}
-          onToggle={() => setOnlyDropped(!filtered)}
-        />
-      }
-      only={filtered ? dropped : null}
-      itemNote={(item) => <PriceDropNote drop={drops.get(item.id)} />}
+      priceDropOf={(item) => {
+        const drop = drops.get(item.id);
+        return drop === undefined
+          ? undefined
+          : { priceUah: drop.priceUah, wasUah: drop.priceUah + drop.dropUah };
+      }}
     />
   );
 }

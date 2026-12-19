@@ -370,7 +370,7 @@ describe("«Тема сайту» in the side menu", () => {
     const themeAt = page.indexOf("data-side-menu-theme");
     expect(themeAt).toBeGreaterThan(-1);
     expect(page).toContain('role="radiogroup"');
-    expect(page).toContain(themeTexts.hint);
+    expect(page).toContain(themeTexts.choices.auto);
     expect(themeAt).toBeLessThan(page.indexOf(t.infoTitle));
   });
 

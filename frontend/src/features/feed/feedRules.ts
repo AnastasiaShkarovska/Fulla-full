@@ -56,9 +56,11 @@ export const FEED_RULES = {
   hotAboveC: 22,
 
   /* ---------- 5. New arrivals ---------- */
-  /** Published fewer than this many days ago = «Новинка». */
-  newForDays: 7,
-  /** The boost on the day of publishing; it falls linearly to ×1 on day `newForDays`. */
+  /*
+   * «Новинка» itself is the server's rule (ADR-0036: first published within the last 14 days,
+   * `isNew` / `newUntil` on every card); the feed only boosts such cards.
+   */
+  /** The boost on the day of the first publication; it falls linearly to ×1 at `newUntil`. */
   newMaxBoost: 1.5,
 
   /* ---------- 6. Popular now ---------- */
@@ -135,17 +137,42 @@ export const SEASON_CLOTHES: Readonly<Record<Season, ClothesGroup>> = {
     categories: ["jackets"],
     words: [
       "тренч",
+      "плащ",
+      "вітрівк",
+      "бомбер",
+      "косух",
       "жакет",
+      "піджак",
       "кардиган",
       "джинс",
+      "легк",
       "trench",
+      "bomber",
       "cardigan",
       "jeans",
     ],
   },
   SUMMER: {
     categories: ["dresses", "shorts", "tops", "shirts"],
-    words: ["сукн", "шорт", "футболк", "сорочк", "сарафан", "льон", "лляна"],
+    words: [
+      "сукн",
+      "шорт",
+      "футболк",
+      "сорочк",
+      "сарафан",
+      "льон",
+      "лляна",
+      "лляні",
+      "лляний",
+      "сандал",
+      "босоніжк",
+      "купальн",
+      "панам",
+      "легк",
+      "linen",
+      "shorts",
+      "sandal",
+    ],
   },
   AUTUMN: {
     categories: ["jackets"],
@@ -181,7 +208,11 @@ export const WEATHER_CLOTHES: Readonly<
   },
 };
 
-/** The collections of п. 8: a title and what its products are picked by. */
+/**
+ * The looks («Образи», ADR-0031 п. 8): a title (feedRankingTexts.collections) and what its
+ * products are picked by. Which are shown, in what order and with which cover is
+ * features/looks/rotation.ts (every 3 days, the same for everyone).
+ */
 export interface CollectionTheme {
   key: string;
   /** Seasons it is offered in; empty = all year. */
@@ -191,9 +222,15 @@ export interface CollectionTheme {
   colors: readonly string[];
   /** Words in the name that also qualify a product (an alternative to the categories). */
   words: readonly string[];
+  /**
+   * A holiday look: shown only from `from` to `to` (inclusive, "MM-DD", UTC; `to` before `from`
+   * crosses the new year). Left out: any date of its seasons.
+   */
+  dates?: { from: string; to: string };
 }
 
 export const COLLECTION_THEMES: readonly CollectionTheme[] = [
+  /* ---- Всі сезони ---- */
   {
     key: "date",
     seasons: [],
@@ -205,7 +242,7 @@ export const COLLECTION_THEMES: readonly CollectionTheme[] = [
     key: "beige",
     seasons: [],
     categories: [],
-    colors: ["beige", "milky", "cream"],
+    colors: ["beige", "milky", "cream", "sand"],
     words: [],
   },
   {
@@ -216,11 +253,172 @@ export const COLLECTION_THEMES: readonly CollectionTheme[] = [
     words: ["жакет", "піджак", "сорочк", "брюк", "блуз"],
   },
   {
+    key: "allBlack",
+    seasons: [],
+    categories: [],
+    colors: ["black"],
+    words: [],
+  },
+  {
+    key: "minimal",
+    seasons: [],
+    categories: ["tops", "shirts", "trousers", "knitwear", "dresses"],
+    colors: ["white", "gray", "beige", "milky", "cream"],
+    words: [],
+  },
+  {
+    key: "cityWeekend",
+    seasons: [],
+    categories: ["tops", "trousers", "jackets"],
+    colors: [],
+    words: ["худі", "світшот", "джинс", "кед", "сумк"],
+  },
+  {
+    key: "denim",
+    seasons: [],
+    categories: [],
+    colors: [],
+    words: ["денім", "деним", "джинс", "denim", "jeans"],
+  },
+  {
+    key: "monochrome",
+    seasons: [],
+    categories: ["suits", "jumpsuits"],
+    colors: [],
+    words: ["костюм", "комплект", "двійк"],
+  },
+  {
+    key: "everyday",
+    seasons: [],
+    categories: ["tops", "trousers", "knitwear"],
+    colors: [],
+    words: ["футболк", "базов", "лонгслів"],
+  },
+  {
+    key: "evening",
+    seasons: [],
+    categories: [],
+    colors: [],
+    words: ["вечірн", "атлас", "сатин", "шовк", "паєтк", "оксамит", "корсет"],
+  },
+  {
+    key: "smartCasual",
+    seasons: [],
+    categories: ["jackets", "shirts"],
+    colors: [],
+    words: ["піджак", "жакет", "поло", "чинос", "кардиган"],
+  },
+  {
+    key: "study",
+    seasons: [],
+    categories: ["knitwear", "trousers"],
+    colors: [],
+    words: ["худі", "світшот", "джинс", "сорочк", "футболк"],
+  },
+  /* ---- Зима ---- */
+  {
     key: "warm",
-    seasons: ["WINTER", "AUTUMN"],
+    seasons: ["WINTER"],
     categories: ["outerwear", "knitwear"],
     colors: [],
     words: ["пухов", "пальт", "светр", "худі", "кардиган"],
+  },
+  {
+    key: "winterWalk",
+    seasons: ["WINTER"],
+    categories: ["outerwear"],
+    colors: [],
+    words: ["пухов", "парк", "шарф", "шапк", "термо"],
+  },
+  {
+    key: "cozy",
+    seasons: ["WINTER"],
+    categories: ["knitwear"],
+    colors: [],
+    words: ["светр", "кардиган", "в'язан", "вʼязан", "вязан", "вовн"],
+  },
+  /* ---- Весна ---- */
+  {
+    key: "trench",
+    seasons: ["SPRING"],
+    categories: [],
+    colors: [],
+    words: ["тренч", "плащ", "trench"],
+  },
+  {
+    key: "pastel",
+    seasons: ["SPRING"],
+    categories: [],
+    colors: ["powder", "lavender", "mint", "light-blue", "cream"],
+    words: [],
+  },
+  {
+    key: "firstWarm",
+    seasons: ["SPRING"],
+    categories: ["dresses", "skirts", "shirts", "tops"],
+    colors: [],
+    words: ["легк", "бавовн"],
+  },
+  /* ---- Літо ---- */
+  {
+    key: "linen",
+    seasons: ["SUMMER"],
+    categories: [],
+    colors: [],
+    words: ["льон", "лляна", "лляний", "лляні", "лляне", "linen"],
+  },
+  {
+    key: "vacation",
+    seasons: ["SUMMER"],
+    categories: ["shorts", "dresses"],
+    colors: [],
+    words: ["сарафан", "пляж", "купальн", "панам"],
+  },
+  {
+    key: "summerNight",
+    seasons: ["SUMMER"],
+    categories: [],
+    colors: [],
+    words: ["сукн", "топ", "атлас", "шовк", "сатин"],
+  },
+  /* ---- Осінь ---- */
+  {
+    key: "layers",
+    seasons: ["AUTUMN"],
+    categories: ["knitwear", "jackets"],
+    colors: [],
+    words: ["кардиган", "жилет", "водолазк", "сорочк"],
+  },
+  {
+    key: "autumnTones",
+    seasons: ["AUTUMN"],
+    categories: [],
+    colors: ["brown", "olive", "burgundy"],
+    words: [],
+  },
+  {
+    key: "rainy",
+    seasons: ["AUTUMN"],
+    categories: [],
+    colors: [],
+    words: ["тренч", "плащ", "дощов", "вітрівк", "парк", "гумов"],
+  },
+  /* ---- Свята: лише у свої дати (UTC) ---- */
+  {
+    key: "newYear",
+    seasons: [],
+    categories: ["dresses"],
+    colors: [],
+    words: ["паєтк", "блиск", "оксамит", "атлас", "сатин", "вечірн"],
+    dates: { from: "12-01", to: "01-01" },
+  },
+  {
+    key: "valentine",
+    seasons: [],
+    categories: [],
+    colors: ["red", "pink", "burgundy", "powder"],
+    words: [],
+    dates: { from: "02-01", to: "02-14" },
   },
 ];
 

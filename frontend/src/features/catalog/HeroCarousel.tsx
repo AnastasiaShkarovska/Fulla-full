@@ -18,8 +18,10 @@ import { catalogTexts as t } from "../../shared/messages";
 import { BrandBannerSlide } from "./BrandBannerSlide";
 import type { BrandBannerSlide as BrandSlideData } from "./brandBanner";
 import { brandsQueryKey } from "./BrandTiles";
+import { useRewards } from "../../shared/rewards";
+import { rewardsTexts } from "../../shared/messages";
 import {
-  heroBannerSlides,
+  heroSlidesWithLead,
   scheduleAutoplay,
   settleTrack,
   slideAtTrack,
@@ -40,15 +42,29 @@ import styles from "./HeroCarousel.module.css";
 export function HeroCarousel({ hedgehog }: { hedgehog: ReactNode }) {
   const feed = useFeed();
   const brands = useQuery({ queryKey: brandsQueryKey, queryFn: getBrands });
+  // ADR-0037: «Бренд тижня» is the first slide, before the hedgehog, for its 5 days.
+  const brandOfWeek = useRewards().data?.brandOfWeek?.brandName ?? null;
   const feedReady = feed.isSuccess && !isFeedLoading(feed.data);
   const slides = useMemo(
     () =>
       feedReady && brands.isSuccess
-        ? heroBannerSlides(brands.data, feed.data.items)
-        : [],
-    [feedReady, brands.isSuccess, brands.data, feed.data],
+        ? heroSlidesWithLead(
+            brands.data,
+            feed.data.items,
+            brandOfWeek,
+            rewardsTexts.brandOfWeek,
+            rewardsTexts.viewBrand,
+          )
+        : { lead: null, brands: [] },
+    [feedReady, brands.isSuccess, brands.data, feed.data, brandOfWeek],
   );
-  return <HeroCarouselView hedgehog={hedgehog} brands={slides} />;
+  return (
+    <HeroCarouselView
+      hedgehog={hedgehog}
+      lead={slides.lead}
+      brands={slides.brands}
+    />
+  );
 }
 
 /**
@@ -64,12 +80,18 @@ export function HeroCarousel({ hedgehog }: { hedgehog: ReactNode }) {
  */
 export function HeroCarouselView({
   hedgehog,
+  lead = null,
   brands,
 }: {
   hedgehog: ReactNode;
+  /** ADR-0037: «Бренд тижня», shown before the hedgehog; null = none. */
+  lead?: BrandSlideData | null;
   brands: readonly BrandSlideData[];
 }) {
-  const count = 1 + brands.length;
+  // The slides in order: «Бренд тижня» (if any), the hedgehog, the brands.
+  const brandSlides = lead === null ? brands : [lead, ...brands];
+  const hedgehogAt = lead === null ? 0 : 1;
+  const count = 1 + brands.length + (lead === null ? 0 : 1);
   // The place in the track (heroSlides.ts trackSlides): 1 = the hedgehog; 0 and > count are copies.
   const [position, setPosition] = useState(1);
   // False for the one frame of the jump from a copy to its real slide.
@@ -206,12 +228,12 @@ export function HeroCarouselView({
     manualStep(deltaX < 0 ? 1 : -1);
   }
 
-  const slides: ReactNode[] = [
-    hedgehog,
-    ...brands.map((brand) => (
-      <BrandBannerSlide key={brand.key} slide={brand} />
-    )),
-  ];
+  const slideKeys = brandSlides.map((brand) => brand.key);
+  slideKeys.splice(hedgehogAt, 0, "hedgehog");
+  const slides: ReactNode[] = brandSlides.map((brand) => (
+    <BrandBannerSlide key={brand.key} slide={brand} />
+  ));
+  slides.splice(hedgehogAt, 0, hedgehog);
 
   return (
     <div
@@ -252,7 +274,7 @@ export function HeroCarouselView({
         >
           {trackSlides(count).map((slide, place) => {
             const copy = count > 1 && (place === 0 || place > count);
-            const key = slide === 0 ? "hedgehog" : brands[slide - 1]!.key;
+            const key = slideKeys[slide]!;
             if (copy) {
               // A copy of an edge slide: only seen while the row slides round, never read out
               // or focused.
@@ -261,7 +283,7 @@ export function HeroCarouselView({
                   key={`copy-${place}-${key}`}
                   className={styles.slide}
                   data-hero-copy={slide + 1}
-                  data-hedgehog={slide === 0 ? "" : undefined}
+                  data-hedgehog={slide === hedgehogAt ? "" : undefined}
                   aria-hidden="true"
                   inert
                 >
@@ -275,7 +297,7 @@ export function HeroCarouselView({
                 key={key}
                 className={styles.slide}
                 data-hero-slide={slide + 1}
-                data-hedgehog={slide === 0 ? "" : undefined}
+                data-hedgehog={slide === hedgehogAt ? "" : undefined}
                 data-active={active}
                 role="group"
                 aria-roledescription={commonTexts.slide}

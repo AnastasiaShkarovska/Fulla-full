@@ -28,7 +28,8 @@ type Desired = number | null;
 /**
  * The cart with one line changed: its quantity (null = removed), line total, the brand's
  * subtotal, the total, the item count and readiness — counted like CartService.render: only
- * the lines without a problem are in the sums. A known stock reached again clears OUT_OF_STOCK.
+ * the available lines are in the sums. «Зменшити до N» (a known stock reached again) makes a
+ * NOT_ENOUGH_QUANTITY line available.
  */
 export function withLineQuantity(
   cart: Cart,
@@ -41,7 +42,7 @@ export function withLineQuantity(
         if (line.variantId !== variantId) return [line];
         if (quantity === null) return [];
         const fits =
-          line.problem === "OUT_OF_STOCK" &&
+          line.unavailableReason === "NOT_ENOUGH_QUANTITY" &&
           line.stock !== undefined &&
           quantity <= line.stock;
         const changed = {
@@ -49,25 +50,28 @@ export function withLineQuantity(
           quantity,
           lineTotalUah: line.priceUah * quantity,
         };
-        if (fits) delete changed.problem;
+        if (fits) {
+          changed.available = true;
+          delete changed.unavailableReason;
+        }
         return [changed];
       });
       return {
         ...group,
         items,
         subtotalUah: items
-          .filter((line) => line.problem === undefined)
+          .filter((line) => line.available)
           .reduce((sum, line) => sum + line.lineTotalUah, 0),
       };
     })
     .filter((group) => group.items.length > 0);
   const lines = groups.flatMap((group) => group.items);
-  const ok = lines.filter((line) => line.problem === undefined);
+  const ok = lines.filter((line) => line.available);
   return {
     groups,
     totalUah: ok.reduce((sum, line) => sum + line.lineTotalUah, 0),
     itemCount: ok.reduce((sum, line) => sum + line.quantity, 0),
-    readyForCheckout: groups.length > 0 && ok.length === lines.length,
+    readyForCheckout: ok.length > 0,
   };
 }
 
