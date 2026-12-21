@@ -61,13 +61,13 @@ function swipeCard(flipped = false) {
 }
 
 describe("the open card has it: the swipe feed and the product modal", () => {
-  it("«ПЕРЕВЕРНУТИ» last in the info column, «НАЗАД» on the back; no ♥", () => {
+  it("«ПЕРЕВЕРНУТИ» last in the info column, «‹ Назад» first in the back's bottom row; no ♥", () => {
     const html = swipeCard();
     expect(html).toMatch(
       /_info_[^"]*">[\s\S]*<button[^>]*_flip_[^>]*data-side="front"[^>]*aria-label="Перевернути картку"><svg[\s\S]*?<\/svg>Перевернути<\/button><\/div>/,
     );
     expect(html).toMatch(
-      /_back_[^"]*" data-flip-button=""[\s\S]*_backBar_[^"]*"><div class="[^"]*_backMain_[^"]*">[\s\S]*?<\/div><button[^>]*_flip_[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/button><\/div>/,
+      /_back_[^"]*" data-flip-button=""[\s\S]*_backBar_[^"]*"><button[^>]*_flip_[^>]*data-side="back"[^>]*aria-label="Перевернути картку назад до фото"><svg[\s\S]*?<\/svg><span[^>]*_backText_[^>]*>Назад<\/span><\/button><div class="[^"]*_backMain_[^"]*">/,
     );
     expect(html).not.toMatch(/_heart_/);
     expect(html).not.toContain("Натисни, щоб перевернути");
@@ -102,7 +102,7 @@ describe("the open card has it: the swipe feed and the product modal", () => {
     );
     expect(html).toMatch(FLIP_BUTTON);
     expect(html).toContain("Перевернути</button>");
-    expect(html).toContain("Назад</button>");
+    expect(html).toContain("Назад</span></button>");
     expect(html).not.toMatch(/_heart_/);
   });
 
@@ -149,13 +149,14 @@ describe("the open card has it: the swipe feed and the product modal", () => {
     expect(css).toMatch(
       /\.flip:hover:not\(:disabled\) \{[^}]*background: var\(--color-flip-button\);[^}]*color: var\(--color-white\);/,
     );
-    // «НАЗАД» on the back: in the bottom row, under «Додати в кошик» on a narrow card (as wide
-    // as the row), right of it on a wide one (as wide as its text); never laid over anything.
+    // «‹ Назад» on the back: a secondary button — no fill, a thin dark frame, the site's button
+    // height; only ‹ on a narrow card (a phone), ‹ + «Назад» (a third of the row) on a wide one.
     expect(css).toMatch(
-      /\.flip\[data-side="back"\] \{[^}]*width: 100%;[^}]*margin: 0;/,
+      /\.flip\[data-side="back"\] \{[^}]*width: var\(--control-height\);[^}]*height: var\(--control-height\);[^}]*margin: 0;[^}]*border-width: var\(--border-width\);[^}]*border-color: var\(--color-text\);[^}]*background: transparent;/,
     );
+    expect(css).toMatch(/\.backText \{[^}]*display: none;/);
     expect(css).toMatch(
-      /@container \(min-width: 520px\) \{\s*\.flip\[data-side="back"\] \{[^}]*width: auto;/,
+      /@container \(min-width: 520px\) \{\s*\.flip\[data-side="back"\] \{[^}]*flex: 1 1 0;[^}]*width: auto;/,
     );
     expect(css).not.toMatch(/position: absolute/);
   });

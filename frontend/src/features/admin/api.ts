@@ -1,6 +1,8 @@
 import { apiGet, apiPost } from "../../api/client";
 import type {
   AdminLoginRequest,
+  AdminRewards,
+  RevokeRewardRequest,
   ResolveReturnRequest,
   ReturnDetails,
   ReturnStatus,
@@ -41,6 +43,23 @@ export function resolveReturn(
 ): Promise<ReturnDetails> {
   return apiPost<ReturnDetails>(
     `/api/admin/returns/${encodeURIComponent(id)}/resolve`,
+    body,
+  );
+}
+
+/** ADR-0037: every brand's rewards, the current «Бренд тижня»; a manual removal. */
+export const adminRewardsKey = ["admin-rewards"] as const;
+
+export function getAdminRewards(): Promise<AdminRewards> {
+  return apiGet<AdminRewards>("/api/admin/rewards");
+}
+
+export function revokeReward(
+  brandId: string,
+  body: RevokeRewardRequest,
+): Promise<AdminRewards> {
+  return apiPost<AdminRewards>(
+    `/api/admin/rewards/${encodeURIComponent(brandId)}/revoke`,
     body,
   );
 }

@@ -1,0 +1,323 @@
+/* «Нагороди» of the brand cabinet (ADR-0037): white cards on the cabinet's cream, gold bars,
+   olive text. No dark fills. One column on a phone, two from the tablet. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--container-wide);
+  margin: 0 auto;
+  padding: var(--space-3) var(--layout-gutter) var(--space-4);
+  color: var(--color-text);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: var(--font-weight-heading);
+  font-size: var(--font-size-h2);
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.howLink,
+.howLink:visited {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--color-gold-text-deep);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-cream-border);
+  border-radius: 12px;
+  background: var(--color-white);
+}
+
+.card[data-current] {
+  border-color: var(--color-gold);
+  background: var(--color-gold-tint);
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--font-size-md, 1rem);
+  font-weight: var(--font-weight-semibold);
+}
+
+.cardIcon {
+  flex: none;
+  color: var(--color-gold-text-deep);
+  font-size: 20px;
+}
+
+.tier {
+  margin: 0;
+  color: var(--color-olive-dark);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h3, 1.5rem);
+  font-weight: var(--font-weight-heading);
+}
+
+.card[data-tier="GOLD"] .tier {
+  color: var(--color-gold-text-deep);
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+}
+
+.done {
+  margin: 0;
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.missing {
+  margin: 0;
+  color: var(--color-gold-text-deep);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.soon {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px dashed var(--color-cream-border);
+  border-radius: 8px;
+  background: var(--color-cream);
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+}
+
+.soonIcon {
+  flex: none;
+  color: var(--color-gold-text-deep);
+}
+
+/* ---------- The bars ---------- */
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.progressHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+}
+
+.progressLabel {
+  min-width: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.progressCount {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-cream);
+  box-shadow: inset 0 0 0 1px var(--color-cream-border);
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--color-gold);
+  transition: width 0.4s ease;
+}
+
+.fill[data-done] {
+  background: var(--color-olive);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+}
+
+/* ---------- The badges ---------- */
+
+.sectionTitle {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h3, 1.5rem);
+  font-weight: var(--font-weight-heading);
+}
+
+.badges {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .badges {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.badgeCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-cream-border);
+  border-radius: 12px;
+  background: var(--color-white);
+}
+
+.badgeCard[data-earned] {
+  border-color: var(--color-gold);
+}
+
+.badgeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.earned {
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rule {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.revoked {
+  margin: 0;
+  color: var(--color-cherry);
+  font-size: var(--font-size-sm);
+}
+
+/* ---------- The history ---------- */
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 8px;
+  background: var(--color-white);
+}
+
+.history li[data-revoked] span:first-of-type {
+  text-decoration: line-through;
+}
+
+.historyIcon {
+  flex: none;
+  color: var(--color-gold-text-deep);
+}
+
+.revokedTag {
+  color: var(--color-cherry);
+  font-size: var(--font-size-xs);
+}
+
+/* ---------- «Як це працює» ---------- */
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 760px;
+}
+
+.ruleList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.ruleText {
+  margin: 0;
+}

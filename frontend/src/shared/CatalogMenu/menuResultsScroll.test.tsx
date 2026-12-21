@@ -68,9 +68,11 @@ describe("the menu's links ask for the scroll to the results", () => {
           open
           desktop
           section="women"
-          season="WINTER"
           data={{
-            categories: { women: ["dresses", "outerwear"], men: [] },
+            categories: {
+              women: ["dresses", "outerwear", "tops", "trousers"],
+              men: [],
+            },
           }}
         />
       </MemoryRouter>,
@@ -272,10 +274,11 @@ describe("the heading over the grid says what was chosen", () => {
     );
   }
 
-  it("«Новинки» (?sort=newest) with the count, focusable by script", () => {
+  it("?sort=newest is only an order: «Усі товари» with the count, focusable by script", () => {
     const html = page("?sort=newest");
-    expect(html).toMatch(/<h2[^>]*tabindex="-1"[^>]*>Новинки/);
-    expect(html).toMatch(/Новинки.*2 товари/);
+    expect(html).toMatch(/<h2[^>]*tabindex="-1"[^>]*>Усі товари/);
+    expect(html).toMatch(/Усі товари.*2 товари/);
+    expect(html).not.toMatch(/<h2[^>]*>Новинки/);
   });
 
   it("«Категорії»: a category's name; «Усі товари» without one", () => {
@@ -287,9 +290,8 @@ describe("the heading over the grid says what was chosen", () => {
     expect(page("?category=dresses")).toMatch(/<h2[^>]*>Усі товари/);
   });
 
-  it("a chosen category wins over «Новинки»", () => {
-    expect(catalogTitle("dresses", "newest")).toBe("Сукні");
-    expect(catalogTitle(null, "newest")).toBe("Новинки");
-    expect(catalogTitle(null, "price_asc")).toBe("Усі товари");
+  it("a chosen category's name, else «Усі товари» (ADR-0036: «Новинки» is ?new=true)", () => {
+    expect(catalogTitle("dresses")).toBe("Сукні");
+    expect(catalogTitle(null)).toBe("Усі товари");
   });
 });

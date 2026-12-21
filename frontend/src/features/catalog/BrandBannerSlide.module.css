@@ -200,6 +200,49 @@
 }
 
 /* One line; a long name ends in «…». */
+/* ADR-0037: «Бренд тижня» over the name of the hero's first slide. */
+.ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1.5px solid var(--slide-fg);
+  border-radius: 999px;
+  color: var(--slide-fg);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+/* ADR-0037: the crown of «Бренд тижня» in its ribbon. */
+.ribbonIcon {
+  flex: none;
+  font-size: 1.1em;
+}
+
+/* ADR-0037: the brand's logo on «Бренд тижня», on a light square of its own. */
+.logoBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 0 var(--space-2);
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--color-white);
+}
+
+.logo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
 .collection {
   max-width: 100%;
   margin: var(--space-1) 0 0;
@@ -212,15 +255,26 @@
   white-space: nowrap;
 }
 
-/* «ПЕРЕГЛЯНУТИ»: a white frame on the photo; white with black text on hover. */
+/* «СВАЙПАТИ» and «Усі речі бренду →» in one row, centred on the button's middle; on a phone
+   too narrow for both the link goes under the button, on the left. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+}
+
+/* «СВАЙПАТИ» (the swipe icon, then the word): the hedgehog slide's colours; on the cherry
+   panel a light button with cherry text (below). */
 .cta,
 .cta:visited {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-1);
   min-width: 180px;
   height: 48px;
-  margin-top: var(--space-2);
   padding: 0 var(--space-3);
   /* The blue of the hedgehog slide's button: the whole carousel in one colour. */
   border: 2px solid var(--hero-cta-background);
@@ -247,6 +301,47 @@
 .cta:focus-visible {
   outline: 2px solid var(--slide-fg);
   outline-offset: 4px;
+}
+
+.ctaIcon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* «Усі речі бренду →»: the secondary action, smaller, a thin underline, a little spacing; in the
+   slide's own text colour (cream on the cherry panel, below). */
+.allLink,
+.allLink:visited {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 44px;
+  color: var(--slide-fg);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.allLink:hover {
+  color: var(--slide-fg);
+  text-decoration-thickness: 2px;
+}
+
+.allLink:focus-visible {
+  outline: 2px solid var(--slide-fg);
+  outline-offset: 4px;
+}
+
+.slide[data-photo] .allLink,
+.slide[data-photo] .allLink:visited,
+.slide[data-photo] .allLink:hover {
+  color: var(--header-on);
 }
 
 /* On the cherry panel: a light button with cherry text, no frame; white on hover. */
@@ -328,11 +423,19 @@
     font-size: clamp(var(--font-size-md), 1.8cqw, 22px);
   }
 
+  .actions {
+    margin-top: clamp(var(--space-3), 3cqw, 40px);
+  }
+
   .cta,
   .cta:visited {
     min-width: 220px;
     height: clamp(48px, 5cqw, 60px);
-    margin-top: clamp(var(--space-3), 3cqw, 40px);
     font-size: clamp(var(--font-size-sm), 1.3cqw, var(--font-size-md));
+  }
+
+  .allLink,
+  .allLink:visited {
+    font-size: clamp(var(--font-size-xs), 1cqw, var(--font-size-sm));
   }
 }

@@ -69,7 +69,9 @@ class ProductTest {
 
         String body = createCard(brand, card("\"Лляна сукня міді\"", "2400", "null", json(PHOTO_URL), json(productUrl)))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.length()").value(12)) // + category (ADR-0019) + gender
+            .andExpect(jsonPath("$.length()").value(13)) // + category (ADR-0019) + gender + isNew (ADR-0036)
+            .andExpect(jsonPath("$.isNew").value(false))
+            .andExpect(jsonPath("$.firstPublishedAt").doesNotExist())
             .andExpect(jsonPath("$.id").isString())
             .andExpect(jsonPath("$.name").value("Лляна сукня міді"))
             .andExpect(jsonPath("$.category").value("dresses"))
@@ -325,7 +327,7 @@ class ProductTest {
             .andExpect(jsonPath("$[0].photoImageId").value(imageId))
             .andExpect(jsonPath("$[0].photoUrl").value("/api/images/" + imageId))
             .andExpect(jsonPath("$[0].status").value("DRAFT"))
-            .andExpect(jsonPath("$[0].length()").value(12)) // + gender
+            .andExpect(jsonPath("$[0].length()").value(13)) // + gender + isNew (ADR-0036)
             .andExpect(jsonPath("$[1].name").value("Перша"))
             .andExpect(jsonPath("$[1].photoUrl").value(PHOTO_URL))
             .andExpect(jsonPath("$[1].photoImageId").value((Object) null));

@@ -1,0 +1,459 @@
+/* «Пошиття під мірки покупця» (api.md §2.8): the size row's tile, the cream panel under the sizes
+   (a side sheet on a phone), the measurement fields, «Як правильно виміряти». Colours only from
+   tokens (tokens.css --tailor-*; dark: themes.css). */
+
+/* The tile: as big as a size chip (AddToCart.module.css .compactChip, 40px high), wraps with
+   the row; a dashed gold 1.5px frame and cherry text; chosen = a solid cherry frame. */
+.tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-half);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: 1.5px dashed var(--tailor-tile-border);
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--tailor-tile-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tileCompact {
+  min-height: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+}
+
+.tile:hover {
+  border-style: solid;
+}
+
+.tile[data-selected="true"] {
+  border: 1.5px solid var(--tailor-tile-selected);
+  box-shadow: inset 0 0 0 0.5px var(--tailor-tile-selected);
+}
+
+.tile:focus-visible,
+.guideLink:focus-visible,
+.primary:focus-visible,
+.secondary:focus-visible,
+.iconButton:focus-visible,
+.input:focus-visible,
+.textarea:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.tileIcon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* The panel: a cream card with the warm frame. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--tailor-panel-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--tailor-panel-bg);
+  color: var(--tailor-panel-text);
+  text-align: left;
+}
+
+.panelHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.panelTitle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.panelIcon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--tailor-tile-text);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) 0 0;
+  flex: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* A phone: the panel slides in from the right over the page, the whole height. */
+.sheet {
+  width: min(420px, 100%);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: var(--space-3) var(--space-2)
+    calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  border-width: 0 0 0 var(--border-width);
+  border-radius: 0;
+  overflow-y: auto;
+  animation: tailorSlideIn 200ms ease-out;
+}
+
+.sheet::backdrop {
+  background-color: var(--color-backdrop);
+}
+
+@keyframes tailorSlideIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* The form. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.guideLink {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--tailor-tile-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.prefilled {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--space-2) var(--space-1);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+}
+
+.input,
+.textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-md);
+}
+
+.textarea {
+  resize: vertical;
+}
+
+.input[aria-invalid="true"],
+.textarea[aria-invalid="true"] {
+  border-color: var(--tailor-error);
+}
+
+.unit {
+  flex: none;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.error {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--tailor-error);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--tailor-accent);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* «Додати в кошик» / «Зберегти»: the site's cherry button. */
+.primary,
+.secondary {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--tailor-accent);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.primary {
+  background-color: var(--tailor-accent);
+  color: var(--tailor-on-accent);
+}
+
+.primary:hover:not(:disabled) {
+  border-color: var(--tailor-accent-hover);
+  background-color: var(--tailor-accent-hover);
+}
+
+.primary:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.secondary {
+  background-color: transparent;
+  color: var(--tailor-tile-text);
+}
+
+/* «Як правильно виміряти». */
+.guide {
+  width: min(560px, calc(100% - 2 * var(--space-2)));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-2));
+  padding: 0;
+  border: var(--border-width) solid var(--tailor-panel-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--tailor-panel-bg);
+  color: var(--tailor-panel-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.guide::backdrop {
+  background-color: var(--color-backdrop);
+}
+
+.guideContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.guideHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.guideTitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-heading);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.guideIntro {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.guideBody {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) 1fr;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.figure {
+  width: 100%;
+  height: auto;
+}
+
+.figureBody {
+  fill: var(--tailor-figure-body);
+  stroke: none;
+}
+
+.figureLine line,
+.figureLineFaint line {
+  stroke-linecap: round;
+}
+
+.figureLine line {
+  stroke: var(--tailor-figure-line);
+  stroke-width: 3;
+}
+
+.figureLineFaint line {
+  stroke: var(--tailor-figure-line);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+  opacity: 0.45;
+}
+
+.figureNumber {
+  fill: var(--tailor-tile-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.guideTips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.guideTip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.guideTip::marker {
+  color: var(--tailor-tile-text);
+  font-weight: var(--font-weight-bold);
+}
+
+/* The cart / orders: «Груди 88 · Талія 68 · Стегна 94». */
+.summary {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 480px) {
+  .guideBody {
+    grid-template-columns: 1fr;
+  }
+
+  .figure {
+    max-width: 160px;
+    justify-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}
+
+/* The brand's order: the measurements of an item «під мірки» in a cream box. */
+.orderMeasurements {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  margin-top: var(--space-half);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--tailor-panel-border);
+  border-radius: var(--radius-md);
+  background-color: var(--tailor-warning-bg);
+}
+
+.orderMeasurementsTitle {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--tailor-tile-text);
+}
+
+.orderList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-half) var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.orderList div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.orderList dt {
+  color: var(--color-text-muted);
+}
+
+.orderList dd {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}

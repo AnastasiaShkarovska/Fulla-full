@@ -95,7 +95,7 @@ class FeedRepository {
                        """ + SALE_COLUMNS + """
                        , p.photo_image_id, p.photo_url, p.product_url, p.category, p.gender,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
-                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at,
+                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at, p.first_published_at,
                        p.model_key, COALESCE(p.brand_id, p.source_brand_id) AS owner_id
                 FROM page
                 JOIN products p ON p.id = page.id
@@ -140,7 +140,7 @@ class FeedRepository {
                        """ + SALE_COLUMNS + """
                        , p.photo_image_id, p.photo_url, p.product_url, p.category, p.gender,
                        COALESCE((SELECT array_to_string(array_agg(c.city_key), ',') FROM brand_store_cities c WHERE c.brand_id = p.brand_id), '') AS store_cities,
-                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at,
+                       p.sizes::text AS sizes, p.colors::text AS colors, p.material, p.description, p.published_at, p.first_published_at,
                        p.model_key, COALESCE(p.brand_id, p.source_brand_id) AS owner_id
                 FROM products p
                 LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
@@ -323,7 +323,8 @@ class FeedRepository {
             colors == null ? null : JSON.readValue(colors, COLORS),
             rs.getString("material"),
             rs.getString("description"),
-            ua.fulla.common.Timestamps.instant(rs, "published_at"))
+            ua.fulla.common.Timestamps.instant(rs, "published_at"),
+            ua.fulla.common.Timestamps.instant(rs, "first_published_at"))
             .withSale((Integer) rs.getObject("old_price_uah"), ua.fulla.common.Timestamps.instant(rs, "sale_ends_at"))
             // The stored key for now: withModels() keeps it only for a real model.
             .withModel(modelId(rs.getString("owner_id"), rs.getString("model_key")), null);

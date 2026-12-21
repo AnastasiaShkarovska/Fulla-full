@@ -45,14 +45,22 @@ describe("why a card is there (п. 9)", () => {
   });
 
   it("the feed shows «Новинка» and «Популярне» over a card that is both", () => {
-    const fresh = card("n1", { publishedAt: new Date().toISOString() });
-    // «Новинка» counts from the rest of the catalogue (freshness.ts catalogBaseline: a catalogue
-    // imported at once is not new), so the catalogue around it is a month old.
-    const monthAgo = new Date(
-      Date.now() - 30 * 24 * 60 * 60 * 1000,
-    ).toISOString();
+    // «Новинка» is the server's isNew (ADR-0036): first published within the last 14 days.
+    const now = Date.now();
+    const fresh = card("n1", {
+      publishedAt: new Date(now).toISOString(),
+      isNew: true,
+      firstPublishedAt: new Date(now).toISOString(),
+      newUntil: new Date(now + 14 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    const monthAgo = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
     const older = ["o1", "o2"].map((id) =>
-      card(id, { brandName: "GUNIA", publishedAt: monthAgo }),
+      card(id, {
+        brandName: "GUNIA",
+        publishedAt: monthAgo,
+        isNew: false,
+        firstPublishedAt: monthAgo,
+      }),
     );
     const client = new QueryClient();
     client.setQueryData(feedQueryKey, { items: [fresh, ...older] });

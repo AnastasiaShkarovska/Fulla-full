@@ -3,6 +3,7 @@ package ua.fulla.feed;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -28,6 +29,7 @@ import ua.fulla.common.SearchText;
 import ua.fulla.feed.SearchRepository.BrandRow;
 import ua.fulla.feed.SearchRepository.Hit;
 import ua.fulla.products.ProductColor;
+import ua.fulla.common.NewArrivals;
 import ua.fulla.products.ProductGender;
 import ua.fulla.products.ProductSize;
 
@@ -50,7 +52,11 @@ class SearchService {
     /** A brand word run this similar to a brand name (Latin skeletons) is that brand. */
     static final double BRAND_SIMILARITY = 0.5;
 
-    enum Sort { RELEVANCE, PRICE_ASC, PRICE_DESC, NEWEST, RANDOM, DISCOUNT }
+    /**
+     * {@code FIRST_PUBLISHED} has no URL value: it is the order of {@code new=true} (ADR-0036) when
+     * no other order is chosen — the newest first publications first.
+     */
+    enum Sort { RELEVANCE, PRICE_ASC, PRICE_DESC, NEWEST, RANDOM, DISCOUNT, FIRST_PUBLISHED }
 
     /** {@code seed} of {@code sort=random}: an unsigned 32-bit integer (the client's random number). */
     static final long MAX_SEED = 0xFFFF_FFFFL;
@@ -62,11 +68,31 @@ class SearchService {
     record Filters(Set<String> categories, Set<String> brands, Set<String> sizes, Set<String> colors,
             Integer minPrice, Integer maxPrice,
             /** {@code sale=1}: only cards whose brand sale is on («Зі знижкою», /sales). */
-            boolean sale) {
+            boolean sale,
+            /**
+             * {@code new=true} «Новинки» (ADR-0036): only cards first published within the last 14
+             * days — 30 while fewer than 12 pass the other filters (NewArrivals).
+             */
+            boolean newOnly,
+            /**
+             * {@code season=winter&season=summer}: cards of one of these seasons (OR); a card that
+             * fits no season is all-season and always passes (SeasonClothes). Empty = no filter.
+             */
+            Set<Season> seasons) {
+
+        Filters(Set<String> categories, Set<String> brands, Set<String> sizes, Set<String> colors, Integer minPrice,
+                Integer maxPrice, boolean sale, boolean newOnly) {
+            this(categories, brands, sizes, colors, minPrice, maxPrice, sale, newOnly, Set.of());
+        }
 
         Filters(Set<String> categories, Set<String> brands, Set<String> sizes, Set<String> colors, Integer minPrice,
                 Integer maxPrice) {
-            this(categories, brands, sizes, colors, minPrice, maxPrice, false);
+            this(categories, brands, sizes, colors, minPrice, maxPrice, false, false);
+        }
+
+        Filters(Set<String> categories, Set<String> brands, Set<String> sizes, Set<String> colors, Integer minPrice,
+                Integer maxPrice, boolean sale) {
+            this(categories, brands, sizes, colors, minPrice, maxPrice, sale, false);
         }
 
         static Filters none() {
@@ -85,12 +111,21 @@ class SearchService {
 
     record PriceFacet(int min, int max) {}
 
+    /** A season (WINTER…); an all-season card counts in every season. */
+    record SeasonFacet(Season key, int count) {}
+
     /**
      * What the filter panel offers for this query: over every match, before the filters — the
-     * colours over the matches that pass the OTHER filters (all but the colour).
+     * colours and the seasons over the matches that pass the OTHER filters (all but their own).
      */
     record Facets(List<BrandFacet> brands, List<CategoryFacet> categories, List<SizeFacet> sizes,
-            List<ColorFacet> colors, PriceFacet price) {}
+            List<ColorFacet> colors, List<SeasonFacet> seasons, PriceFacet price) {
+
+        Facets(List<BrandFacet> brands, List<CategoryFacet> categories, List<SizeFacet> sizes,
+                List<ColorFacet> colors, PriceFacet price) {
+            this(brands, categories, sizes, colors, List.of(), price);
+        }
+    }
 
     /**
      * One numbered page of the results: {@code page} from 1, {@code totalItems} = the matches that
@@ -98,7 +133,13 @@ class SearchService {
      * A page past the last one has no items.
      */
     record SearchPage(List<FeedCard> items, int page, int pageSize, int totalItems, int totalPages,
-            Facets facets) {}
+            Facets facets,
+            /**
+             * With {@code new=true} only (ADR-0036): the window the results cover, 14 or 30 days
+             * («за останні 14 днів» / «за останній місяць»); left out of the JSON otherwise.
+             */
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            Integer newWindowDays) {}
 
     record BrandSuggestion(String key, String name, String collection, int productCount) {}
 
@@ -150,14 +191,32 @@ class SearchService {
         if (number < 1 || number > MAX_PAGE) {
             throw invalid("page", "page must be 1…" + MAX_PAGE);
         }
-        Sort order = parseSort(sort);
+        // «Новинки» (new=true): the newest first publications first, unless another order is chosen.
+        Sort order = filters.newOnly() && (sort == null || sort.isEmpty() || "newest".equals(sort))
+            ? Sort.FIRST_PUBLISHED : parseSort(sort);
         long shuffleSeed = order == Sort.RANDOM ? parseSeed(seed) : 0;
         long offset = (long) (number - 1) * size;
         // «Акції» (/sales = /search?sale=1&sort=discount): without a query, every card on sale.
-        Matches matches = (q == null || q.isBlank()) && filters.sale()
-            ? new Matches(repository.onSale(section == null ? "" : section.key()), List.of(), Set.of())
-            : match(q, section);
-        List<Hit> passing = matches.hits().stream().filter(passes(filters)).toList();
+        boolean noQuery = q == null || q.isBlank();
+        String sectionKey = section == null ? "" : section.key();
+        // «Новинки» (new=true) without a query: every card first published in the widest window.
+        Matches matches = noQuery && filters.newOnly()
+            ? new Matches(repository.firstPublishedWithin(sectionKey, NewArrivals.EXTENDED_DAYS), List.of(), Set.of())
+            : noQuery && filters.sale()
+                ? new Matches(repository.onSale(sectionKey), List.of(), Set.of())
+                : match(q, section);
+        List<Hit> hits = matches.hits();
+        Integer newWindowDays = null;
+        if (filters.newOnly()) {
+            // ADR-0036: 14 days, or 30 while fewer than 12 cards pass the filters in 14.
+            Instant now = Instant.now();
+            long fresh = hits.stream().filter(passes(filters))
+                .filter(hit -> NewArrivals.within(hit.firstPublishedAt(), now, NewArrivals.NEW_ARRIVAL_DAYS)).count();
+            int days = NewArrivals.windowDays(fresh);
+            newWindowDays = days;
+            hits = hits.stream().filter(hit -> NewArrivals.within(hit.firstPublishedAt(), now, days)).toList();
+        }
+        List<Hit> passing = hits.stream().filter(passes(filters)).toList();
         List<Hit> sorted = new ArrayList<>(passing);
         Comparator<Hit> within = order == Sort.RANDOM ? randomOrder(shuffleSeed) : comparator(order);
         // A colour in the query: the cards of that main colour first, the uncertain ones after,
@@ -167,7 +226,7 @@ class SearchService {
         List<UUID> pageIds = sorted.stream().skip(offset).limit(size).map(Hit::id).toList();
         int totalPages = (sorted.size() + size - 1) / size;
         return new SearchPage(cards.publishedByIds(pageIds), number, size, sorted.size(), totalPages,
-            facets(matches.hits(), filters));
+            facets(hits, filters), newWindowDays);
     }
 
     /** {@code GET /api/sales/summary}: how many Published cards are on sale now. */
@@ -437,7 +496,23 @@ class SearchService {
             && (f.colors().isEmpty() || colorKeys(hit).stream().anyMatch(ColorFamily.expand(f.colors())::contains))
             && (f.minPrice() == null || hit.priceUah() >= f.minPrice())
             && (f.maxPrice() == null || hit.priceUah() <= f.maxPrice())
-            && (!f.sale() || hit.discountPercent() > 0);
+            && (!f.sale() || hit.discountPercent() > 0)
+            && (f.seasons().isEmpty()
+                || hit.seasons().stream().anyMatch(f.seasons()::contains));
+    }
+
+    /** The {@code ?season=} values as seasons, unknown ones dropped. */
+    static Set<Season> seasons(List<String> values) {
+        Set<Season> seasons = java.util.EnumSet.noneOf(Season.class);
+        if (values != null) {
+            for (String value : values) {
+                Season season = SeasonClothes.ofParam(value);
+                if (season != null) {
+                    seasons.add(season);
+                }
+            }
+        }
+        return seasons;
     }
 
     static Set<String> inStockSizes(Hit hit) {
@@ -481,7 +556,7 @@ class SearchService {
     /** Over every match; the colours over those that pass the other filters. */
     static Facets facets(List<Hit> hits, Filters filters) {
         Filters otherFilters = new Filters(filters.categories(), filters.brands(), filters.sizes(), Set.of(),
-            filters.minPrice(), filters.maxPrice(), filters.sale());
+            filters.minPrice(), filters.maxPrice(), filters.sale(), filters.newOnly(), filters.seasons());
         Map<String, Integer> colorCounts = new HashMap<>();
         hits.stream().filter(passes(otherFilters)).forEach(hit -> {
             Set<String> own = colorKeys(hit);
@@ -493,8 +568,16 @@ class SearchService {
         });
         List<ColorFacet> colorFacets = ColorFamily.KEYS.stream().filter(colorCounts::containsKey)
             .map(key -> new ColorFacet(key, colorCounts.get(key))).toList();
+        // The seasons over the matches that pass every filter but the season.
+        Filters seasonless = new Filters(filters.categories(), filters.brands(), filters.sizes(), filters.colors(),
+            filters.minPrice(), filters.maxPrice(), filters.sale(), filters.newOnly(), Set.of());
+        Map<Season, Integer> seasonCounts = new java.util.EnumMap<>(Season.class);
+        hits.stream().filter(passes(seasonless)).forEach(hit -> hit.seasons()
+            .forEach(season -> seasonCounts.merge(season, 1, Integer::sum)));
+        List<SeasonFacet> seasonFacets = java.util.Arrays.stream(Season.values())
+            .map(season -> new SeasonFacet(season, seasonCounts.getOrDefault(season, 0))).toList();
         Facets all = facets(hits);
-        return new Facets(all.brands(), all.categories(), all.sizes(), colorFacets, all.price());
+        return new Facets(all.brands(), all.categories(), all.sizes(), colorFacets, seasonFacets, all.price());
     }
 
     static Facets facets(List<Hit> hits) {
@@ -538,6 +621,10 @@ class SearchService {
             // «Найбільша знижка»: the biggest sale first, then the newest.
             case DISCOUNT -> Comparator.comparingInt(Hit::discountPercent).reversed()
                 .thenComparing(Hit::publishedAt, Comparator.nullsLast(Comparator.reverseOrder())).thenComparing(byId);
+            // ADR-0036 «Новинки»: the newest first publication first.
+            case FIRST_PUBLISHED -> Comparator.comparing(Hit::firstPublishedAt,
+                    Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(byId);
             case RANDOM -> throw new IllegalArgumentException("random needs a seed: randomOrder(seed)");
         };
     }

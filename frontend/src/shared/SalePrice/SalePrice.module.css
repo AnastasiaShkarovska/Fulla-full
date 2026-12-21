@@ -12,10 +12,10 @@
   color: var(--color-sale);
 }
 
-/* The old price: grey, struck through, smaller, beside the new one. */
+/* The old price: grey, struck through, ~60% of the new one, beside it on its baseline. */
 .oldPrice {
-  color: var(--color-gray-text);
-  font-size: 0.8em;
+  color: var(--color-text-muted);
+  font-size: 0.6em;
   font-weight: var(--font-weight-regular);
   text-decoration: line-through;
 }

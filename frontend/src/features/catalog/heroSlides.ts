@@ -272,6 +272,42 @@ export function heroBannerSlides(
   ).map((slide, index) => ({ ...slide, eagerPhoto: index === 0 }));
 }
 
+/**
+ * ADR-0037: the slides with «Бренд тижня» first. `lead` is its slide (with the ribbon «Бренд
+ * тижня», the brand's logo, «Дивитись бренд» as `cta`, loaded at once) when GET /api/rewards names a brand that has photos in the feed; it
+ * goes before the hedgehog and is left out of the other brand slides. Without it (no winner, a
+ * demo brand, no photo) the carousel is as before.
+ */
+export function heroSlidesWithLead(
+  brands: readonly BrandSummary[],
+  items: readonly FeedCard[],
+  brandOfWeek: string | null,
+  ribbon: string,
+  cta?: string,
+): { lead: BrandBannerSlide | null; brands: BrandBannerSlide[] } {
+  const key = brandOfWeek === null ? null : brandKey(brandOfWeek);
+  const winner =
+    key === null ? [] : brands.filter((brand) => brandKey(brand.key) === key);
+  const [lead] = heroBannerSlides(winner, items);
+  if (lead === undefined) {
+    return { lead: null, brands: heroBannerSlides(brands, items) };
+  }
+  const logo = logosByKey(winner).get(key ?? "");
+  return {
+    lead: {
+      ...lead,
+      ribbon,
+      eagerPhoto: true,
+      ...(logo === undefined ? {} : { logo }),
+      ...(cta === undefined ? {} : { cta }),
+    },
+    brands: heroBannerSlides(
+      brands.filter((brand) => brandKey(brand.key) !== key),
+      items,
+    ),
+  };
+}
+
 /*
  * The endless row (HeroCarousel): with 2+ slides the track holds a copy of the last slide before
  * the first one and copies of the first two after the last one, so «вперед» from the last slide

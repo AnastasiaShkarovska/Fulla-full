@@ -430,6 +430,16 @@ describe("/account: the cards", () => {
       brands,
     }) as OrderSummary;
 
+  it("ThemeAccountBlock (unused on /account) is the shared three-choice switcher, no own hint", () => {
+    const source = readFileSync(
+      "src/features/account/ThemeAccountBlock.tsx",
+      "utf8",
+    );
+    expect(source).toContain("<ThemeSwitcher />");
+    expect(source).not.toContain("hint");
+    expect(source).not.toContain("light");
+  });
+
   it("no «Налаштування» card: the site theme is chosen in the side menu (☰) only", () => {
     const source = readFileSync("src/features/account/AccountPage.tsx", "utf8");
     expect(source).not.toContain("ThemeAccountBlock");

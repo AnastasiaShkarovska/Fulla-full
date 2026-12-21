@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ua.fulla.common.ApiException;
 import ua.fulla.common.CheckoutProperties;
 import ua.fulla.common.ErrorCode;
+import ua.fulla.common.Measurements;
 import ua.fulla.payments.BrandPaymentSettingsService;
 import ua.fulla.payments.PaymentCapability;
 
@@ -28,6 +29,11 @@ public class VariantService {
     /** The variant of a card without sizes (shown as «Єдиний розмір»). */
     public static final String ONE_SIZE = "ONE SIZE";
     public static final int MAX_VARIANTS = 50;
+    /** The size label of a card's «Під мірки» line (stored on the order item, shown to the brand). */
+    public static final String TAILOR_SIZE = "Під мірки";
+    /** The largest surcharge and the longest sewing time a brand may set. */
+    static final int MAX_SURCHARGE_UAH = 1_000_000;
+    static final int MAX_LEAD_DAYS = 365;
 
     /** One line of the brand's «Залишки» form. */
     public record VariantInput(String size, String color, String sku, Integer stock) {}
@@ -60,7 +66,66 @@ public class VariantService {
             : List.of();
         boolean paymentReady = purchasable
             && payments.capability(repository.brandOf(productId).orElse(null)).any();
-        return new PublicVariants(productId, purchasable, variants, paymentReady);
+        PublicTailoring tailoring = null;
+        TailoringSettings settings = repository.tailoring(productId).orElse(TailoringSettings.OFF);
+        if (purchasable && settings.enabled()) {
+            tailoring = new PublicTailoring(repository.tailorVariant(productId, true), settings.surchargeUah(),
+                settings.leadTimeMinDays(), settings.leadTimeMaxDays(), settings.requiredMeasurements());
+        }
+        return new PublicVariants(productId, purchasable, variants, paymentReady, tailoring);
+    }
+
+    /** «Під мої мірки» on the card: the line to add, the surcharge, the sewing days, what to ask. */
+    public record PublicTailoring(UUID variantId, int surchargeUah, Integer leadTimeMinDays,
+            Integer leadTimeMaxDays, List<String> requiredMeasurements) {}
+
+    /** The cabinet's «Пошиття під мірки»: the brand's own card only (another brand's → 404). */
+    @Transactional(readOnly = true)
+    TailoringSettings brandTailoring(UUID brandId, UUID productId) {
+        requireOwn(brandId, productId);
+        return repository.tailoring(productId).orElse(TailoringSettings.OFF);
+    }
+
+    /**
+     * Saves «Пошиття під мірки» (also on a Published card, like the stock). On: the sewing days
+     * and at least one measurement are required. The card's «Під мірки» line follows: active
+     * while on, so a cart line of it becomes unavailable once the brand turns it off.
+     */
+    @Transactional
+    TailoringSettings saveTailoring(UUID brandId, UUID productId, TailoringSettings input) {
+        requireOwn(brandId, productId);
+        TailoringSettings clean = validateTailoring(input);
+        repository.saveTailoring(productId, clean);
+        repository.tailorVariant(productId, clean.enabled());
+        return clean;
+    }
+
+    static TailoringSettings validateTailoring(TailoringSettings in) {
+        Map<String, ErrorCode> errors = new java.util.LinkedHashMap<>();
+        if (in.surchargeUah() < 0 || in.surchargeUah() > MAX_SURCHARGE_UAH) {
+            errors.put("surchargeUah", ErrorCode.TAILORING_INVALID);
+        }
+        Integer min = in.leadTimeMinDays();
+        Integer max = in.leadTimeMaxDays();
+        boolean daysGiven = min != null || max != null;
+        if ((in.enabled() || daysGiven)
+                && (min == null || min < 1 || min > MAX_LEAD_DAYS)) {
+            errors.put("leadTimeMinDays", ErrorCode.TAILORING_INVALID);
+        }
+        if ((in.enabled() || daysGiven)
+                && (max == null || max < 1 || max > MAX_LEAD_DAYS || (min != null && max < min))) {
+            errors.put("leadTimeMaxDays", ErrorCode.TAILORING_INVALID);
+        }
+        List<String> keys = in.requiredMeasurements() == null ? List.of() : in.requiredMeasurements();
+        if (keys.stream().anyMatch(k -> !Measurements.isKey(k)) || (in.enabled() && keys.isEmpty())) {
+            errors.put("requiredMeasurements", ErrorCode.TAILORING_INVALID);
+        }
+        if (!errors.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.TAILORING_INVALID,
+                "Tailoring settings are not valid", errors);
+        }
+        return new TailoringSettings(in.enabled(), in.surchargeUah(), min, max,
+            Measurements.ordered(new java.util.HashSet<>(keys)));
     }
 
     /** Can the card be bought on FULLA (not «лише на сайті бренду»)? */
@@ -74,7 +139,7 @@ public class VariantService {
      *                     with «Бренд ще не налаштував оплату»
      */
     public record PublicVariants(UUID productId, boolean purchasable, List<ProductVariant> variants,
-            boolean paymentReady) {}
+            boolean paymentReady, PublicTailoring tailoring) {}
 
     /** The cabinet list: the brand's own card only (another brand's → 404, INV-07). */
     @Transactional
@@ -132,6 +197,15 @@ public class VariantService {
         for (VariantOffer offer : found) {
             result.put(offer.variantId(),
                 offer.withPayment(capabilities.getOrDefault(offer.brandId(), PaymentCapability.NONE)));
+        }
+        return result;
+    }
+
+    /** Why each variant may not be orderable now (the cart's unavailableReason); unknown IDs left out. */
+    public Map<UUID, VariantAvailability> availability(Collection<UUID> variantIds) {
+        Map<UUID, VariantAvailability> result = new LinkedHashMap<>();
+        for (VariantAvailability a : repository.availability(variantIds, demoImport)) {
+            result.put(a.variantId(), a);
         }
         return result;
     }
@@ -206,7 +280,7 @@ public class VariantService {
             String size = in.size() == null ? "" : in.size().strip();
             String color = in.color() == null ? "" : in.color().strip();
             String sku = in.sku() == null || in.sku().isBlank() ? null : in.sku().strip();
-            if (size.isEmpty() || size.length() > 40) {
+            if (size.isEmpty() || size.length() > 40 || size.equalsIgnoreCase(TAILOR_SIZE)) {
                 throw invalid("size must be 1 to 40 characters");
             }
             if (color.length() > 50) {

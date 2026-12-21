@@ -1,34 +1,28 @@
 /**
  * Hook-free rules of «Запитати бренд» (ADR-0035), tested in node: the form's checks, the server's
- * errors as the form shows them, the public list's folding, names and time labels.
+ * errors as the form shows them, names and time labels. Questions are private (buyer ↔ brand):
+ * there is no public list on the product.
  */
 import { ApiError } from "../../api/client";
-import type { QuestionTopic } from "../../api/types";
 import { errorCodeOf, errorMessage } from "../errors";
 import { questionTexts as t } from "../messages";
 import { QUESTION_TEXT_MAX } from "./questionsApi";
 
-/** The public Q&A on the card: this many, then «Показати ще» adds as many again. */
-export const QA_SHOWN = 2;
-export const QA_STEP = 3;
-
+/** «Запитати бренд про цю річ»: only the text (the server files it under OTHER). */
 export interface QuestionFormValues {
-  topic: QuestionTopic | null;
   text: string;
 }
 
 export interface QuestionFormErrors {
-  topic?: string;
   text?: string;
 }
 
-export const EMPTY_QUESTION: QuestionFormValues = { topic: null, text: "" };
+export const EMPTY_QUESTION: QuestionFormValues = { text: "" };
 
 export function validateQuestion(
   values: QuestionFormValues,
 ): QuestionFormErrors {
   const errors: QuestionFormErrors = {};
-  if (values.topic === null) errors.topic = t.topicRequired;
   const length = values.text.trim().length;
   if (length === 0 || length > QUESTION_TEXT_MAX) errors.text = t.textRequired;
   return errors;
@@ -51,9 +45,6 @@ export function questionServerErrors(error: unknown): {
   if (code === "VALIDATION_FAILED" && fields.text !== undefined) {
     return { fields: { text: t.textRequired }, form: null };
   }
-  if (code === "VALIDATION_FAILED" && fields.topic !== undefined) {
-    return { fields: { topic: t.topicRequired }, form: null };
-  }
   return { fields: {}, form: errorMessage(error) };
 }
 
@@ -62,11 +53,6 @@ export function askedByLabel(askedBy: string | null | undefined): string {
   return askedBy === null || askedBy === undefined || askedBy.trim() === ""
     ? t.buyer
     : askedBy;
-}
-
-/** How many of the public Q&A are shown after `expanded` presses of «Показати ще». */
-export function qaVisibleCount(total: number, expanded: number): number {
-  return Math.min(total, QA_SHOWN + expanded * QA_STEP);
 }
 
 /** «18.12.2026, 14:05» in the page's time zone. */

@@ -30,3 +30,11 @@ export function useCheckoutEnabled(): boolean {
 export function usePlatformDiscounts(): boolean {
   return useAppConfig().data?.platformFundedDiscounts === true;
 }
+
+/**
+ * ADR-0036: a card is «Новинка» this many days after its first publication (the server's
+ * NEW_ARRIVAL_DAYS); null while loading or from an older backend — then no text names a number.
+ */
+export function useNewArrivalDays(): number | null {
+  return useAppConfig().data?.newArrivalDays ?? null;
+}

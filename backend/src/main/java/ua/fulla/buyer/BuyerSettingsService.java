@@ -12,8 +12,12 @@ import ua.fulla.common.ErrorCode;
 @Service
 class BuyerSettingsService {
 
-    /** The allowed values, the same as the CHECK of buyer_accounts.theme. */
-    static final List<String> THEMES = List.of("auto", "light", "dark", "eye");
+    /**
+     * The allowed values, the same as the CHECK of buyer_accounts.theme (V20270109_1200). "auto"
+     * is shown as «Світла» and is always the light theme, never by the system's dark mode; dark
+     * only for "dark".
+     */
+    static final List<String> THEMES = List.of("auto", "dark", "eye");
 
     private final BuyerAccountRepository repository;
 
@@ -30,7 +34,7 @@ class BuyerSettingsService {
     void saveTheme(UUID buyerId, String theme) {
         if (!THEMES.contains(theme)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED,
-                "theme: one of auto, light, dark, eye", Map.of("theme", ErrorCode.VALIDATION_FAILED));
+                "theme: one of auto, dark, eye", Map.of("theme", ErrorCode.VALIDATION_FAILED));
         }
         repository.updateTheme(buyerId, theme);
     }

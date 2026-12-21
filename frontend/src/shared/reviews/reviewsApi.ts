@@ -12,6 +12,7 @@ import type {
   ReviewPage,
   ReviewRequest,
   ReviewSort,
+  Reviewable,
 } from "../../api/types";
 
 /** The longest review text and brand reply (the server's limit). */
@@ -68,6 +69,13 @@ export function putMyReview(
 
 export function deleteMyReview(productId: string): Promise<void> {
   return apiDelete<void>(minePath(productId));
+}
+
+/** «Що я можу оцінити» and the reviewed received lines (buyer only). */
+export const reviewableKey = ["reviews", "reviewable"] as const;
+
+export function getReviewable(): Promise<Reviewable> {
+  return apiGet<Reviewable>("/api/me/reviewable");
 }
 
 /* ---------- The brand cabinet ---------- */

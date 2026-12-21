@@ -72,6 +72,12 @@
   --color-cherry: #6b2a33;
   --color-cherry-hover: #561f28;
   --color-cream-border: #e2d3ad;
+  /* The «Каталог» menu: a barely milky, not yellow panel on the soft white page (the cabinets
+     keep --color-cream). The dark and eye themes point it back to their cream (themes.css). */
+  --color-catalog-bg: #f5f4f0;
+  --color-catalog-line: #e6e4de;
+  /* Its muted text: headings, the inactive left items, «Бренди / Образи / Новинки». */
+  --catalog-muted: #8a867c;
   /* «Вийти» on hover/focus: a very light gold fill under a deeper gold text and frame —
      5.3:1 on the fill, 6.1:1 on white (WCAG AA for the 14px text). */
   --color-gold-tint: #f7edd3;
@@ -384,6 +390,46 @@
   --cabinet-choice-border: var(--color-cherry);
   /* ConfirmDialog (shared/): never wider than this, nor than the screen. */
   --dialog-max-width: 440px;
+  /* «Фільтри» over the catalogue, /search and /feed (shared/FiltersBar): a transparent pill
+     with a bold gold frame, dark text (gold text on a light page reads badly), N in a gold
+     circle with a dark digit (9:1); hover and the open panel get a light gold fill. The dark
+     and «Для очей» themes keep the gold and take their own --color-text. */
+  --filters-button-border: var(--color-gold);
+  --filters-button-text: var(--color-text);
+  --filters-button-hover: color-mix(
+    in srgb,
+    var(--color-gold) 15%,
+    transparent
+  );
+  --filters-badge-background: var(--color-gold);
+  --filters-badge-text: var(--color-fixed-black);
+  /* The QR payment and the code scanner at checkout (shared/cart/codeDialogs.module.css): a
+     cream card with the cabinet's warm gold frame, the amount in cherry, cherry buttons with
+     white text (11.3:1), olive «Чекаємо…» dots. Dark and «Для очей»: themes.css. */
+  --code-dialog-bg: var(--color-cream);
+  --code-dialog-border: var(--color-cream-border);
+  --code-dialog-amount: var(--color-cherry);
+  --code-dialog-button: var(--color-cherry);
+  --code-dialog-button-hover: var(--color-cherry-hover);
+  --code-dialog-button-text: var(--color-fixed-white);
+  --code-dialog-dots: var(--color-olive);
+  --code-dialog-qr-size: min(280px, 70vw);
+  /* «Пошиття під мірки» (shared/tailoring): the size row's «Під мої мірки» tile — a dashed gold
+     frame, cherry text (10.5:1 on white); chosen: a solid cherry frame. Its panel: a cream card
+     with the warm frame (the hedgehog screen's cream), errors in the form's red. Dark: themes.css. */
+  --tailor-tile-border: var(--color-gold);
+  --tailor-tile-text: var(--color-cherry);
+  --tailor-tile-selected: var(--color-cherry);
+  --tailor-panel-bg: var(--hero-hedgehog-bg);
+  --tailor-panel-border: var(--color-cream-border);
+  --tailor-panel-text: var(--color-text);
+  --tailor-accent: var(--color-cherry);
+  --tailor-accent-hover: var(--color-cherry-hover);
+  --tailor-on-accent: var(--color-fixed-white);
+  --tailor-error: var(--color-error);
+  --tailor-warning-bg: var(--color-cream);
+  --tailor-figure-line: var(--color-gold);
+  --tailor-figure-body: var(--color-cream-border);
   /* «Вподобане заповнене»: a little wider than a confirmation, so its two actions fit side by
      side with their text on one line («ПЕРЕЙТИ У ВПОДОБАНЕ» ≈ 170px + padding). */
   --dialog-wide-max-width: 480px;
@@ -424,16 +470,42 @@
 
   /* Buyer header (BuyerHeader.module.css): black full-width bar with light text.
      Light-gray text and icons (13:1), white for the active page, khaki on hover (5.6:1). */
-  --color-header-background: var(--color-black);
-  /* The header's fill: «Лісова ніч» (#1F2A1F) at the logo flowing into black on the right. */
-  --header-gradient: linear-gradient(90deg, #1f2a1f 0%, #0e0e0e 100%);
-  /* «Знайти» in the header search: sage (--color-sage, above), hover a little darker. */
+  /* The header's fill: an even left-to-right fade from the bright gold of FULLA+
+     (--color-gold) to near black. The base is the flat colour under it (the dot's ring, the
+     counter's text, the open menu) and the overscroll canvas. The same header in the dark
+     theme; «Для очей» keeps its one calm brown (themes.css). */
+  --header-gold: var(--color-gold);
+  --header-gold-2: #9c7f38;
+  --header-gold-3: #5c4920;
+  --header-dark-2: #241e14;
+  --header-bg-base: #121110;
+  --header-bg: linear-gradient(
+    90deg,
+    var(--header-gold) 0%,
+    var(--header-gold-2) 14%,
+    var(--header-gold-3) 34%,
+    var(--header-dark-2) 58%,
+    var(--header-bg-base) 78%
+  );
+  --color-header-background: var(--header-bg-base);
+  --header-gradient: var(--header-bg);
+  /* Dark on the header's gold (☰, the text of «Знайти», the keyboard rings there): the same in
+     every theme (--color-text turns light in the dark theme). 7.2:1 on the gold. */
+  --header-on-gold: #1d1d1b;
+  /* Cream on the header: «Каталог» (frame, hanger, word). The same in every theme. */
+  --header-on: #f2e9d8;
+  /* «Знайти» in the header search: the gold of FULLA+ with dark text (7.2:1), a darker gold
+     on hover (5.4:1). --search-find-background (sage) stays for «Повернення» and info pages. */
+  --header-find-background: var(--color-gold);
+  --header-find-background-hover: var(--color-gold-hover);
+  --header-find-text: var(--header-on-gold);
+  /* «Знайти» elsewhere (/returns, info pages): sage (--color-sage, above), hover darker. */
   --search-find-background: var(--color-sage);
   --search-find-background-hover: var(--color-sage-hover);
   /* ☰ «Меню» on hover: a spruce-green circle. */
   --header-menu-hover: #2f4636;
-  /* «Каталог» and «Фільтри» on the header: white for now (was gold). */
-  --header-link-color: var(--color-fixed-offwhite);
+  /* «Каталог» and «Фільтри» on the header: cream (was white, then gold). */
+  --header-link-color: var(--header-on);
   /* ⌃ «Згорнути меню» on a laptop: its 44px target this far above the expanded header's
      bottom edge (BuyerHeader.module.css). */
   --header-toggle-bottom: 4px;
@@ -476,19 +548,15 @@
   --favorites-tab-letter-spacing: 0.08em;
   --favorites-tab-slide: 200ms;
   /* Gold outside the cabinets, by role (the cabinet tokens stay in the cabinets'
-     own styles, shared/cabinetStyles.test.ts): «FULLA+» in the header (the filled pill: its
-     fill and frame, the darker fill on hover, the dark text on it, 8.2:1 / 6.2:1), the
+     own styles, shared/cabinetStyles.test.ts): the
      keyboard ring of «Вгору» (ScrollTopButton) and the link of the quick cart
      (cart/QuickCart). The same gold in every theme. */
-  --header-plus-color: var(--color-gold);
-  --header-plus-hover: var(--color-gold-hover);
-  --header-plus-text: var(--color-on-gold);
   --scroll-top-focus-ring: var(--color-gold);
   --quick-cart-link-color: var(--color-gold);
-  /* «⊞ КАТАЛОГ» on a laptop (≥1024px, CatalogMenu.module.css): one rounded gold frame
-     (--color-gold) around the icon and the word, the icon and word gold too; on hover / open a
-     little darker (--color-gold-hover) with a light gold wash. The header is dark in every
-     theme and the gold the same, so no theme override. */
+  /* «⊞ КАТАЛОГ» on a laptop (≥1024px, CatalogMenu.module.css): one rounded cream frame
+     (--header-on) around the icon and the word, the icon and word cream too (gold was lost on
+     the header's gold glow); on hover / open a light cream wash. The header is dark in every
+     theme and the cream the same, so no theme override. */
   --header-catalog-border-width: 1.5px;
   --header-catalog-radius: 10px;
   /* Width by the content: the hanger --header-catalog-inset from the left edge, the gap, the
@@ -538,6 +606,11 @@
   --color-header-highlight: var(--color-white);
   /* Hover and keyboard focus on the header's icons, logo and selects. */
   --color-header-hover: #6b8f4e; /* moss green: icons and links of the header on hover */
+  /* The chosen «Тема сайту» (ThemeSwitcher): a 1.5px frame in the header's dark green.
+     «Для очей» points it at its header colour (themes.css): its hover gold is too light on
+     the paper. */
+  --color-choice-ring: var(--color-header-hover);
+  --choice-ring-width: 1.5px;
   /* ✕ «Закрити меню» of the side menu (shared/SideMenu): a 48px circle; on hover it fills with
      the dark olive it always showed (the global button hover) and its ✕ turns white. */
   --side-menu-close-size: 48px;
@@ -716,6 +789,12 @@
   --color-text-subtle: #8a8a85;
   /* The stars of product reviews (shared/reviews): the deep gold of text, 5.0:1 on white. */
   --color-rating-star: #8c6b00;
+  /* The review stars (shared/reviews/Star.tsx): the soft star filled gold; an empty one light
+     beige, no frame; the form's hover preview grey up to the pointer. Dark and «Для очей» give
+     the empty star a deeper beige (themes.css), so it shows on their surfaces. */
+  --star-filled: var(--color-gold);
+  --star-empty: #e7dfcf;
+  --star-hover: #a39d92;
   /* 🎤 of the header search while it listens: the olive fill and its icon (6.4:1). */
   --color-voice-active: var(--color-olive);
   --color-on-voice-active: var(--color-white);

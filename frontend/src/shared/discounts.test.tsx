@@ -1,14 +1,13 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cart, FeedCard, Quote } from "../api/types";
 import { BonusesView, bonusEntryAmount } from "../features/info/Bonuses";
 import { OrderSummary } from "../features/checkout/CheckoutPage";
-import {
-  PriceDropNote,
-  PriceDropToggle,
-} from "../features/favorites/PriceDrops";
+import { SavedProductsView } from "./SavedProducts/SavedProducts";
+import { initialSavedProductsState } from "./SavedProducts/savedProductsState";
+import { discountTexts as enDiscountTexts } from "./messages.en";
 import {
   formatCountdown,
   LuckyBannerView,
@@ -233,29 +232,94 @@ describe("«Вподобане подешевшало»", () => {
     expect([...drops]).toEqual([["a", { dropUah: 500, priceUah: 1500 }]]);
   });
 
-  it("the plural of «Подешевшало: K речей»", () => {
-    expect(t.droppedCount(1)).toBe("Подешевшало: 1 річ");
-    expect(t.droppedCount(3)).toBe("Подешевшало: 3 речі");
-    expect(t.droppedCount(5)).toBe("Подешевшало: 5 речей");
-    expect(t.droppedCount(11)).toBe("Подешевшало: 11 речей");
-    expect(t.droppedCount(21)).toBe("Подешевшало: 21 річ");
+  /** «Вподобане» with two products: «a» got 100 грн cheaper since the like, «b» did not. */
+  function favorites(drop?: { priceUah: number; wasUah: number }) {
+    const item = (id: string, priceUah: number) => ({
+      id,
+      name: `Товар ${id}`,
+      brandName: "Lileya",
+      priceUah,
+      photoUrl: "https://img.example/x.jpg",
+      productUrl: "https://brand.example/x",
+    });
+    return renderToString(
+      <MemoryRouter>
+        <SavedProductsView
+          titleId="favorites-title"
+          title="Вподобане"
+          items={[item("a", 999), item("b", 1500)]}
+          emptyText="—"
+          emptyLinks={[]}
+          listLabel="Вподобані товари"
+          removeLabel="Прибрати з вподобаного"
+          onRemove={() => {}}
+          onClearAll={() => {}}
+          priceDropOf={(it) => (it.id === "a" ? drop : undefined)}
+          state={initialSavedProductsState}
+          dispatch={() => {}}
+          reduceMotion
+          requestFocus={() => {}}
+        />
+      </MemoryRouter>,
+    ).replace(/<!-- -->/g, "");
+  }
+
+  it("«Вподобане»: no «Подешевшало: N» banner and no «Подешевшало на …» under a tile", () => {
+    const html = favorites({ priceUah: 899, wasUah: 999 });
+    expect(html).not.toContain("Подешевшало");
+    expect(html).not.toContain("data-price-drop-toggle");
+    expect(html).not.toContain("aria-pressed");
+    // Both products stay in the grid (no filter).
+    expect(html.match(/data-open-product=/g)?.length).toBe(2);
+    expect(existsSync("src/features/favorites/PriceDrops.tsx")).toBe(false);
+    for (const texts of [t, enDiscountTexts]) {
+      expect(texts).not.toHaveProperty("droppedBy");
+      expect(texts).not.toHaveProperty("droppedCount");
+      expect(texts).not.toHaveProperty("droppedFilterLabel");
+    }
   });
 
-  it("the toggle filters (aria-pressed); the note under a tile; nothing without drops", () => {
-    const toggle = renderToString(
-      <PriceDropToggle count={2} on onToggle={() => undefined} />,
+  it("«Вподобане»: a cheaper product shows the new price red and big, the old one small, grey, struck through and read out", () => {
+    const html = favorites({ priceUah: 899, wasUah: 999 });
+    expect(html.match(/data-price-drop=""/g)?.length).toBe(1);
+    expect(html).toMatch(
+      /_newPrice[^"]*"><span class="[^"]*_visuallyHidden[^"]*">Нова ціна <\/span>899 грн<\/span><s class="[^"]*_oldPrice[^"]*"><span class="[^"]*_visuallyHidden[^"]*">, була <\/span>999 грн<\/s>/,
     );
-    expect(toggle).toContain('aria-pressed="true"');
-    expect(toggle).toContain("Подешевшало: 2 речі");
-    expect(
-      renderToString(
-        <PriceDropToggle count={0} on={false} onToggle={() => undefined} />,
-      ),
-    ).toBe("");
-    expect(
-      renderToString(<PriceDropNote drop={{ dropUah: 300, priceUah: 1700 }} />),
-    ).toContain("Подешевшало на 300 грн");
-    expect(renderToString(<PriceDropNote drop={undefined} />)).toBe("");
+    const css = readFileSync(
+      "src/shared/SalePrice/SalePrice.module.css",
+      "utf8",
+    );
+    expect(css).toMatch(/\.newPrice \{\s*color: var\(--color-sale\);/);
+    expect(css).toMatch(
+      /\.oldPrice \{\s*color: var\(--color-text-muted\);\s*font-size: 0\.6em;[^}]*text-decoration: line-through;/,
+    );
+    expect(enDiscountTexts.droppedNewLabel).toBe("New price");
+    expect(enDiscountTexts.droppedWasLabel).toBe(", was");
+  });
+
+  it("«Вподобане»: the price the same or higher — one plain price", () => {
+    for (const drop of [undefined, { priceUah: 999, wasUah: 999 }]) {
+      const html = favorites(drop);
+      expect(html).not.toContain("data-price-drop");
+      expect(html).not.toContain("<s ");
+      expect(html).toContain(">999 грн</p>");
+    }
+    const higher = renderToString(
+      <SalePrice card={{ priceUah: 1200 }} wasUah={999} />,
+    );
+    expect(higher).toBe("<p>1200 грн</p>");
+  });
+
+  it("a brand's sale with a higher old price wins over the price of the like", () => {
+    const html = renderToString(
+      <SalePrice
+        card={{ priceUah: 1800, oldPriceUah: 2400, discountPercent: 25 }}
+        wasUah={2000}
+      />,
+    );
+    expect(html).toContain("data-sale");
+    expect(html).not.toContain("data-price-drop");
+    expect(html).toContain("2400 грн");
   });
 
   it("the header's dot: until the drop is seen; a further drop is new again", () => {

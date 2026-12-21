@@ -22,7 +22,7 @@ class ProductRepository {
 
     private static final String SELECT_CARD = """
         SELECT p.id, p.brand_id, p.name, bp.name AS brand_name, p.price_uah, p.photo_image_id, p.photo_url,
-               p.product_url, p.status, p.published_at, p.created_at, p.updated_at, p.source_url,
+               p.product_url, p.status, p.published_at, p.first_published_at, p.created_at, p.updated_at, p.source_url,
                array_to_string(p.edited_fields, ',') AS edited_fields, p.missing_since, p.category,
                p.gender, p.import_kind, p.old_price_uah, p.sale_ends_at
         FROM products p
@@ -93,7 +93,9 @@ class ProductRepository {
      */
     int publish(UUID id, UUID brandId) {
         return jdbc.sql("""
-                UPDATE products SET status = 'published', published_at = now(), updated_at = now()
+                UPDATE products SET status = 'published', published_at = now(),
+                    -- ADR-0036: the first publication only; a republish keeps it.
+                    first_published_at = COALESCE(first_published_at, now()), updated_at = now()
                 WHERE id = :id AND brand_id = :brandId AND status = 'draft' AND missing_since IS NULL
                   AND EXISTS (SELECT 1 FROM brand_profiles
                               WHERE brand_id = :brandId AND consent_given_at IS NOT NULL)
@@ -177,7 +179,9 @@ class ProductRepository {
      */
     List<UUID> publishMany(Collection<UUID> ids, UUID brandId) {
         return jdbc.sql("""
-                UPDATE products SET status = 'published', published_at = now(), updated_at = now()
+                UPDATE products SET status = 'published', published_at = now(),
+                    -- ADR-0036: the first publication only; a republish keeps it.
+                    first_published_at = COALESCE(first_published_at, now()), updated_at = now()
                 WHERE id IN (:ids) AND brand_id = :brandId AND status = 'draft' AND missing_since IS NULL
                   AND EXISTS (SELECT 1 FROM brand_profiles
                               WHERE brand_id = :brandId AND consent_given_at IS NOT NULL)
@@ -561,11 +565,13 @@ class ProductRepository {
         UUID id = jdbc.sql("""
                 INSERT INTO products (source_id, source_brand_id, external_id, last_synced_at, name, price_uah,
                                       photo_url, product_url, sizes, colors, material, description, category,
-                                      gender, status, published_at, source_page_url, source_lastmod, model_key)
+                                      gender, status, published_at, first_published_at, source_page_url,
+                                      source_lastmod, model_key)
                 VALUES (:sourceId, :sourceBrandId, :externalId, now(), :name, :priceUah,
                         :photoUrl, :productUrl, CAST(:sizes AS jsonb), CAST(:colors AS jsonb),
                         CAST(:material AS varchar), CAST(:description AS text), :category, :gender,
                         CAST(:status AS varchar), CASE WHEN CAST(:status AS varchar) = 'published' THEN now() END,
+                        CASE WHEN CAST(:status AS varchar) = 'published' THEN now() END,
                         CAST(:pageUrl AS text), CAST(:lastmod AS varchar), CAST(:modelKey AS varchar))
                 ON CONFLICT (source_id, external_id) DO UPDATE SET
                     source_brand_id = EXCLUDED.source_brand_id,
@@ -602,7 +608,11 @@ class ProductRepository {
                     updated_at = now(),
                     status = EXCLUDED.status,
                     published_at = CASE WHEN EXCLUDED.status = 'published'
-                                        THEN COALESCE(products.published_at, now()) END
+                                        THEN COALESCE(products.published_at, now()) END,
+                    -- ADR-0036: a card that comes back to its site is not new again.
+                    first_published_at = CASE WHEN EXCLUDED.status = 'published'
+                                              THEN COALESCE(products.first_published_at, now())
+                                              ELSE products.first_published_at END
                 RETURNING id
                 """)
             .param("sourceId", card.sourceId())
@@ -916,6 +926,7 @@ class ProductRepository {
             rs.getString("product_url"),
             ProductStatus.fromColumn(rs.getString("status")),
             Timestamps.instant(rs, "published_at"),
+            Timestamps.instant(rs, "first_published_at"),
             Timestamps.instant(rs, "created_at"),
             Timestamps.instant(rs, "updated_at"),
             rs.getString("source_url"),

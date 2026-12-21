@@ -1,22 +1,24 @@
 import { useContext, useState, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { QueryClientContext, useQuery } from "@tanstack/react-query";
-import { useInRouterContext, useLocation, useNavigate } from "react-router";
+import { useInRouterContext } from "react-router";
 import type { FeedCard, Review, ReviewPage } from "../../api/types";
 import { useBuyerSession } from "../buyerSession";
-import { loginPathWithNext } from "../loginNext";
 import { reviewTexts as t } from "../messages";
 import { AllReviewsDialog } from "./AllReviewsDialog";
 import { ReviewEntry } from "./ReviewEntry";
 import { ReviewFormDialog } from "./ReviewFormDialog";
-import { CARD_REVIEWS_SHOWN, fitChips, sizeOptions } from "./reviewLogic";
+import { CARD_REVIEWS_SHOWN, cardReviewAction, fitChips } from "./reviewLogic";
 import {
   formatAverage,
   getMyReview,
+  getReviewable,
   getReviews,
   myReviewKey,
+  reviewableKey,
   reviewsKey,
 } from "./reviewsApi";
+import { StarRating } from "./Star";
 import styles from "./Reviews.module.css";
 
 const stop = (event: Pick<SyntheticEvent, "stopPropagation">) =>
@@ -29,8 +31,11 @@ export const cardReviewsKey = (productId: string) =>
 export interface CardReviewsViewProps {
   page: ReviewPage | null;
   brandName: string;
-  /** The buyer's own review exists: «Редагувати мій відгук». */
-  hasMine: boolean;
+  /**
+   * «Залишити відгук» (a buyer who received it, no review yet), «Редагувати мій відгук» (its
+   * author) or no button (everybody else).
+   */
+  action: "write" | "edit" | null;
   onAll: () => void;
   onWrite: () => void;
 }
@@ -38,13 +43,13 @@ export interface CardReviewsViewProps {
 /**
  * «Відгуки · N» on the back of the open card, without hooks: «★ 4.6» on the right, the fit
  * chips that somebody said, the 2 newest reviews, «Усі відгуки →» and the outlined «Залишити
- * відгук» («Редагувати мій відгук»). Clicks, taps and keys inside never flip or swipe the card
+ * відгук» (only for a buyer who received the product) or «Редагувати мій відгук». Clicks, taps and keys inside never flip or swipe the card
  * (data-no-flip, data-no-swipe, like the sizes).
  */
 export function CardReviewsView({
   page,
   brandName,
-  hasMine,
+  action,
   onAll,
   onWrite,
 }: CardReviewsViewProps) {
@@ -66,16 +71,17 @@ export function CardReviewsView({
         <h3 className={styles.title}>{t.sectionTitle(count)}</h3>
         {average !== null && count > 0 && (
           <span className={styles.average}>
-            <span className={styles.star} aria-hidden="true">
-              ★
-            </span>{" "}
-            {formatAverage(average)}
+            {/* 5 stars, the last partly filled (4.3), read out «Оцінка 4,3 з 5». */}
+            <StarRating rating={average} average />{" "}
+            <span aria-hidden="true">{formatAverage(average)}</span>
           </span>
         )}
         {/* In the same row as «Відгуки · N»: always seen, even at the very bottom of the back. */}
-        <button type="button" className={styles.outlined} onClick={onWrite}>
-          {hasMine ? t.editMine : t.write}
-        </button>
+        {action !== null && (
+          <button type="button" className={styles.outlined} onClick={onWrite}>
+            {action === "edit" ? t.editMine : t.write}
+          </button>
+        )}
       </div>
       {chips.length > 0 && (
         <ul className={styles.chips} aria-label={t.fitSummaryLabel}>
@@ -121,8 +127,6 @@ export function CardReviews({ card }: { card: FeedCard }) {
 }
 
 function CardReviewsInner({ card }: { card: FeedCard }) {
-  const navigate = useNavigate();
-  const location = useLocation();
   const session = useBuyerSession();
   const [dialog, setDialog] = useState<"all" | "form" | null>(null);
   const page = useQuery({
@@ -134,28 +138,32 @@ function CardReviewsInner({ card }: { card: FeedCard }) {
     queryFn: () => getMyReview(card.id),
     enabled: session.isLoggedIn,
   });
+  // «Що я можу оцінити»: the button only for a buyer who received this product.
+  const reviewable = useQuery({
+    queryKey: reviewableKey,
+    queryFn: getReviewable,
+    enabled: session.isLoggedIn,
+  });
   const ownReview = session.isLoggedIn ? (mine.data ?? null) : null;
-
-  const onWrite = () => {
-    if (session.isPending) return;
-    if (!session.isLoggedIn) {
-      // A guest logs in first and comes back to this page.
-      void navigate(
-        loginPathWithNext(`${location.pathname}${location.search}`),
-      );
-      return;
-    }
-    setDialog("form");
-  };
+  const purchase =
+    reviewable.data?.toReview.find((item) => item.productId === card.id) ??
+    null;
+  const action = session.isLoggedIn
+    ? cardReviewAction(
+        card.id,
+        ownReview !== null,
+        reviewable.data?.toReview ?? null,
+      )
+    : null;
 
   return (
     <>
       <CardReviewsView
         page={page.data ?? null}
         brandName={card.brandName}
-        hasMine={ownReview !== null}
+        action={action}
         onAll={() => setDialog("all")}
-        onWrite={onWrite}
+        onWrite={() => setDialog("form")}
       />
       {dialog === "all" &&
         createPortal(
@@ -170,7 +178,7 @@ function CardReviewsInner({ card }: { card: FeedCard }) {
         createPortal(
           <ReviewFormDialog
             productId={card.id}
-            sizes={sizeOptions(card.sizes)}
+            purchasedSize={purchase?.sizeLabel ?? null}
             mine={ownReview}
             onClose={() => setDialog(null)}
           />,

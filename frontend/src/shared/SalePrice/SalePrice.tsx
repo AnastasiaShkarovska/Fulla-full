@@ -11,6 +11,9 @@ type Priced = CardSale & { priceUah: number };
  * the grid tile, the small thumbnails of the collections). Without a sale: the plain price in
  * the caller's style, exactly as before. With one: the new price red, the old one grey and
  * struck through beside it, and «Акція до 15 грудня» under them when the sale has an end date.
+ * «Вподобане» (`wasUah`, the price at the like): a product that got cheaper since shows the same
+ * two prices — the new one red, the one of the like struck through — read as «Нова ціна 899
+ * грн, була 999 грн». A brand's sale with a higher old price wins.
  */
 export function SalePrice({
   card,
@@ -19,6 +22,7 @@ export function SalePrice({
   showEnd = true,
   tag: Tag = "p",
   now,
+  wasUah,
 }: {
   card: Priced;
   /** The price's own style (e.g. the card's `.price`). */
@@ -31,8 +35,31 @@ export function SalePrice({
   tag?: "p" | "span";
   /** For tests: the moment to judge the end of the sale by. */
   now?: number;
+  /** «Вподобане»: the price when it was liked; shown struck through when it was higher. */
+  wasUah?: number;
 }) {
   const sale = saleOf(card, now);
+  const dropped =
+    wasUah !== undefined &&
+    wasUah > card.priceUah &&
+    (sale === null || wasUah > sale.oldPriceUah);
+  if (dropped) {
+    return (
+      <Tag
+        className={`${className ?? ""} ${styles.salePrice}`.trim()}
+        data-price-drop=""
+      >
+        <span className={styles.newPrice}>
+          <span className={styles.visuallyHidden}>{t.droppedNewLabel} </span>
+          {format(card.priceUah)}
+        </span>
+        <s className={styles.oldPrice}>
+          <span className={styles.visuallyHidden}>{t.droppedWasLabel} </span>
+          {format(wasUah)}
+        </s>
+      </Tag>
+    );
+  }
   if (sale === null) {
     return <Tag className={className}>{format(card.priceUah)}</Tag>;
   }

@@ -35,8 +35,24 @@
   white-space: nowrap;
 }
 
+/* The soft star (Star.tsx): sits on the text line like a letter. */
+.starIcon {
+  display: inline-block;
+  flex: 0 0 auto;
+  vertical-align: -0.125em;
+}
+
+/* A single gold star before a number («★ 4.6 · 12»). */
 .star {
-  color: var(--color-rating-star);
+  color: var(--star-filled);
+}
+
+/* Five stars of a rating (StarRating): gold full, beige empty, an average's part. */
+.starRating {
+  display: inline-flex;
+  gap: 1px;
+  align-items: center;
+  vertical-align: -0.125em;
 }
 
 .chips {
@@ -84,9 +100,7 @@
 }
 
 .stars {
-  color: var(--color-rating-star);
   font-size: var(--font-size-sm);
-  letter-spacing: 0.05em;
   white-space: nowrap;
 }
 
@@ -96,11 +110,21 @@
   color: var(--color-text-muted);
 }
 
+/* «✓ Покупка підтверджена»: a small olive tick and text (a review tied to a received order). */
 .verified {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
   margin: 0;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
-  color: var(--color-success);
+  color: var(--color-olive-dark);
+}
+
+.verifiedIcon {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
 }
 
 .text {
@@ -283,25 +307,53 @@
   gap: var(--space-half);
 }
 
-.starButton {
+/* A star of the form: only the star — no square, frame or fill behind it in any state (the
+   global button hover / active is reset here). Empty: light beige; under the pointer and
+   before it: grey (a preview); chosen: gold. */
+.starButton,
+.starButton:hover:not(:disabled),
+.starButton:active:not(:disabled) {
+  min-width: 0;
   min-height: auto;
-  padding: 0 var(--space-half);
+  padding: 2px;
   border: none;
+  border-radius: 50%;
+  outline: none;
   background: none;
-  color: var(--color-text-subtle);
+  box-shadow: none;
+  color: var(--star-empty);
   font-size: var(--font-size-2xl);
-  line-height: 1;
+  line-height: 0;
   cursor: pointer;
 }
 
-.starButton[data-on="true"] {
-  color: var(--color-rating-star);
+.starButton[data-state="on"],
+.starButton[data-state="on"]:hover:not(:disabled) {
+  color: var(--star-filled);
 }
 
+.starButton[data-state="preview"],
+.starButton[data-state="preview"]:hover:not(:disabled) {
+  color: var(--star-hover);
+}
+
+/* The keyboard only: a round gold ring around the star. */
 .starButton:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-text);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  outline: var(--focus-ring-width) solid var(--star-filled);
+  outline-offset: 0;
+}
+
+/* «Ви купили розмір M» in the form, read-only. */
+.purchasedSize {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.optional {
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-muted);
+  text-transform: none;
 }
 
 .fitButtons {
@@ -310,7 +362,6 @@
   gap: var(--space-1);
 }
 
-.select,
 .textarea {
   width: 100%;
   padding: var(--space-1) var(--space-2);

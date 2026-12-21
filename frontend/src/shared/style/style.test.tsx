@@ -401,13 +401,13 @@ function html(node: ReactNode): string {
 }
 
 describe("pages", () => {
-  it("/account/style offers every group, «Зберегти» and «Скинути все»", () => {
+  it("/account/style offers every group, «Твоя стрічка», «Зберегти» and «Скинути все»", () => {
     const page = html(<StylePage />);
     for (const text of [
       styleTexts.pageTitle,
       styleTexts.brandsTitle,
-      styleTexts.colorsLike,
-      styleTexts.colorsDislike,
+      // One row of colours (three states by tap) instead of «Люблю» / «Не люблю».
+      styleTexts.colorsHint,
       styleTexts.stylesTitle,
       styleTexts.styles.ethno,
       styleTexts.topSizes,
@@ -418,6 +418,7 @@ describe("pages", () => {
       styleTexts.fits.oversized,
       styleTexts.occasionsTitle,
       styleTexts.occasions.travel,
+      styleTexts.summaryTitle,
       styleTexts.save,
       styleTexts.reset,
     ]) {

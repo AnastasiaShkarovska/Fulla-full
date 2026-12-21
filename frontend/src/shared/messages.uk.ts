@@ -119,9 +119,13 @@ export const messages: Record<ErrorCode, string> = {
   RETURN_QUANTITY_EXCEEDED: "Ця річ уже є в іншій заявці на повернення",
   EXCHANGE_VARIANT_UNAVAILABLE:
     "Такого розміру чи кольору цього товару зараз немає в наявності",
+  MEASUREMENTS_INVALID:
+    "Перевір мірки: заповни всі поля в межах, указаних біля них",
+  TAILORING_INVALID: "Перевір налаштування пошиття: доплату, термін і мірки",
   TOO_MANY_REQUESTS: "Забагато спроб. Спробуйте ще раз за хвилину",
   REVIEW_TEXT_REJECTED:
     "У тексті є неприпустимі слова. Перепишіть, будь ласка, без них",
+  REVIEW_NOT_PURCHASED: "Відгук можуть залишити ті, хто купив і отримав цю річ",
   VALIDATION_FAILED: "Перевірте введені дані та спробуйте ще раз",
   UNAUTHENTICATED: "Увійдіть, щоб продовжити",
   FORBIDDEN: "Немає доступу. Оновіть сторінку та спробуйте ще раз",
@@ -466,6 +470,16 @@ export const catalogMenuTexts = {
     SUMMER: "літо",
     AUTUMN: "осінь",
   },
+  /** «Сезон» in the menu: the heading, the four tabs and «зараз зима» under the current one. */
+  seasonTitle: "Сезон",
+  seasonNames: {
+    WINTER: "Зима",
+    SPRING: "Весна",
+    SUMMER: "Літо",
+    AUTUMN: "Осінь",
+  },
+  seasonNow: (season: string) => `зараз ${season}`,
+  seasonLinkLabel: (season: string) => `Свайпати: ${season}`,
   popular: "Популярне",
   categories: "Категорії",
   /** «Верхній одяг · 12»: the group's heading and its number of things. */
@@ -520,6 +534,32 @@ export const catalogMenuTexts = {
   allBrandsLabel: "Усі бренди на головній",
   /** A look tile: the theme's title and «Свайпати». */
   lookLabel: (title: string) => `${title}: свайпати образ`,
+  /* The minimal menu: the left column, 4 columns, «Образ тижня», the phone's accordion. */
+  genderSwitch: "Жіноче чи чоловіче",
+  /** The four columns' headings (shown in capitals); «Сукні» also has the suits. */
+  columns: {
+    outer: "Верхній одяг",
+    top: "Верх",
+    bottom: "Низ",
+    dresses: "Сукні",
+  },
+  /** A column heading is a link to the whole column. */
+  columnAllLabel: (column: string) => `Усе в категорії «${column}»`,
+  /** The phone's accordion rows. */
+  accordion: {
+    outer: "Верхній одяг",
+    top: "Верх",
+    bottom: "Низ",
+    dresses: "Сукні й костюми",
+  },
+  /** The first link of an open accordion row: «Усе в "Верх" · 12». */
+  accordionAll: (column: string, count: number | null) =>
+    count === null ? `Усе в «${column}»` : `Усе в «${column}» · ${count}`,
+  weekly: "Образ тижня",
+  /** «5 речей від 3 брендів». */
+  weeklyMeta: (items: number, brands: number) =>
+    `${items} ${pluralUk(items, ["річ", "речі", "речей"])} від ${brands} ${brands === 1 ? "бренду" : "брендів"}`,
+  weeklyLabel: (title: string) => `Образ тижня: ${title}`,
 } as const;
 
 /**
@@ -701,8 +741,6 @@ export const catalogTexts = {
   heroNext: "Наступний слайд",
   heroDot: (index: number) => `Показати слайд ${index}`,
   title: "Усі товари",
-  /** The heading over the grid for ?sort=newest («Новинки» of the header menu). */
-  newest: "Новинки",
   count: (count: number) => productsCount(count),
   /** While the rest of the catalogue arrives page by page (shared/feedQuery.ts). */
   loadingMore: (loaded: number, total: number) =>
@@ -711,7 +749,7 @@ export const catalogTexts = {
   filtersClose: "Закрити фільтри",
   /** Panel order of the filter groups. */
   /** The categories are in the header («Каталог», shared/CatalogMenu), not in the panel. */
-  filterGroups: ["Розмір", "Ціна", "Бренд", "Колір"],
+  filterGroups: ["Розмір", "Ціна", "Бренд", "Колір", "Сезон"],
   /** The top block of the filter panel on /feed (features/catalog/AppliedFilters). */
   appliedFilters: "Застосовані фільтри",
   /** «×» next to the chosen category's name over the grid. */
@@ -739,6 +777,14 @@ export const catalogTexts = {
     `${label}, ${productsCount(count)}`,
   colorCount: (count: number) => `(${count})`,
   colorChipLabel: (label: string) => `Скинути фільтр: колір ${label}`,
+  /** «Сезон»: four checkboxes with their counts; «· зараз» after the current season. */
+  seasonGroup: "Сезон",
+  seasonNowMark: "· зараз",
+  seasonCount: (count: number) => `${count}`,
+  seasonOptionLabel: (season: string, count: number) =>
+    `${season}, ${count} ${pluralUk(count, ["річ", "речі", "речей"])}`,
+  seasonChip: (label: string) => `Сезон: ${label}`,
+  seasonChipLabel: (label: string) => `Скинути фільтр: сезон ${label}`,
   colorListLabel: "Кольори",
   colorEmpty: "Кольорів поки немає",
   /** Under the base colours: «Більше кольорів +» / «Згорнути −». */
@@ -788,10 +834,14 @@ export const catalogTexts = {
   brandTileLabel: (name: string, count: number) =>
     `Бренд ${name}, ${productsCount(count)}`,
   /** A brand's slide of the hero carousel (catalog/BrandBannerSlide). */
-  brandBannerCta: "Переглянути",
-  brandBannerCtaLabel: (name: string, count: number) =>
-    `Переглянути бренд ${name}, ${productsCount(count)}`,
+  brandBannerSwipe: "Свайпати",
+  brandBannerSwipeLabel: (name: string) => `Свайпати речі бренду ${name}`,
+  brandBannerAll: "Усі речі бренду",
+  brandBannerAllLabel: (name: string, count: number) =>
+    `Усі речі бренду ${name}, ${productsCount(count)}`,
   brandBannerPhotoAlt: (name: string) => `${name} — фото колекції`,
+  /** ADR-0037: the ribbon of the «Бренд тижня» slide, the hero carousel's first. */
+  brandOfWeek: "Бренд тижня",
   backToAll: "Увесь каталог",
   brandPageEmpty: "Товарів цього бренду поки немає",
   brandPageTitle: (name: string) => `${name} — FULLA`,
@@ -1631,9 +1681,36 @@ export const cartTexts = {
   /** Under the quantity when the known stock is reached. */
   noMoreInStock: "Більше немає в наявності",
   leftPieces: (count: number) => `Залишилось ${count} шт.`,
-  /** Under «Разом» while a line can't be ordered; «Оформити замовлення» is disabled then. */
-  fixProblems:
-    "Приберіть товари, які зараз не можна купити, щоб оформити замовлення",
+  /** A line that can't be ordered now: the pill with its reason (GET /api/cart unavailableReason). */
+  unavailable: {
+    WITHDRAWN: () => "Знято з продажу",
+    BRAND_UNAVAILABLE: () => "Бренд тимчасово не приймає замовлення",
+    OUT_OF_STOCK: () => "Немає в наявності",
+    COLOR_OUT_OF_STOCK: (line: { color: string }) =>
+      line.color
+        ? `Кольору «${line.color}» немає в наявності`
+        : "Немає в наявності",
+    SIZE_OUT_OF_STOCK: (line: { size: string }) =>
+      `Розміру ${line.size} немає в наявності`,
+    NOT_ENOUGH_QUANTITY: (line: { stock?: number }) =>
+      `Лишилось лише ${line.stock ?? 0} — зменш кількість`,
+    TAILORING_OFF: () => "Бренд більше не шиє цю річ під мірки",
+    MEASUREMENTS_REQUIRED: () => "Бренд просить ще мірки — натисни «Змінити»",
+  },
+  /** For a screen reader, on the whole line. */
+  unavailableDescription: (reason: string) => `Недоступно: ${reason}`,
+  chooseOtherSize: "Обрати інший розмір",
+  reduceTo: (count: number) => `Зменшити до ${count}`,
+  moveToFavorites: "У вподобане",
+  moveToFavoritesLabel: (name: string) => `Перенести у Вподобане: ${name}`,
+  /** Under a brand whose every line is unavailable. */
+  brandUnavailable: "Ці товари зараз недоступні",
+  /** Above «Оформити замовлення» while some lines can't be ordered (they stay in the cart). */
+  someUnavailable: (count: number) =>
+    `${count} ${pluralUk(count, ["товар", "товари", "товарів"])} зараз ${count === 1 ? "недоступний" : "недоступні"} й не ${count === 1 ? "потрапить" : "потраплять"} у замовлення`,
+  showUnavailable: "Показати",
+  /** Under the disabled «Оформити замовлення» when no line can be ordered. */
+  allUnavailable: "Усі товари зараз недоступні",
   itemsCount: (count: number) =>
     `${count} ${pluralUk(count, ["товар", "товари", "товарів"])}`,
   parcelsNote: (count: number) =>
@@ -1679,6 +1756,10 @@ export const checkoutTexts = {
   payCard: "Карткою онлайн",
   payCardHint:
     "Оплата на захищеній сторінці платіжного сервісу. Дані картки FULLA не бачить.",
+  /** «QR-кодом через застосунок банку»: the same card payment, shown as a QR code. */
+  payQr: "QR-кодом через застосунок банку",
+  payQrHint:
+    "Скануй QR камерою телефону або в застосунку банку й оплати там — це вікно саме побачить оплату.",
   payCod: "Накладений платіж",
   payCodHint:
     "Оплата при отриманні у Новій Пошті (перевізник бере комісію за переказ).",
@@ -1690,6 +1771,7 @@ export const checkoutTexts = {
   terms: "Я погоджуюся з",
   termsLink: "умовами покупки",
   submitCard: "Перейти до оплати",
+  submitQr: "Оплатити",
   submitCod: "Підтвердити замовлення",
   submitting: "Оформлюємо…",
   emptyCart: "У кошику немає товарів для оформлення.",
@@ -1697,6 +1779,20 @@ export const checkoutTexts = {
   priceChanged: "Ціни оновлено — перевірте суму й підтвердіть ще раз.",
   /** A closed, filled «Оплата» step. */
   payCardSummary: "Оплата карткою онлайн",
+  payQrSummary: "QR-кодом через застосунок банку",
+  /** The QR payment window. */
+  qrTitle: "Скануй камерою телефону або застосунком банку",
+  qrLabel: (amount: string) => `QR-код для оплати ${amount}`,
+  qrOrder: (number: string) => `Замовлення ${number}`,
+  qrWaiting: "Чекаємо на оплату…",
+  qrTimeLeft: "Код дійсний ще",
+  qrExpired: "Час вийшов",
+  qrNew: "Показати новий QR",
+  qrOpenHere: "Відкрити на цьому пристрої",
+  qrOtherMethod: "Інший спосіб оплати",
+  qrLocalHint:
+    "Щоб відкрити з телефону, задай публічну адресу (FULLA_PUBLIC_BASE_URL).",
+  qrPreparing: "Готуємо QR-код…",
   payCodSummary: "Накладений платіж",
   /** The header of a step opens and closes it; ✓ = filled in. */
   stepDone: "заповнено",
@@ -1765,6 +1861,50 @@ export const plusTexts = {
     },
   ],
   demoNote: "Демо: оплата з'явиться згодом",
+  /** /plus as a plan card. */
+  subtitle: "Приміряй одяг до того, як купити",
+  planLabel: "Тариф FULLA+",
+  /** «99 ₴» (PLUS_PRICE_UAH in features/plus/PlusPage.tsx). */
+  price: (uah: number) => `${uah} ₴`,
+  perMonth: "на місяць",
+  /** Only what works in the code: the try-on, the private photo, the limits, the cancel. */
+  planFeatures: (plusLimit: number, accountLimit: number) => [
+    "Примірка одягу на собі",
+    "Фото бачиш лише ти, видаляєш будь-коли",
+    `До ${plusLimit} речей у Вподобаному (без підписки — ${accountLimit})`,
+    "Скасування будь-коли",
+  ],
+  loginAndSubscribe: "Увійти й підписатися",
+  subscribeNow: "Підписатися",
+  activeBadge: "Підписка активна",
+  manage: "Керувати",
+  demoSmall: "Демо-режим: оплата з'явиться згодом",
+  manageTitle: "Керування підпискою",
+  exampleLabel: "Приклад примірки",
+  exampleCaption: "Так виглядатиме твоя примірка",
+  exampleAlt: (name: string) => `Фото товару з каталогу: ${name}`,
+  faqTitle: "Питання й відповіді",
+  faq: (accountLimit: number) => [
+    {
+      question: "Як працює примірка?",
+      answer:
+        "Завантаж одне своє фото на повний зріст (JPG, PNG або WEBP), відкрий картку товару й натисни «Приміряти». Сервіс примірки поєднає твоє фото з фото речі й покаже, як вона виглядатиме на тобі. Примірка доступна лише з активною підпискою. Поки FULLA працює в демо-режимі, результат може бути спрощеним — наприклад, твоє фото й фото речі поруч.",
+    },
+    {
+      question: "Хто бачить мої фото?",
+      answer:
+        "Твоє фото бачиш лише ти. Щоб створити примірку, ми передаємо його сервісу примірки на час створення зображення: фото обробляє сервіс примірки й не показується іншим користувачам. Готові примірки ненадовго зберігаються в пам'яті сервера, щоб не створювати їх двічі, і зникають, коли ти видаляєш або замінюєш фото. Видалити фото можна будь-коли — і після скасування підписки теж.",
+    },
+    {
+      question: "Що буде з Вподобаним, якщо скасувати?",
+      answer: `Нічого не зникне: усі збережені речі залишаться у Вподобаному. Але нові можна буде додати лише тоді, коли там буде менше ніж ${accountLimit} речей — це ліміт без підписки.`,
+    },
+    {
+      question: "Як скасувати підписку?",
+      answer:
+        "На цій сторінці, у блоці «Керування підпискою», натисни «Скасувати підписку» й підтверди. Підписка вимкнеться одразу. Це демо, тож оплати не було й повертати нічого не потрібно.",
+    },
+  ],
   subscribe: "Підписатись",
   subscribing: "Підписуємо…",
   active: "Підписка FULLA+ активна",
@@ -1859,6 +1999,10 @@ export const plusTexts = {
 
 export const paymentTexts = {
   fakeTitle: "Тестова оплата",
+  /** /checkout/pay/go: the page a payment QR code opens; it posts the form to LiqPay. */
+  handoffTitle: "Відкриваємо сторінку оплати…",
+  handoffButton: "Перейти до оплати",
+  handoffInvalid: "Посилання на оплату недійсне. Відскануй новий QR-код.",
   fakeNote:
     "Це тестова сторінка для розробки (FakeProvider). Справжні гроші не списуються.",
   fakeAmount: (amount: string, order: string) =>
@@ -2257,6 +2401,41 @@ export const termsTexts = {
 /** «Твій стиль»: /account/style, the block on /account, the offer and the feed switch. */
 export const styleTexts = {
   pageTitle: "Налаштуй стрічку під себе",
+  /** The panel with a summary (/account/style). */
+  pageIntroShort:
+    "Обери, що тобі до душі, — такі речі з'являтимуться в стрічці раніше. Інші теж показуватимуться.",
+  summaryTitle: "Твоя стрічка",
+  liftedNumber: (count: number) => `≈ ${count}`,
+  liftedLabel: (count: number) =>
+    pluralUk(count, [
+      "річ підніметься вище у стрічці",
+      "речі піднімуться вище у стрічці",
+      "речей піднімуться вище у стрічці",
+    ]),
+  /** The phone's bottom bar. */
+  liftedBar: (count: number) =>
+    `≈ ${count} ${pluralUk(count, ["річ", "речі", "речей"])}`,
+  counting: "Рахуємо…",
+  nothingChosen: "Обери хоч щось — і стрічка підлаштується",
+  unsaved: "Є незбережені зміни",
+  savedMark: "Збережено ✓",
+  chosenLabel: "Обране",
+  showChosen: "Показати обране",
+  hideChosen: "Сховати обране",
+  removeChip: (label: string) => `Прибрати: ${label}`,
+  likedChip: (label: string) => `люблю ${label}`,
+  dislikedChip: (label: string) => `не люблю ${label}`,
+  chipTopSize: (size: string) => `верх ${size}`,
+  chipBottomSize: (size: string) => `низ ${size}`,
+  chipBudget: (min: number | null, max: number | null) =>
+    min !== null && max !== null
+      ? `${min} – ${max} грн`
+      : min !== null
+        ? `від ${min} грн`
+        : `до ${max ?? 0} грн`,
+  colorsHint: "Тап — люблю, ще тап — не люблю, ще — скинути",
+  colorAria: (name: string, state: "neutral" | "liked" | "disliked") =>
+    `${name}: ${state === "liked" ? "люблю" : state === "disliked" ? "не люблю" : "без вибору"}`,
   pageIntro:
     "Обери, що тобі подобається, — такі речі з'являтимуться в стрічці й «Усіх товарах» раніше. Усе необов'язково, змінити можна будь-коли. Інші бренди теж показуватимуться.",
   accountTitle: "Твій стиль",
@@ -2351,11 +2530,34 @@ export const feedRankingTexts = {
   },
   /** The hint's accessible name: «Чому ця річ тут: Новинка». */
   reasonLabel: (reason: string) => `Чому ця річ тут: ${reason}`,
+  /** The looks (feedRules.ts COLLECTION_THEMES), by key. */
   collections: {
     date: "Образ на побачення",
     beige: "Все в бежевому",
     office: "Офіс без нудьги",
+    allBlack: "Total black",
+    minimal: "Тихий мінімалізм",
+    cityWeekend: "Вихідні в місті",
+    denim: "Денім на денім",
+    monochrome: "Один колір з голови до ніг",
+    everyday: "На кожен день",
+    evening: "Вечірній вихід",
+    smartCasual: "Smart casual",
+    study: "На пари",
     warm: "Тепло й стильно",
+    winterWalk: "Зимова прогулянка",
+    cozy: "Затишні светри",
+    trench: "Сезон тренчів",
+    pastel: "Пастель",
+    firstWarm: "Перші теплі дні",
+    linen: "Льон і легкість",
+    vacation: "Відпустка",
+    summerNight: "Літній вечір",
+    layers: "Шари й текстури",
+    autumnTones: "Осінні відтінки",
+    rainy: "Дощовий день",
+    newYear: "Новорічна вечірка",
+    valentine: "14 лютого",
   } as Record<string, string>,
   collectionKicker: "Добірка",
   collectionCount: (n: number) =>
@@ -2552,13 +2754,25 @@ export const discountTexts = {
   promoApply: "Застосувати",
   promoApplying: "Перевіряємо…",
   promoRemove: (code: string) => `Прибрати промокод ${code}`,
+  /** «Сканувати»: a QR code of a promo code or a certificate, by the camera. */
+  promoScanLabel: "Сканувати QR-код промокоду або сертифіката",
+  scanTitle: "Наведи камеру на QR-код",
+  scanHint: "Промокод або сертифікат FULLA",
+  scanStarting: "Вмикаємо камеру…",
+  scanClose: "Закрити",
+  scanInsecure: "Сканер працює лише на захищеному з'єднанні (https).",
+  scanNoCamera: "Камеру не знайдено. Введи код вручну.",
+  scanDenied:
+    "Доступ до камери заборонено. Дозволь його в налаштуваннях браузера або введи код вручну.",
+  scanFailed: "Не вдалося увімкнути камеру. Введи код вручну.",
+  scanNotCode: "Цей QR-код не схожий на промокод. Спробуй інший.",
+  scanCertificate:
+    "Сертифікати поки в демо-режимі й не застосовуються до замовлення.",
   useBonuses: (available: number) =>
     `Списати бонуси (доступно ${available} грн)`,
-  /** «Вподобане подешевшало». */
-  droppedBy: (amount: number) => `Подешевшало на ${amount} грн`,
-  droppedCount: (count: number) =>
-    `Подешевшало: ${count} ${pluralUk(count, ["річ", "речі", "речей"])}`,
-  droppedFilterLabel: "Показати лише речі, що подешевшали",
+  /** «Вподобане подешевшало»: read out as «Нова ціна 899 грн, була 999 грн». */
+  droppedNewLabel: "Нова ціна",
+  droppedWasLabel: ", була",
   favoritesDropped: "Вподобане: є речі, що подешевшали",
   /** «Щасливий свайп» over the card in the feed. */
   luckyBanner: (percent: number) =>
@@ -2600,12 +2814,11 @@ export const themeTexts = {
   settingsTitle: "Налаштування",
   title: "Тема сайту",
   choices: {
-    auto: "Авто",
-    light: "Світла",
+    // "auto" keeps its value in the API and localStorage: always the light theme.
+    auto: "Світла",
     dark: "Темна",
     eye: "Для очей",
   },
-  hint: "Авто — як у системі телефона чи ноутбука",
 } as const;
 
 /** Texts that used to be written inline in pages: loading, 404, the start page, the carousel. */
@@ -2786,6 +2999,9 @@ export const reviewTexts = {
   /** «★ 4.6 · 12» on the card's front, read out in full. */
   badgeLabel: (average: string, count: number) =>
     `Оцінка ${average} з 5, ${count} ${pluralUk(count, ["відгук", "відгуки", "відгуків"])}`,
+  /** Stars of an average (5 stars, the last one partly filled), read out: «Оцінка 4,3 з 5». */
+  averageStarsLabel: (average: number) =>
+    `Оцінка ${average.toFixed(1).replace(".", ",")} з 5`,
   starsLabel: (rating: number) => `${rating} з 5`,
   fits: {
     TRUE_TO_SIZE: "В розмір",
@@ -2794,8 +3010,9 @@ export const reviewTexts = {
   },
   fitChip: (label: string, count: number) => `${label} · ${count}`,
   fitSummaryLabel: "Як сідає розмір",
-  size: (label: string) => `Розмір ${label}`,
-  verified: "✓ Купила на FULLA",
+  size: (label: string) => `Розмір: ${label}`,
+  /** A review tied to a received order line (an olive tick before it). */
+  verified: "Покупка підтверджена",
   anonymous: "Покупець",
   readMore: "Читати далі",
   readLess: "Згорнути",
@@ -2804,7 +3021,7 @@ export const reviewTexts = {
   all: "Усі відгуки →",
   write: "Залишити відгук",
   editMine: "Редагувати мій відгук",
-  empty: "Поки що немає відгуків. Будьте першими!",
+  empty: "Поки що немає відгуків. Відгук можуть залишити ті, хто купив цю річ.",
   loading: "Завантажуємо відгуки…",
   loadError: "Не вдалося завантажити відгуки",
   retry: "Спробувати ще раз",
@@ -2816,11 +3033,31 @@ export const reviewTexts = {
   formTitle: "Ваш відгук",
   editTitle: "Мій відгук",
   ratingLabel: "Оцінка",
-  ratingStar: (rating: number) =>
-    `${rating} ${pluralUk(rating, ["зірка", "зірки", "зірок"])}`,
+  /** A star of the form's radiogroup «Оцінка»: «3 з 5». */
+  ratingStar: (rating: number) => `${rating} з 5`,
   sizeLabel: "Розмір",
   sizeNone: "Не вказувати",
-  fitLabel: "Як сів розмір",
+  fitLabel: "Розмір підійшов?",
+  optional: "необов'язково",
+  /** The form's answers to «Розмір підійшов?», in this order. */
+  fitAnswers: {
+    RUNS_SMALL: "Маломірить",
+    TRUE_TO_SIZE: "Точно",
+    RUNS_LARGE: "Великомірить",
+  },
+  /** The purchased size in the form (read-only). */
+  purchasedSize: (label: string) => `Ви купили розмір ${label}`,
+  /* «Мої замовлення»: the received lines and their reviews. */
+  orderReviewsLabel: "Відгуки на отримані речі",
+  leave: "Залишити відгук",
+  yours: "Ваш відгук",
+  change: "Змінити",
+  changeOf: (name: string) => `Змінити відгук на «${name}»`,
+  leaveFor: (name: string) => `Залишити відгук на «${name}»`,
+  promptText: "Оціни нещодавні покупки — це допоможе іншим з розміром",
+  promptCount: (count: number) =>
+    `${count} ${pluralUk(count, ["річ чекає", "речі чекають", "речей чекають"])} на оцінку`,
+  promptLink: "Оцінити",
   textLabel: "Відгук",
   textPlaceholder: "Що сподобалось, як сидить, якість тканини…",
   counter: (length: number, max: number) => `${length}/${max}`,
@@ -2913,6 +3150,7 @@ export const filtersBarTexts = {
 /* ---------- «Запитати бренд» (ADR-0035) ---------- */
 
 export const questionTexts = {
+  /** The link on the open card's back, beside the sizes (questions are private: buyer ↔ brand). */
   ask: "Запитати бренд",
   /** The guest's dialog: asking needs an account, browsing doesn't (BR-03). */
   loginTitle: "Увійдіть, щоб запитати",
@@ -2933,22 +3171,16 @@ export const questionTexts = {
   },
   textLabel: "Ваше питання",
   placeholder: "Наприклад: які заміри грудей у розмірі M?",
-  hint: "Відповідь прийде в «Мої питання»",
+  hint: "Бренд відповість вам особисто — відповідь з'явиться в розділі «Мої питання»",
   counter: (length: number, max: number) => `${length}/${max}`,
   send: "Надіслати",
   sending: "Надсилаємо…",
-  topicRequired: "Оберіть тему питання.",
   textRequired: "Напишіть питання — до 1000 символів.",
   tooMany: "Забагато питань за годину. Спробуйте трохи пізніше.",
-  sentTitle: "Питання надіслано",
+  sentTitle: "Питання надіслано бренду",
   sentText:
     "Бренд відповість у «Мої питання». Ми покажемо там позначку нової відповіді.",
   openMine: "Мої питання",
-  /** The public block on the open card. */
-  qaTitle: (count: number) => `Питання і відповіді · ${count}`,
-  qaEmpty: "Питань ще немає. Запитайте першими.",
-  showMore: "Показати ще",
-  showLess: "Згорнути",
   buyer: "Покупець",
   brandAnswer: "Відповідь бренду",
   /** «Мої питання». */
@@ -2960,7 +3192,7 @@ export const questionTexts = {
     "Питань ще немає. Запитайте бренд на картці товару — відповідь з'явиться тут.",
   toCatalog: "До каталогу",
   statuses: {
-    OPEN: "Чекає відповіді",
+    OPEN: "Чекаємо на відповідь бренду",
     ANSWERED: "Є відповідь",
     CLOSED: "Закрито",
   },
@@ -2982,25 +3214,28 @@ export const questionTexts = {
 } as const;
 
 export const brandQuestionTexts = {
-  nav: "Питання",
+  nav: "Питання покупців",
   navNew: (count: number) =>
     `${count} ${pluralUk(count, ["питання без відповіді", "питання без відповіді", "питань без відповіді"])}`,
   title: "Питання покупців",
   tabsLabel: "Питання за станом",
-  tabs: { NEW: "Нові", ANSWERED: "Відповіли", CLOSED: "Закриті" },
+  tabs: { NEW: "Без відповіді", ANSWERED: "Відповіли", CLOSED: "Закриті" },
   tabCount: (label: string, count: number) => `${label} · ${count}`,
   empty: {
-    NEW: "Нових питань немає.",
+    NEW: "Питань без відповіді немає.",
     ANSWERED: "Тут будуть питання, на які ви відповіли.",
     CLOSED: "Закритих питань немає.",
   },
   overdue: "Понад 24 год без відповіді",
   overdueSummary: (count: number) =>
     `${count} ${pluralUk(count, ["питання чекає", "питання чекають", "питань чекають"])} відповіді понад 24 години`,
-  publicLabel: "Показати всім на сторінці товару",
-  publicHint:
-    "Покупці побачать перше питання й вашу першу відповідь — без імені покупця.",
-  publicNeedsAnswer: "Спершу відповідайте на питання.",
+  /** The mark of a thread the brand has answered (the list and the thread). */
+  answered: "Відповіли",
+  /** The chat's send button in the cabinet. */
+  reply: "Відповісти",
+  /** Questions are private: only the buyer who asked sees the answer. */
+  privateNote:
+    "Питання бачите лише ви й покупець — на сторінці товару їх немає.",
   close: "Закрити",
   closeHint: "Покупець більше не зможе дописати в це питання.",
   write: "Написати відповідь…",
@@ -3027,4 +3262,395 @@ export const adminQuestionTexts = {
   },
   hiddenNote:
     "Приховано — покупець і бренд бачать «Повідомлення приховано модератором».",
+} as const;
+
+/** «Новинки» (ADR-0036): the page of ?new=true, the swipe feed's hint and the cabinet badge. */
+export const newArrivalsTexts = {
+  title: "Новинки",
+  /** Under the title: the server's window (14 days, or 30 while fewer than 12 are new). */
+  subtitle: (days: number) =>
+    days >= 30
+      ? "Речі, що з'явились на FULLA за останній місяць · оновлюється щодня"
+      : `Речі, що з'явились на FULLA за останні ${days} ${pluralUk(days, ["день", "дні", "днів"])} · оновлюється щодня`,
+  groups: {
+    thisWeek: "Цього тижня",
+    lastWeek: "Минулого тижня",
+    earlier: "Раніше цього місяця",
+  },
+  empty: "Поки що нових речей немає. Зазирни трохи згодом.",
+  emptyLink: "Перейти в каталог",
+  listLabel: "Новинки",
+  /** The brand cabinet, next to a card that is new: «Новинка до 24.01». */
+  badgeUntil: (date: string) => `Новинка до ${date}`,
+  badgeHint: (days: number) =>
+    `Річ показується в «Новинках» ${days} ${pluralUk(days, ["день", "дні", "днів"])} від першої публікації. Повторна публікація цього не змінює.`,
+} as const;
+
+/** «Образи» (/looks, ADR-0031 п. 8): every look of these 3 days, in the rotation's order. */
+export const looksTexts = {
+  title: "Образи",
+  subtitle: "Добірки речей, які вдягаються разом · оновлюються кожні 3 дні",
+  count: (items: number, brands: number) =>
+    `${items} ${pluralUk(items, ["річ", "речі", "речей"])} від ${brands} ${pluralUk(brands, ["бренду", "брендів", "брендів"])}`,
+  swipe: "Свайпати образ",
+  swipeLabel: (title: string) => `${title}: свайпати образ`,
+  empty: "Зараз образів немає: у каталозі замало речей для них.",
+  emptyLink: "Перейти в каталог",
+  loading: "Збираємо образи…",
+  error: "Не вдалося завантажити образи",
+  retry: "Спробувати ще раз",
+} as const;
+
+/**
+ * Brand rewards (ADR-0037): «Бренд тижня», the badges and the levels — on the home page, the
+ * brand pages and tiles, the product cards, the brand cabinet («Нагороди», «Як це працює») and
+ * the administrator's «Нагороди». The numbers in the rules are RewardRules' (the server's).
+ */
+export const rewardsTexts = {
+  brandOfWeek: "Бренд тижня",
+  brandOfWeekHint:
+    "Бренд із найбільшою кількістю виконаних замовлень за минулий тиждень",
+  viewBrand: "Дивитись бренд",
+  brandOfWeekLogo: (name: string) => `Логотип ${name}`,
+  badges: {
+    BUYERS_FAVORITE: "Улюблений бренд покупців",
+    FAST_SHIPPING: "Швидка відправка",
+    FAST_REPLIES: "Швидко відповідає",
+    FEW_RETURNS: "Мало повернень",
+  },
+  /** Short labels for the small chips (product cards). */
+  badgesShort: {
+    BUYERS_FAVORITE: "Улюблений",
+    FAST_SHIPPING: "Швидка відправка",
+    FAST_REPLIES: "Швидко відповідає",
+    FEW_RETURNS: "Мало повернень",
+  },
+  badgeHints: {
+    BUYERS_FAVORITE:
+      "Щонайменше 10 відгуків від тих, хто справді купив, і середня оцінка від 4,5",
+    FAST_SHIPPING:
+      "Щонайменше 90 % замовлень за останні 30 днів відправлено протягом 2 днів",
+    FAST_REPLIES:
+      "На питання покупців відповідає в середньому швидше, ніж за добу",
+    FEW_RETURNS: "Повертають менше ніж 5 % речей, проданих за останні 90 днів",
+  },
+  tiers: { NEW: "Новий", SILVER: "Срібний", GOLD: "Золотий" },
+  tierBadge: { SILVER: "Срібний бренд", GOLD: "Золотий бренд" },
+  tierHints: {
+    SILVER: "20+ виконаних замовлень за останні 90 днів",
+    GOLD: "100+ виконаних замовлень за 90 днів і середня оцінка від 4,3",
+  },
+  /** The «?» of a chip: its name, and what it is for. */
+  infoLabel: (name: string) => `${name}: за що відзнака`,
+  brandBadgesLabel: "Відзнаки бренду",
+
+  // ---- the brand cabinet: /brand/rewards ----
+  nav: "Нагороди",
+  title: "Нагороди",
+  intro:
+    "Продавайте через FULLA, відправляйте швидко й відповідайте покупцям — і бренд отримує відзнаки та більше показів у стрічці.",
+  howLink: "Як це працює",
+  loading: "Завантаження…",
+  level: "Ваш рівень",
+  boost: (boost: string) => `Покази у стрічці ×${boost}`,
+  newBrandUntil: (date: string) =>
+    `Новий бренд: додаткові покази у стрічці до ${date}`,
+  nextLevel: (tier: string) => `До рівня «${tier}»`,
+  topLevel: "Найвищий рівень — так тримати!",
+  ratingNeeded: (rating: string) => `і середня оцінка від ${rating}`,
+  currentRating: (rating: string) => `зараз ${rating}`,
+  noRating: "ще немає відгуків",
+  badgesTitle: "Відзнаки",
+  earned: "Отримано",
+  revoked: (date: string) => `Знято адміністратором до ${date}`,
+  weekTitle: "Бренд тижня",
+  weekCurrent: "Цього тижня ви — Бренд тижня! Ваш бренд перший на головній.",
+  weekNotEligible:
+    "Цього тижня бренд не бере участі: Бренд тижня не може перемогти двічі поспіль.",
+  weekLead: "Зараз ви лідер тижня",
+  weekEnds: (date: string) => `Тиждень закінчується ${date}`,
+  weekProgress: (orders: number, items: number) =>
+    `Цього тижня: ${orders} ${pluralUk(orders, ["замовлення", "замовлення", "замовлень"])}, ${items} ${pluralUk(items, ["річ", "речі", "речей"])}`,
+  historyTitle: "Історія",
+  historyEmpty: "Бренд ще не був Брендом тижня.",
+  historyItem: (range: string) => `Бренд тижня ${range}`,
+  historyRevoked: "знято",
+  soon: "Знижка на комісію для Золотих брендів — скоро.",
+  /** «ще 4 продажі», «ще 3 відгуки» … */
+  more: {
+    orders: (n: number) =>
+      `ще ${n} ${pluralUk(n, ["продаж", "продажі", "продажів"])}`,
+    reviews: (n: number) =>
+      `ще ${n} ${pluralUk(n, ["відгук", "відгуки", "відгуків"])}`,
+    fiveStarReviews: (n: number) =>
+      `ще ${n} ${pluralUk(n, ["відгук", "відгуки", "відгуків"])} на 5 зірок`,
+    fastOrders: (n: number) =>
+      `ще ${n} ${pluralUk(n, ["замовлення", "замовлення", "замовлень"])}, відправлених за 2 дні`,
+    questions: (n: number) =>
+      `ще ${n} ${pluralUk(n, ["питання", "питання", "питань"])} від покупців`,
+    items: (n: number) =>
+      `ще ${n} ${pluralUk(n, ["річ", "речі", "речей"])} без повернення`,
+    weekOrders: (n: number) =>
+      `ще ${n} ${pluralUk(n, ["продаж", "продажі", "продажів"])}, щоб обійти лідера`,
+    weekItems: (n: number) =>
+      `ще ${n} ${pluralUk(n, ["річ", "речі", "речей"])} у замовленнях (мінімум 5)`,
+    replyFaster: "відповідайте швидше: медіана має бути менше доби",
+  },
+  progressLabel: (name: string, value: number, target: number) =>
+    `${name}: ${value} з ${target}`,
+
+  // ---- /brand/rewards/how ----
+  howTitle: "Як це працює",
+  backToRewards: "← До нагород",
+  howIntro:
+    "Усе рахується автоматично з даних FULLA, раз на добу. Правила однакові для всіх брендів.",
+  howCountsTitle: "Що рахується",
+  howCounts: [
+    "Виконане замовлення — доставлене й оплачене (карткою або при отриманні), без повернення.",
+    "Скасовані, неоплачені й повернуті замовлення не рахуються; обмін рахується.",
+    "Замовлення бренду в самого себе не рахуються.",
+    "Підтверджений відгук — від покупця, який справді купив цей товар.",
+  ],
+  howWeekTitle: "Бренд тижня",
+  howWeek: [
+    "Щопонеділка о 00:00 (Київ) перемагає бренд із найбільшою кількістю виконаних замовлень за минулий тиждень — щонайменше 5 речей.",
+    "За рівності — більша сума, потім більше підтверджених відгуків.",
+    "5 днів бренд — перший слайд головної сторінки.",
+    "Двічі поспіль перемогти не можна.",
+  ],
+  howBadgesTitle: "Відзнаки",
+  howLevelsTitle: "Рівні",
+  howLevels: [
+    "Новий — від початку.",
+    "Срібний — 20+ виконаних замовлень за 90 днів; покази у стрічці ×1,1.",
+    "Золотий — 100+ виконаних замовлень за 90 днів і середня оцінка від 4,3; покази ×1,2.",
+    "Новий бренд перші 14 днів після першої публікації отримує ще ×1,3.",
+  ],
+  howFeed:
+    "Підняття у стрічці м'яке: воно лише трохи частіше показує ваші товари і ніколи не переважує вподобання покупця.",
+  howRemovalTitle: "Зняття відзнак",
+  howRemoval:
+    "Адміністратор може зняти відзнаку, рівень або Бренд тижня з поясненням причини — на 30 днів.",
+
+  // ---- the administrator: /admin/rewards ----
+  adminNav: "Нагороди",
+  adminTitle: "Нагороди брендів",
+  adminWeek: "Поточний Бренд тижня",
+  adminNoWeek: "Цього тижня Бренда тижня немає.",
+  adminWeekNumbers: (orders: number, items: number, amount: string) =>
+    `${orders} ${pluralUk(orders, ["замовлення", "замовлення", "замовлень"])}, ${items} ${pluralUk(items, ["річ", "речі", "речей"])}, ${amount}`,
+  adminBrands: "Бренди",
+  adminEmpty: "Ще немає жодного підрахунку.",
+  adminNumbers: (orders: number, reviews: number) =>
+    `${orders} ${pluralUk(orders, ["замовлення", "замовлення", "замовлень"])} за 90 днів · ${reviews} ${pluralUk(reviews, ["відгук", "відгуки", "відгуків"])}`,
+  adminNoBadges: "Без відзнак",
+  adminRevoke: "Зняти",
+  adminRevokeTitle: (brand: string) => `Зняти нагороду: ${brand}`,
+  adminReward: "Що зняти",
+  adminReason: "Причина",
+  adminReasonHint: "Від 1 до 500 символів, бренд побачить її в кабінеті.",
+  adminConfirm: "Зняти на 30 днів",
+  adminCancel: "Скасувати",
+  adminRevokedUntil: (date: string) => `знято до ${date}`,
+  adminKinds: {
+    BUYERS_FAVORITE: "Улюблений бренд покупців",
+    FAST_SHIPPING: "Швидка відправка",
+    FAST_REPLIES: "Швидко відповідає",
+    FEW_RETURNS: "Мало повернень",
+    TIER: "Рівень (повернути до «Новий»)",
+    BRAND_OF_WEEK: "Бренд тижня",
+  },
+} as const;
+
+/** «5 000 ₴»: thousands split by a no-break space (the gift certificate's sums). */
+function uah(amount: number): string {
+  return `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0")}\u00a0₴`;
+}
+
+/** «Сертифікат FULLA» (/certificate): a demo showcase, no payment and no sending yet. */
+export const certificateTexts = {
+  /** The side menu's row. */
+  menu: "Сертифікат FULLA",
+  pageTitle: "Сертифікат FULLA",
+  heading: "Сертифікат FULLA",
+  subtitle: (brands: number) =>
+    `Подаруй вибір: ${brands} ${pluralUk(brands, ["український бренд", "українські бренди", "українських брендів"])} в одному сертифікаті`,
+  /** While the brands are loading (or failed): no number. */
+  subtitleNoCount: "Подаруй вибір: українські бренди в одному сертифікаті",
+  amount: uah,
+  cardBrand: "FULLA",
+  cardKind: "Подарунковий сертифікат",
+  cardFor: "на будь-яку річ будь-якого бренду",
+  cardLabel: (amount: number) =>
+    `Подарунковий сертифікат FULLA на ${uah(amount)}`,
+  amountsLabel: "Номінал",
+  benefitsLabel: "Переваги сертифіката",
+  benefits: [
+    "Будь-яка річ будь-якого бренду на FULLA",
+    "Можна витрачати частинами",
+    "Приходить на пошту одразу, з твоїм привітанням",
+  ],
+  to: "Кому",
+  toPlaceholder: "Ім'я",
+  email: "Email отримувача",
+  from: "Від кого",
+  fromPlaceholder: "Твоє ім'я",
+  greeting: "Привітання",
+  greetingPlaceholder: "Кілька теплих слів",
+  optional: "необов'язково",
+  greetingCount: (length: number, max: number) => `${length} / ${max}`,
+  emailRequired: "Вкажи email отримувача",
+  emailFormat: "Перевір формат email",
+  greetingTooLong: (max: number) => `Привітання — до ${max} символів`,
+  buy: (amount: number) => `Купити сертифікат · ${uah(amount)}`,
+  demoSmall: "Демо-режим: оплата й надсилання сертифіката з'являться згодом",
+  confirmTitle: "Сертифікат FULLA",
+  confirmTo: "Кому",
+  confirmGreeting: "Привітання",
+  confirmDemo:
+    "Це демо: сертифікат поки не надсилається й оплата не списується",
+  confirmOk: "Зрозуміло",
+} as const;
+
+/**
+ * /feed, the third round button beside ✦ and «?»: «Як працює свайп-стрічка» and its window
+ * (features/feed/SwipeGuideDialog.tsx). Every line is checked against the real ranking
+ * (ADR-0031, brandAffinity.ts, swipeMemory.ts, smartDeck.ts) and promises nothing more.
+ */
+export const swipeGuideTexts = {
+  /** The button's aria-label and tooltip. */
+  open: "Як працює свайп-стрічка",
+  // чернетка, текст напише Настя
+  title: "Як працює свайп-стрічка",
+  // чернетка, текст напише Настя
+  lineSwipe:
+    "Свайпай праворуч — подобається, ліворуч — ні. Кожен свайп підказує нам твій смак.",
+  // чернетка, текст напише Настя (likes / skips learn only the brand; after «Не сьогодні»
+  // things of the same brand, category and colour come less often for a while)
+  lineLearns:
+    "Стрічка вчиться на твоїх свайпах: бренди, які ти лайкаєш, з'являються частіше, а після «Не сьогодні» схожі речі — того ж бренду, категорії й кольору — якийсь час показуються рідше.",
+  // чернетка, текст напише Настя (✦ opens a small panel; its «Налаштувати стрічку →» leads to
+  // /account/style with brands, colours and styles)
+  lineSettings:
+    "Щоб стрічка підлаштувалась ще точніше, відкрий ✦ → «Налаштувати стрічку» і обери улюблені бренди, кольори й стиль.",
+  // чернетка, текст напише Настя (new arrivals, season, weather and «Популярне» get a small
+  // boost; exploration adds brands the buyer has not seen yet)
+  lineMix:
+    "Новинки, речі за сезоном і погодою та те, що зараз подобається іншим, з'являються трохи частіше. А ще ми підмішуємо бренди, нові для тебе.",
+  // чернетка, текст напише Настя
+  lineFavorites:
+    "Усе, що сподобалось, чекає у Вподобаному — повертайся й купуй, коли зручно.",
+  // чернетка, текст напише Настя
+  start: "Почати свайпати",
+  close: "Закрити",
+} as const;
+
+/** «Пошиття під мірки покупця» (api.md §2.8): the card, the cart, checkout, «Мої мірки», the cabinet. */
+export const tailoringTexts = {
+  /** The measurements: name, and a hint how to take each one. */
+  labels: {
+    height: "Зріст",
+    chest: "Обхват грудей",
+    waist: "Талія",
+    hips: "Стегна",
+    sleeve: "Довжина рукава",
+    inseam: "Довжина по внутрішньому шву",
+    shoulders: "Ширина плечей",
+  },
+  /** Short names for one line in the cart («Груди 88 · Талія 68»). */
+  short: {
+    height: "Зріст",
+    chest: "Груди",
+    waist: "Талія",
+    hips: "Стегна",
+    sleeve: "Рукав",
+    inseam: "Шов",
+    shoulders: "Плечі",
+  },
+  tips: {
+    height: "Стань рівно біля стіни без взуття, від маківки до підлоги.",
+    chest: "По найвиступнішим точкам грудей, стрічка паралельно підлозі.",
+    waist: "По найвужчому місцю талії, не втягуючи живіт.",
+    hips: "По найвиступнішим точкам сідниць, ноги разом.",
+    sleeve: "Від плечової точки до зап'ястя по злегка зігнутій руці.",
+    inseam: "Від паху до підлоги по внутрішньому боку ноги.",
+    shoulders: "Від однієї плечової точки до іншої по спині.",
+  },
+  cm: "см",
+  range: (min: number, max: number) => `${min}–${max} см`,
+  outOfRange: (min: number, max: number) => `Вкажи від ${min} до ${max} см`,
+  required: "Заповни цю мірку",
+  halfStep: "Можна з точністю до 0,5 см",
+  /** The card: the tile in «ОБЕРІТЬ РОЗМІР». */
+  tile: "Під мої мірки",
+  tileLabel: "Пошити під мої мірки",
+  panelTitle: (surcharge: string, min: number, max: number) =>
+    `Пошиття під твої мірки · ${surcharge} · ${min}–${max} днів`,
+  surcharge: (amount: string) => `+${amount}`,
+  howToMeasure: "Як правильно виміряти",
+  guideTitle: "Як правильно виміряти",
+  guideIntro:
+    "Міряй м'якою сантиметровою стрічкою поверх білизни, стрічка щільно, але не тисне. Краще, щоб допоміг хтось інший.",
+  guideFigure: "Схема силуету з лініями мірок",
+  guideClose: "Зрозуміло",
+  comment: "Коментар для бренду",
+  commentHint: "Необов'язково, до 500 символів",
+  commentTooLong: "Не більше 500 символів",
+  prefilled: "Підставили твої збережені мірки",
+  saveToProfile: "Зберегти мірки в профілі для наступних замовлень",
+  add: "Додати в кошик",
+  adding: "Додаємо…",
+  save: "Зберегти мірки",
+  saving: "Зберігаємо…",
+  close: "Закрити",
+  /** The cart. */
+  cartSize: "Під мірки",
+  change: "Змінити",
+  changeLabel: (name: string) => `Змінити мірки: ${name}`,
+  changeTitle: "Твої мірки",
+  leadTime: (min: number, max: number) => `Пошиття ${min}–${max} днів`,
+  /** Checkout. */
+  noReturnWarning:
+    "Речі, пошиті під твої мірки, зазвичай не підлягають поверненню. Умови визначає бренд.",
+  understand: "Я розумію",
+  understandRequired: "Підтверди, що розумієш умови для речей під мірки",
+  parcelLeadTime: (min: number, max: number) =>
+    `Пошиття ${min}–${max} днів, потім доставка`,
+  /** «Мої мірки» (the buyer's cabinet). */
+  myTitle: "Мої мірки",
+  myLead:
+    "Ми підставимо їх, коли замовлятимеш річ під мірки. Їх бачиш лише ти та бренд, у якого ти замовиш пошиття.",
+  myEmpty: "Збережених мірок поки немає.",
+  myUpdated: (date: string) => `Оновлено ${date}`,
+  mySaved: "Мірки збережено",
+  myDelete: "Видалити мірки",
+  myDeleteConfirm: "Видалити збережені мірки?",
+  myDeleted: "Мірки видалено",
+  myEdit: "Змінити",
+  myAdd: "Додати мірки",
+  myCancel: "Скасувати",
+  myAtLeastOne: "Заповни хоча б одну мірку",
+  /** The brand cabinet: the product's «Пошиття під мірки». */
+  cabinetTitle: "Пошиття під мірки",
+  cabinetEnabled: "Можна пошити під мірки покупця",
+  cabinetSurcharge: "Доплата, ₴",
+  cabinetLeadTime: "Термін пошиття, днів",
+  cabinetFrom: "від",
+  cabinetTo: "до",
+  cabinetMeasurements: "Потрібні мірки",
+  cabinetHint:
+    "Для штанів зазвичай талія, стегна й довжина по шву; для сукні — груди, талія, стегна й зріст.",
+  cabinetSave: "Зберегти",
+  cabinetSaving: "Зберігаємо…",
+  cabinetSaved: "Збережено",
+  cabinetLeadInvalid: "Вкажи термін від 1 до 365 днів, «від» не більше «до»",
+  cabinetSurchargeInvalid: "Доплата від 0 до 1 000 000 ₴",
+  cabinetMeasurementsInvalid: "Обери хоча б одну мірку",
+  cabinetCheckoutOff:
+    "Пошиття під мірки доступне, коли на FULLA увімкнено оформлення замовлень.",
+  /** The brand's order. */
+  orderTitle: "Пошиття під мірки",
+  orderComment: "Коментар покупця",
+  orderLeadTime: (min: number, max: number) =>
+    `Термін пошиття: ${min}–${max} днів`,
 } as const;

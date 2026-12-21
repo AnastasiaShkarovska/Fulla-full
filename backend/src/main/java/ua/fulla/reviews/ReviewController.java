@@ -17,6 +17,7 @@ import ua.fulla.common.SessionAccount;
 import ua.fulla.reviews.ReviewService.WriteRequest;
 import ua.fulla.reviews.ReviewViews.Item;
 import ua.fulla.reviews.ReviewViews.Page;
+import ua.fulla.reviews.ReviewViews.Reviewable;
 
 /**
  * Product reviews on the buyer side. Reading is public; {@code …/reviews/mine} is ROLE_BUYER
@@ -55,6 +56,12 @@ class ReviewController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable UUID id, @AuthenticationPrincipal SessionAccount buyer) {
         service.delete(id, buyer.accountId());
+    }
+
+    /** «Що я можу оцінити»: the buyer's received lines without a review, and the reviewed ones. */
+    @GetMapping("/api/me/reviewable")
+    Reviewable reviewable(@AuthenticationPrincipal SessionAccount buyer) {
+        return service.reviewable(buyer.accountId());
     }
 
     private static UUID buyerId(SessionAccount account) {

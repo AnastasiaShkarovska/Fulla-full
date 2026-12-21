@@ -104,7 +104,7 @@ describe("/feed with the catalogue filters", () => {
     // The row opens this page's drawer and shows the count: only «Фільтри · N», no quick chips.
     expect(html).toContain('id="filters-bar-toggle"');
     expect(html).toContain('aria-controls="feed-filters"');
-    expect(html).toContain("Фільтри · 2");
+    expect(html).toContain('data-filters-count="">2<');
     expect(html).not.toContain('aria-label="Ціна, вибрано"');
     expect(html).not.toContain('aria-label="Бренд, вибрано"');
     const bar = html.slice(html.indexOf("data-filters-bar"));

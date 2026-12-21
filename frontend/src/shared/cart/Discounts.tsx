@@ -1,8 +1,10 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { Discount, Quote } from "../../api/types";
 import { discountTexts as t, errorText } from "../messages";
 import { formatPrice } from "../price";
+import { QrIcon } from "../icons";
 import styles from "./Discounts.module.css";
+import { ScanDialog } from "./ScanDialog";
 
 /** The text of one discount line: «Щасливий свайп −10%», «Промокод FULLA10 −10%», «FULLA+ −5%», «Бонуси». */
 export function discountLabel(discount: Discount): string {
@@ -59,7 +61,8 @@ export function DiscountLines({
 }
 
 /**
- * «Промокод» + «Застосувати»; once applied, a chip of the code with «×». Hook-free but useId.
+ * «Промокод» + «Застосувати»; once applied, a chip of the code with «×». With `onScanned`, also
+ * «Сканувати»: the camera reads a QR code of a promo code, which is put in and applied at once.
  */
 export function PromoField({
   value,
@@ -69,6 +72,7 @@ export function PromoField({
   onRemove,
   error,
   applying = false,
+  onScanned,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -79,8 +83,11 @@ export function PromoField({
   /** The error envelope's code of the last «Застосувати». */
   error: string | null;
   applying?: boolean;
+  /** A code read by «Сканувати»: put it in the field and apply it. None = no scanner. */
+  onScanned?: (code: string) => void;
 }) {
   const id = useId();
+  const [scanning, setScanning] = useState(false);
   const errorId = `${id}-error`;
   if (applied !== null) {
     return (
@@ -130,7 +137,28 @@ export function PromoField({
         >
           {applying ? t.promoApplying : t.promoApply}
         </button>
+        {onScanned !== undefined && (
+          <button
+            type="button"
+            className={styles.promoScan}
+            aria-label={t.promoScanLabel}
+            title={t.promoScanLabel}
+            disabled={applying}
+            onClick={() => setScanning(true)}
+          >
+            <QrIcon className={styles.promoScanIcon} />
+          </button>
+        )}
       </div>
+      {scanning && onScanned !== undefined && (
+        <ScanDialog
+          onCode={(code) => {
+            setScanning(false);
+            onScanned(code);
+          }}
+          onClose={() => setScanning(false)}
+        />
+      )}
       {error !== null && (
         <p id={errorId} className={styles.error} role="alert">
           {errorText(error)}

@@ -18,7 +18,8 @@ interface FiltersBarViewProps {
 }
 
 /**
- * The row over a page's content (the catalogue, /search, /feed): only the dark «Фільтри · N»,
+ * The row over a page's content (the catalogue, /search, /feed): only «Фільтри» with N in a gold
+ * circle (a transparent pill with a gold frame, at the right of the content),
  * which opens and closes the page's filter panel (a disclosure: aria-expanded / aria-controls;
  * the focus comes back here when the panel closes). Size, colour, price and brand are groups
  * of that panel. Hook-free, for the tests.
@@ -53,7 +54,17 @@ export function FiltersBarView({
         onClick={onToggle}
       >
         <FiltersIcon className={styles.icon} />
-        <span>{count > 0 ? t.filtersCount(count) : t.filters}</span>
+        <span>{t.filters}</span>
+        {/* The number is in the button's aria-label; here only seen. */}
+        {count > 0 && (
+          <span
+            className={styles.badge}
+            aria-hidden="true"
+            data-filters-count=""
+          >
+            {count}
+          </span>
+        )}
       </button>
     </div>
   );

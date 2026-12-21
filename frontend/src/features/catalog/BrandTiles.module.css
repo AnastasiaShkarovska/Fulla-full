@@ -77,6 +77,16 @@
   position: relative;
 }
 
+/* ADR-0037: the brand's heaviest award over the tile's top corner, inside the tile. */
+.award {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  display: flex;
+  max-width: calc(100% - 12px);
+}
+
 /* The full name of a cut-off name: over the tile's own logo area, inside its box, so it never
    covers a neighbouring tile and never leaves the screen; long names wrap. Shown on hover and
    on keyboard focus of that tile only. Not clickable: the tile under it stays the link. */

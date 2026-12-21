@@ -107,9 +107,15 @@ export const messages: Record<ErrorCode, string> = {
   RETURN_QUANTITY_EXCEEDED: "This item is already in another return request",
   EXCHANGE_VARIANT_UNAVAILABLE:
     "This size or colour of the product is not in stock right now",
+  MEASUREMENTS_INVALID:
+    "Check your measurements: fill in every field within the range shown next to it",
+  TAILORING_INVALID:
+    "Check the tailoring settings: the surcharge, the time and the measurements",
   TOO_MANY_REQUESTS: "Too many attempts. Please try again in a minute",
   REVIEW_TEXT_REJECTED:
     "The text contains words that aren't allowed. Please rewrite it without them",
+  REVIEW_NOT_PURCHASED:
+    "Reviews can be left by those who bought and received this item",
   VALIDATION_FAILED: "Please check the details and try again",
   UNAUTHENTICATED: "Log in to continue",
   FORBIDDEN: "Access denied. Refresh the page and try again",
@@ -387,6 +393,15 @@ export const catalogMenuTexts: Widen<typeof uk.catalogMenuTexts> = {
     SUMMER: "summer",
     AUTUMN: "autumn",
   },
+  seasonTitle: "Season",
+  seasonNames: {
+    WINTER: "Winter",
+    SPRING: "Spring",
+    SUMMER: "Summer",
+    AUTUMN: "Autumn",
+  },
+  seasonNow: (season: string) => `now ${season}`,
+  seasonLinkLabel: (season: string) => `Swipe: ${season}`,
   popular: "Popular",
   categories: "Categories",
   groupCount: (count: number) => `· ${count}`,
@@ -439,6 +454,28 @@ export const catalogMenuTexts: Widen<typeof uk.catalogMenuTexts> = {
   allBrands: "All brands →",
   allBrandsLabel: "All brands on the home page",
   lookLabel: (title: string) => `${title}: swipe the look`,
+  genderSwitch: "Women or men",
+  columns: {
+    outer: "Outerwear",
+    top: "Tops",
+    bottom: "Bottoms",
+    dresses: "Dresses",
+  },
+  columnAllLabel: (column: string) => `Everything in “${column}”`,
+  accordion: {
+    outer: "Outerwear",
+    top: "Tops",
+    bottom: "Bottoms",
+    dresses: "Dresses and suits",
+  },
+  accordionAll: (column: string, count: number | null) =>
+    count === null
+      ? `Everything in “${column}”`
+      : `Everything in “${column}” · ${count}`,
+  weekly: "Look of the week",
+  weeklyMeta: (items: number, brands: number) =>
+    `${items} ${items === 1 ? "item" : "items"} from ${brands} ${brands === 1 ? "brand" : "brands"}`,
+  weeklyLabel: (title: string) => `Look of the week: ${title}`,
 };
 
 export const productCardTexts: Widen<typeof uk.productCardTexts> = {
@@ -568,13 +605,12 @@ export const catalogTexts: Widen<typeof uk.catalogTexts> = {
   heroNext: "Next slide",
   heroDot: (index: number) => `Show slide ${index}`,
   title: "All products",
-  newest: "New in",
   count: (count: number) => productsCount(count),
   loadingMore: (loaded: number, total: number) =>
     `Loading the catalogue: ${loaded} of ${total}…`,
   filters: "Filters",
   filtersClose: "Close filters",
-  filterGroups: ["Size", "Price", "Brand", "Colour"],
+  filterGroups: ["Size", "Price", "Brand", "Colour", "Season"],
   appliedFilters: "Applied filters",
   categoryReset: (label: string) => `Reset category: ${label}`,
   categoryGroup: "Clothing category",
@@ -596,6 +632,13 @@ export const catalogTexts: Widen<typeof uk.catalogTexts> = {
     `${label}, ${productsCount(count)}`,
   colorCount: (count: number) => `(${count})`,
   colorChipLabel: (label: string) => `Reset filter: colour ${label}`,
+  seasonGroup: "Season",
+  seasonNowMark: "· now",
+  seasonCount: (count: number) => `${count}`,
+  seasonOptionLabel: (season: string, count: number) =>
+    `${season}, ${count} ${count === 1 ? "item" : "items"}`,
+  seasonChip: (label: string) => `Season: ${label}`,
+  seasonChipLabel: (label: string) => `Reset filter: season ${label}`,
   colorListLabel: "Colours",
   colorEmpty: "No colours yet",
   colorShowMore: "More colours",
@@ -637,10 +680,13 @@ export const catalogTexts: Widen<typeof uk.catalogTexts> = {
   brandLogoAlt: (name: string) => `${name} logo`,
   brandTileLabel: (name: string, count: number) =>
     `Brand ${name}, ${productsCount(count)}`,
-  brandBannerCta: "View",
-  brandBannerCtaLabel: (name: string, count: number) =>
-    `View brand ${name}, ${productsCount(count)}`,
+  brandBannerSwipe: "Swipe",
+  brandBannerSwipeLabel: (name: string) => `Swipe items of the brand ${name}`,
+  brandBannerAll: "All items of the brand",
+  brandBannerAllLabel: (name: string, count: number) =>
+    `All items of the brand ${name}, ${productsCount(count)}`,
   brandBannerPhotoAlt: (name: string) => `${name} — collection photo`,
+  brandOfWeek: "Brand of the week",
   backToAll: "Whole catalogue",
   brandPageEmpty: "No products from this brand yet",
   brandPageTitle: (name: string) => `${name} — FULLA`,
@@ -1347,7 +1393,30 @@ export const cartTexts: Widen<typeof uk.cartTexts> = {
   removeConfirm: "Remove?",
   noMoreInStock: "No more in stock",
   leftPieces: (count: number) => `${count} left`,
-  fixProblems: "Remove the items that can't be bought right now to check out",
+  unavailable: {
+    WITHDRAWN: () => "No longer on sale",
+    BRAND_UNAVAILABLE: () => "The brand isn't taking orders right now",
+    OUT_OF_STOCK: () => "Out of stock",
+    COLOR_OUT_OF_STOCK: (line: { color: string }) =>
+      line.color ? `Colour «${line.color}» is out of stock` : "Out of stock",
+    SIZE_OUT_OF_STOCK: (line: { size: string }) =>
+      `Size ${line.size} is out of stock`,
+    NOT_ENOUGH_QUANTITY: (line: { stock?: number }) =>
+      `Only ${line.stock ?? 0} left — reduce the quantity`,
+    TAILORING_OFF: () => "The brand no longer makes this item to measure",
+    MEASUREMENTS_REQUIRED: () =>
+      "The brand needs more measurements — press «Change»",
+  },
+  unavailableDescription: (reason: string) => `Unavailable: ${reason}`,
+  chooseOtherSize: "Choose another size",
+  reduceTo: (count: number) => `Reduce to ${count}`,
+  moveToFavorites: "To Favourites",
+  moveToFavoritesLabel: (name: string) => `Move to Favourites: ${name}`,
+  brandUnavailable: "These items are unavailable right now",
+  someUnavailable: (count: number) =>
+    `${count} ${plural(count, "item is", "items are")} unavailable right now and won't be in the order`,
+  showUnavailable: "Show",
+  allUnavailable: "All items are unavailable right now",
   itemsCount: (count: number) => `${count} ${plural(count, "item", "items")}`,
   parcelsNote: (count: number) =>
     count > 1
@@ -1391,6 +1460,9 @@ export const checkoutTexts: Widen<typeof uk.checkoutTexts> = {
   payCard: "Card online",
   payCardHint:
     "Payment on the payment service's secure page. FULLA doesn't see your card details.",
+  payQr: "QR code in your banking app",
+  payQrHint:
+    "Scan the QR code with your phone's camera or in your banking app and pay there — this window will see the payment.",
   payCod: "Cash on delivery",
   payCodHint:
     "Pay on collection at Nova Poshta (the carrier charges a transfer fee).",
@@ -1401,12 +1473,26 @@ export const checkoutTexts: Widen<typeof uk.checkoutTexts> = {
   terms: "I agree to the",
   termsLink: "terms of purchase",
   submitCard: "Go to payment",
+  submitQr: "Pay",
   submitCod: "Confirm order",
   submitting: "Placing order…",
   emptyCart: "There are no items in your cart to check out.",
   backToCart: "Back to cart",
   priceChanged: "Prices have been updated — check the total and confirm again.",
   payCardSummary: "Card payment online",
+  payQrSummary: "QR code in your banking app",
+  qrTitle: "Scan with your phone's camera or your banking app",
+  qrLabel: (amount: string) => `QR code to pay ${amount}`,
+  qrOrder: (number: string) => `Order ${number}`,
+  qrWaiting: "Waiting for the payment…",
+  qrTimeLeft: "The code is valid for",
+  qrExpired: "Time is up",
+  qrNew: "Show a new QR code",
+  qrOpenHere: "Open on this device",
+  qrOtherMethod: "Another payment method",
+  qrLocalHint:
+    "To open it from a phone, set a public address (FULLA_PUBLIC_BASE_URL).",
+  qrPreparing: "Preparing the QR code…",
   payCodSummary: "Cash on delivery",
   stepDone: "completed",
   saveDeliveryProfile: "Save these details for future orders",
@@ -1469,6 +1555,47 @@ export const plusTexts: Widen<typeof uk.plusTexts> = {
     },
   ],
   demoNote: "Demo: payment will come later",
+  subtitle: "Try clothes on before you buy",
+  planLabel: "FULLA+ plan",
+  price: (uah: number) => `${uah} ₴`,
+  perMonth: "per month",
+  planFeatures: (plusLimit: number, accountLimit: number) => [
+    "Try clothes on yourself",
+    "Only you see your photo, delete it any time",
+    `Up to ${plusLimit} items in Favourites (without a subscription — ${accountLimit})`,
+    "Cancel any time",
+  ],
+  loginAndSubscribe: "Log in and subscribe",
+  subscribeNow: "Subscribe",
+  activeBadge: "Subscription active",
+  manage: "Manage",
+  demoSmall: "Demo mode: payment will come later",
+  manageTitle: "Manage your subscription",
+  exampleLabel: "Try-on example",
+  exampleCaption: "This is how your try-on will look",
+  exampleAlt: (name: string) => `Product photo from the catalogue: ${name}`,
+  faqTitle: "Questions and answers",
+  faq: (accountLimit: number) => [
+    {
+      question: "How does the try-on work?",
+      answer:
+        "Upload one full-length photo of yourself (JPG, PNG or WEBP), open a product card and press «Try on». The try-on service combines your photo with the photo of the item and shows how it will look on you. The try-on works only with an active subscription. While FULLA runs in demo mode, the result may be simplified — for example, your photo and the item's photo side by side.",
+    },
+    {
+      question: "Who sees my photos?",
+      answer:
+        "Only you see your photo. To make a try-on, we pass it to the try-on service while the picture is being made: the try-on service processes the photo, and it is not shown to other users. Finished try-ons are kept for a short while in the server's memory, so they are not made twice, and they are gone when you delete or replace your photo. You can delete the photo at any time — after cancelling the subscription too.",
+    },
+    {
+      question: "What happens to my Favourites if I cancel?",
+      answer: `Nothing disappears: every saved item stays in Favourites. But you can add new ones only when there are fewer than ${accountLimit} items — the limit without a subscription.`,
+    },
+    {
+      question: "How do I cancel the subscription?",
+      answer:
+        "On this page, in «Manage your subscription», press «Cancel subscription» and confirm. The subscription is switched off at once. This is a demo, so there was no payment and nothing needs to be refunded.",
+    },
+  ],
   subscribe: "Subscribe",
   subscribing: "Subscribing…",
   active: "FULLA+ subscription is active",
@@ -1550,6 +1677,9 @@ export const plusTexts: Widen<typeof uk.plusTexts> = {
 
 export const paymentTexts: Widen<typeof uk.paymentTexts> = {
   fakeTitle: "Test payment",
+  handoffTitle: "Opening the payment page…",
+  handoffButton: "Go to payment",
+  handoffInvalid: "This payment link is not valid. Scan a new QR code.",
   fakeNote:
     "This is a test page for development (FakeProvider). No real money is charged.",
   fakeAmount: (amount: string, order: string) =>
@@ -1933,6 +2063,34 @@ export const termsTexts: Widen<typeof uk.termsTexts> = {
 
 export const styleTexts: Widen<typeof uk.styleTexts> = {
   pageTitle: "Tailor the feed to you",
+  pageIntroShort:
+    "Pick what you love, and such items will show up earlier in the feed. Others will still be shown too.",
+  summaryTitle: "Your feed",
+  liftedNumber: (count: number) => `≈ ${count}`,
+  liftedLabel: (count: number) =>
+    count === 1 ? "item will rise in the feed" : "items will rise in the feed",
+  liftedBar: (count: number) => `≈ ${count} ${count === 1 ? "item" : "items"}`,
+  counting: "Counting…",
+  nothingChosen: "Pick anything, and the feed will adjust",
+  unsaved: "Unsaved changes",
+  savedMark: "Saved ✓",
+  chosenLabel: "Chosen",
+  showChosen: "Show chosen",
+  hideChosen: "Hide chosen",
+  removeChip: (label: string) => `Remove: ${label}`,
+  likedChip: (label: string) => `love ${label}`,
+  dislikedChip: (label: string) => `don't love ${label}`,
+  chipTopSize: (size: string) => `top ${size}`,
+  chipBottomSize: (size: string) => `bottom ${size}`,
+  chipBudget: (min: number | null, max: number | null) =>
+    min !== null && max !== null
+      ? `${min} – ${max} UAH`
+      : min !== null
+        ? `from ${min} UAH`
+        : `up to ${max ?? 0} UAH`,
+  colorsHint: "Tap — love, tap again — don't love, again — reset",
+  colorAria: (name: string, state: "neutral" | "liked" | "disliked") =>
+    `${name}: ${state === "liked" ? "love" : state === "disliked" ? "don't love" : "no choice"}`,
   pageIntro:
     "Pick what you like, and such items will show up earlier in the feed and in “All products”. Everything is optional and you can change it at any time. Other brands will still be shown too.",
   accountTitle: "Your style",
@@ -2025,7 +2183,29 @@ export const feedRankingTexts: Widen<typeof uk.feedRankingTexts> = {
     date: "Date night look",
     beige: "All in beige",
     office: "Office without the boredom",
+    allBlack: "Total black",
+    minimal: "Quiet minimalism",
+    cityWeekend: "Weekend in the city",
+    denim: "Denim on denim",
+    monochrome: "One colour head to toe",
+    everyday: "Every day",
+    evening: "Evening out",
+    smartCasual: "Smart casual",
+    study: "Off to class",
     warm: "Warm and stylish",
+    winterWalk: "Winter walk",
+    cozy: "Cosy jumpers",
+    trench: "Trench season",
+    pastel: "Pastels",
+    firstWarm: "First warm days",
+    linen: "Linen and lightness",
+    vacation: "Holiday",
+    summerNight: "Summer evening",
+    layers: "Layers and textures",
+    autumnTones: "Autumn tones",
+    rainy: "Rainy day",
+    newYear: "New Year's party",
+    valentine: "Valentine's Day",
   },
   collectionKicker: "Collection",
   collectionCount: (n: number) =>
@@ -2192,13 +2372,23 @@ export const discountTexts: Widen<typeof uk.discountTexts> = {
   promoApply: "Apply",
   promoApplying: "Checking…",
   promoRemove: (code: string) => `Remove promo code ${code}`,
+  promoScanLabel: "Scan the QR code of a promo code or a certificate",
+  scanTitle: "Point the camera at the QR code",
+  scanHint: "A FULLA promo code or certificate",
+  scanStarting: "Turning the camera on…",
+  scanClose: "Close",
+  scanInsecure: "The scanner works only over a secure connection (https).",
+  scanNoCamera: "No camera found. Enter the code by hand.",
+  scanDenied:
+    "Camera access is blocked. Allow it in your browser's settings or enter the code by hand.",
+  scanFailed: "The camera could not be turned on. Enter the code by hand.",
+  scanNotCode: "This QR code doesn't look like a promo code. Try another one.",
+  scanCertificate:
+    "Certificates are a demo for now and can't be applied to an order.",
   useBonuses: (available: number) =>
     `Use bonuses (${available.toLocaleString("en-GB")} UAH available)`,
-  droppedBy: (amount: number) =>
-    `Price dropped by ${amount.toLocaleString("en-GB")} UAH`,
-  droppedCount: (count: number) =>
-    `Price dropped: ${countOf(count, "item", "items")}`,
-  droppedFilterLabel: "Show only items whose price dropped",
+  droppedNewLabel: "New price",
+  droppedWasLabel: ", was",
   favoritesDropped: "Favourites: some items got cheaper",
   luckyBanner: (percent: number) =>
     `🍀 Lucky swipe! An extra −${percent}% just for you`,
@@ -2235,12 +2425,10 @@ export const themeTexts: Widen<typeof uk.themeTexts> = {
   settingsTitle: "Settings",
   title: "Site theme",
   choices: {
-    auto: "Auto",
-    light: "Light",
+    auto: "Light",
     dark: "Dark",
     eye: "Easy on the eyes",
   },
-  hint: "Auto — follows your phone or laptop system setting",
 };
 
 // ---------- texts moved out of the pages ----------
@@ -2412,6 +2600,8 @@ export const reviewTexts: Widen<typeof uk.reviewTexts> = {
   sectionTitle: (count: number) => `Reviews · ${count}`,
   badgeLabel: (average: string, count: number) =>
     `Rated ${average} out of 5, ${count} ${count === 1 ? "review" : "reviews"}`,
+  averageStarsLabel: (average: number) =>
+    `Rating ${average.toFixed(1)} out of 5`,
   starsLabel: (rating: number) => `${rating} out of 5`,
   fits: {
     TRUE_TO_SIZE: "True to size",
@@ -2420,8 +2610,8 @@ export const reviewTexts: Widen<typeof uk.reviewTexts> = {
   },
   fitChip: (label: string, count: number) => `${label} · ${count}`,
   fitSummaryLabel: "How the size fits",
-  size: (label: string) => `Size ${label}`,
-  verified: "✓ Bought on FULLA",
+  size: (label: string) => `Size: ${label}`,
+  verified: "Verified purchase",
   anonymous: "Buyer",
   readMore: "Read more",
   readLess: "Show less",
@@ -2430,7 +2620,7 @@ export const reviewTexts: Widen<typeof uk.reviewTexts> = {
   all: "All reviews →",
   write: "Write a review",
   editMine: "Edit my review",
-  empty: "No reviews yet. Be the first!",
+  empty: "No reviews yet. Reviews can be left by those who bought this item.",
   loading: "Loading reviews…",
   loadError: "Couldn't load the reviews",
   retry: "Try again",
@@ -2442,11 +2632,27 @@ export const reviewTexts: Widen<typeof uk.reviewTexts> = {
   formTitle: "Your review",
   editTitle: "My review",
   ratingLabel: "Rating",
-  ratingStar: (rating: number) =>
-    `${rating} ${rating === 1 ? "star" : "stars"}`,
+  ratingStar: (rating: number) => `${rating} out of 5`,
   sizeLabel: "Size",
   sizeNone: "Don't specify",
-  fitLabel: "How did it fit",
+  fitLabel: "Did the size fit?",
+  optional: "optional",
+  fitAnswers: {
+    RUNS_SMALL: "Runs small",
+    TRUE_TO_SIZE: "True to size",
+    RUNS_LARGE: "Runs large",
+  },
+  purchasedSize: (label: string) => `You bought size ${label}`,
+  orderReviewsLabel: "Reviews of the received items",
+  leave: "Leave a review",
+  yours: "Your review",
+  change: "Change",
+  changeOf: (name: string) => `Change the review of “${name}”`,
+  leaveFor: (name: string) => `Leave a review of “${name}”`,
+  promptText: "Rate your recent purchases — it helps others with the size",
+  promptCount: (count: number) =>
+    `${count} ${count === 1 ? "item is" : "items are"} waiting for your rating`,
+  promptLink: "Rate",
   textLabel: "Review",
   textPlaceholder: "What you liked, how it fits, the fabric…",
   counter: (length: number, max: number) => `${length}/${max}`,
@@ -2552,21 +2758,16 @@ export const questionTexts: Widen<typeof uk.questionTexts> = {
   },
   textLabel: "Your question",
   placeholder: "For example: what is the chest measurement in size M?",
-  hint: "The answer arrives in “My questions”",
+  hint: "The brand will answer you personally — the answer will appear in “My questions”",
   counter: (length: number, max: number) => `${length}/${max}`,
   send: "Send",
   sending: "Sending…",
-  topicRequired: "Choose a topic.",
   textRequired: "Write your question — up to 1000 characters.",
   tooMany: "Too many questions this hour. Please try again a bit later.",
-  sentTitle: "Question sent",
+  sentTitle: "Question sent to the brand",
   sentText:
     "The brand will answer in “My questions”. We will mark the new answer there.",
   openMine: "My questions",
-  qaTitle: (count: number) => `Questions and answers · ${count}`,
-  qaEmpty: "No questions yet. Be the first to ask.",
-  showMore: "Show more",
-  showLess: "Show less",
   buyer: "Buyer",
   brandAnswer: "The brand's answer",
   myTitle: "My questions",
@@ -2577,7 +2778,7 @@ export const questionTexts: Widen<typeof uk.questionTexts> = {
     "No questions yet. Ask a brand on a product card — the answer will appear here.",
   toCatalog: "To the catalogue",
   statuses: {
-    OPEN: "Waiting for an answer",
+    OPEN: "Waiting for the brand's answer",
     ANSWERED: "Answered",
     CLOSED: "Closed",
   },
@@ -2599,25 +2800,25 @@ export const questionTexts: Widen<typeof uk.questionTexts> = {
 };
 
 export const brandQuestionTexts: Widen<typeof uk.brandQuestionTexts> = {
-  nav: "Questions",
+  nav: "Buyers' questions",
   navNew: (count: number) =>
     `${count} ${count === 1 ? "question" : "questions"} without an answer`,
   title: "Buyers' questions",
   tabsLabel: "Questions by state",
-  tabs: { NEW: "New", ANSWERED: "Answered", CLOSED: "Closed" },
+  tabs: { NEW: "Unanswered", ANSWERED: "Answered", CLOSED: "Closed" },
   tabCount: (label: string, count: number) => `${label} · ${count}`,
   empty: {
-    NEW: "No new questions.",
+    NEW: "No unanswered questions.",
     ANSWERED: "Questions you have answered will be here.",
     CLOSED: "No closed questions.",
   },
   overdue: "Over 24 h without an answer",
   overdueSummary: (count: number) =>
     `${count} ${count === 1 ? "question has" : "questions have"} waited over 24 hours for an answer`,
-  publicLabel: "Show to everyone on the product page",
-  publicHint:
-    "Buyers will see the first question and your first answer — without the buyer's name.",
-  publicNeedsAnswer: "Answer the question first.",
+  answered: "Answered",
+  reply: "Reply",
+  privateNote:
+    "Only you and the buyer see a question — there are none on the product page.",
   close: "Close",
   closeHint: "The buyer won't be able to write in this question any more.",
   write: "Write an answer…",
@@ -2644,4 +2845,358 @@ export const adminQuestionTexts: Widen<typeof uk.adminQuestionTexts> = {
   },
   hiddenNote:
     "Hidden — the buyer and the brand see “Message hidden by a moderator”.",
+};
+
+export const newArrivalsTexts: Widen<typeof uk.newArrivalsTexts> = {
+  title: "New in",
+  subtitle: (days: number) =>
+    days >= 30
+      ? "Things that arrived on FULLA in the last month · updated daily"
+      : `Things that arrived on FULLA in the last ${days} ${days === 1 ? "day" : "days"} · updated daily`,
+  groups: {
+    thisWeek: "This week",
+    lastWeek: "Last week",
+    earlier: "Earlier this month",
+  },
+  empty: "Nothing new yet. Check back a little later.",
+  emptyLink: "Go to the catalogue",
+  listLabel: "New in",
+  badgeUntil: (date: string) => `New until ${date}`,
+  badgeHint: (days: number) =>
+    `A product stays in “New in” for ${days} ${days === 1 ? "day" : "days"} from its first publication. Publishing it again doesn't change that.`,
+};
+
+export const looksTexts: Widen<typeof uk.looksTexts> = {
+  title: "Looks",
+  subtitle: "Things that are worn together · refreshed every 3 days",
+  count: (items: number, brands: number) =>
+    `${items} ${items === 1 ? "item" : "items"} from ${brands} ${brands === 1 ? "brand" : "brands"}`,
+  swipe: "Swipe the look",
+  swipeLabel: (title: string) => `${title}: swipe the look`,
+  empty: "No looks right now: the catalogue has too few things for them.",
+  emptyLink: "Go to the catalogue",
+  loading: "Putting the looks together…",
+  error: "Couldn't load the looks",
+  retry: "Try again",
+};
+
+export const rewardsTexts: Widen<typeof uk.rewardsTexts> = {
+  brandOfWeek: "Brand of the week",
+  brandOfWeekHint: "The brand with the most completed orders last week",
+  viewBrand: "View brand",
+  brandOfWeekLogo: (name: string) => `${name} logo`,
+  badges: {
+    BUYERS_FAVORITE: "Buyers' favourite",
+    FAST_SHIPPING: "Fast shipping",
+    FAST_REPLIES: "Replies fast",
+    FEW_RETURNS: "Few returns",
+  },
+  badgesShort: {
+    BUYERS_FAVORITE: "Favourite",
+    FAST_SHIPPING: "Fast shipping",
+    FAST_REPLIES: "Replies fast",
+    FEW_RETURNS: "Few returns",
+  },
+  badgeHints: {
+    BUYERS_FAVORITE:
+      "At least 10 reviews from real buyers and an average rating of 4.5 or more",
+    FAST_SHIPPING:
+      "At least 90% of the orders of the last 30 days shipped within 2 days",
+    FAST_REPLIES: "Answers buyers' questions in under a day on average",
+    FEW_RETURNS: "Fewer than 5% of the items sold in the last 90 days returned",
+  },
+  tiers: { NEW: "New", SILVER: "Silver", GOLD: "Gold" },
+  tierBadge: { SILVER: "Silver brand", GOLD: "Gold brand" },
+  tierHints: {
+    SILVER: "20+ completed orders in the last 90 days",
+    GOLD: "100+ completed orders in 90 days and an average rating of 4.3 or more",
+  },
+  infoLabel: (name: string) => `${name}: what it is for`,
+  brandBadgesLabel: "Brand awards",
+
+  nav: "Rewards",
+  title: "Rewards",
+  intro:
+    "Sell through FULLA, ship fast and answer buyers — your brand earns awards and more views in the feed.",
+  howLink: "How it works",
+  loading: "Loading…",
+  level: "Your level",
+  boost: (boost: string) => `Feed views ×${boost}`,
+  newBrandUntil: (date: string) => `New brand: extra feed views until ${date}`,
+  nextLevel: (tier: string) => `To the «${tier}» level`,
+  topLevel: "The highest level — keep it up!",
+  ratingNeeded: (rating: string) => `and an average rating of ${rating}+`,
+  currentRating: (rating: string) => `now ${rating}`,
+  noRating: "no reviews yet",
+  badgesTitle: "Awards",
+  earned: "Earned",
+  revoked: (date: string) => `Removed by the administrator until ${date}`,
+  weekTitle: "Brand of the week",
+  weekCurrent:
+    "This week you are the Brand of the week! Your brand is first on the home page.",
+  weekNotEligible:
+    "Your brand sits this week out: the Brand of the week can't win twice in a row.",
+  weekLead: "You lead the week right now",
+  weekEnds: (date: string) => `The week ends on ${date}`,
+  weekProgress: (orders: number, items: number) =>
+    `This week: ${orders} ${orders === 1 ? "order" : "orders"}, ${items} ${items === 1 ? "item" : "items"}`,
+  historyTitle: "History",
+  historyEmpty: "The brand hasn't been the Brand of the week yet.",
+  historyItem: (range: string) => `Brand of the week ${range}`,
+  historyRevoked: "removed",
+  soon: "A commission discount for Gold brands — coming soon.",
+  more: {
+    orders: (n: number) => `${n} more ${n === 1 ? "sale" : "sales"}`,
+    reviews: (n: number) => `${n} more ${n === 1 ? "review" : "reviews"}`,
+    fiveStarReviews: (n: number) =>
+      `${n} more 5-star ${n === 1 ? "review" : "reviews"}`,
+    fastOrders: (n: number) =>
+      `${n} more ${n === 1 ? "order" : "orders"} shipped within 2 days`,
+    questions: (n: number) =>
+      `${n} more ${n === 1 ? "question" : "questions"} from buyers`,
+    items: (n: number) =>
+      `${n} more ${n === 1 ? "item" : "items"} without a return`,
+    weekOrders: (n: number) =>
+      `${n} more ${n === 1 ? "sale" : "sales"} to pass the leader`,
+    weekItems: (n: number) =>
+      `${n} more ${n === 1 ? "item" : "items"} in orders (at least 5)`,
+    replyFaster: "answer faster: the median must be under a day",
+  },
+  progressLabel: (name: string, value: number, target: number) =>
+    `${name}: ${value} of ${target}`,
+
+  howTitle: "How it works",
+  backToRewards: "← Back to rewards",
+  howIntro:
+    "Everything is counted automatically from FULLA's data, once a day. The rules are the same for every brand.",
+  howCountsTitle: "What counts",
+  howCounts: [
+    "A completed order is delivered and paid (by card or on delivery), with no return.",
+    "Cancelled, unpaid and returned orders don't count; exchanges do.",
+    "A brand's orders from itself don't count.",
+    "A verified review comes from a buyer who really bought that product.",
+  ],
+  howWeekTitle: "Brand of the week",
+  howWeek: [
+    "Every Monday at 00:00 (Kyiv) the brand with the most completed orders of the past week wins — at least 5 items.",
+    "On a tie: the bigger sum, then more verified reviews.",
+    "For 5 days the brand is the first slide of the home page.",
+    "No brand can win twice in a row.",
+  ],
+  howBadgesTitle: "Awards",
+  howLevelsTitle: "Levels",
+  howLevels: [
+    "New — from the start.",
+    "Silver — 20+ completed orders in 90 days; feed views ×1.1.",
+    "Gold — 100+ completed orders in 90 days and an average rating of 4.3+; views ×1.2.",
+    "A new brand gets another ×1.3 for the first 14 days after its first publication.",
+  ],
+  howFeed:
+    "The feed boost is soft: it shows your products a little more often and never outweighs what a buyer likes.",
+  howRemovalTitle: "Removing awards",
+  howRemoval:
+    "The administrator can remove an award, the level or the Brand of the week, with a reason, for 30 days.",
+
+  adminNav: "Rewards",
+  adminTitle: "Brand rewards",
+  adminWeek: "Current Brand of the week",
+  adminNoWeek: "There is no Brand of the week this week.",
+  adminWeekNumbers: (orders: number, items: number, amount: string) =>
+    `${orders} ${orders === 1 ? "order" : "orders"}, ${items} ${items === 1 ? "item" : "items"}, ${amount}`,
+  adminBrands: "Brands",
+  adminEmpty: "Nothing has been counted yet.",
+  adminNumbers: (orders: number, reviews: number) =>
+    `${orders} ${orders === 1 ? "order" : "orders"} in 90 days · ${reviews} ${reviews === 1 ? "review" : "reviews"}`,
+  adminNoBadges: "No awards",
+  adminRevoke: "Remove",
+  adminRevokeTitle: (brand: string) => `Remove a reward: ${brand}`,
+  adminReward: "What to remove",
+  adminReason: "Reason",
+  adminReasonHint: "1 to 500 characters; the brand sees it in the cabinet.",
+  adminConfirm: "Remove for 30 days",
+  adminCancel: "Cancel",
+  adminRevokedUntil: (date: string) => `removed until ${date}`,
+  adminKinds: {
+    BUYERS_FAVORITE: "Buyers' favourite",
+    FAST_SHIPPING: "Fast shipping",
+    FAST_REPLIES: "Replies fast",
+    FEW_RETURNS: "Few returns",
+    TIER: "Level (back to «New»)",
+    BRAND_OF_WEEK: "Brand of the week",
+  },
+};
+
+/** «5,000 ₴»: the gift certificate's sums. */
+function uah(amount: number): string {
+  return `${amount.toLocaleString("en-US")}\u00a0₴`;
+}
+
+export const certificateTexts: Widen<typeof uk.certificateTexts> = {
+  menu: "FULLA gift card",
+  pageTitle: "FULLA gift card",
+  heading: "FULLA gift card",
+  subtitle: (brands: number) =>
+    `Give the choice: ${brands} Ukrainian ${brands === 1 ? "brand" : "brands"} in one gift card`,
+  subtitleNoCount: "Give the choice: Ukrainian brands in one gift card",
+  amount: uah,
+  cardBrand: "FULLA",
+  cardKind: "Gift card",
+  cardFor: "for any item of any brand",
+  cardLabel: (amount: number) => `FULLA gift card for ${uah(amount)}`,
+  amountsLabel: "Amount",
+  benefitsLabel: "Gift card benefits",
+  benefits: [
+    "Any item of any brand on FULLA",
+    "Can be spent in parts",
+    "Arrives by email at once, with your greeting",
+  ],
+  to: "To",
+  toPlaceholder: "Name",
+  email: "Recipient's email",
+  from: "From",
+  fromPlaceholder: "Your name",
+  greeting: "Greeting",
+  greetingPlaceholder: "A few warm words",
+  optional: "optional",
+  greetingCount: (length: number, max: number) => `${length} / ${max}`,
+  emailRequired: "Enter the recipient's email",
+  emailFormat: "Check the email format",
+  greetingTooLong: (max: number) => `A greeting is up to ${max} characters`,
+  buy: (amount: number) => `Buy gift card · ${uah(amount)}`,
+  demoSmall: "Demo mode: payment and sending will come later",
+  confirmTitle: "FULLA gift card",
+  confirmTo: "To",
+  confirmGreeting: "Greeting",
+  confirmDemo:
+    "This is a demo: the gift card is not sent yet and no payment is taken",
+  confirmOk: "Got it",
+};
+
+export const swipeGuideTexts: Widen<typeof uk.swipeGuideTexts> = {
+  open: "How the swipe feed works",
+  // draft, Nastia will write the text
+  title: "How the swipe feed works",
+  // draft, Nastia will write the text
+  lineSwipe:
+    "Swipe right if you like it, left if you don't. Every swipe tells us a little about your taste.",
+  // draft, Nastia will write the text
+  lineLearns:
+    "The feed learns from your swipes: brands you like show up more often, and after «Not today» similar things — same brand, category and colour — come up less for a while.",
+  // draft, Nastia will write the text
+  lineSettings:
+    "To tune the feed even closer, open ✦ → «Set up the feed» and pick your favourite brands, colours and style.",
+  // draft, Nastia will write the text
+  lineMix:
+    "New arrivals, things for the season and the weather, and what others like right now come up a little more often. We also mix in brands that are new to you.",
+  // draft, Nastia will write the text
+  lineFavorites:
+    "Everything you liked waits in Favourites — come back and buy whenever it suits you.",
+  // draft, Nastia will write the text
+  start: "Start swiping",
+  close: "Close",
+};
+
+export const tailoringTexts = {
+  labels: {
+    height: "Height",
+    chest: "Chest",
+    waist: "Waist",
+    hips: "Hips",
+    sleeve: "Sleeve length",
+    inseam: "Inseam",
+    shoulders: "Shoulder width",
+  },
+  short: {
+    height: "Height",
+    chest: "Chest",
+    waist: "Waist",
+    hips: "Hips",
+    sleeve: "Sleeve",
+    inseam: "Inseam",
+    shoulders: "Shoulders",
+  },
+  tips: {
+    height:
+      "Stand straight against a wall without shoes, from the top of the head to the floor.",
+    chest:
+      "Around the fullest part of the chest, the tape parallel to the floor.",
+    waist:
+      "Around the narrowest part of the waist, without pulling the stomach in.",
+    hips: "Around the fullest part of the hips, feet together.",
+    sleeve: "From the shoulder point to the wrist along a slightly bent arm.",
+    inseam: "From the crotch to the floor along the inside of the leg.",
+    shoulders: "From one shoulder point to the other across the back.",
+  },
+  cm: "cm",
+  range: (min: number, max: number) => `${min}–${max} cm`,
+  outOfRange: (min: number, max: number) => `Enter ${min} to ${max} cm`,
+  required: "Fill in this measurement",
+  halfStep: "Up to 0.5 cm precision",
+  tile: "Made to measure",
+  tileLabel: "Make it to my measurements",
+  panelTitle: (surcharge: string, min: number, max: number) =>
+    `Made to your measurements · ${surcharge} · ${min}–${max} days`,
+  surcharge: (amount: string) => `+${amount}`,
+  howToMeasure: "How to measure",
+  guideTitle: "How to measure",
+  guideIntro:
+    "Measure with a soft tape over underwear; keep the tape snug but not tight. It's easier if someone helps.",
+  guideFigure: "A silhouette with the measurement lines",
+  guideClose: "Got it",
+  comment: "Comment for the brand",
+  commentHint: "Optional, up to 500 characters",
+  commentTooLong: "No more than 500 characters",
+  prefilled: "We filled in your saved measurements",
+  saveToProfile: "Save the measurements to my profile for next orders",
+  add: "Add to cart",
+  adding: "Adding…",
+  save: "Save measurements",
+  saving: "Saving…",
+  close: "Close",
+  cartSize: "Made to measure",
+  change: "Change",
+  changeLabel: (name: string) => `Change the measurements: ${name}`,
+  changeTitle: "Your measurements",
+  leadTime: (min: number, max: number) => `Tailoring ${min}–${max} days`,
+  noReturnWarning:
+    "Items made to your measurements usually can't be returned. The brand sets the terms.",
+  understand: "I understand",
+  understandRequired:
+    "Confirm that you understand the terms for made-to-measure items",
+  parcelLeadTime: (min: number, max: number) =>
+    `Tailoring ${min}–${max} days, then delivery`,
+  myTitle: "My measurements",
+  myLead:
+    "We'll fill them in when you order an item made to measure. Only you and the brand you order from see them.",
+  myEmpty: "No saved measurements yet.",
+  myUpdated: (date: string) => `Updated ${date}`,
+  mySaved: "Measurements saved",
+  myDelete: "Delete measurements",
+  myDeleteConfirm: "Delete the saved measurements?",
+  myDeleted: "Measurements deleted",
+  myEdit: "Change",
+  myAdd: "Add measurements",
+  myCancel: "Cancel",
+  myAtLeastOne: "Fill in at least one measurement",
+  cabinetTitle: "Made to measure",
+  cabinetEnabled: "Can be made to the buyer's measurements",
+  cabinetSurcharge: "Surcharge, ₴",
+  cabinetLeadTime: "Tailoring time, days",
+  cabinetFrom: "from",
+  cabinetTo: "to",
+  cabinetMeasurements: "Measurements needed",
+  cabinetHint:
+    "For trousers usually waist, hips and inseam; for a dress — chest, waist, hips and height.",
+  cabinetSave: "Save",
+  cabinetSaving: "Saving…",
+  cabinetSaved: "Saved",
+  cabinetLeadInvalid: "Enter 1 to 365 days, «from» not more than «to»",
+  cabinetSurchargeInvalid: "Surcharge from 0 to 1,000,000 ₴",
+  cabinetMeasurementsInvalid: "Choose at least one measurement",
+  cabinetCheckoutOff:
+    "Made to measure is available when ordering on FULLA is on.",
+  orderTitle: "Made to measure",
+  orderComment: "Buyer's comment",
+  orderLeadTime: (min: number, max: number) =>
+    `Tailoring time: ${min}–${max} days`,
 };

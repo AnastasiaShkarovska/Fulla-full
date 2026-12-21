@@ -20,9 +20,10 @@ export default defineConfig({
   },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },
+    // With the filter panel check (e2e/filters-collapsed.spec.ts): phone and laptop.
     {
       name: "mobile",
-      testMatch: /mobile-overflow\.spec\.ts/,
+      testMatch: /(mobile-overflow|filters-collapsed)\.spec\.ts/,
       dependencies: ["setup"],
     },
     // Desktop regression check (e2e/desktop-unchanged.spec.ts): only on demand.

@@ -15,6 +15,7 @@ import {
   CATEGORY_PARAM,
   COLLECTION_PARAM,
   COLOR_PARAM,
+  SEASON_PARAM,
   GENDER_PARAM,
   NEARBY_PARAM,
   SIZE_PARAM,
@@ -66,6 +67,8 @@ export function filterParams(filters: CatalogFilters): URLSearchParams {
   }
   for (const key of filters.sizes) params.append(SIZE_PARAM, key);
   for (const key of filters.colors ?? []) params.append(COLOR_PARAM, key);
+  for (const key of filters.seasons ?? [])
+    params.append(SEASON_PARAM, key.toLowerCase());
   return params;
 }
 
@@ -91,6 +94,7 @@ export function withFiltersApplied(
     COLLECTION_PARAM,
     SIZE_PARAM,
     COLOR_PARAM,
+    SEASON_PARAM,
   ]) {
     next.delete(name);
   }

@@ -1,10 +1,16 @@
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import type { SubscriptionStatus } from "../../api/types";
+import type { FeedCard, SubscriptionStatus } from "../../api/types";
 import { plusTexts as t } from "../../shared/messages";
 import { PlusAccountSection } from "../account/PlusAccountBlock";
-import { PlusPageView, type PlusPageViewProps } from "./PlusPage";
+import {
+  exampleCard,
+  PLUS_LOGIN_PATH,
+  PLUS_PRICE_UAH,
+  PlusPageView,
+  type PlusPageViewProps,
+} from "./PlusPage";
 
 // /plus and the FULLA+ block of /account (ADR-0030).
 
@@ -36,29 +42,100 @@ const status = (
   ...patch,
 });
 
-describe("/plus", () => {
-  it("the main benefit first, the demo note and «Підписатись»", () => {
-    const html = page({ status: status({ active: false }) });
-    expect(html).toContain("Приміряй одяг на себе");
-    expect(html.indexOf("Приміряй одяг на себе")).toBeLessThan(
-      html.indexOf("Фото лише для тебе"),
-    );
-    expect(html).toContain("Демо: оплата з&#x27;явиться згодом");
-    expect(html).toMatch(/<button[^>]*>Підписатись<\/button>/);
-    expect(html).not.toContain(t.cancel);
-  });
-
-  it("a guest is told to log in («Підписатись» leads to /login)", () => {
+describe("/plus as a plan card", () => {
+  it("a guest: «Увійти й підписатися» to the login that returns to /plus", () => {
     const html = page({ isLoggedIn: false });
-    expect(html).toContain(t.loginFirst);
-    expect(html).toMatch(/<button[^>]*>Підписатись<\/button>/);
+    expect(html).toMatch(
+      /<a[^>]*href="\/login\?next=%2Fplus"[^>]*>Увійти й підписатися<\/a>/,
+    );
+    expect(PLUS_LOGIN_PATH).toBe("/login?next=%2Fplus");
+    expect(html).not.toMatch(/<button[^>]*>Підписатися<\/button>/);
+    expect(html).not.toContain(t.activeBadge);
   });
 
-  it("active: «Скасувати підписку» (the photo block is under the card)", () => {
-    const html = page({ status: status() });
-    expect(html).toContain(t.active);
+  it("logged in without FULLA+: «Підписатися» starts the demo subscription", () => {
+    const html = page({ status: status({ active: false }) });
+    expect(html).toMatch(/<button[^>]*>Підписатися<\/button>/);
+    expect(html).not.toContain(t.loginAndSubscribe);
+    // «Скасувати підписку» only in the answer of the questions, never as a button.
+    expect(html).not.toMatch(/<button[^>]*>Скасувати підписку<\/button>/);
+    expect(html).not.toContain('id="plus-manage"');
+  });
+
+  it("an active subscription: «Підписка активна», «Керувати» to «Керування підпискою»", () => {
+    const html = page({
+      status: status(),
+      photo: <p data-photo-block="">photo</p>,
+    });
+    expect(html).toContain(t.activeBadge);
+    expect(html).toMatch(/<a[^>]*href="#plus-manage"[^>]*>Керувати<\/a>/);
+    expect(html).toContain('id="plus-manage"');
     expect(html).toMatch(/<button[^>]*>Скасувати підписку<\/button>/);
-    expect(html).not.toMatch(/>Підписатись</);
+    expect(html).toContain("data-photo-block");
+    expect(html).not.toMatch(/>Підписатися</);
+    expect(html).not.toContain(t.loginAndSubscribe);
+  });
+
+  it("the price comes from PLUS_PRICE_UAH: «99 ₴ на місяць»", () => {
+    expect(PLUS_PRICE_UAH).toBe(99);
+    const html = page({});
+    expect(html).toContain(`>${PLUS_PRICE_UAH} ₴</span>`);
+    expect(html).toContain(t.perMonth);
+  });
+
+  it("the plan lists only what works, with the real limits of «Вподобане»", () => {
+    const html = page({});
+    for (const feature of t.planFeatures(220, 120))
+      expect(html).toContain(feature);
+    expect(html).toContain("До 220 речей у Вподобаному (без підписки — 120)");
+    expect(html).toContain(t.demoSmall.replace("'", "&#x27;"));
+  });
+
+  it("the questions are <details> that open, honest about the photo and the limit", () => {
+    const html = page({});
+    expect(html).toContain(t.faqTitle);
+    expect(html.match(/<details/g)).toHaveLength(4);
+    expect(html.match(/<summary/g)).toHaveLength(4);
+    // Closed until opened (the browser opens a <details> on a click on its <summary>).
+    expect(html).not.toMatch(/<details[^>]*open/);
+    expect(html).toContain(
+      "фото обробляє сервіс примірки й не показується іншим користувачам",
+    );
+    expect(html).toContain("менше ніж 120 речей");
+  });
+
+  it("the example: a catalogue product on cream with its caption; without one, only the caption", () => {
+    const card = {
+      id: "p1",
+      name: "Сукня «Полтава»",
+      brandName: "MINT",
+      priceUah: 2400,
+      photoUrl: "https://img.example/dress.jpg",
+      productUrl: "https://mint.example/dress",
+      category: "dresses",
+    } as FeedCard;
+    const html = page({ example: card });
+    expect(html).toContain('src="https://img.example/dress.jpg"');
+    expect(html).toContain(t.exampleCaption);
+    const none = page({ example: null });
+    expect(none).not.toContain("<img");
+    expect(none).toContain(t.exampleCaption);
+    expect(
+      exampleCard([
+        { ...card, id: "a", category: "accessories" },
+        { ...card, id: "b", photoUrl: " " },
+        { ...card, id: "c" },
+      ] as FeedCard[])?.id,
+    ).toBe("c");
+    expect(exampleCard([])).toBeNull();
+  });
+
+  it("the old page is gone: no benefit cards, no dashed demo frame", () => {
+    const html = page({});
+    expect(html).not.toContain("Усе, що вже є у FULLA");
+    expect(html).not.toContain("Фото лише для тебе");
+    expect(html).not.toContain(t.demoNote.replace("'", "&#x27;"));
+    expect(html).not.toContain(t.lead);
   });
 });
 

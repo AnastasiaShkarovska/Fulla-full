@@ -132,7 +132,7 @@ describe("one review in the cabinet", () => {
     expect(html).toContain("Светр оверсайз");
     expect(html).toContain("Олена");
     expect(html).toContain('aria-label="2 з 5"');
-    expect(html).toContain("Розмір M · Маломірить");
+    expect(html).toContain("Розмір: M · Маломірить");
     expect(html).toContain("2 год тому");
     expect(html).toContain(">нове<");
     expect(html).toContain("Маломірить, обміняла");

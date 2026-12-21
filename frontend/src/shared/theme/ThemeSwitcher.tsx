@@ -1,6 +1,6 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { useBuyerSession } from "../buyerSession";
-import { AutoThemeIcon, EyeIcon, MoonIcon, SunIcon } from "../icons";
+import { EyeIcon, MoonIcon, SunIcon } from "../icons";
 import { themeTexts as t } from "../messages";
 import {
   chooseTheme,
@@ -11,8 +11,7 @@ import {
 import styles from "./ThemeSwitcher.module.css";
 
 const ICONS: Record<ThemeChoice, ReactNode> = {
-  auto: <AutoThemeIcon />,
-  light: <SunIcon />,
+  auto: <SunIcon />,
   dark: <MoonIcon />,
   eye: <EyeIcon />,
 };
@@ -63,8 +62,10 @@ export interface ThemeSwitcherViewProps {
 }
 
 /**
- * A segmented control of four radios (hook-light; the tests render it in node). Only the
- * chosen one is in the tab order; the arrow keys choose and move the focus (WAI-ARIA radio group).
+ * A segmented control of three radios of equal width, one row on a phone too (hook-light; the
+ * tests render it in node). Only the chosen one is in the tab order; the arrow keys choose and
+ * move the focus (WAI-ARIA radio group). The first one, "auto", is «Світла» with a sun: always
+ * the light theme.
  */
 export function ThemeSwitcherView({
   value,
@@ -72,7 +73,6 @@ export function ThemeSwitcherView({
   className,
 }: ThemeSwitcherViewProps) {
   const labelId = useId();
-  const hintId = useId();
   const group = useRef<HTMLDivElement>(null);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const next = themeAfterKey(value, event.key);
@@ -92,7 +92,6 @@ export function ThemeSwitcherView({
         ref={group}
         role="radiogroup"
         aria-labelledby={labelId}
-        aria-describedby={hintId}
         className={styles.group}
         onKeyDown={onKeyDown}
       >
@@ -117,9 +116,6 @@ export function ThemeSwitcherView({
           );
         })}
       </div>
-      <p id={hintId} className={styles.hint}>
-        {t.hint}
-      </p>
     </div>
   );
 }

@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { Link, MemoryRouter } from "react-router";
+import { swipeHrefForBrand } from "../../shared/CatalogMenu/catalogMenuRules";
+import { catalogTexts } from "../../shared/messages";
+import { catalogTexts as enCatalogTexts } from "../../shared/messages.en";
+import { brandFeedOf } from "../feed/FeedPage";
+import { countActiveFilters, parseFilters } from "./catalog";
 import { describe, expect, it, vi } from "vitest";
 import type { BrandSummary, LogoBackground } from "../../api/types";
 import {
@@ -74,21 +79,61 @@ const wideCss = () =>
   css().slice(css().indexOf("@container (min-width: 560px)"));
 
 describe("a brand's slide (BrandBannerSlide)", () => {
-  it("the big name and «ПЕРЕГЛЯНУТИ» → /?brand=<key>, scrolling up", () => {
+  it("the big name, «СВАЙПАТИ» → the feed of only this brand and «Усі речі бренду →» → its page", () => {
     const scrollTo = vi.fn();
     vi.stubGlobal("window", { scrollTo });
     const tree = BrandBannerSlideView({ slide: slide() });
     const name = elements(tree).find((element) => element.type === "h2");
     expect(name?.props.children).toBe("Lucky Humanoid");
-    const link = elements(tree).find((element) => element.type === Link);
-    expect(link?.props.to).toBe("/?brand=lucky+humanoid");
-    expect(link?.props.children).toBe("Переглянути");
-    expect(link?.props["aria-label"]).toBe(
-      "Переглянути бренд Lucky Humanoid, 2 товари",
+    const links = elements(tree).filter((element) => element.type === Link);
+    expect(links).toHaveLength(2);
+    const [swipe, all] = links;
+    // «СВАЙПАТИ»: the swipe icon, the word; the feed with ?brand=<key>.
+    expect(swipe?.props.to).toBe("/feed?brand=lucky+humanoid");
+    expect(swipe?.props["aria-label"]).toBe(
+      "Свайпати речі бренду Lucky Humanoid",
     );
-    (link?.props.onClick as () => void)();
+    const swipeHtml = render(swipe as ReactElement);
+    expect(swipeHtml).toContain("<svg");
+    expect(swipeHtml).toContain("Свайпати");
+    // «Усі речі бренду →»: where «Переглянути» went, scrolling up.
+    expect(all?.props.to).toBe("/?brand=lucky+humanoid");
+    expect(all?.props["aria-label"]).toBe(
+      "Усі речі бренду Lucky Humanoid, 2 товари",
+    );
+    expect(render(all as ReactElement)).toMatch(
+      /Усі речі бренду<span aria-hidden="true">→<\/span>/,
+    );
+    (all?.props.onClick as () => void)();
     expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
     vi.unstubAllGlobals();
+    // «Переглянути» is gone from both languages.
+    expect(catalogTexts).not.toHaveProperty("brandBannerCta");
+    expect(enCatalogTexts.brandBannerSwipe).toBe("Swipe");
+    expect(enCatalogTexts.brandBannerAll).toBe("All items of the brand");
+  });
+
+  it("the two actions in one row (the link under the button when it does not fit); the link cream on the cherry panel", () => {
+    expect(css()).toMatch(
+      /\.actions \{\s*display: flex;\s*flex-wrap: wrap;\s*align-items: center;/,
+    );
+    expect(css()).toMatch(
+      /\.slide\[data-photo\] \.allLink,[^{]*\{\s*color: var\(--header-on\);/,
+    );
+    expect(css()).toMatch(
+      /\.allLink,\s*\.allLink:visited \{[^}]*text-decoration: underline;/,
+    );
+  });
+
+  it("swipeHrefForBrand: the feed's own brand filter («Фільтри · 1», one brand)", () => {
+    const href = swipeHrefForBrand("andre tan");
+    expect(href).toBe("/feed?brand=andre+tan");
+    const filters = parseFilters(
+      new URL(href, "https://fulla.test").searchParams,
+    );
+    expect(filters.brands).toEqual(["andre tan"]);
+    expect(countActiveFilters(filters)).toBe(1);
+    expect(brandFeedOf(filters.brands)).toBe("andre tan");
   });
 
   it("two photo cards beside the cherry panel: two different photos, the first with «{Бренд} — фото колекції»; no blur, no shade, no logo", () => {

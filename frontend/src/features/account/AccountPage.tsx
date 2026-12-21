@@ -41,6 +41,7 @@ import {
 import { useBuyerLogout, type AccountLocationState } from "../buyer-auth/api";
 import styles from "./AccountPage.module.css";
 import { DeliveryProfileBlock } from "./DeliveryProfileBlock";
+import { MeasurementsAccountBlock } from "./MeasurementsAccountBlock";
 import { PlusAccountBlock } from "./PlusAccountBlock";
 import { StyleAccountBlock } from "./StyleAccountBlock";
 
@@ -89,6 +90,7 @@ export function AccountPage() {
         delivery={<DeliveryProfileBlock initialBuyerName={buyer.name} />}
         plus={<PlusAccountBlock photoOnly />}
         style={<StyleAccountBlock />}
+        measurements={<MeasurementsAccountBlock />}
       />
       <ConfirmDialog
         open={confirming}
@@ -171,6 +173,8 @@ interface AccountViewProps {
   activeSection?: string;
   /** «Дані для доставки», beside «Особисті дані». */
   delivery?: ReactNode;
+  /** «Мої мірки» («Пошиття під мірки», api.md §2.8). */
+  measurements?: ReactNode;
   /** «Фото для примірки» (ADR-0030), beside «Твій стиль». */
   plus?: ReactNode;
   /** «Твій стиль»: the hint and «Налаштувати» (StyleAccountBlock). */
@@ -199,6 +203,7 @@ export function AccountView({
   questionsUnread = 0,
   activeSection = "",
   delivery = null,
+  measurements = null,
   plus = null,
   style = null,
 }: AccountViewProps) {
@@ -390,9 +395,10 @@ export function AccountView({
           {plusActive !== null && <PlusCard active={plusActive} />}
         </div>
 
-        {(plus !== null || style !== null) && (
+        {(plus !== null || style !== null || measurements !== null) && (
           <div className={styles.rowStack}>
             {style}
+            {measurements}
             {plus}
           </div>
         )}

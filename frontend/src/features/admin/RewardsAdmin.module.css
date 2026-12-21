@@ -1,0 +1,99 @@
+/* «Нагороди» of the administrator (ADR-0037): the brand cards reuse the cabinet's
+   (BrandRewards.module.css); these are the chips row and the removal form. No dark fills. */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.revocations {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--color-cherry);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.revokeButton,
+.cancel,
+.revokeButton:hover:not(:disabled),
+.cancel:hover:not(:disabled) {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-cherry);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-cherry);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.cancel,
+.cancel:hover:not(:disabled) {
+  border-color: var(--color-cream-border);
+  color: var(--color-olive-dark);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: 8px;
+  background: var(--color-cream);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.input {
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-1);
+  border: 1px solid var(--color-cream-border);
+  border-radius: 6px;
+  background: var(--color-white);
+  color: var(--color-text);
+  /* 16px: iPhone never zooms in on focus. */
+  font: inherit;
+  font-size: 16px;
+  font-weight: var(--font-weight-regular);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.confirm,
+.confirm:hover:not(:disabled) {
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-cherry);
+  border-radius: var(--radius-pill);
+  background: var(--color-cherry);
+  color: var(--color-white);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.confirm:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

@@ -14,8 +14,11 @@ import {
   MAX_PRICE_PARAM,
   MIN_PRICE_PARAM,
   NEARBY_PARAM,
+  SEASON_PARAM,
   SIZE_PARAM,
 } from "../../shared/filterLinks";
+import { inSeasons, seasonParam, seasonsInUrl } from "../../shared/seasons";
+import type { Season } from "../feed/feedRules";
 import {
   cardColorKeys,
   COLOR_KEYS,
@@ -32,6 +35,7 @@ import {
 import { CATEGORY_KEYS, categoryOf, isCategory } from "../../shared/categories";
 import {
   catalogTexts as t,
+  catalogMenuTexts,
   categoryLabels,
   colorLabels,
 } from "../../shared/messages";
@@ -173,6 +177,7 @@ export {
   MAX_PRICE_PARAM,
   MIN_PRICE_PARAM,
   NEARBY_PARAM,
+  SEASON_PARAM,
   SIZE_PARAM,
 };
 
@@ -745,6 +750,13 @@ export function colorOptions(
   }));
 }
 
+/** The filters without the season: what the «Сезон» counts are taken over. */
+export function withoutSeasonFilter(filters: CatalogFilters): CatalogFilters {
+  const rest = { ...filters };
+  delete rest.seasons;
+  return rest;
+}
+
 /** The filters without the colour: what the «Колір» counts are taken over. */
 export function withoutColorFilter(filters: CatalogFilters): CatalogFilters {
   const rest = { ...filters };
@@ -901,6 +913,11 @@ export interface CatalogFilters {
    * colour includes its shades. Optional in the type (missing = every colour).
    */
   colors?: readonly ColorKey[];
+  /**
+   * ?season=: the seasons (shared/seasons.ts), in the year's order, OR; all-season cards always
+   * pass. Optional in the type (missing = every season).
+   */
+  seasons?: readonly Season[];
 }
 
 export const NO_FILTERS: CatalogFilters = {
@@ -970,6 +987,7 @@ export function parseFilters(
       : "";
   const section = sectionInUrl(params);
   const colors = colorsInUrl(params);
+  const seasons = seasonsInUrl(params);
   return {
     ...(section !== null ? { gender: section } : {}),
     categories: categoriesInUrl(params),
@@ -982,6 +1000,7 @@ export function parseFilters(
     sizes,
     // Only when chosen, so filters without it compare equal to the older shape.
     ...(colors.length > 0 ? { colors } : {}),
+    ...(seasons.length > 0 ? { seasons } : {}),
   };
 }
 
@@ -1003,6 +1022,10 @@ export function filterCatalog<
     sizes?: readonly { label: string; available: boolean }[];
     colors?: readonly { name: string }[];
     brandStoreCities?: readonly string[];
+    name?: string;
+    /** The composition and the description: signs of the season (shared/seasons.ts). */
+    material?: string;
+    description?: string;
   },
 >(
   items: readonly T[],
@@ -1042,6 +1065,20 @@ export function filterCatalog<
   if (colors.length > 0) {
     result = result.filter((item) => matchesColors(item, colors));
   }
+  const seasons = filters.seasons ?? [];
+  if (seasons.length > 0) {
+    result = result.filter((item) =>
+      inSeasons(
+        {
+          name: item.name ?? "",
+          category: item.category,
+          material: item.material,
+          description: item.description,
+        },
+        seasons,
+      ),
+    );
+  }
   return result;
 }
 
@@ -1057,6 +1094,7 @@ export function isSingleBrandView(filters: CatalogFilters): boolean {
     filters.nearby !== true &&
     filters.sizes.length === 0 &&
     (filters.colors ?? []).length === 0 &&
+    (filters.seasons ?? []).length === 0 &&
     filters.minPrice === null &&
     filters.maxPrice === null
   );
@@ -1071,13 +1109,14 @@ export function countActiveFilters(filters: CatalogFilters): number {
     (filters.collection !== undefined ? 1 : 0) +
     filters.sizes.length +
     (filters.colors ?? []).length +
+    (filters.seasons ?? []).length +
     (hasPriceRange(priceRangeOf(filters)) ? 1 : 0)
   );
 }
 
 /** Changes whenever any filter does (first page again, scroll, announcement). */
 export function filtersKey(filters: CatalogFilters): string {
-  return `${filters.gender ?? ""}:${filters.categories.join("|")}-${filters.nearby === true ? "n" : ""}-${filters.minPrice}-${filters.maxPrice}-${filters.brands.join("|")}-${filters.collection ?? ""}-${filters.sizes.join("|")}-${(filters.colors ?? []).join("|")}`;
+  return `${filters.gender ?? ""}:${filters.categories.join("|")}-${filters.nearby === true ? "n" : ""}-${filters.minPrice}-${filters.maxPrice}-${filters.brands.join("|")}-${filters.collection ?? ""}-${filters.sizes.join("|")}-${(filters.colors ?? []).join("|")}-${(filters.seasons ?? []).join("|")}`;
 }
 
 /** New brands: the collection of the old brand never stays (ADR-0020). */
@@ -1157,6 +1196,27 @@ function withColors(params: URLSearchParams, colors: readonly ColorKey[]) {
   return next;
 }
 
+function withSeasons(params: URLSearchParams, seasons: readonly Season[]) {
+  const next = new URLSearchParams(params);
+  next.delete(SEASON_PARAM);
+  for (const key of seasons) next.append(SEASON_PARAM, seasonParam(key));
+  return next;
+}
+
+/** A click on a season: adds it to ?season=, or removes it when it is already there. */
+export function withSeasonToggled(
+  params: URLSearchParams,
+  key: Season,
+): URLSearchParams {
+  const seasons = seasonsInUrl(params);
+  return withSeasons(
+    params,
+    seasons.includes(key)
+      ? seasons.filter((item) => item !== key)
+      : [...seasons, key],
+  );
+}
+
 /** A click on a colour: adds it to ?color=, or removes it when it is already there. */
 export function withColorToggled(
   params: URLSearchParams,
@@ -1181,6 +1241,7 @@ export function withoutFilters(params: URLSearchParams): URLSearchParams {
     [],
   );
   next.delete(NEARBY_PARAM);
+  next.delete(SEASON_PARAM);
   return next;
 }
 
@@ -1260,6 +1321,15 @@ export function filterChips(
       removeLabel: t.colorChipLabel(label),
     });
   }
+  for (const key of filters.seasons ?? []) {
+    const label = catalogMenuTexts.seasonNames[key];
+    chips.push({
+      id: `season:${key}`,
+      label: t.seasonChip(label),
+      short: label,
+      removeLabel: t.seasonChipLabel(label),
+    });
+  }
   const price = priceRangeOf(filters);
   if (hasPriceRange(price)) {
     const range = formatPriceRange(price);
@@ -1290,6 +1360,13 @@ export function withoutFilter(
     return withCategories(
       params,
       categoriesInUrl(params).filter((item) => item !== category),
+    );
+  }
+  if (chipId.startsWith("season:")) {
+    const season = chipId.slice("season:".length);
+    return withSeasons(
+      params,
+      seasonsInUrl(params).filter((item) => item !== season),
     );
   }
   if (chipId.startsWith("color:")) {

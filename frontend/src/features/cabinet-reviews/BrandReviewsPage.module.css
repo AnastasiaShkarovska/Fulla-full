@@ -46,8 +46,9 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* The soft star (shared/reviews/Star.tsx) before the average, gold. */
 .star {
-  color: var(--color-rating-star);
+  color: var(--star-filled);
 }
 
 .toolbar {

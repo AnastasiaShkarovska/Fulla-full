@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { CERTIFICATE_PATH } from "../features/certificate/certificatePath";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLogoutBrand } from "../features/cabinet-auth/api";
@@ -16,6 +17,7 @@ import { HedgehogIcon } from "./HedgehogIcon";
 import { ScrollTopButton } from "./ScrollTopButton";
 import {
   adminQuestionTexts,
+  rewardsTexts,
   adminTexts,
   cabinetHeaderTexts as h,
   confirmTexts,
@@ -26,6 +28,7 @@ import { useStyleSync } from "./style/styleSync";
 import { StyleOffer } from "./style/StyleOffer";
 import { sessionQueryKey, useSession } from "./session";
 import { useThemeSync } from "./theme/theme";
+import { AwardsProvider } from "./RewardBadge/AwardChip";
 import styles from "./Layout.module.css";
 
 export function Layout() {
@@ -35,7 +38,7 @@ export function Layout() {
   useFavoritesSync();
   // «Твій стиль»: a guest's choices move to the account after login; the account's come back.
   useStyleSync();
-  // «Тема сайту»: follows the system for «Авто»; a logged-in buyer's comes from the account.
+  // «Тема сайту»: the stored choice («Світла» by default); a logged-in buyer's from the account.
   useThemeSync();
   const logout = useLogoutBrand();
   // «Вийти» only asks; the logout runs after the confirmation in the dialog.
@@ -64,6 +67,11 @@ export function Layout() {
     // title keeps to two lines on a laptop; FULLA+: its card grows to --container-form there.
     pathname === "/checkout/success" ||
     pathname === "/plus" ||
+    // «Сертифікат FULLA»: two columns over the content width.
+    pathname === CERTIFICATE_PATH ||
+    // «Повернення і обмін»: the order and «Мої заявки» beside «Правила», over the content
+    // width (/returns/:id keeps its own narrow column, Returns.module.css .page).
+    pathname === "/returns" ||
     // The auth card is up to 880px wide (--auth-card-width): more than the narrow column.
     pathname === "/login" ||
     pathname === "/register" ||
@@ -104,6 +112,7 @@ export function Layout() {
                 <BrandStatsNavLink />
                 <BrandReviewsNavLink />
                 <BrandQuestionsNavLink />
+                <NavLink to="/brand/rewards">{rewardsTexts.nav}</NavLink>
                 <button
                   type="button"
                   className={`layout-logout ${styles.logout}`}
@@ -136,7 +145,10 @@ export function Layout() {
       )}
       <main className="layout-main">
         <StyleOffer />
-        <Outlet />
+        {/* ADR-0037: every brand's awards for the chips of the cards, tiles and brand pages. */}
+        <AwardsProvider>
+          <Outlet />
+        </AwardsProvider>
       </main>
       {/* «На початок сторінки»: the round arrow bottom right, after scrolling down. */}
       <ScrollTopButton />
@@ -203,6 +215,7 @@ function AdminNav() {
     <nav className={`layout-nav ${styles.nav}`} aria-label={adminTexts.nav}>
       <NavLink to="/admin/returns">{adminTexts.returnsTitle}</NavLink>
       <NavLink to="/admin/questions">{adminQuestionTexts.nav}</NavLink>
+      <NavLink to="/admin/rewards">{rewardsTexts.adminNav}</NavLink>
       <button
         type="button"
         className={`layout-logout ${styles.logout}`}

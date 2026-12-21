@@ -61,6 +61,11 @@
     0 0;
   padding: calc(var(--size-count-badge) / 3) calc(var(--size-count-badge) / 3) 0
     0;
+  /* Never clipped: «Залишилось 1 шт.» opens under a circle and the focus ring goes round it.
+     Clipped, the tooltip's bottom edge showed as a thick dark bar under «РОЗМІРИ» and the
+     ring lost its left side. The list holds only the circles that fit (SizeRow measures them in
+     a layout effect, before paint), so nothing spills out; the measuring copy still clips. */
+  overflow: visible;
 }
 
 /* With red badges: a wider gap (8px > the badge's 6px overhang), so a badge never covers the
@@ -209,10 +214,11 @@
   text-decoration: none;
 }
 
-/* «Залишилось 1 шт.» over a low-stock circle on hover, focus and a tap (the circle takes focus). */
+/* «Залишилось 1 шт.» under a low-stock circle on hover, focus and a tap (the circle takes
+   focus): below, so the gap between «РОЗМІРИ» and the circles stays empty in every state. */
 .tip {
   position: absolute;
-  bottom: calc(100% + var(--space-half));
+  top: calc(100% + var(--space-half));
   left: 50%;
   z-index: 2;
   display: none;
@@ -226,6 +232,19 @@
   white-space: nowrap;
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+/* The first circle's tooltip starts at its left edge and the last one's ends at its right
+   edge, so a tooltip wider than its circle never runs past the card. */
+.dot:first-child .tip {
+  left: 0;
+  transform: none;
+}
+
+.dot:last-child:not(:first-child) .tip {
+  right: 0;
+  left: auto;
+  transform: none;
 }
 
 .dot[data-low-stock]:hover .tip,

@@ -3,6 +3,7 @@ package ua.fulla.feed;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -43,11 +44,23 @@ class SearchRepository {
     record Hit(UUID id, double score, int priceUah, Instant publishedAt, String category, String brandName,
             String collectionName, List<ProductSize> sizes, List<ProductColor> colors, String name,
             /** The brand's sale in whole percent while it is on, else 0 (products.Sale). */
-            int discountPercent) {
+            int discountPercent,
+            /** ADR-0036: the card's first publication (never reset); «Новинки» filter and sort by it. */
+            Instant firstPublishedAt,
+            /** The card's seasons (SeasonClothes over its name, category, composition, description). */
+            Set<Season> seasons) {
 
         Hit(UUID id, double score, int priceUah, Instant publishedAt, String category, String brandName,
                 String collectionName, List<ProductSize> sizes, List<ProductColor> colors, String name) {
-            this(id, score, priceUah, publishedAt, category, brandName, collectionName, sizes, colors, name, 0);
+            this(id, score, priceUah, publishedAt, category, brandName, collectionName, sizes, colors, name, 0,
+                null);
+        }
+
+        Hit(UUID id, double score, int priceUah, Instant publishedAt, String category, String brandName,
+                String collectionName, List<ProductSize> sizes, List<ProductColor> colors, String name,
+                int discountPercent, Instant firstPublishedAt) {
+            this(id, score, priceUah, publishedAt, category, brandName, collectionName, sizes, colors, name,
+                discountPercent, firstPublishedAt, SeasonClothes.of(category, name));
         }
     }
 
@@ -94,7 +107,7 @@ class SearchRepository {
         return jdbc.sql("""
                 SELECT p.id, p.name, """ + Sale.priceSql("p") + """
                         AS price_uah, """ + Sale.percentSql("p") + """
-                        AS discount_percent, p.published_at, p.category, p.sizes::text AS sizes, p.colors::text AS colors,
+                        AS discount_percent, p.published_at, p.first_published_at, p.category, p.material, p.description, p.sizes::text AS sizes, p.colors::text AS colors,
                        COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
                        CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
                             THEN sb.name END AS collection_name,
@@ -137,7 +150,9 @@ class SearchRepository {
                     rs.getString("collection_name"),
                     sizes == null ? List.of() : JSON.readValue(sizes, SIZES),
                     colors == null ? List.of() : JSON.readValue(colors, COLORS), rs.getString("name"),
-                    rs.getInt("discount_percent"));
+                    rs.getInt("discount_percent"), Timestamps.instant(rs, "first_published_at"),
+                    SeasonClothes.of(rs.getString("category"), rs.getString("name"), rs.getString("material"),
+                        rs.getString("description")));
             })
             .list();
     }
@@ -147,7 +162,7 @@ class SearchRepository {
         return jdbc.sql("""
                 SELECT p.id, p.name, """ + Sale.priceSql("p") + """
                         AS price_uah, """ + Sale.percentSql("p") + """
-                        AS discount_percent, p.published_at, p.category, p.sizes::text AS sizes,
+                        AS discount_percent, p.published_at, p.first_published_at, p.category, p.material, p.description, p.sizes::text AS sizes,
                        p.colors::text AS colors,
                        COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
                        CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
@@ -171,7 +186,49 @@ class SearchRepository {
                     rs.getString("collection_name"),
                     sizes == null ? List.of() : JSON.readValue(sizes, SIZES),
                     colors == null ? List.of() : JSON.readValue(colors, COLORS), rs.getString("name"),
-                    rs.getInt("discount_percent"));
+                    rs.getInt("discount_percent"), Timestamps.instant(rs, "first_published_at"),
+                    SeasonClothes.of(rs.getString("category"), rs.getString("name"), rs.getString("material"),
+                        rs.getString("description")));
+            })
+            .list();
+    }
+
+    /**
+     * ADR-0036 «Новинки» without a query: every Published card first published within the last
+     * {@code days} days, in the shape of a match.
+     */
+    List<Hit> firstPublishedWithin(String gender, int days) {
+        return jdbc.sql("""
+                SELECT p.id, p.name, """ + Sale.priceSql("p") + """
+                        AS price_uah, """ + Sale.percentSql("p") + """
+                        AS discount_percent, p.published_at, p.first_published_at, p.category, p.material, p.description, p.sizes::text AS sizes,
+                       p.colors::text AS colors,
+                       COALESCE(bp.name, cs.marketplace_name, sb.name) AS brand_name,
+                       CASE WHEN cs.marketplace_name IS NOT NULL AND sb.name <> cs.marketplace_name
+                            THEN sb.name END AS collection_name
+                FROM products p
+                LEFT JOIN brand_profiles bp ON bp.brand_id = p.brand_id
+                LEFT JOIN source_brands sb ON sb.id = p.source_brand_id
+                LEFT JOIN catalog_sources cs ON cs.id = p.source_id
+                WHERE p.status = 'published' AND (:gender = '' OR p.gender = :gender)
+                  AND p.first_published_at > now() - make_interval(days => :days)
+                ORDER BY p.first_published_at DESC, p.id
+                LIMIT :max
+                """)
+            .param("gender", gender)
+            .param("days", days)
+            .param("max", MAX_MATCHES)
+            .query((rs, rowNum) -> {
+                String sizes = rs.getString("sizes");
+                String colors = rs.getString("colors");
+                return new Hit(rs.getObject("id", UUID.class), 0, rs.getInt("price_uah"),
+                    Timestamps.instant(rs, "published_at"), rs.getString("category"), rs.getString("brand_name"),
+                    rs.getString("collection_name"),
+                    sizes == null ? List.of() : JSON.readValue(sizes, SIZES),
+                    colors == null ? List.of() : JSON.readValue(colors, COLORS), rs.getString("name"),
+                    rs.getInt("discount_percent"), Timestamps.instant(rs, "first_published_at"),
+                    SeasonClothes.of(rs.getString("category"), rs.getString("name"), rs.getString("material"),
+                        rs.getString("description")));
             })
             .list();
     }

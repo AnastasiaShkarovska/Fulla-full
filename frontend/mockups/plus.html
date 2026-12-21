@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Макет /plus — FULLA+</title>
+    <style>
+      /* Tokens copied from src/shared/tokens.css (light theme) */
+      :root {
+        --color-olive: #5f6148;
+        --color-olive-dark: #3f4231;
+        --color-olive-light: #8a8c6e;
+        --color-black: #0d0d0d;
+        --color-white: #fff;
+        --color-offwhite: #fafaf8;
+        --color-gray-border: #d4d4cf;
+        --color-gray-text: #6b6b66;
+        --color-gold: #c9a44c;
+        --color-gold-text: #8c6b00;
+        --color-cream: #faf6ec;
+        --color-cream-border: #e2d3ad;
+        --radius-lg: 16px;
+        --font-heading: "Unbounded", system-ui, sans-serif;
+        --font-body: "Inter", system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: var(--font-body);
+        background: #e9e8e3;
+        color: var(--color-black);
+      }
+
+      /* ---------- mockup chrome (not part of the page) ---------- */
+      .bar {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        align-items: center;
+        padding: 10px 20px;
+        background: #fff;
+        border-bottom: 1px solid var(--color-gray-border);
+        font-size: 14px;
+      }
+      .bar b {
+        font-family: var(--font-heading);
+        letter-spacing: 0.04em;
+      }
+      .bar label {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        cursor: pointer;
+      }
+      .stage {
+        display: flex;
+        gap: 32px;
+        align-items: flex-start;
+        padding: 24px;
+        overflow-x: auto;
+      }
+      .frame {
+        flex: none;
+        background: var(--color-offwhite);
+        border-radius: 12px;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+        overflow: hidden;
+      }
+      .frame--desk {
+        width: 1280px;
+      }
+      .frame--phone {
+        width: 375px;
+        border: 10px solid #222;
+        border-radius: 36px;
+      }
+      .frame-cap {
+        font-size: 12px;
+        color: var(--color-gray-text);
+        margin: 0 0 8px 4px;
+      }
+      .fake-header {
+        height: 56px;
+        display: flex;
+        align-items: center;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--color-gray-border);
+        background: #fff;
+        font-family: var(--font-heading);
+        font-weight: 800;
+        letter-spacing: 0.08em;
+      }
+      .viewport {
+        container-type: inline-size;
+      }
+
+      /* ---------- the page ---------- */
+      .page {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 32px 24px 48px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .block {
+        background: var(--color-white);
+        border: 1px solid var(--color-gray-border);
+        border-radius: var(--radius-lg);
+        padding: 32px;
+      }
+      h2 {
+        font-family: var(--font-heading);
+        font-size: 20px;
+        margin: 0 0 20px;
+      }
+
+      /* 1–2. Hero */
+      .hero {
+        display: grid;
+        grid-template-columns: 1.05fr 1fr;
+        gap: 32px;
+        align-items: center;
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: var(--color-gold);
+        color: var(--color-black);
+        font-family: var(--font-heading);
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        font-size: 14px;
+      }
+      .hero h1 {
+        font-family: var(--font-heading);
+        font-size: 36px;
+        line-height: 1.15;
+        margin: 16px 0 12px;
+      }
+      .lead {
+        color: var(--color-gray-text);
+        font-size: 17px;
+        line-height: 1.5;
+        margin: 0 0 24px;
+      }
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 52px;
+        padding: 0 28px;
+        border-radius: 999px;
+        border: 1px solid var(--color-olive-dark);
+        background: var(--color-olive-dark);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        font-size: 16px;
+        cursor: pointer;
+      }
+      .cta:hover {
+        background: #fff;
+        color: var(--color-olive-dark);
+      }
+      .since {
+        margin: 8px 0 0;
+        font-size: 13px;
+        color: var(--color-gray-text);
+      }
+      .hint {
+        margin: 8px 0 0;
+        font-size: 13px;
+        color: var(--color-gray-text);
+      }
+      .ba {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        gap: 12px;
+        align-items: center;
+      }
+      .ba figure {
+        margin: 0;
+      }
+      .ph {
+        aspect-ratio: 3/4;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(180deg, #f1f0ea, #e4e2d9);
+        border: 1px solid var(--color-gray-border);
+      }
+      .ph svg {
+        width: 46%;
+        opacity: 0.55;
+      }
+      .ph--after {
+        background: linear-gradient(180deg, #efe9db, #e2d8c0);
+        border-color: var(--color-cream-border);
+      }
+      .ph-tag {
+        position: absolute;
+        left: 8px;
+        top: 8px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.9);
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .ba figcaption {
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--color-gray-text);
+        text-align: center;
+      }
+      .arrow {
+        font-size: 22px;
+        color: var(--color-olive-dark);
+      }
+
+      /* 3. Steps */
+      .steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        counter-reset: s;
+      }
+      .steps li {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+      }
+      .num {
+        flex: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--color-cream);
+        border: 1px solid var(--color-cream-border);
+        color: var(--color-gold-text);
+        font-family: var(--font-heading);
+        font-weight: 700;
+      }
+      .steps strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .steps span {
+        color: var(--color-gray-text);
+        font-size: 14px;
+        line-height: 1.45;
+      }
+
+      /* 4. Compare */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 15px;
+      }
+      th,
+      td {
+        padding: 14px 12px;
+        border-bottom: 1px solid var(--color-gray-border);
+        text-align: center;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      thead th {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--color-gray-text);
+      }
+      thead th.plus {
+        color: var(--color-gold-text);
+      }
+      td.plus {
+        background: var(--color-cream);
+        font-weight: 600;
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .yes {
+        color: var(--color-olive-dark);
+        font-weight: 700;
+      }
+      .no {
+        color: var(--color-gray-border);
+      }
+
+      /* 5. Safety */
+      .safe {
+        display: flex;
+        gap: 20px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .safe ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        color: var(--color-gray-text);
+      }
+      .safe ul li::before {
+        content: "✓  ";
+        color: var(--color-olive-dark);
+        font-weight: 700;
+      }
+      .ghost {
+        min-height: 44px;
+        padding: 0 22px;
+        border-radius: 999px;
+        border: 1px solid var(--color-olive-dark);
+        background: #fff;
+        color: var(--color-olive-dark);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      /* 6. FAQ */
+      details {
+        border-bottom: 1px solid var(--color-gray-border);
+      }
+      details:last-child {
+        border-bottom: 0;
+      }
+      summary {
+        list-style: none;
+        cursor: pointer;
+        padding: 16px 0;
+        font-weight: 600;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: "+";
+        color: var(--color-olive-dark);
+        font-size: 20px;
+        line-height: 1;
+      }
+      details[open] summary::after {
+        content: "−";
+      }
+      details p {
+        margin: 0 0 16px;
+        color: var(--color-gray-text);
+        line-height: 1.5;
+      }
+
+      /* 7. Demo banner */
+      .info {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 14px 18px;
+        border-radius: var(--radius-lg);
+        background: var(--color-cream);
+        border: 1px solid var(--color-cream-border);
+        font-size: 14px;
+      }
+      .info-i {
+        flex: none;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        border: 1.5px solid var(--color-gold-text);
+        color: var(--color-gold-text);
+        font-weight: 700;
+        font-size: 13px;
+        font-family: Georgia, serif;
+      }
+
+      /* 8. Cancel */
+      .cancel {
+        align-self: center;
+        background: none;
+        border: 0;
+        padding: 8px;
+        color: var(--color-gray-text);
+        font: inherit;
+        font-size: 14px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+
+      /* Phone (the page's own width, so the phone frame shows it in a 1440 browser) */
+      @container (max-width: 700px) {
+        .page {
+          padding: 16px 12px 32px;
+          gap: 12px;
+        }
+        .block {
+          padding: 20px 16px;
+        }
+        .hero {
+          grid-template-columns: 1fr;
+          gap: 20px;
+        }
+        .hero h1 {
+          font-size: 26px;
+        }
+        .lead {
+          font-size: 15px;
+          margin-bottom: 18px;
+        }
+        .cta {
+          width: 100%;
+        }
+        .since,
+        .hint {
+          text-align: center;
+        }
+        .ba {
+          gap: 6px;
+        }
+        h2 {
+          font-size: 17px;
+          margin-bottom: 14px;
+        }
+        .steps {
+          grid-template-columns: 1fr;
+          gap: 14px;
+        }
+        table {
+          font-size: 14px;
+        }
+        th,
+        td {
+          padding: 11px 6px;
+        }
+        .safe {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .ghost {
+          width: 100%;
+        }
+      }
+
+      /* dialog for «Скасувати підписку» */
+      dialog {
+        border: 1px solid var(--color-gray-border);
+        border-radius: var(--radius-lg);
+        padding: 24px;
+        max-width: 340px;
+      }
+      dialog h3 {
+        margin: 0 0 16px;
+        font-size: 17px;
+      }
+      dialog .row {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <b>FULLA+ · макет</b>
+      <span>Стан:</span>
+      <label><input type="radio" name="st" value="guest" /> гість</label>
+      <label
+        ><input type="radio" name="st" value="free" checked /> без
+        підписки</label
+      >
+      <label><input type="radio" name="st" value="active" /> активна</label>
+      <span>Мова:</span>
+      <label><input type="radio" name="lg" value="uk" checked /> uk</label>
+      <label><input type="radio" name="lg" value="en" /> en</label>
+    </div>
+
+    <div class="stage">
+      <div>
+        <p class="frame-cap">Ноутбук · 1280 px</p>
+        <div class="frame frame--desk">
+          <div class="fake-header">FULLA</div>
+          <div class="viewport" id="desk"></div>
+        </div>
+      </div>
+      <div>
+        <p class="frame-cap">Телефон · 375 px</p>
+        <div class="frame frame--phone">
+          <div class="fake-header">FULLA</div>
+          <div class="viewport" id="phone"></div>
+        </div>
+      </div>
+    </div>
+
+    <dialog id="dlg">
+      <h3 data-t="cancelTitle"></h3>
+      <div class="row">
+        <button class="ghost" onclick="dlg.close()" data-t="keep"></button>
+        <button
+          class="cta"
+          onclick="dlg.close()"
+          data-t="cancelConfirm"
+        ></button>
+      </div>
+    </dialog>
+
+    <script>
+      const T = {
+        uk: {
+          title: "Приміряй, перш ніж купити",
+          lead: "Завантаж своє фото — і дивись, як річ українського бренду сидить саме на тобі.",
+          try: "Спробувати FULLA+",
+          now: "Приміряти зараз",
+          since: "Активна з 10.12.2026",
+          login: "Спершу увійди в акаунт — це займе хвилину",
+          before: "Твоє фото",
+          after: "У речі з каталогу",
+          phBefore: "до",
+          phAfter: "після",
+          howTitle: "Як це працює",
+          steps: [
+            ["Завантаж фото", "Одне фото на повний зріст, JPG, PNG або WEBP"],
+            ["Обери річ", "У свайпі чи каталозі натисни «Приміряти»"],
+            ["Подивись результат", "За хвилину побачиш, як річ сидить на тобі"],
+          ],
+          cmpTitle: "Звичайний акаунт чи FULLA+",
+          colFree: "Звичайний",
+          colPlus: "FULLA+",
+          rows: [
+            ["Свайп і каталог", "✓", "✓"],
+            ["Вподобане", "50 речей", "220 речей"],
+            ["Примірка на собі", "—", "✓"],
+            ["Фото лише для тебе", "—", "✓"],
+          ],
+          safeTitle: "Твоє фото в безпеці",
+          safe: [
+            "Бачиш його тільки ти",
+            "Передаємо сервісу примірки лише на час створення зображення",
+            "Видалити можна будь-коли",
+          ],
+          manage: "Керувати фото",
+          faqTitle: "Питання",
+          faq: [
+            [
+              "Що таке примірка?",
+              "Ми накладаємо обрану річ на твоє фото на повний зріст. Це орієнтир, як річ виглядатиме, а не точна посадка за розміром.",
+            ],
+            [
+              "Скільки коштує FULLA+?",
+              "Зараз це демо: підписка безкоштовна. Ціну й оплату покажемо тут, перш ніж вони з'являться.",
+            ],
+            [
+              "Як скасувати?",
+              "Унизу цієї сторінки — «Скасувати підписку». Вподобане понад 50 речей залишиться, але нові додати не вийде.",
+            ],
+            [
+              "Що буде з моїм фото?",
+              "Воно зберігається лише для твоїх примірок. Видалити його можна в «Керувати фото»; після скасування підписки — теж.",
+            ],
+          ],
+          demo: "Демо: оплата з'явиться згодом. Зараз FULLA+ вмикається одразу й безкоштовно.",
+          cancel: "Скасувати підписку",
+          cancelTitle: "Скасувати підписку FULLA+?",
+          cancelConfirm: "Скасувати підписку",
+          keep: "Залишити",
+        },
+        en: {
+          title: "Try it on before you buy",
+          lead: "Upload your photo and see how a piece from a Ukrainian brand looks on you.",
+          try: "Try FULLA+",
+          now: "Try on now",
+          since: "Active since 10.12.2026",
+          login: "Log in first — it takes a minute",
+          before: "Your photo",
+          after: "Wearing a catalogue item",
+          phBefore: "before",
+          phAfter: "after",
+          howTitle: "How it works",
+          steps: [
+            ["Upload a photo", "One full-length photo, JPG, PNG or WEBP"],
+            ["Pick an item", "Tap “Try on” in the swipe feed or the catalogue"],
+            ["See the result", "In about a minute you see how it fits you"],
+          ],
+          cmpTitle: "Regular account or FULLA+",
+          colFree: "Regular",
+          colPlus: "FULLA+",
+          rows: [
+            ["Swipe and catalogue", "✓", "✓"],
+            ["Favourites", "50 items", "220 items"],
+            ["Try-on on yourself", "—", "✓"],
+            ["Photo only for you", "—", "✓"],
+          ],
+          safeTitle: "Your photo is safe",
+          safe: [
+            "Only you can see it",
+            "Sent to the try-on service only while the image is made",
+            "Delete it any time",
+          ],
+          manage: "Manage photo",
+          faqTitle: "Questions",
+          faq: [
+            [
+              "What is try-on?",
+              "We put the chosen item on your full-length photo. It shows how the item looks, not the exact fit of a size.",
+            ],
+            [
+              "How much does FULLA+ cost?",
+              "It is a demo for now: the subscription is free. We will show the price here before payment arrives.",
+            ],
+            [
+              "How do I cancel?",
+              "At the bottom of this page, “Cancel subscription”. Favourites over 50 stay, but you cannot add new ones.",
+            ],
+            [
+              "What happens to my photo?",
+              "It is kept only for your try-ons. Delete it in “Manage photo”, also after cancelling.",
+            ],
+          ],
+          demo: "Demo: payment comes later. FULLA+ turns on at once and for free.",
+          cancel: "Cancel subscription",
+          cancelTitle: "Cancel FULLA+?",
+          cancelConfirm: "Cancel subscription",
+          keep: "Keep",
+        },
+      };
+      const person =
+        '<svg viewBox="0 0 40 100" fill="#3f4231"><circle cx="20" cy="10" r="8"/><path d="M8 24h24l4 34h-6l-2 40h-8l-1-30-1 30h-8l-2-40H4z"/></svg>';
+      const dress =
+        '<svg viewBox="0 0 40 100" fill="#3f4231"><circle cx="20" cy="10" r="8"/><path d="M10 24h20l2 12-2 4 8 34H2l8-34-2-4z" fill="#6b2a33"/><path d="M14 74h4v24h-4zM22 74h4v24h-4z"/></svg>';
+
+      function render(el, st, L) {
+        const t = T[L];
+        const active = st === "active";
+        el.innerHTML = `
+  <main class="page">
+    <section class="block hero">
+      <div>
+        <span class="badge">FULLA+</span>
+        <h1>${t.title}</h1>
+        <p class="lead">${t.lead}</p>
+        <button class="cta">${active ? t.now : t.try}</button>
+        ${active ? `<p class="since">${t.since}</p>` : st === "guest" ? `<p class="hint">${t.login}</p>` : ""}
+      </div>
+      <div class="ba" aria-hidden="true">
+        <figure><div class="ph"><span class="ph-tag">${t.phBefore}</span>${person}</div><figcaption>${t.before}</figcaption></figure>
+        <span class="arrow">→</span>
+        <figure><div class="ph ph--after"><span class="ph-tag">${t.phAfter}</span>${dress}</div><figcaption>${t.after}</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2>${t.howTitle}</h2>
+      <ol class="steps">${t.steps.map((s, i) => `<li><span class="num">${i + 1}</span><div><strong>${s[0]}</strong><span>${s[1]}</span></div></li>`).join("")}</ol>
+    </section>
+
+    <section class="block">
+      <h2>${t.cmpTitle}</h2>
+      <table><thead><tr><th></th><th>${t.colFree}</th><th class="plus">${t.colPlus}</th></tr></thead>
+      <tbody>${t.rows.map((r) => `<tr><td>${r[0]}</td><td class="${r[1] === "—" ? "no" : r[1] === "✓" ? "yes" : ""}">${r[1]}</td><td class="plus ${r[2] === "✓" ? "yes" : ""}">${r[2]}</td></tr>`).join("")}</tbody></table>
+    </section>
+
+    <section class="block safe">
+      <div><h2 style="margin-bottom:10px">${t.safeTitle}</h2><ul>${t.safe.map((s) => `<li>${s}</li>`).join("")}</ul></div>
+      <button class="ghost">${t.manage}</button>
+    </section>
+
+    <section class="block">
+      <h2>${t.faqTitle}</h2>
+      ${t.faq.map((q) => `<details><summary>${q[0]}</summary><p>${q[1]}</p></details>`).join("")}
+    </section>
+
+    <p class="info" role="note"><span class="info-i">i</span>${t.demo}</p>
+
+    ${active ? `<button class="cancel" onclick="dlg.showModal()">${t.cancel}</button>` : ""}
+  </main>`;
+      }
+      function draw() {
+        const st = document.querySelector("[name=st]:checked").value;
+        const L = document.querySelector("[name=lg]:checked").value;
+        render(document.getElementById("desk"), st, L);
+        render(document.getElementById("phone"), st, L);
+        document
+          .querySelectorAll("#dlg [data-t]")
+          .forEach((n) => (n.textContent = T[L][n.dataset.t]));
+        document.documentElement.lang = L;
+      }
+      document
+        .querySelectorAll("input")
+        .forEach((i) => i.addEventListener("change", draw));
+      draw();
+    </script>
+  </body>
+</html>

@@ -123,6 +123,8 @@
                 <directory>../frontend/src/shared</directory>
                 <includes>
                     <include>cities.json</include>
+                    <!-- The season rules and weights of the «Сезон» filter (shared/seasons.ts, SeasonClothes). -->
+                    <include>seasonRules.json</include>
                 </includes>
             </resource>
         </resources>

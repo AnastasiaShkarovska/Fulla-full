@@ -290,15 +290,18 @@ describe("hero carousel: the slides", () => {
     expect(track).toMatch(/--index:1/);
   });
 
-  it("a brand slide: one photo, the big name and «Переглянути» to its brand page /?brand=", () => {
+  it("a brand slide: one photo, the big name, «Свайпати» and «Усі речі бренду» to its page /?brand=", () => {
     const html = renderCarousel();
     expect(html).toMatch(/<h2[^>]*_name_[^>]*>Andre Tan<\/h2>/);
     // The real slide 2 (the track begins with a copy of the last brand).
     const slide2 = html.slice(html.indexOf('data-hero-slide="2"'));
-    const link = slide2.match(/<a[^>]*_cta_[^>]*>Переглянути<\/a>/)?.[0] ?? "";
-    expect(link).toContain('href="/?brand=andre+tan"');
-    expect(link).toContain(
-      'aria-label="Переглянути бренд Andre Tan, 300 товарів"',
+    const swipe = slide2.match(/<a[^>]*_cta_[^>]*>/)?.[0] ?? "";
+    expect(swipe).toContain('href="/feed?brand=andre+tan"');
+    expect(swipe).toContain('aria-label="Свайпати речі бренду Andre Tan"');
+    const all = slide2.match(/<a[^>]*_allLink_[^>]*>/)?.[0] ?? "";
+    expect(all).toContain('href="/?brand=andre+tan"');
+    expect(all).toContain(
+      'aria-label="Усі речі бренду Andre Tan, 300 товарів"',
     );
     expect(html).toContain("--banner-bg:var(--monogram-");
     // One photo per brand slide, the first of its cards; only slide 2 loads it at once.
@@ -312,9 +315,9 @@ describe("hero carousel: the slides", () => {
     expect(photos[0]).not.toContain("loading=");
     const slide3 = html.slice(html.indexOf('data-hero-slide="3"'));
     expect(slide3.match(/<img[^>]*>/)?.[0]).toContain('loading="lazy"');
-    // The old light slides and the gold «Свайпати …» are gone.
+    // The old light slides are gone; «Свайпати» is the brand slide's own button now.
     expect(html).not.toContain("Свайпай колекцію бренду");
-    expect(html).not.toContain('href="/feed?brand=');
+    expect(html).not.toContain("Переглянути");
     expect(html).not.toContain("Bevza");
   });
 

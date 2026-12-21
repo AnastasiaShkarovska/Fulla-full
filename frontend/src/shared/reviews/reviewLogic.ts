@@ -4,7 +4,7 @@
  */
 import {
   REVIEW_FITS,
-  type ProductSize,
+  type PurchasedItem,
   type ReviewFit,
   type ReviewInsight,
   type ReviewRequest,
@@ -71,12 +71,11 @@ export function previewText(text: string): string {
 
 /* ---------- The form ---------- */
 
+/** The size is never chosen: a review takes the purchased size (the server ties it to the order line). */
 export interface ReviewFormValues {
   /** 0 = not chosen yet. */
   rating: number;
   text: string;
-  /** "" = «Не вказувати». */
-  sizeLabel: string;
   fit: ReviewFit | null;
 }
 
@@ -85,9 +84,15 @@ export type ReviewFormErrors = Partial<Record<"rating" | "text", string>>;
 export const EMPTY_REVIEW_FORM: ReviewFormValues = {
   rating: 0,
   text: "",
-  sizeLabel: "",
   fit: null,
 };
+
+/** «Розмір підійшов?»: Маломірить / Точно / Великомірить, in this order. */
+export const FIT_ANSWERS: readonly ReviewFit[] = [
+  "RUNS_SMALL",
+  "TRUE_TO_SIZE",
+  "RUNS_LARGE",
+];
 
 /** The same rules as the server (1–5; 1–1000 characters after trim). */
 export function validateReview(values: ReviewFormValues): ReviewFormErrors {
@@ -111,21 +116,38 @@ export function reviewRequest(values: ReviewFormValues): ReviewRequest {
   return {
     rating: values.rating,
     text: values.text.trim(),
-    sizeLabel: values.sizeLabel === "" ? null : values.sizeLabel,
     fit: values.fit,
   };
 }
 
-/** The sizes of the form's select: the product's, in its order, without repeats. */
-export function sizeOptions(
-  sizes: readonly ProductSize[] | undefined,
-): string[] {
-  const labels: string[] = [];
-  for (const size of sizes ?? []) {
-    if (size.label !== "" && !labels.includes(size.label))
-      labels.push(size.label);
-  }
-  return labels;
+/**
+ * The card's review button: «Залишити відгук» only for a buyer who received the product and has
+ * no review of it yet, «Редагувати мій відгук» for the author of one, nothing for anybody else
+ * (a guest, a buyer who didn't buy it or hasn't received it yet).
+ */
+export function cardReviewAction(
+  productId: string,
+  hasMine: boolean,
+  toReview: readonly PurchasedItem[] | null,
+): "write" | "edit" | null {
+  if (hasMine) return "edit";
+  if (toReview?.some((item) => item.productId === productId)) return "write";
+  return null;
+}
+
+/** The received lines of one order: each with its review state, for «Мої замовлення». */
+export function orderPurchases(
+  orderNumber: string,
+  reviewable: { toReview: PurchasedItem[]; reviewed: PurchasedItem[] } | null,
+): PurchasedItem[] {
+  if (reviewable === null) return [];
+  const toReviewIds = new Set(
+    reviewable.toReview.map((item) => item.orderItemId),
+  );
+  return [
+    ...reviewable.toReview,
+    ...reviewable.reviewed.filter((item) => !toReviewIds.has(item.orderItemId)),
+  ].filter((item) => item.orderNumber === orderNumber);
 }
 
 /**

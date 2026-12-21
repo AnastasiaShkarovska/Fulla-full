@@ -57,6 +57,10 @@ class SchemaMigrationTest {
             "admin_accounts", "brand_return_settings", "return_requests", "return_items", "return_photos",
             "return_status_history", "return_refunds",
             // «Запитати бренд»: question threads, their messages and reports (ADR-0035)
-            "product_questions", "question_messages", "question_reports");
+            "product_questions", "question_messages", "question_reports",
+            // brand rewards: daily snapshots, «Бренд тижня», the administrator's removals (ADR-0037)
+            "brand_rewards", "brand_of_week", "brand_reward_revocations",
+            // «Пошиття під мірки»: the buyer's saved measurements (api.md §2.8)
+            "buyer_measurements");
     }
 }

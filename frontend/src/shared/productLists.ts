@@ -73,7 +73,7 @@ export function withCurrentDetails(
     if (card.modelKey !== undefined) details.modelKey = card.modelKey;
     if (card.modelColors !== undefined) details.modelColors = card.modelColors;
     // «Знижки й акції»: the brand's sale now. The list keeps the price of the like (a guest's
-    // «Подешевшало», shared/priceDrops.ts); the tile shows the current one.
+    // drop, shared/priceDrops.ts); the tile shows the current one.
     if (card.oldPriceUah !== undefined) details.oldPriceUah = card.oldPriceUah;
     if (card.discountPercent !== undefined) {
       details.discountPercent = card.discountPercent;

@@ -45,6 +45,7 @@ import {
   sizeOptions,
   colorOptions,
   withoutColorFilter,
+  withoutSeasonFilter,
   storeBadge,
   withSelectedSizes,
   type PriceRange,
@@ -61,6 +62,7 @@ import { useCatalogFilters } from "../catalog/useCatalogFilters";
 import catalogStyles from "../catalog/CatalogPage.module.css";
 import { demoPictureNumber, withDemoFallback } from "./demoFeed";
 import { HintDialog } from "./HintDialog";
+import { SwipeGuideButton, SwipeGuideDialog } from "./SwipeGuideDialog";
 import { LuckyBanner, useLuckySwipe } from "./LuckyBanner";
 import { usePlatformDiscounts } from "../../shared/appConfig";
 import { useQuickCart } from "../../shared/cart/QuickCart";
@@ -94,8 +96,9 @@ import {
   syncSwipes,
   useFeedSignals,
 } from "./feedSignals";
-import { popularityFrom } from "./freshness";
-import { seasonalProfile } from "./season";
+import { isNew, popularityFrom } from "./freshness";
+import { seasonOf, seasonalProfile } from "./season";
+import { SEASONS, seasonCounts } from "../../shared/seasons";
 import { REASON_ORDER, type DeckEntry, type RankContext } from "./smartDeck";
 import {
   collectionDue,
@@ -113,6 +116,7 @@ import {
 } from "./undo";
 import { arrangeFeed } from "./shuffle";
 import { arrangePersonalDeck } from "./personalDeck";
+import { feedBoosts, useRewards } from "../../shared/rewards";
 import { chosenSortOf, sortProducts } from "../../shared/productSort";
 import { brandKey } from "../catalog/catalog";
 import { feedRankingTexts, styleTexts } from "../../shared/messages";
@@ -135,6 +139,7 @@ import {
 import { SwipeCard, type SwipeDirection } from "./SwipeCard";
 
 import styles from "./FeedPage.module.css";
+import { isNewArrivalsView } from "../../shared/newArrivals";
 
 /** The feed query key; kept here for the tests and the cabinet (shared/feedQuery.ts). */
 export { feedQueryKey } from "../../shared/feedQuery";
@@ -219,6 +224,7 @@ export function FeedPage() {
     toggleNearby,
     toggleSize,
     toggleColor,
+    toggleSeason,
     applyPrice: applyPriceRange,
     resetPrice,
     removeChip,
@@ -341,6 +347,9 @@ export function FeedPage() {
     () => seasonalProfile(signals, new Date()),
     [signals],
   );
+  // ADR-0037: the brands' levels and the new-brand boost, a soft multiplier of their cards.
+  const rewards = useRewards();
+  const brandBoosts = useMemo(() => feedBoosts(rewards.data), [rewards.data]);
   const rankContext = useCallback(
     (scores: typeof brandScores, swipes: typeof memory): RankContext => ({
       now: Date.now(),
@@ -349,14 +358,20 @@ export function FeedPage() {
       seasonal,
       popularity,
       memory: swipes,
+      brandBoosts,
     }),
-    [stylePrefs, seasonal, popularity],
+    [stylePrefs, seasonal, popularity, brandBoosts],
   );
-  // «Свайпати новинки» of the catalogue menu (/feed?sort=newest): the newest cards first.
-  const newestFirst = chosenSortOf(stepSearch) === "newest";
+  // «Свайпати новинки» of the catalogue menu (/feed?new=true, ADR-0036): only the new arrivals,
+  // the newest first publication first. An old /feed?sort=newest: every card, the newest first.
+  const newestMode: "new" | "newest" | null = isNewArrivalsView(stepSearch)
+    ? "new"
+    : chosenSortOf(stepSearch) === "newest"
+      ? "newest"
+      : null;
   const [deck, setDeck] = useState<{
     source: readonly FeedCard[] | null;
-    newest: boolean;
+    newest: "new" | "newest" | null;
     style: typeof stylePrefs | null;
     signals: typeof signals | null;
     ids: readonly string[];
@@ -364,7 +379,7 @@ export function FeedPage() {
     reasons: Readonly<Record<string, readonly CardReason[]>>;
   }>({
     source: null,
-    newest: false,
+    newest: null,
     style: null,
     signals: null,
     ids: [],
@@ -372,7 +387,7 @@ export function FeedPage() {
   });
   if (
     deck.source !== queueItems ||
-    deck.newest !== newestFirst ||
+    deck.newest !== newestMode ||
     deck.style !== stylePrefs ||
     deck.signals !== (signals ?? null)
   ) {
@@ -382,16 +397,17 @@ export function FeedPage() {
       .slice(0, 2);
     setDeck({
       source: queueItems,
-      newest: newestFirst,
+      newest: newestMode,
       style: stylePrefs,
       signals: signals ?? null,
       ...deckOf(
-        newestFirst
+        newestMode !== null
           ? // The first feed page is small: until the whole catalogue is in, the newest
             // card may still come, so the top is not kept yet.
             newestDeck(
               unviewed,
               feed.isPending || isFeedLoading(feed.data) ? [] : onScreen,
+              newestMode === "new",
             )
           : arrangePersonalDeck(
               unviewed,
@@ -456,6 +472,13 @@ export function FeedPage() {
   const [flipped, setFlipped] = useState(false);
   // Opens only by the «?» button, never on its own.
   const [hintOpen, setHintOpen] = useState(false);
+  // «Як працює свайп-стрічка»: the window and the button that opened it (focus goes back there).
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guideOpener = useRef<HTMLButtonElement | null>(null);
+  const openGuide = (button: HTMLButtonElement) => {
+    guideOpener.current = button;
+    setGuideOpen(true);
+  };
 
   /** Like or skip of the current card: swipe, buttons and keys all end here (BR-11). */
   const decide = useCallback(
@@ -512,12 +535,12 @@ export function FeedPage() {
       }
       setDeck({
         source: queueItems,
-        newest: newestFirst,
+        newest: newestMode,
         style: stylePrefs,
         signals: signals ?? null,
         ...deckOf(
-          newestFirst
-            ? newestDeck(rest)
+          newestMode !== null
+            ? newestDeck(rest, [], newestMode === "new")
             : arrangePersonalDeck(
                 rest,
                 {
@@ -587,7 +610,7 @@ export function FeedPage() {
       stylePrefs,
       signals,
       rankContext,
-      newestFirst,
+      newestMode,
       isBuyer,
       askLucky,
     ],
@@ -656,6 +679,7 @@ export function FeedPage() {
     isReturning ||
     filtersOpen ||
     hintOpen ||
+    guideOpen ||
     stepOpen ||
     collection !== null;
   // Right after a collection the undo brings the collection back.
@@ -756,7 +780,8 @@ export function FeedPage() {
       hasCard: current !== null && flying === null,
     };
   });
-  const canAct = !hintOpen && !filtersOpen && !stepOpen && !collectionOpen;
+  const canAct =
+    !hintOpen && !guideOpen && !filtersOpen && !stepOpen && !collectionOpen;
   useEffect(() => {
     if (!canAct) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -878,19 +903,24 @@ export function FeedPage() {
           onToggle={personalToggle}
         />
       </span>
-      <button
-        type="button"
-        className={styles.hintButton}
-        aria-label={t.hintOpen}
-        aria-haspopup="dialog"
-        onClick={() => setHintOpen(true)}
-      >
-        <QuestionIcon />
-      </button>
-      {/* Shown on hover and on keyboard focus; the button already has the same aria-label. */}
-      <span className={styles.hintTooltip} aria-hidden="true">
-        {t.hintOpen}
+      <span className={styles.hintItem}>
+        <button
+          type="button"
+          className={styles.hintButton}
+          aria-label={t.hintOpen}
+          aria-haspopup="dialog"
+          onClick={() => setHintOpen(true)}
+        >
+          <QuestionIcon />
+        </button>
+        {/* Shown on hover and on keyboard focus; the button already has the same aria-label. */}
+        <span className={styles.hintTooltip} aria-hidden="true">
+          {t.hintOpen}
+        </span>
       </span>
+      {/* «Як працює свайп-стрічка», third in the row (✦ ? 👆). On a phone and tablet beside a
+          card it sits next to ✦ above the card (PersonalRow) instead. */}
+      <SwipeGuideButton onOpen={openGuide} className={styles.guideAboveHint} />
     </span>
   );
 
@@ -1153,6 +1183,7 @@ export function FeedPage() {
           empty={isEmptyStyle(stylePrefs)}
           on={stylePrefs.personalFeed}
           onToggle={personalToggle}
+          onGuide={openGuide}
         />
       )}
 
@@ -1202,6 +1233,17 @@ export function FeedPage() {
             selected: filters.colors ?? [],
             onToggle: toggleColor,
           }}
+          // «Сезон» only narrows the deck; the ranking by season and weather stays.
+          season={{
+            options: feed.isPending
+              ? null
+              : seasonOptionsOf(
+                  filterCatalog(pendingAll, withoutSeasonFilter(filters), city),
+                ),
+            selected: filters.seasons ?? [],
+            current: seasonOf(new Date()),
+            onToggle: toggleSeason,
+          }}
           onResetAll={resetAll}
           applied={{ chips, onRemove: removeChip }}
           resultCount={resultCount}
@@ -1222,6 +1264,11 @@ export function FeedPage() {
       <UndoNotice count={undoCount} />
 
       <HintDialog open={hintOpen} onClose={() => setHintOpen(false)} />
+      <SwipeGuideDialog
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        opener={guideOpener}
+      />
       {quickCart.view}
     </section>
   );
@@ -1318,6 +1365,7 @@ function PersonalRow({
   empty,
   on,
   onToggle,
+  onGuide,
 }: {
   matched: boolean;
   /** Why the card is there (ADR-0031 п. 9), from the deck. */
@@ -1325,6 +1373,7 @@ function PersonalRow({
   empty: boolean;
   on: boolean;
   onToggle: () => void;
+  onGuide: (button: HTMLButtonElement) => void;
 }) {
   const hints = reasonHints(reasons, matched);
   return (
@@ -1345,6 +1394,7 @@ function PersonalRow({
       </span>
       <span className={styles.personalInRow}>
         <PersonalButton empty={empty} on={on} onToggle={onToggle} />
+        <SwipeGuideButton onOpen={onGuide} />
       </span>
     </div>
   );
@@ -1439,20 +1489,29 @@ function PersonalButton({
 
 /** The deck's IDs and reasons from the drawn entries. */
 /**
- * «Свайпати новинки» (?sort=newest): the unviewed cards by publishedAt, the newest first, in
- * place of the personal mix; the cards already on screen keep their places at the top.
+ * «Свайпати новинки» (?new=true, ADR-0036): only the unviewed cards that are new (the server's
+ * isNew), the newest FIRST publication first — a republished card is not new. An old link with
+ * ?sort=newest (`newOnly` false): every card by publishedAt, the newest first. Either in place of
+ * the personal mix; the cards already on screen keep their places at the top.
  */
 export function newestDeck<T extends FeedCard>(
   cards: readonly T[],
   onScreen: readonly string[] = [],
+  newOnly = false,
 ): DeckEntry<T>[] {
   const head = onScreen
     .map((id) => cards.find((card) => card.id === id))
     .filter((card) => card !== undefined);
-  const rest = sortProducts(
-    cards.filter((card) => !onScreen.includes(card.id)),
-    "newest",
-  );
+  const others = cards.filter((card) => !onScreen.includes(card.id));
+  const rest = newOnly
+    ? others
+        .filter((card) => isNew(card, Date.now()))
+        .sort(
+          (a, b) =>
+            Date.parse(b.firstPublishedAt ?? "") -
+              Date.parse(a.firstPublishedAt ?? "") || a.id.localeCompare(b.id),
+        )
+    : sortProducts(others, "newest");
   return [...head, ...rest].map((card) => ({
     card,
     kind: "use",
@@ -1481,4 +1540,10 @@ export function reasonHints(
   return REASON_ORDER.filter(
     (reason) => reason !== "forYou" && reasons.includes(reason),
   ).slice(0, matched ? 1 : 2);
+}
+
+/** «Сезон» of the filter panel: each season's cards (all-season cards count in every one). */
+function seasonOptionsOf(cards: readonly { name: string }[]) {
+  const counts = seasonCounts(cards);
+  return SEASONS.map((key) => ({ key, count: counts[key] }));
 }

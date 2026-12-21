@@ -27,7 +27,10 @@ import styles from "./MyQuestions.module.css";
 
 /* ---------- The list, without hooks ---------- */
 
-/** One row: the product, the topic, the last message, «Нова відповідь» and the state. */
+/**
+ * One row: the product, the brand's answer («Відповідь бренду: …») or the buyer's question with
+ * «Чекаємо на відповідь бренду», «Нова відповідь» while it is unread.
+ */
 export function QuestionRow({ question }: { question: QuestionSummary }) {
   return (
     <li>
@@ -58,10 +61,21 @@ export function QuestionRow({ question }: { question: QuestionSummary }) {
             )}
           </span>
           <span className={styles.meta}>
-            {question.product.brandName} · {t.topics[question.topic]} ·{" "}
-            {formatMessageTime(question.updatedAt)}
+            {[
+              question.product.brandName,
+              question.topic === "OTHER" ? null : t.topics[question.topic],
+              formatMessageTime(question.updatedAt),
+            ]
+              .filter((part) => part !== null)
+              .join(" · ")}
           </span>
-          <span className={styles.preview}>
+          <span
+            className={styles.preview}
+            data-last-author={question.lastAuthor}
+          >
+            {question.lastAuthor === "BRAND" && (
+              <span className={styles.answerLabel}>{t.brandAnswer}: </span>
+            )}
             {question.lastMessage ?? t.hiddenMessage}
           </span>
         </span>

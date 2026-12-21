@@ -76,9 +76,9 @@
   display: flex;
   width: 100%;
   min-height: var(--touch-target-min);
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-2);
   padding: var(--space-2);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -127,6 +127,35 @@
   white-space: nowrap;
 }
 
+/* The product's photo in a row: small, the photo's whole width shown. */
+.itemPhoto {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 70px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-offwhite);
+  object-fit: cover;
+}
+
+.itemBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  /* The buyer's words as written (the global button style is uppercase). */
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+/* «✓ Відповіли»: the brand has answered (olive, as the cabinet's done marks). */
+.answered {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-olive-dark);
+}
+
 .overdue {
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
@@ -163,27 +192,6 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-}
-
-.switch {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--touch-target-min);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.switch input {
-  width: 1.1rem;
-  height: 1.1rem;
-  accent-color: #4fa34a;
-}
-
-.hint {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
 }
 
 .closeButton {

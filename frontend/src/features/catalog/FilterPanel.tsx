@@ -12,9 +12,14 @@ import {
   PercentIcon,
   PinIcon,
   RulerIcon,
+  SeasonIcon,
   TagIcon,
 } from "../../shared/icons";
-import { catalogTexts as t, colorLabels } from "../../shared/messages";
+import {
+  catalogMenuTexts,
+  catalogTexts as t,
+  colorLabels,
+} from "../../shared/messages";
 import {
   hasPriceRange,
   type BrandOption,
@@ -24,6 +29,9 @@ import {
 } from "./catalog";
 import { COLOR_SWATCHES, type ColorKey } from "../../shared/colors";
 import { ColorFilter } from "./ColorFilter";
+import { SeasonFilter } from "./SeasonFilter";
+import type { SeasonOption } from "../../shared/seasons";
+import type { Season } from "../feed/feedRules";
 import { SizeFilter } from "./SizeFilter";
 import { BrandFilter } from "./BrandFilter";
 import { FilterGroup } from "./FilterGroup";
@@ -63,6 +71,16 @@ interface FilterPanelProps {
     options: readonly ColorOption[] | null;
     selected: readonly ColorKey[];
     onToggle: (key: ColorKey) => void;
+  } | null;
+  /**
+   * «Сезон»: four checkboxes with their counts under the other filters (null while loading),
+   * «· зараз» after `current`. Omitted: no «Сезон» group. Always collapsed when the panel opens.
+   */
+  season?: {
+    options: readonly SeasonOption[] | null;
+    selected: readonly Season[];
+    current: Season;
+    onToggle: (key: Season) => void;
   } | null;
   /**
    * The switch card under the sections: «Магазин у Києві» (?nearby=1; null / omitted while
@@ -113,13 +131,15 @@ const SECTION_ICONS = {
   price: <BanknotesIcon />,
   brand: <TagIcon />,
   color: <PaletteIcon />,
+  season: <SeasonIcon />,
 } as const;
 
 /**
  * Filter panel of the catalogue, the search and the swipe feed: a light cream panel with a
  * white card per section (Розмір, Ціна, Бренд, Колір), the «Магазин у …» switch card and a
- * bar at the bottom with «Скинути» and «Показати N товарів». Sections with a choice open
- * when the panel appears (with none, «Розмір»); several may be open at once. Every group
+ * bar at the bottom with «Скинути» and «Показати N товарів». Every section is collapsed
+ * on every opening, one with a choice too (its heading shows «Розмір · 2»); several may be
+ * open at once. Every group
  * works on the URL: ?category=, ?size=, ?minPrice=A&maxPrice=B, ?brand=, ?color= (ADR-0019;
  * the search page: the same values, filtered on the server).
  */
@@ -137,6 +157,7 @@ export function FilterPanel({
   selectedSizes,
   onToggleSize,
   color = null,
+  season = null,
   nearby = null,
   onResetAll,
   resultCount,
@@ -194,14 +215,6 @@ export function FilterPanel({
     sort !== null &&
     sort.value !== null &&
     (sort.noneLabel !== undefined || sort.value !== DEFAULT_SORT);
-  const colorsChosen = color !== null && color.selected.length > 0;
-  // With nothing chosen anywhere, «Розмір» opens so the panel never starts as a closed list.
-  const nothingChosen =
-    selectedSizes.length === 0 &&
-    !priceChosen &&
-    !sortChosen &&
-    selectedBrands.length === 0 &&
-    !colorsChosen;
 
   const sizeSummary = listSummary(chosenLabels(selectedSizes, sizeOptions));
   const brandSummary = listSummary(chosenLabels(selectedBrands, brandOptions));
@@ -262,7 +275,7 @@ export function FilterPanel({
                 icon={SECTION_ICONS.price}
                 summary={priceSummary(appliedPrice)}
                 empty={t.summaryAnyFeminine}
-                initialOpen={priceChosen || sortChosen}
+                count={(priceChosen ? 1 : 0) + (sortChosen ? 1 : 0)}
               >
                 <PriceFilter
                   key={`${appliedPrice.min}-${appliedPrice.max}`}
@@ -289,7 +302,7 @@ export function FilterPanel({
                   icon={SECTION_ICONS.brand}
                   summary={brandSummary}
                   empty={t.summaryAll}
-                  initialOpen={selectedBrands.length > 0}
+                  count={selectedBrands.length}
                 >
                   <BrandFilter
                     id={`${id}-brand`}
@@ -311,7 +324,7 @@ export function FilterPanel({
                 icon={SECTION_ICONS.size}
                 summary={sizeSummary}
                 empty={t.summaryAnyMasculine}
-                initialOpen={selectedSizes.length > 0 || nothingChosen}
+                count={selectedSizes.length}
               >
                 <SizeFilter
                   id={`${id}-size`}
@@ -331,7 +344,7 @@ export function FilterPanel({
                   icon={SECTION_ICONS.color}
                   summary={colorSummary}
                   empty={t.summaryAnyMasculine}
-                  initialOpen={colorsChosen}
+                  count={color.selected.length}
                 >
                   <ColorFilter
                     id={`${id}-color`}
@@ -342,6 +355,26 @@ export function FilterPanel({
                     onToggleExpanded={() =>
                       setColorsExpanded((value) => !value)
                     }
+                  />
+                </FilterGroup>
+              )
+            ) : group === t.seasonGroup ? (
+              season === null ? null : (
+                <FilterGroup
+                  key={group}
+                  id={`${id}-season`}
+                  title={group}
+                  icon={SECTION_ICONS.season}
+                  summary={seasonSummaryOf(season.selected)}
+                  empty={t.summaryAll}
+                  count={season.selected.length}
+                >
+                  <SeasonFilter
+                    id={`${id}-season`}
+                    options={season.options}
+                    selected={season.selected}
+                    current={season.current}
+                    onToggle={season.onToggle}
                   />
                 </FilterGroup>
               )
@@ -434,6 +467,13 @@ export function FilterPanelFooter({
       </button>
     </div>
   );
+}
+
+/** «Зима» / «Зима, Літо»; null with none chosen. */
+function seasonSummaryOf(selected: readonly Season[]): string | null {
+  return selected.length === 0
+    ? null
+    : selected.map((key) => catalogMenuTexts.seasonNames[key]).join(", ");
 }
 
 /** «Бежевий» with its dot; «Бежевий +1» with more colours chosen; null with none. */

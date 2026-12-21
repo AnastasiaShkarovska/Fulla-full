@@ -1,51 +1,54 @@
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BrandSummary, FeedCard } from "../../api/types";
+import { describe, expect, it } from "vitest";
+import type { FeedCard } from "../../api/types";
 import { catalogMenuTexts as t } from "../messages";
 import { newestDeck } from "../../features/feed/FeedPage";
 import {
+  BRANDS_HREF,
   CatalogMenuView,
-  photosOfLooks,
+  LOOKS_HREF,
   type CatalogMenuData,
   type CatalogMenuViewProps,
 } from "./CatalogMenu";
 import {
-  CATALOG_SECTIONS,
-  HOVER_DELAY_MS,
+  LOOK_THEMES,
+  NEW_HREF,
+  WEEKLY_LOOK_DAYS,
   closeOn,
-  colorHref,
-  hoverIntent,
+  indexAfterKey,
   itemHref,
   lookHref,
-  sectionAfterKey,
+  menuColumns,
   shownGroups,
   swipeHref,
+  weeklyLook,
 } from "./catalogMenuRules";
+
+const LOOK = {
+  theme: LOOK_THEMES[1]!,
+  photo: "https://img.example/look.jpg",
+  items: 5,
+  brands: 3,
+};
 
 const DATA: CatalogMenuData = {
   categories: {
-    women: ["tops", "dresses", "outerwear"],
+    women: ["tops", "dresses", "suits", "outerwear", "home"],
     men: ["shirts", "trousers"],
   },
   counts: {
-    women: { tops: 4, dresses: 7, outerwear: 12 },
+    women: { tops: 4, dresses: 7, suits: 2, outerwear: 12, home: 1 },
     men: { shirts: 3, trousers: 5 },
   },
+  look: LOOK,
 };
 
 function render(props: Partial<CatalogMenuViewProps> = {}): string {
   return renderToString(
     <MemoryRouter>
-      <CatalogMenuView
-        open
-        desktop
-        section="women"
-        season="WINTER"
-        data={DATA}
-        {...props}
-      />
+      <CatalogMenuView open desktop section="women" data={DATA} {...props} />
     </MemoryRouter>,
   );
 }
@@ -57,6 +60,8 @@ const hrefs = (html: string, attr: string) =>
 
 const dataValues = (html: string, attr: string) =>
   [...html.matchAll(new RegExp(`${attr}="([^"]*)"`, "g"))].map((m) => m[1]!);
+
+const text = (html: string) => html.replaceAll("<!-- -->", "");
 
 describe("the «⊞ КАТАЛОГ» button", () => {
   it("closed: ⊞, aria-expanded=false and aria-controls; the word «Каталог»", () => {
@@ -97,264 +102,296 @@ describe("closing: Esc, a click outside, the focus back on the button", () => {
   });
 });
 
-describe("the sections", () => {
-  afterEach(() => vi.useRealTimers());
-
-  it("six sections with «Сезон: зима»; the active one is marked", () => {
+describe("laptop (≥ 1024px): the left column", () => {
+  it("Жіноче, Чоловіче, Бренди, Образи, Новинки in this order, no icons; the active one marked", () => {
     const html = render({ section: "men" });
-    expect(dataValues(html, "data-section").slice(0, 6)).toEqual([
-      ...CATALOG_SECTIONS,
-    ]);
-    expect(html).toContain("Сезон: зима");
-    expect(html).toMatch(/data-section="men"[^>]*aria-current="true"/);
-    expect(html).not.toMatch(/data-section="women"[^>]*aria-current/);
-  });
-
-  it("the hover waits 120 ms; a move on to another section drops the first", () => {
-    vi.useFakeTimers();
-    const chosen: string[] = [];
-    const hover = hoverIntent<string>((s) => chosen.push(s));
-    hover.enter("brands");
-    vi.advanceTimersByTime(HOVER_DELAY_MS - 20);
-    hover.enter("looks");
-    vi.advanceTimersByTime(HOVER_DELAY_MS - 1);
-    expect(chosen).toEqual([]);
-    vi.advanceTimersByTime(1);
-    expect(chosen).toEqual(["looks"]);
-    hover.enter("new");
-    hover.cancel();
-    vi.advanceTimersByTime(HOVER_DELAY_MS * 2);
-    expect(chosen).toEqual(["looks"]);
-  });
-
-  it("↑ / ↓ move between the sections (round), Home / End", () => {
-    expect(sectionAfterKey("women", "ArrowDown")).toBe("men");
-    expect(sectionAfterKey("women", "ArrowUp")).toBe("season");
-    expect(sectionAfterKey("season", "ArrowDown")).toBe("women");
-    expect(sectionAfterKey("looks", "Home")).toBe("women");
-    expect(sectionAfterKey("men", "End")).toBe("season");
-    expect(sectionAfterKey("men", "x")).toBeNull();
-  });
-
-  it("switching the section switches the content", () => {
-    const women = render({ section: "women" });
-    const men = render({ section: "men" });
-    expect(women).toMatch(/role="region" aria-label="Жіноче"/);
-    expect(hrefs(women, "data-swipe")).toEqual(["/feed?gender=women"]);
-    expect(hrefs(men, "data-swipe")).toEqual(["/feed?gender=men"]);
-    expect(dataValues(men, "data-group")).toEqual(["top", "bottom"]);
-  });
-});
-
-describe("«Жіноче»: popular, categories, swipe tile, colours", () => {
-  const html = render();
-
-  it("«Популярне»: quick searches with the section and category, only where things are", () => {
-    const popular = hrefs(html, 'class="[^"]*popularLink');
-    expect(popular).toContain(
-      "/search?gender=women&category=outerwear&q=%D0%BF%D1%83%D1%85%D0%BE%D0%B2",
+    const left = html.slice(
+      html.indexOf(`aria-label="${t.sectionsLabel}"`),
+      html.indexOf("</ul>", html.indexOf(`aria-label="${t.sectionsLabel}"`)),
     );
-    expect(decodeURIComponent(popular[0]!)).toBe(
-      "/search?gender=women&category=outerwear&q=пухов",
-    );
-    // No knitwear, trousers or jackets in this section: those quick links are hidden.
-    expect(popular.join(" ")).not.toMatch(/knitwear|trousers|jackets/);
-    expect(popular.length).toBeLessThanOrEqual(8);
+    expect(
+      [...left.matchAll(/data-left-item=""[^>]*>([^<]+)</g)].map((m) => m[1]),
+    ).toEqual(["Жіноче", "Чоловіче", "Бренди", "Образи", "Новинки"]);
+    expect(left).not.toContain("<svg");
+    expect(html).toMatch(/data-gender="men"[^>]*aria-current="true"/);
+    expect(html).not.toMatch(/data-gender="women"[^>]*aria-current/);
+    expect(html).not.toContain("Сезон");
   });
 
-  it("only the categories with things; groups with «· N»", () => {
-    expect(dataValues(html, "data-group")).toEqual(["outer", "top", "dresses"]);
-    expect(html).toContain("· 12");
-    expect(html).toContain("· 7");
-    // Empty categories never show: no jumpsuits, no jackets («Жакети»), no «Низ».
-    expect(dataValues(html, "data-item")).toEqual([
-      "coats",
-      "puffers",
-      "trenches",
-      "tees",
-      "dresses",
-    ]);
+  it("Бренди, Образи, Новинки are plain links to their pages, not panels", () => {
+    const html = render();
+    expect(hrefs(html, 'data-more="brands"')).toEqual([BRANDS_HREF]);
+    expect(hrefs(html, 'data-more="looks"')).toEqual([LOOKS_HREF]);
+    expect(hrefs(html, 'data-more="new"')).toEqual([NEW_HREF]);
+    // ADR-0036: «Новинки» is the new arrivals page, not the catalogue sorted.
+    expect(NEW_HREF).toBe("/categories?new=true");
+    expect(BRANDS_HREF).toBe("/#brands");
   });
 
-  it("no «Каталог» heading (the panel keeps its name); «Переглянути все →» in each card's title row", () => {
-    expect(html).not.toMatch(/<h2[^>]*>Каталог<\/h2>/);
-    expect(html).toContain(`aria-label="${t.title}"`);
-    expect(html).toMatch(
-      new RegExp(`data-group="outer"[^>]*>${t.groupAll}</a>`),
-    );
-    // The title, then the link, in one row, before the categories.
-    expect(html).toMatch(
-      /class="[^"]*groupHead[^"]*"><h3[^>]*>[\s\S]*?<\/h3><a[^>]*data-group="outer"[\s\S]*?<\/a><\/div><ul/,
-    );
-    expect(html).toContain(
-      `aria-label="${t.groupCountLabel("Верхній одяг", 12)}"`,
-    );
-  });
-
-  it("a group opens all its categories, a subcategory its category + word", () => {
-    expect(hrefs(html, 'data-group="outer"')).toEqual([
-      "/categories?gender=women&category=outerwear",
-    ]);
-    expect(decodeURIComponent(hrefs(html, 'data-item="trenches"')[0]!)).toBe(
-      "/search?gender=women&category=outerwear&q=тренч",
-    );
-    expect(hrefs(html, 'data-item="dresses"')).toEqual([
-      "/categories?gender=women&category=dresses",
-    ]);
-  });
-
-  it("on top: the swipe tile first, «Популярне» beside it; «Колір» among the groups' cards", () => {
-    const top =
-      /data-top="">([\s\S]*?)<div class="[^"]*groups/.exec(html)?.[1] ?? "";
-    expect(top.indexOf("data-swipe")).toBeGreaterThanOrEqual(0);
-    expect(top.indexOf("data-swipe")).toBeLessThan(top.indexOf("data-popular"));
-    // Nothing after the groups: the swipe tile is no longer at the bottom.
-    const groups = html.slice(html.indexOf("data-groups"));
-    expect(groups).not.toContain("data-swipe");
-    expect(groups).toContain('data-color="black"');
-  });
-
-  it("the swipe tile: «Свайпати жіноче» and all its things", () => {
-    expect(html).toContain(t.swipe.women);
-    // The pill shows «23»; a screen reader hears «23 речі».
-    expect(html).toMatch(/aria-hidden="true">23<\/span>/);
-    expect(html).toContain("23 речі");
-  });
-
-  it("the swipe tile is a cherry pill: 52px, the banner's tokens, a white count pill", async () => {
-    const { readFileSync } = await import("node:fs");
-    const css = readFileSync(
-      "src/shared/CatalogMenu/CatalogMenu.module.css",
-      "utf8",
-    );
-    const rule = (selector: string) =>
-      new RegExp(
-        `\\n${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`,
-      ).exec(css)?.[1] ?? "";
-    const tile = rule(".menu .swipeTile");
-    expect(tile).toContain("display: inline-flex;");
-    expect(tile).toContain("height: var(--menu-swipe-height);");
-    expect(tile).toContain("border-radius: var(--radius-pill);");
-    expect(tile).toContain("background-color: var(--hero-cta-background);");
-    expect(tile).toContain("color: var(--hero-cta-text);");
-    expect(rule(".menu .swipeTile:hover")).toContain(
-      "background-color: var(--hero-cta-background-hover);",
-    );
-    expect(rule(".swipeTitle")).toContain("text-transform: uppercase;");
-    expect(rule(".swipeCount")).toContain(
-      "background-color: var(--menu-swipe-count-background);",
-    );
-    expect(rule(".swipeIcon")).not.toContain("--color-gold");
-    // The header's «Свайпати» icon (SwipeIcon, stroke 2), white as the pill's text.
-    expect(rule(".swipeIcon")).toContain("color: currentColor;");
+  it("Жіноче and Чоловіче switch the columns on hover and focus already", () => {
     const source = readFileSync(
       "src/shared/CatalogMenu/CatalogMenu.tsx",
       "utf8",
     );
-    expect(source).toMatch(
-      /className=\{styles\.swipeIcon\}[^>]*>\s*(\{\/\*[\s\S]*?\*\/\}\s*)?<SwipeIcon \/>/,
+    const button = source.slice(
+      source.indexOf("className={styles.leftItem}"),
+      source.indexOf(
+        "{t.sections[gender]}",
+        source.indexOf("className={styles.leftItem}"),
+      ),
     );
-    expect(source).not.toContain("<HandIcon");
-    const tokens = readFileSync("src/shared/tokens.css", "utf8");
-    expect(tokens).toContain("--menu-swipe-height: 52px;");
-    expect(tokens).toContain(
-      "--menu-swipe-count-background: rgb(255 255 255 / 0.18);",
-    );
+    expect(button).toContain("onFocus={() => onGender(gender)}");
+    expect(button).toMatch(/onPointerEnter=[\s\S]*onGender\(gender\)/);
+    expect(button).not.toContain("setTimeout");
+    const women = render({ section: "women" });
+    const men = render({ section: "men" });
+    expect(women).toMatch(/role="region" aria-label="Жіноче"/);
+    expect(men).toMatch(/role="region" aria-label="Чоловіче"/);
+    expect(dataValues(men, "data-group")).toEqual(["top", "bottom"]);
   });
 
-  it("9 colour circles with their names, each to the section's colour", () => {
-    expect(dataValues(html, "data-color")).toHaveLength(9);
-    expect(hrefs(html, 'data-color="beige"')).toEqual([
-      "/categories?gender=women&color=beige",
+  it("↑ / ↓ move round the left column, Home / End to its ends", () => {
+    expect(indexAfterKey(0, 5, "ArrowDown")).toBe(1);
+    expect(indexAfterKey(0, 5, "ArrowUp")).toBe(4);
+    expect(indexAfterKey(4, 5, "ArrowDown")).toBe(0);
+    expect(indexAfterKey(2, 5, "Home")).toBe(0);
+    expect(indexAfterKey(2, 5, "End")).toBe(4);
+    expect(indexAfterKey(2, 5, "x")).toBeNull();
+  });
+
+  it("under it «Свайпати жіноче →» (or «чоловіче»): a text link, no pill, no counter", () => {
+    const women = render();
+    expect(hrefs(women, "data-swipe")).toEqual(["/feed?gender=women"]);
+    expect(text(women)).toMatch(
+      /data-swipe=""[^>]*>Свайпати жіноче<span aria-hidden="true"> →<\/span><\/a>/,
+    );
+    expect(hrefs(render({ section: "men" }), "data-swipe")).toEqual([
+      "/feed?gender=men",
     ]);
-    expect(html).toContain('aria-label="Колір: Бежевий"');
-    expect(colorHref("black", "men")).toBe(
-      "/categories?gender=men&color=black",
-    );
+    expect(women).not.toContain(t.swipeCount(23));
+  });
+});
+
+describe("laptop: four text columns", () => {
+  const html = render();
+
+  it("ВЕРХНІЙ ОДЯГ, ВЕРХ, НИЗ, СУКНІ: only those with things; suits in «Сукні», no «Для дому»", () => {
+    expect(dataValues(html, "data-group")).toEqual(["outer", "top", "dresses"]);
+    expect(html).toContain(">Сукні<");
+    const dresses = html.slice(html.indexOf('data-group="dresses"'));
+    expect(dresses).toContain('data-item="dresses"');
+    expect(dresses).toContain('data-item="suits"');
+    expect(html).not.toContain('data-item="home"');
   });
 
-  it("while the counts load: the list at once, no numbers", () => {
-    const loading = render({ data: { categories: DATA.categories } });
-    expect(dataValues(loading, "data-group")).toEqual([
-      "outer",
-      "top",
-      "dresses",
+  it("each heading links to everything of its column (with the gender)", () => {
+    expect(hrefs(html, 'data-group="dresses"')).toEqual([
+      "/categories?gender=women&category=dresses&category=suits",
     ]);
-    expect(loading).not.toContain("· ");
-    expect(loading).not.toContain("речі");
+    expect(html).toContain(`aria-label="${t.columnAllLabel("Сукні")}"`);
   });
 
-  it("while the categories load: a status line", () => {
-    expect(render({ data: { categories: null } })).toContain(t.loading);
+  it("items: the category, or the category + word, with the gender", () => {
+    expect(hrefs(html, 'data-item="dresses"')).toEqual([
+      "/categories?gender=women&category=dresses",
+    ]);
+    expect(hrefs(html, 'data-item="coats"')).toEqual([
+      `/search?gender=women&category=outerwear&q=${encodeURIComponent("пальт")}`,
+    ]);
+  });
+
+  it("no «Популярне», no «Колір», no brand logos inside", () => {
+    expect(html).not.toContain(t.popular);
+    expect(html).not.toContain(">Колір<");
+    expect(html).not.toContain("data-color");
+    expect(html).not.toContain("data-popular");
+    expect(html).not.toContain("data-brand");
+  });
+
+  it("while the categories load: a status line; on an error another", () => {
+    const loading = render({ data: { categories: null } });
+    expect(loading).toContain('role="status"');
+    expect(loading).toContain(t.loading);
     expect(render({ data: { categories: null, failed: true } })).toContain(
       t.error,
     );
   });
+
+  it("columns add up their groups; a missing count stays unknown", () => {
+    const groups = shownGroups(new Set(["dresses", "suits"]), {
+      dresses: 3,
+      suits: 2,
+    });
+    expect(menuColumns(groups)).toMatchObject([
+      { key: "dresses", count: 5, categories: ["dresses", "suits"] },
+    ]);
+    expect(menuColumns(shownGroups(new Set(["suits"]), null))).toMatchObject([
+      { key: "dresses", count: null },
+    ]);
+    expect(menuColumns(shownGroups(new Set(["home"]), null))).toEqual([]);
+  });
 });
 
-describe("«Бренди», «Образи», «Новинки», «Сезон»", () => {
-  const brand = (key: string, count: number, logoUrl: string | null) =>
-    ({
-      key,
-      name: key.toUpperCase(),
-      logoUrl,
-      productCount: count,
-    }) as BrandSummary;
-
-  it("brands: the most products first, a logo or the name, a link to the brand's page", () => {
-    const html = render({
-      section: "brands",
-      data: {
-        ...DATA,
-        brands: [
-          brand("mint", 3, null),
-          brand("gepur", 9, "https://cdn.example/g.png"),
-          brand("evil", 5, "javascript:alert(1)"),
-        ],
-      },
-    });
-    expect(dataValues(html, "data-brand")).toEqual(["gepur", "evil", "mint"]);
-    expect(hrefs(html, 'data-brand="gepur"')).toEqual(["/?brand=gepur"]);
-    expect(html).toContain('src="https://cdn.example/g.png"');
-    expect(html).not.toContain("javascript:");
-    expect(html).toContain(t.allBrands);
-  });
-
-  it("looks: one tile per theme with its photo, to the feed with the theme's filters", () => {
-    const html = render({
-      section: "looks",
-      data: { ...DATA, lookPhotos: { beige: "https://img.example/b.jpg" } },
-    });
-    expect(dataValues(html, "data-look")).toEqual([
-      "date",
-      "beige",
-      "office",
-      "warm",
-    ]);
+describe("«Образ тижня»", () => {
+  it("laptop: the photo, «ОБРАЗ ТИЖНЯ», the title and «N речей від M брендів →»", () => {
+    const html = text(render());
+    expect(html).toContain('data-weekly="beige"');
+    expect(html).toContain('data-layout="desktop"');
+    expect(html).toContain('src="https://img.example/look.jpg"');
+    expect(html).toContain(`>${t.weekly}<`);
     expect(html).toContain("Все в бежевому");
-    expect(hrefs(html, 'data-look="beige"')).toEqual([
-      "/feed?color=beige&color=milky&color=cream",
+    expect(html).toContain("5 речей від 3 брендів");
+    expect(hrefs(html, "data-weekly")).toEqual([
+      "/feed?color=beige&color=milky&color=cream&color=sand",
     ]);
-    expect(html).toContain('src="https://img.example/b.jpg"');
   });
 
-  it("a look's photo is its first fitting thing", () => {
-    const card = (id: string, name: string, colors: string[]): FeedCard =>
+  it("no look: no block", () => {
+    expect(render({ data: { ...DATA, look: null } })).not.toContain(
+      "data-weekly",
+    );
+  });
+
+  it("changes every 3 days, the same for everyone (features/looks/rotation.ts)", () => {
+    expect(WEEKLY_LOOK_DAYS).toBe(3);
+    const card = (id: string, brand: string, colors: string[]): FeedCard =>
       ({
         id,
-        name,
-        brandName: "B",
+        name: "Сорочка",
+        brandName: brand,
         priceUah: 1000,
         photoUrl: `https://img.example/${id}.jpg`,
         productUrl: "https://b.example",
         brandStoreCities: [],
         colors: colors.map((c) => ({ name: c, hex: null })),
       }) as FeedCard;
-    const photos = photosOfLooks([
-      card("1", "Футболка", ["чорний"]),
-      card("2", "Сорочка", ["бежевий"]),
+    const cards = [
+      ...["1", "2", "3", "4"].map((id) => card(id, id, ["бежевий"])),
+      ...["5", "6", "7", "8"].map((id) => card(id, id, ["чорний"])),
+    ];
+    const day = (n: number) =>
+      new Date(Date.UTC(2027, 2, 1) + n * 86_400_000 + 3_600_000);
+    const keys = Array.from(
+      { length: 12 },
+      (_, n) => weeklyLook(cards, day(n))?.theme.key,
+    );
+    // 2027-03-01 is day 20878 = 3 × 6959 + 1: n = 2, 3, 4 are one period, 5, 6, 7 the next.
+    expect(keys[2]).toBe(keys[3]);
+    expect(keys[3]).toBe(keys[4]);
+    expect(keys[5]).toBe(keys[7]);
+    // Never the same first look two periods in a row.
+    expect(keys[4]).not.toBe(keys[5]);
+    expect(keys[7]).not.toBe(keys[8]);
+  });
+
+  it("counts its things and brands; none without a look of ≥ 3 things", () => {
+    const card = (id: string, brand: string, colors: string[]): FeedCard =>
+      ({
+        id,
+        name: "Сорочка",
+        brandName: brand,
+        priceUah: 1000,
+        photoUrl: `https://img.example/${id}.jpg`,
+        productUrl: "https://b.example",
+        brandStoreCities: [],
+        colors: colors.map((c) => ({ name: c, hex: null })),
+      }) as FeedCard;
+    const cards = [
+      card("1", "A", ["бежевий"]),
+      card("2", "B", ["бежевий"]),
+      card("3", "A", ["молочний"]),
+    ];
+    const date = new Date();
+    expect(weeklyLook([], date)).toBeNull();
+    expect(weeklyLook(cards.slice(0, 2), date, [LOOK_THEMES[1]!])).toBeNull();
+    const beigeOnly = weeklyLook(cards, date, [LOOK_THEMES[1]!]);
+    expect(beigeOnly).toMatchObject({ items: 3, brands: 2 });
+    expect(cards.map((c) => c.photoUrl)).toContain(beigeOnly!.photo);
+  });
+});
+
+describe("phone and tablet (< 1024px): a full-screen sheet", () => {
+  const html = text(render({ desktop: false }));
+
+  it("«Каталог» and ✕, a dialog; then the Жіноче / Чоловіче switch with aria-pressed", () => {
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('aria-modal="true"');
+    expect(html).toMatch(/<h2 id="[^"]+"[^>]*>Каталог<\/h2>/);
+    expect(html).toContain(`aria-label="${t.close}"`);
+    expect(html).toContain(`role="group" aria-label="${t.genderSwitch}"`);
+    expect(html).toMatch(/data-gender="women"[^>]*>Жіноче/);
+    expect(html).toMatch(/aria-pressed="true" data-gender="women"/);
+    expect(html).toMatch(/aria-pressed="false" data-gender="men"/);
+    expect(html).not.toContain("data-catalog-backdrop");
+  });
+
+  it("the accordion: Верхній одяг, Верх, Сукні й костюми — every row folded when it opens", () => {
+    expect(dataValues(html, "data-summary")).toEqual([
+      "outer",
+      "top",
+      "dresses",
     ]);
-    expect(photos.beige).toBe("https://img.example/2.jpg");
+    expect(html).toContain("Сукні й костюми");
+    const expanded = dataValues(html, "aria-expanded");
+    // The first is the header's button (open); every row of the accordion folded.
+    expect(expanded.slice(1)).toEqual(["false", "false", "false"]);
+    expect(html.match(/class="[^"]*accBody[^"]*" hidden=""/g)).toHaveLength(3);
+    for (const key of ["outer", "top", "dresses"]) {
+      const controls = new RegExp(
+        `aria-controls="([^"]+)" data-summary="${key}"`,
+      ).exec(html)![1]!;
+      expect(html).toContain(`id="${controls}"`);
+    }
+  });
+
+  it("an open row starts with «Усе в …· N», then its subcategories", () => {
+    expect(html).toContain(t.accordionAll("Сукні й костюми", 9));
+    expect(html).toContain("Усе в «Сукні й костюми» · 9");
+    expect(t.accordionAll("Верх", null)).toBe("Усе в «Верх»");
+    expect(hrefs(html, 'data-item="suits"')).toEqual([
+      "/categories?gender=women&category=suits",
+    ]);
+  });
+
+  it("the accordion starts folded on every opening: its state lives in the sheet only", () => {
+    const source = readFileSync(
+      "src/shared/CatalogMenu/CatalogMenu.tsx",
+      "utf8",
+    );
+    expect(source).toContain(
+      "const [expanded, setExpanded] = useState<string | null>(null);",
+    );
+    // The sheet (and with it the accordion) exists only while the menu is open.
+    expect(source).toContain("{open && !desktop && (");
+    expect(render({ desktop: false, open: false })).not.toContain(
+      "data-accordion",
+    );
+  });
+
+  it("then Бренди, Образи, Новинки with «→», the mini look, «Свайпати жіноче →» at the bottom", () => {
+    expect(dataValues(html, "data-more")).toEqual(["brands", "looks", "new"]);
+    expect(html).toMatch(/data-more="brands"[^>]*>Бренди<span[^>]*>→<\/span>/);
+    expect(html).toContain('data-layout="mobile"');
+    expect(html).toMatch(/Все в бежевому<span aria-hidden="true"> →<\/span>/);
+    const foot = html.slice(html.indexOf("sheetFoot"));
+    expect(foot).toContain("data-swipe");
+    expect(hrefs(html, "data-swipe")).toEqual(["/feed?gender=women"]);
+  });
+
+  it("Чоловіче: the men's accordion and swipe", () => {
+    const men = render({ desktop: false, section: "men" });
+    expect(dataValues(men, "data-summary")).toEqual(["top", "bottom"]);
+    expect(hrefs(men, "data-swipe")).toEqual(["/feed?gender=men"]);
+  });
+});
+
+describe("links shared by both", () => {
+  it("swipeHref, itemHref and lookHref", () => {
+    expect(swipeHref(null)).toBe("/feed");
+    expect(swipeHref(null, [], { newest: true })).toBe("/feed?new=true");
+    expect(
+      itemHref({ key: "skirts", category: "skirts" }, { newest: true }),
+    ).toBe("/categories?category=skirts&new=true");
     expect(
       lookHref({
         key: "x",
@@ -365,50 +402,14 @@ describe("«Бренди», «Образи», «Новинки», «Сезон»
       }),
     ).toBe("/feed?category=suits");
   });
-
-  it("«Новинки»: both sections, every link newest first, «Свайпати новинки»", () => {
-    const html = render({ section: "new" });
-    const links = [
-      ...hrefs(html, "data-group"),
-      ...hrefs(html, "data-item"),
-      ...hrefs(html, 'class="[^"]*popularLink'),
-    ];
-    expect(links.length).toBeGreaterThan(5);
-    for (const link of links) expect(link).toContain("sort=newest");
-    // «Свайпати новинки»: the feed with the newest first, not the plain /feed of every card.
-    expect(hrefs(html, "data-swipe")).toEqual(["/feed?sort=newest"]);
-    expect(dataValues(html, "data-group")).toEqual([
-      "outer",
-      "top",
-      "bottom",
-      "dresses",
-    ]);
-    expect(html).toContain(t.swipe.new);
-  });
-
-  it("«Сезон» (winter): only outerwear and knitwear, «Свайпати сезон»", () => {
-    const html = render({ section: "season" });
-    expect(dataValues(html, "data-group")).toEqual(["outer"]);
-    expect(hrefs(html, "data-swipe")).toEqual([
-      "/feed?category=outerwear&category=knitwear",
-    ]);
-    expect(html).toContain("12 речей");
-  });
-
-  it("swipeHref and itemHref with the newest sort", () => {
-    expect(swipeHref(null)).toBe("/feed");
-    expect(swipeHref(null, [], { newest: true })).toBe("/feed?sort=newest");
-    expect(
-      itemHref({ key: "skirts", category: "skirts" }, { newest: true }),
-    ).toBe("/categories?category=skirts&sort=newest");
-    expect(
-      shownGroups(new Set(["home"]), null).map((g) => g.group.key),
-    ).toEqual(["home"]);
-  });
 });
 
 describe("«Свайпати новинки»: the feed deals the newest cards first", () => {
-  const card = (id: string, publishedAt: string) =>
+  const card = (
+    id: string,
+    publishedAt: string,
+    extra: Partial<FeedCard> = {},
+  ) =>
     ({
       id,
       name: id,
@@ -417,6 +418,7 @@ describe("«Свайпати новинки»: the feed deals the newest cards f
       photoUrl: `https://cdn.example.com/${id}.jpg`,
       productUrl: `https://b.example/${id}`,
       publishedAt,
+      ...extra,
     }) as FeedCard;
   const cards = [
     card("old", "2026-10-01T10:00:00Z"),
@@ -437,42 +439,39 @@ describe("«Свайпати новинки»: the feed deals the newest cards f
     ]);
   });
 
-  it("the feed reads ?sort=newest for its deck", () => {
+  it("?new=true (ADR-0036): only the server's new cards, the newest FIRST publication first", () => {
+    const day = 24 * 60 * 60 * 1000;
+    const ago = (days: number) =>
+      new Date(Date.now() - days * day).toISOString();
+    const fresh = (id: string, days: number) =>
+      card(id, ago(0), {
+        isNew: days < 14,
+        firstPublishedAt: ago(days),
+        newUntil: ago(days - 14),
+      });
+    // Republished an hour ago, but first published a month ago: not new.
+    const republished = card("republished", ago(1 / 24), {
+      isNew: false,
+      firstPublishedAt: ago(30),
+    });
+    const deck = newestDeck(
+      [fresh("five", 5), republished, fresh("one", 1), fresh("ten", 10)],
+      [],
+      true,
+    );
+    expect(deck.map((entry) => entry.card.id)).toEqual(["one", "five", "ten"]);
+  });
+
+  it("the feed reads ?new=true (and an old ?sort=newest) for its deck", () => {
     const source = readFileSync("src/features/feed/FeedPage.tsx", "utf8");
+    expect(source).toContain("isNewArrivalsView(stepSearch)");
     expect(source).toContain('chosenSortOf(stepSearch) === "newest"');
     expect(source).toMatch(
-      /newestFirst\s*\?[\s\S]{0,200}?newestDeck\(\s*unviewed,/,
+      /newestMode !== null\s*\?[\s\S]{0,200}?newestDeck\(\s*unviewed,/,
     );
-    expect(source).toMatch(/newestFirst\s*\?\s*newestDeck\(rest\)/);
-  });
-});
-
-describe("phone and tablet (< 1024px): a full-screen dialog in two levels", () => {
-  it("level 1: «Каталог», ✕ and the list of sections, nothing else", () => {
-    const html = render({ desktop: false });
-    expect(html).toMatch(/role="dialog"[^>]*aria-modal="true"/);
-    expect(html).toContain('data-level="1"');
-    expect(html).toMatch(/<h2[^>]*>Каталог<\/h2>/);
-    expect(dataValues(html, "data-section")).toEqual([...CATALOG_SECTIONS]);
-    expect(html).not.toContain(t.back);
-    expect(html).not.toContain("data-catalog-backdrop");
-    expect(html).not.toContain("data-group");
-  });
-
-  it("level 2: «← Назад», popular chips, groups as an accordion, swipe tile and colours", () => {
-    const html = render({ desktop: false, level2: true });
-    expect(html).toContain('data-level="2"');
-    expect(html).toContain(`aria-label="${t.backLabel}"`);
-    expect(html).toMatch(/<h2[^>]*>Жіноче<\/h2>/);
-    expect(html).toContain("data-popular");
-    expect(dataValues(html, "data-summary")).toEqual([
-      "outer",
-      "top",
-      "dresses",
-    ]);
-    expect(html).toMatch(/<details[^>]*>/);
-    expect(html).toContain("data-swipe");
-    expect(dataValues(html, "data-color")).toHaveLength(9);
+    expect(source).toMatch(
+      /newestMode !== null\s*\?\s*newestDeck\(rest, \[\], newestMode === "new"\)/,
+    );
   });
 });
 
@@ -482,123 +481,114 @@ describe("the look (CSS)", () => {
     "utf8",
   );
   const desktop = css.slice(css.indexOf("@media (min-width: 1024px)"));
+  const tokens = readFileSync("src/shared/tokens.css", "utf8");
+  const themes = readFileSync("src/shared/themes.css", "utf8");
 
-  it("laptop: sections 240px | swipe + popular on top | group cards in 3 columns, 4 from 1440px", () => {
-    expect(desktop).toMatch(/grid-template-columns: 240px minmax\(0, 1fr\)/);
-    expect(css).not.toContain("panelTitle");
-    expect(css).not.toContain(".aside");
-    expect(css).toMatch(/\.top \{[^}]*display: flex;[^}]*flex-wrap: wrap;/);
-    expect(desktop).toMatch(/\.top \.popular \{\s*flex: 1 1 360px;/);
-    expect(desktop).toMatch(
-      /\.groups \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);[^}]*align-items: start;/,
+  it("the tokens: catalog bg, line and muted; dark and eye from their own", () => {
+    expect(tokens).toContain("--color-catalog-bg: #f5f4f0;");
+    expect(tokens).toContain("--color-catalog-line: #e6e4de;");
+    expect(tokens).toContain("--catalog-muted: #8a867c;");
+    expect(themes).toMatch(
+      /\[data-theme="dark"\],\s*\[data-theme="eye"\] \{[^}]*--catalog-muted: var\(--color-text-muted\);/,
     );
+    expect(css).toMatch(/--menu-muted: var\(--catalog-muted\);/);
+    // «Свайпати» in the site's cherry (the banner's button).
+    expect(css).toMatch(/--menu-accent: var\(--hero-cta-background\);/);
+  });
+
+  it("no white cards, frames or shadows inside; no pills", () => {
+    expect(css).not.toContain("box-shadow");
+    expect(css).not.toContain("--color-surface");
+    expect(css).not.toContain("--radius-pill");
+    expect(css).not.toContain("--color-gold-text");
     expect(css).toMatch(
-      /@media \(min-width: 1440px\) \{[^@]*\.groups \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/,
-    );
-    // The title row: the title left, «Переглянути все →» right; long titles never hyphenated.
-    expect(css).toMatch(
-      /\.groupHead \{[^}]*display: flex;[^}]*justify-content: space-between;/,
-    );
-    expect(css).toMatch(
-      /\.menu \.blockTitle,\s*\.menu \.groupTitle,\s*\.summary \{[^}]*hyphens: none;/,
-    );
-    // Dense categories.
-    expect(desktop).toMatch(
-      /\.menu \.itemLink \{[^}]*min-height: 0;[^}]*line-height: var\(--catalog-menu-item-line-height\);/,
-    );
-    // No «›» on a laptop; the phone keeps them (its second level).
-    expect(desktop).toMatch(/\.sectionArrow \{\s*display: none;/);
-    expect(css.slice(0, css.indexOf("@media"))).not.toMatch(
-      /\.sectionArrow \{[^}]*display: none/,
+      /\.menu \.swipeLink \{[^}]*color: var\(--menu-accent\);[^}]*font-weight: 500;/,
     );
   });
 
-  it("laptop: a milky dropdown under the header, content-wide, ≤ 70vh, a shadow, scrolls inside", () => {
+  it("laptop: the left column 180px with a thin line on its right; 4 columns between thin lines", () => {
+    expect(desktop).toMatch(/grid-template-columns: 180px minmax\(0, 1fr\);/);
+    expect(desktop).toMatch(/\.left \{[^}]*border-right: var\(--menu-line\);/);
     expect(desktop).toMatch(
-      /\.panel \{[^}]*top: 100%;[^}]*width: min\(\s*100%,\s*var\(--container-wide\) \+ 2 \* var\(--catalog-menu-panel-padding\)\s*\);[^}]*max-height: var\(--catalog-menu-panel-max-height\);[^}]*margin-inline: auto;[^}]*overflow-y: auto;[^}]*overscroll-behavior: contain;[^}]*background-color: var\(--color-cream\);[^}]*box-shadow: var\(--shadow-lg\);/,
+      /\.columns \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/,
     );
-    const tokens = readFileSync("src/shared/tokens.css", "utf8");
-    expect(tokens).toContain("--catalog-menu-panel-max-height: 70vh;");
-    // The darkened page under it.
+    expect(desktop).toMatch(/\.column \{[^}]*border-left: var\(--menu-line\);/);
+    expect(desktop).toMatch(
+      /\.leftRule \{[^}]*border-top: var\(--menu-line\);/,
+    );
+    // Headings small, capitals, 0.08em, muted; items accent + thin underline on hover.
+    expect(desktop).toMatch(
+      /\.menu \.columnTitle \{[^}]*color: var\(--menu-muted\);[^}]*letter-spacing: 0\.08em;[^}]*text-transform: uppercase;/,
+    );
     expect(css).toMatch(
-      /\.backdrop \{[^}]*background-color: var\(--color-backdrop-soft\);/,
+      /\.menu \.itemLink:hover \{[^}]*color: var\(--menu-accent\);[^}]*text-decoration: underline;/,
+    );
+    // The active left item dark, the rest muted.
+    expect(desktop).toMatch(
+      /\.menu \.leftItem \{[^}]*color: var\(--menu-muted\);/,
+    );
+    expect(desktop).toMatch(
+      /\.menu \.leftItem\[aria-current="true"\] \{[^}]*color: var\(--color-text\);/,
     );
   });
 
-  it("the /account look: white cards in the warm frame, gold titles, no grey fills", () => {
-    // Every block is a card: the /account card's frame, radius, padding and white.
-    const cards = css.match(/((?:[.\w ]+,\s*)+[.\w ]+) \{([^}]*)\}/g) ?? [];
-    const card = cards.find((rule) => rule.includes(".accordion,"));
-    for (const selector of [
-      ".sections",
-      ".popular",
-      ".menu .group",
-      ".accordion",
-      ".colors",
-      ".brands",
-      ".looks",
-    ]) {
-      expect(card).toContain(selector);
-    }
-    expect(card).toContain(
-      "border: var(--border-width) solid var(--color-cream-border);",
-    );
-    expect(card).toContain("border-radius: var(--catalog-menu-card-radius);");
-    expect(card).toContain("background-color: var(--color-surface);");
-    expect(card).toContain("padding: var(--catalog-menu-card-padding);");
-    // The /account cards' radius; tighter than there: 12px apart, 16px × 20px inside.
-    const tokens = readFileSync("src/shared/tokens.css", "utf8");
-    expect(tokens).toContain("--catalog-menu-gap: 12px;");
-    expect(tokens).toContain(
-      "--catalog-menu-card-radius: var(--account-card-radius);",
-    );
-    expect(tokens).toContain(
-      "--catalog-menu-card-padding: var(--space-2) 20px;",
-    );
-    // The phone's sheet is milky too; its title gold.
+  it("laptop: «Образ тижня» a 16:9 photo with 8px corners", () => {
+    expect(css).toMatch(/\.weeklyPhoto \{[^}]*border-radius: 8px;/);
+    expect(desktop).toMatch(/aspect-ratio: 16 \/ 9;/);
+  });
+
+  it("phone: 100dvh, rows ≥ 44px with thin lines, the swipe fixed with the safe area", () => {
+    expect(css).toMatch(/\.sheet \{[^}]*height: 100dvh;[^}]*overflow: hidden;/);
+    expect(css).toMatch(/\.menu \.sheet \.accButton \{[^}]*min-height: 48px;/);
+    expect(css).toMatch(/\.accRow \{[^}]*border-bottom: var\(--menu-line\);/);
+    expect(css).toMatch(/\.accBody \{[^}]*border-left: var\(--menu-line\);/);
     expect(css).toMatch(
-      /\.sheet \{[^}]*background-color: var\(--color-cream\);/,
+      /\.sheetFoot \{[^}]*env\(safe-area-inset-bottom, 0px\)/,
     );
-    expect(css).toMatch(
-      /\.menu \.sheetTitle \{[^}]*color: var\(--color-gold-text\);/,
-    );
-    // Gold, uppercase, spaced card titles.
-    expect(css).toMatch(
-      /\.menu \.blockTitle,\s*\.menu \.groupTitle,\s*\.summary \{[^}]*color: var\(--color-gold-text\);[^}]*letter-spacing: var\(--letter-spacing-wide\);[^}]*text-transform: uppercase;/,
-    );
-    // The sections: grey rows, the active one dark and bolder, no fill.
-    expect(css).toMatch(
-      /\.menu \.sectionButton \{[^}]*color: var\(--color-text-muted\);/,
-    );
-    expect(css).toMatch(
-      /\.menu \.sectionButton\[aria-current="true"\] \{[^}]*border: none;[^}]*background-color: transparent;[^}]*color: var\(--color-text\);/,
-    );
-    expect(css).not.toContain("--color-offwhite");
-    // The chips: white pills in the warm frame; the group's link gold.
-    expect(css).toMatch(
-      /\.menu \.popularLink \{[^}]*border: var\(--border-width\) solid var\(--color-cream-border\);[^}]*border-radius: var\(--radius-pill\);[^}]*background-color: var\(--color-surface\);/,
-    );
-    expect(css).toMatch(
-      /\.menu \.groupLink \{[^}]*color: var\(--color-gold-text-deep\);/,
+    expect(tokens).toMatch(
+      /--touch-target-min: (4[4-9]|[5-9]\d)px;|--touch-target-min: 40px;/,
     );
   });
 
-  it("the laptop button is always gold; darker with a light wash on hover and open; only tokens, no raw hex colours", () => {
-    // Phone / tablet: white text (the header's link colour).
+  it("prefers-reduced-motion: no animations, no transitions", () => {
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.sheet,\s*\.panel,\s*\.backdrop \{\s*animation: none;[^@]*\.accChevron \{\s*transition: none;/,
+    );
+  });
+
+  it("the laptop button is cream at rest, cherry under the mouse and while open; the panel only tokens, no raw hex colours", () => {
     expect(css).toMatch(
       /\.menu \.trigger \{[^}]*color: var\(--header-link-color\);/,
     );
-    // Laptop: the gold 1.5px frame, gold icon and text, no fill, rounded.
+    // At rest: transparent, the 1.5px frame, the hanger and the word cream.
     expect(desktop).toMatch(
-      /\.menu \.trigger \{[^}]*border: var\(--header-catalog-border-width\) solid var\(--color-gold\);[^}]*border-radius: var\(--header-catalog-radius\);[^}]*background-color: transparent;[^}]*color: var\(--color-gold\);/,
+      /\.menu \.trigger \{[^}]*border: var\(--header-catalog-border-width\) solid var\(--header-on\);[^}]*background-color: transparent;[^}]*color: var\(--header-on\);/,
     );
+    // Hover and open: cherry, the frame the same cherry (the size stays), the word cream.
     expect(desktop).toMatch(
-      /\.menu \.trigger:hover:not\(:disabled\),\s*\.menu \.trigger\[aria-expanded="true"\] \{[^}]*solid var\(--color-gold-hover\);[^}]*background-color: color-mix\(in srgb, var\(--color-gold\) 12%, transparent\);[^}]*color: var\(--color-gold-hover\);/,
+      /\.menu \.trigger:hover:not\(:disabled\),\s*\.menu \.trigger\[aria-expanded="true"\] \{\s*border: var\(--header-catalog-border-width\) solid var\(--color-cherry\);\s*background-color: var\(--color-cherry\);\s*color: var\(--header-on\);/,
     );
-    // Keyboard: a gold ring.
+    // ~150ms on the colours, none with reduced motion.
+    expect(css).toMatch(
+      /\.menu \.trigger \{[^}]*transition:\s*color var\(--transition-fast\),\s*background-color var\(--transition-fast\),\s*border-color var\(--transition-fast\);/,
+    );
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.menu \.trigger,[^{]*\{\s*transition: none;/,
+    );
+    // Keyboard: a cream ring.
     expect(desktop).toMatch(
-      /\.menu \.trigger:focus-visible \{[^}]*outline: var\(--focus-ring-width\) solid var\(--color-gold\);/,
+      /\.menu \.trigger:focus-visible \{\s*outline: var\(--focus-ring-width\) solid var\(--header-on\);/,
     );
+    expect(desktop).not.toContain("--color-gold");
+    const tokens = readFileSync("src/shared/tokens.css", "utf8");
+    expect(tokens).toContain("--header-on: #f2e9d8;");
+    expect(tokens).toContain("--header-catalog-border-width: 1.5px;");
     expect(css).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+  });
+
+  it("keyboard rings on every link and button inside", () => {
+    expect(css).toMatch(
+      /\.menu \.panel a:focus-visible,[^{]*\.menu \.sheet button:focus-visible \{[^}]*outline: var\(--focus-ring-width\) solid/,
+    );
   });
 });

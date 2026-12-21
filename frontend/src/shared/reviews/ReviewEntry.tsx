@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Review } from "../../api/types";
+import { CheckIcon } from "../icons";
 import { reviewTexts as t } from "../messages";
 import {
   authorName,
@@ -7,22 +8,17 @@ import {
   previewText,
   sizeFitLine,
 } from "./reviewLogic";
+import { StarRating } from "./Star";
 import styles from "./Reviews.module.css";
 
-/** «★★★★☆», read out as «4 з 5». */
+/** A review's own rating: 5 soft stars (gold, then beige), read out as «4 з 5». */
 export function StarsLine({ rating }: { rating: number }) {
-  const full = Math.max(0, Math.min(5, Math.round(rating)));
-  return (
-    <span className={styles.stars} role="img" aria-label={t.starsLabel(full)}>
-      {"★".repeat(full)}
-      {"☆".repeat(5 - full)}
-    </span>
-  );
+  return <StarRating rating={rating} className={styles.stars} />;
 }
 
 /**
- * One review, the same on the card's back and in «Усі відгуки»: the name, the stars, «Розмір S ·
- * В розмір», «✓ Купила на FULLA», the text (a long one folded, «Читати далі») and the brand's
+ * One review, the same on the card's back and in «Усі відгуки»: the name, the stars, «Розмір: M ·
+ * В розмір», «✓ Покупка підтверджена» (olive), the text (a long one folded, «Читати далі») and the brand's
  * reply in a grey block «<BRAND>: …».
  */
 export function ReviewEntry({
@@ -45,7 +41,10 @@ export function ReviewEntry({
       </div>
       {sizeFit !== null && <p className={styles.meta}>{sizeFit}</p>}
       {review.verifiedPurchase && (
-        <p className={styles.verified}>{t.verified}</p>
+        <p className={styles.verified} data-verified="">
+          <CheckIcon className={styles.verifiedIcon} aria-hidden="true" />
+          {t.verified}
+        </p>
       )}
       <p className={styles.text}>
         {long && !expanded ? previewText(review.text) : review.text}

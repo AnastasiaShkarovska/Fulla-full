@@ -47,16 +47,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("resolveTheme: «Авто» follows the system", () => {
-  it("auto → dark with a dark system, light otherwise", () => {
-    expect(resolveTheme("auto", true)).toBe("dark");
-    expect(resolveTheme("auto", false)).toBe("light");
-  });
-
-  it("a chosen theme ignores the system", () => {
-    expect(resolveTheme("light", true)).toBe("light");
-    expect(resolveTheme("dark", false)).toBe("dark");
-    expect(resolveTheme("eye", true)).toBe("eye");
+describe('resolveTheme: "auto" («Світла») is always light', () => {
+  it("auto → light; dark and «Для очей» are themselves", () => {
+    expect(resolveTheme("auto")).toBe("light");
+    expect(resolveTheme("dark")).toBe("dark");
+    expect(resolveTheme("eye")).toBe("eye");
   });
 });
 
@@ -84,15 +79,30 @@ describe("the store: localStorage «fulla-theme»", () => {
     expect(readThemeChoice(brokenStorage())).toBe("auto");
   });
 
+  it('the old «Світла» is migrated: a stored light is read as "auto" and rewritten', () => {
+    const storage = memoryStorage();
+    storage.setItem(THEME_STORAGE_KEY, "light");
+    expect(readThemeChoice(storage)).toBe("auto");
+    expect(storage.getItem(THEME_STORAGE_KEY)).toBe("auto");
+    // …and painted light.
+    const { root, attributes } = fakeRoot();
+    storage.setItem(THEME_STORAGE_KEY, "light");
+    createThemeStore(storage, () => root).paintNow();
+    expect(attributes["data-theme"]).toBe("light");
+  });
+
+  it("light is not a choice any more", () => {
+    const store = createThemeStore(memoryStorage(), () => null);
+    store.set("eye");
+    store.set("light" as "dark");
+    expect(store.get()).toBe("eye");
+  });
+
   it("a choice is saved, painted at once and told to the switchers", () => {
     vi.useFakeTimers();
     const storage = memoryStorage();
     const { root, attributes, classes } = fakeRoot();
-    const store = createThemeStore(
-      storage,
-      () => root,
-      () => false,
-    );
+    const store = createThemeStore(storage, () => root);
     const listener = vi.fn();
     store.subscribe(listener);
 
@@ -110,33 +120,34 @@ describe("the store: localStorage «fulla-theme»", () => {
     expect(createThemeStore(storage, () => root).get()).toBe("eye");
   });
 
-  it("«Авто» follows a change of the system theme live", () => {
-    let systemDark = false;
-    const { root, attributes } = fakeRoot();
-    const store = createThemeStore(
-      memoryStorage(),
-      () => root,
-      () => systemDark,
-    );
-    store.paintNow();
-    expect(attributes["data-theme"]).toBe("light");
-    systemDark = true;
-    store.repaint();
-    expect(attributes["data-theme"]).toBe("dark");
-
-    // A chosen theme does not.
-    store.set("light");
-    store.repaint();
-    expect(attributes["data-theme"]).toBe("light");
+  it('"auto" paints light even when the system is dark (matchMedia dark = true)', () => {
+    const matchMedia = vi.fn(() => ({ matches: true }));
+    vi.stubGlobal("window", { matchMedia });
+    try {
+      const storage = memoryStorage();
+      const { root, attributes } = fakeRoot();
+      // Nothing stored (a new visitor) and "auto" stored: both light.
+      createThemeStore(storage, () => root).paintNow();
+      expect(attributes["data-theme"]).toBe("light");
+      expect(root.style.colorScheme).toBe("light");
+      storage.setItem(THEME_STORAGE_KEY, "auto");
+      const store = createThemeStore(storage, () => root);
+      store.paintNow();
+      expect(attributes["data-theme"]).toBe("light");
+      store.set("dark");
+      expect(attributes["data-theme"]).toBe("dark");
+      store.set("auto");
+      expect(attributes["data-theme"]).toBe("light");
+      // The system's dark mode is not even asked.
+      expect(matchMedia).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("the first paint has no cross-fade", () => {
     const { root, classes } = fakeRoot();
-    createThemeStore(
-      memoryStorage(),
-      () => root,
-      () => true,
-    ).paintNow();
+    createThemeStore(memoryStorage(), () => root).paintNow();
     expect(classes.size).toBe(0);
   });
 
@@ -148,6 +159,15 @@ describe("the store: localStorage «fulla-theme»", () => {
 });
 
 describe("the account: GET / PATCH /api/me/settings", () => {
+  it('a light from the server is "auto"', async () => {
+    const storage = memoryStorage();
+    storage.setItem(THEME_STORAGE_KEY, "dark");
+    const store = createThemeStore(storage, () => null);
+    await syncThemeFromServer(store, fakeServer("light"));
+    expect(store.get()).toBe("auto");
+    expect(storage.getItem(THEME_STORAGE_KEY)).toBe("auto");
+  });
+
   it("a logged-in buyer's choice is sent to the server", async () => {
     const store = createThemeStore(memoryStorage(), () => null);
     const server = fakeServer();
@@ -169,21 +189,17 @@ describe("the account: GET / PATCH /api/me/settings", () => {
     const store = createThemeStore(memoryStorage(), () => null);
     const server = fakeServer();
     server.patch.mockRejectedValueOnce(new Error("offline"));
-    await expect(chooseTheme("light", true, store, server)).resolves.toBe(
+    await expect(chooseTheme("eye", true, store, server)).resolves.toBe(
       undefined,
     );
-    expect(store.get()).toBe("light");
+    expect(store.get()).toBe("eye");
   });
 
   it("after login the account's theme replaces the browser's", async () => {
     const storage = memoryStorage();
-    storage.setItem(THEME_STORAGE_KEY, "light");
+    storage.setItem(THEME_STORAGE_KEY, "eye");
     const { root, attributes } = fakeRoot();
-    const store = createThemeStore(
-      storage,
-      () => root,
-      () => false,
-    );
+    const store = createThemeStore(storage, () => root);
     await syncThemeFromServer(store, fakeServer("dark"));
     expect(store.get()).toBe("dark");
     expect(storage.getItem(THEME_STORAGE_KEY)).toBe("dark");
@@ -236,44 +252,54 @@ describe("index.html: the theme before the first paint (no flash)", () => {
   it("takes the stored theme", () => {
     expect(run("eye", true)).toEqual({ theme: "eye", scheme: "light" });
     expect(run("dark", false)).toEqual({ theme: "dark", scheme: "dark" });
-    expect(run("light", true)).toEqual({ theme: "light", scheme: "light" });
   });
 
-  it("«Авто», nothing stored or blocked storage → the system", () => {
-    expect(run("auto", true)).toEqual({ theme: "dark", scheme: "dark" });
-    expect(run(null, false)).toEqual({ theme: "light", scheme: "light" });
-    expect(run("throws", true)).toEqual({ theme: "dark", scheme: "dark" });
+  it('"auto", the old "light", nothing stored or blocked storage → light, even with a dark system', () => {
+    for (const stored of ["auto", "light", null, "throws"] as const) {
+      for (const systemDark of [true, false]) {
+        expect(run(stored, systemDark)).toEqual({
+          theme: "light",
+          scheme: "light",
+        });
+      }
+    }
+    expect(script).not.toContain("prefers-color-scheme");
   });
 });
 
 describe("«Тема сайту»: the switcher", () => {
-  it("is a radio group of four with the hint, the chosen one checked and focusable", () => {
+  it('is a radio group of three: «Світла» ("auto", a sun), «Темна», «Для очей»', () => {
     const html = renderToString(
       <ThemeSwitcherView value="dark" onChange={() => undefined} />,
     );
     expect(html).toContain('role="radiogroup"');
-    expect(html.match(/role="radio"/g)).toHaveLength(4);
+    expect(html.match(/role="radio"/g)).toHaveLength(3);
+    expect(html).not.toContain('data-theme-choice="light"');
+    expect(html).not.toContain(">Авто<");
+    expect(html).toMatch(/data-theme-choice="auto"[^>]*>[\s\S]*?>Світла</);
     for (const label of Object.values(themeTexts.choices)) {
       expect(html).toContain(label);
     }
     expect(html).toContain(themeTexts.title);
-    expect(html).toContain(themeTexts.hint);
+    expect(html).not.toContain("як у системі телефона чи ноутбука");
     expect(html).toMatch(
       /aria-checked="true" tabindex="0"[^>]*data-theme-choice="dark"/,
     );
-    expect(html.match(/tabindex="-1"/g)).toHaveLength(3);
-    expect(html).toMatch(/aria-describedby="[^"]+"/);
+    expect(html.match(/tabindex="-1"/g)).toHaveLength(2);
+    expect(html).not.toContain("aria-describedby");
+    expect(html).not.toContain("aria-description=");
+    expect(themeTexts.choices.auto).toBe("Світла");
   });
 
   it("the arrow keys choose the previous / next theme, wrapping; Home / End the ends", () => {
-    expect(themeAfterKey("auto", "ArrowRight")).toBe("light");
-    expect(themeAfterKey("light", "ArrowDown")).toBe("dark");
+    expect(themeAfterKey("auto", "ArrowRight")).toBe("dark");
+    expect(themeAfterKey("dark", "ArrowDown")).toBe("eye");
     expect(themeAfterKey("eye", "ArrowRight")).toBe("auto");
     expect(themeAfterKey("auto", "ArrowLeft")).toBe("eye");
-    expect(themeAfterKey("dark", "ArrowUp")).toBe("light");
+    expect(themeAfterKey("dark", "ArrowUp")).toBe("auto");
     expect(themeAfterKey("dark", "Home")).toBe("auto");
-    expect(themeAfterKey("light", "End")).toBe("eye");
-    expect(themeAfterKey("light", "Enter")).toBeNull();
-    expect(themeAfterKey("light", "a")).toBeNull();
+    expect(themeAfterKey("dark", "End")).toBe("eye");
+    expect(themeAfterKey("dark", "Enter")).toBeNull();
+    expect(themeAfterKey("dark", "a")).toBeNull();
   });
 });

@@ -10,21 +10,17 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <!-- «Тема сайту» before any CSS, so the first paint has the right colours (no flash): the
-         choice of localStorage "fulla-theme" (shared/theme/theme.ts), «Авто» or nothing = the
-         system's prefers-color-scheme. Kept tiny and dependency-free; theme.ts does the rest. -->
+         choice of localStorage "fulla-theme" (shared/theme/theme.ts): dark or eye; "auto"
+         («Світла»), the old "light", nothing or blocked storage = light, whatever the system's
+         dark mode. Kept tiny and dependency-free; theme.ts does the rest (and rewrites the old
+         "light" as "auto"). -->
     <script>
       (function () {
         var c = null;
         try {
           c = localStorage.getItem("fulla-theme");
         } catch (e) {}
-        if (c !== "light" && c !== "dark" && c !== "eye") {
-          c =
-            window.matchMedia &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches
-              ? "dark"
-              : "light";
-        }
+        if (c !== "dark" && c !== "eye") c = "light";
         var h = document.documentElement;
         h.setAttribute("data-theme", c);
         h.style.colorScheme = c === "dark" ? "dark" : "light";

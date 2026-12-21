@@ -11,13 +11,14 @@ import {
 } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { Link } from "react-router";
-import type { ProductVariant } from "../../api/types";
+import type { ProductVariant, PublicTailoring } from "../../api/types";
 import { ApiError } from "../../api/client";
 import { useCheckoutEnabled } from "../appConfig";
-import { CheckIcon, CloseIcon } from "../icons";
+import { BagIcon, CheckIcon, CloseIcon } from "../icons";
 import { cartTexts as t, errorText } from "../messages";
 import { handleCancelEvent, isBackdropClick, openModal } from "../modalControl";
 import { useNoDragStart } from "../ProductCard/parts";
+import { TailorTile, TailoringPanel } from "../tailoring/TailoringPanel";
 import { useAddToCart, useProductVariants } from "./cartApi";
 import { chosenVariant, sizeName, stockNote } from "./cartView";
 import styles from "./AddToCart.module.css";
@@ -61,6 +62,14 @@ export interface CartChoice {
    * disabled, with «Бренд ще не налаштував оплату» under it.
    */
   paymentReady: boolean;
+  /** «Під мої мірки» (api.md §2.8): the card's tailoring while the brand sews it, else null. */
+  tailoring: PublicTailoring | null;
+  /** The tile «Під мої мірки» is chosen: its panel is open, no size is needed. */
+  tailorSelected: boolean;
+  /** The panel's id: «Додати в кошик» takes the focus there while the tile is chosen. */
+  tailorPanelId?: string;
+  /** The panel's own «Додати в кошик» went through. */
+  tailorAdded: () => void;
 }
 
 /** What a failed «add» says to the buyer. */
@@ -81,6 +90,7 @@ function useCartChoice(productId: string): CartChoice | null {
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [message, setMessage] = useState<CartMessage>(null);
   const [picker, setPicker] = useState<SizePickerState>(PICKER_CLOSED);
+  const tailorPanelId = useId();
 
   // «Додано в кошик» is a short confirmation; the header counter keeps the result.
   useEffect(() => {
@@ -93,7 +103,8 @@ function useCartChoice(productId: string): CartChoice | null {
     return null;
   }
   const list = variants.data.variants;
-  if (list.length === 0) return null;
+  const tailoring = variants.data.tailoring ?? null;
+  if (list.length === 0 && tailoring === null) return null;
   return cartChoiceOf({
     variants: list,
     chosenId,
@@ -105,6 +116,8 @@ function useCartChoice(productId: string): CartChoice | null {
     setMessage,
     setPicker,
     paymentReady: variants.data.paymentReady !== false,
+    tailoring,
+    tailorPanelId,
   });
 }
 
@@ -124,6 +137,8 @@ export interface CartChoiceDeps {
   setPicker: (picker: SizePickerState) => void;
   /** Default true (an older backend says nothing about it). */
   paymentReady?: boolean;
+  tailoring?: PublicTailoring | null;
+  tailorPanelId?: string;
 }
 
 /**
@@ -144,8 +159,12 @@ export function cartChoiceOf({
   setMessage,
   setPicker,
   paymentReady = true,
+  tailoring = null,
+  tailorPanelId,
 }: CartChoiceDeps): CartChoice {
-  const selected = chosenVariant(variants, chosenId);
+  const tailorSelected = tailoring !== null && chosenId === tailoring.variantId;
+  // «Під мої мірки» is not a size: with it chosen no size is.
+  const selected = tailorSelected ? null : chosenVariant(variants, chosenId);
   return {
     variants,
     selected,
@@ -153,6 +172,10 @@ export function cartChoiceOf({
     message,
     picker,
     paymentReady,
+    tailoring,
+    tailorSelected,
+    tailorPanelId,
+    tailorAdded: () => setMessage({ kind: "added" }),
     choose: (variantId) => {
       setChosenId(variantId);
       setMessage(null);
@@ -160,6 +183,21 @@ export function cartChoiceOf({
     submit: () => {
       if (!paymentReady) return;
       setMessage(null);
+      // «Під мої мірки» chosen: the measurements are asked in its panel, not in the window.
+      if (tailorSelected) {
+        if (tailorPanelId !== undefined && typeof document !== "undefined") {
+          document
+            .getElementById(tailorPanelId)
+            ?.querySelector<HTMLInputElement>("input")
+            ?.focus();
+        }
+        return;
+      }
+      // Only «Під мої мірки» (no ready sizes): the button opens its panel.
+      if (variants.length === 0 && tailoring !== null) {
+        setChosenId(tailoring.variantId);
+        return;
+      }
       // No size chosen on the card (and more than one to choose from): the window asks.
       if (selected === null) {
         setPicker({ ...PICKER_CLOSED, open: true });
@@ -254,8 +292,26 @@ export function CartSizeChoice({
   fallback?: ReactNode;
 }) {
   const choice = useContext(CartChoiceContext);
-  if (choice === null || choice.variants.length < 2) return <>{fallback}</>;
-  return wrap(<SizeChips choice={choice} />);
+  // With «Під мої мірки» the row is there even for one size (or none): the tile is its last.
+  if (
+    choice === null ||
+    (choice.variants.length < 2 && choice.tailoring === null)
+  ) {
+    return <>{fallback}</>;
+  }
+  return wrap(
+    <>
+      <SizeChips choice={choice} />
+      {choice.tailoring !== null && choice.tailorSelected && (
+        <TailoringPanel
+          tailoring={choice.tailoring}
+          panelId={choice.tailorPanelId ?? "tailor-panel"}
+          onClose={() => choice.choose("")}
+          onAdded={choice.tailorAdded}
+        />
+      )}
+    </>,
+  );
 }
 
 function SizeChips({ choice }: { choice: CartChoice }) {
@@ -282,6 +338,17 @@ function SizeChips({ choice }: { choice: CartChoice }) {
           compact
         />
       ))}
+      {choice.tailoring !== null && (
+        <TailorTile
+          selected={choice.tailorSelected}
+          onChoose={() =>
+            choice.choose(
+              choice.tailorSelected ? "" : (choice.tailoring?.variantId ?? ""),
+            )
+          }
+          compact
+        />
+      )}
     </div>
   );
 }
@@ -321,6 +388,7 @@ export function CartAddButton({ fallback }: { fallback: ReactNode }) {
           choice.submit();
         }}
       >
+        <BagIcon className={styles.cardAddIcon} aria-hidden="true" />
         {choice.pending && !choice.picker.open ? t.adding : t.addToCartLong}
       </button>
       <SizePicker choice={choice} opener={ref} />
@@ -546,7 +614,8 @@ export function AddToCart(props: AddToCartProps) {
 function AddToCartInner({ productId, tone = "light" }: AddToCartProps) {
   const choice = useCartChoice(productId);
   const addRef = useRef<HTMLButtonElement>(null);
-  if (choice === null) return null;
+  // This box knows only sizes; a card made only to measure is bought from its back.
+  if (choice === null || choice.variants.length === 0) return null;
   const list = choice.variants;
 
   return (

@@ -10,7 +10,9 @@ import { NotFoundPage } from "./shared/NotFoundPage";
 import { RequireBrand } from "./shared/RequireBrand";
 import { RouteError } from "./shared/RouteError";
 import { CatalogPage } from "./features/catalog/CatalogPage";
+import { CategoriesRoute } from "./features/new-arrivals/NewArrivalsPage";
 import { FeedPage } from "./features/feed/FeedPage";
+import { LooksPage } from "./features/looks/LooksPage";
 import { FavoritesPage } from "./features/favorites/FavoritesPage";
 import { SearchPage } from "./features/search/SearchPage";
 import { BuyerRegisterPage } from "./features/buyer-auth/BuyerRegisterPage";
@@ -24,6 +26,7 @@ import { BrandProductPage } from "./features/cabinet-products/BrandProductPage";
 import { CartPage } from "./features/cart/CartPage";
 import { CheckoutPage } from "./features/checkout/CheckoutPage";
 import {
+  PaymentHandoffPage,
   FakePayPage,
   OrderFailedPage,
   OrderSuccessPage,
@@ -36,6 +39,7 @@ import { BrandPaymentsPage } from "./features/cabinet-payments/BrandPaymentsPage
 import { BrandStatsPage } from "./features/cabinet-payments/BrandStatsPage";
 import { MyOrderPage, MyOrdersPage } from "./features/orders/MyOrdersPage";
 import { PlusPage } from "./features/plus/PlusPage";
+import { CERTIFICATE_PATH } from "./features/certificate/certificatePath";
 import { StylePage } from "./features/account/StylePage";
 import { InfoPage } from "./features/info/InfoPage";
 import { ReturnsPage } from "./features/returns/ReturnsPage";
@@ -53,6 +57,11 @@ import {
 } from "./features/questions/MyQuestionsPage";
 import { BrandQuestionsPage } from "./features/cabinet-questions/BrandQuestionsPage";
 import { AdminQuestionReportsPage } from "./features/admin/QuestionReportsPage";
+import {
+  BrandRewardsHowPage,
+  BrandRewardsPage,
+} from "./features/cabinet-rewards/BrandRewardsPage";
+import { AdminRewardsPage } from "./features/admin/RewardsAdminPage";
 
 /**
  * Routes from ADR-0008 and overview.md §5. A page that throws shows the hedgehog's full-screen
@@ -69,8 +78,11 @@ export const routes: RouteObject[] = [
         children: [
           { path: "/", element: <CatalogPage /> },
           // «Категорії»: the only place to choose «Жіноче» / «Чоловіче» and categories.
-          { path: "/categories", element: <CatalogPage view="categories" /> },
+          // ?new=true: «Новинки» (ADR-0036), the cards first published in the last 14 days.
+          { path: "/categories", element: <CategoriesRoute /> },
           { path: "/feed", element: <FeedPage /> },
+          // «Образи»: every look of these 3 days (ADR-0031 п. 8, features/looks).
+          { path: "/looks", element: <LooksPage /> },
           // Old addresses that moved (legacyRoutes.ts).
           ...legacyRoutes,
           { path: "/favorites", element: <FavoritesPage /> },
@@ -81,6 +93,7 @@ export const routes: RouteObject[] = [
           { path: "/cart", element: <CartPage /> },
           { path: "/checkout", element: <CheckoutPage /> },
           { path: "/checkout/pay/fake", element: <FakePayPage /> },
+          { path: "/checkout/pay/go", element: <PaymentHandoffPage /> },
           { path: "/checkout/pay", element: <PayStepsPage /> },
           { path: "/checkout/return", element: <PaymentReturnPage /> },
           { path: "/checkout/success", element: <OrderSuccessPage /> },
@@ -90,6 +103,15 @@ export const routes: RouteObject[] = [
           { path: "/info/:slug", element: <InfoPage /> },
           // FULLA+ (ADR-0030): open to everyone; «Підписатись» sends a guest to /login.
           { path: "/plus", element: <PlusPage /> },
+          // «Сертифікат FULLA»: a demo showcase, loaded only when opened.
+          {
+            path: CERTIFICATE_PATH,
+            lazy: async () => ({
+              Component: (
+                await import("./features/certificate/CertificatePage")
+              ).CertificatePage,
+            }),
+          },
           // «Твій стиль»: open to guests too (kept in this browser, moved to the account at login).
           { path: "/account/style", element: <StylePage /> },
           // «Повернення і обмін» (ADR-0034): the rules for everyone, the request for a buyer.
@@ -127,6 +149,9 @@ export const routes: RouteObject[] = [
               { path: "/brand/stats", element: <BrandStatsPage /> },
               { path: "/brand/reviews", element: <BrandReviewsPage /> },
               { path: "/brand/questions", element: <BrandQuestionsPage /> },
+              // ADR-0037: «Нагороди» and its open rules.
+              { path: "/brand/rewards", element: <BrandRewardsPage /> },
+              { path: "/brand/rewards/how", element: <BrandRewardsHowPage /> },
             ],
           },
           // The administrator (ADR-0034): no registration, accounts from `npm run admin:create`.
@@ -141,6 +166,7 @@ export const routes: RouteObject[] = [
                 path: "/admin/questions",
                 element: <AdminQuestionReportsPage />,
               },
+              { path: "/admin/rewards", element: <AdminRewardsPage /> },
             ],
           },
           { path: "*", element: <NotFoundPage /> },

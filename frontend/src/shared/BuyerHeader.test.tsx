@@ -5,6 +5,7 @@ import { renderToString } from "react-dom/server";
 import { Link, MemoryRouter } from "react-router";
 import { CompactBarView, HeaderToggle, isBarToggleClick } from "./BuyerHeader";
 import { headerTexts as t } from "./messages";
+import { SideMenuView, type SideMenuViewProps } from "./SideMenu/SideMenu";
 import { headerReducer, INITIAL_HEADER_STATE } from "./headerState";
 
 type AnyProps = Record<string, unknown> & { children?: ReactNode };
@@ -128,29 +129,84 @@ describe("buyer header: thin bar", () => {
   });
 });
 
-describe("FULLA+ in the header on a laptop: a filled gold pill", () => {
-  const laptop = () => {
-    const css = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
-    return css.slice(css.indexOf("@media (min-width: 1024px) {\n  .plusTop"));
-  };
+const sideMenuBase: SideMenuViewProps = {
+  id: "m",
+  onClose: () => {},
+  onCatalog: () => {},
+  buyerName: "Оля",
+  plusActive: false,
+  favoritesCount: 0,
+  cartCount: 0,
+};
 
-  it("always gold with the on-gold text; the frame the same gold, so the size never jumps", () => {
-    const pill = /\n {2}\.plusLabel \{([^}]*)\}/.exec(laptop())?.[1] ?? "";
-    expect(pill).toContain("border: 1.5px solid var(--header-plus-color);");
-    expect(pill).toContain("background-color: var(--header-plus-color);");
-    expect(pill).toContain("color: var(--header-plus-text);");
-    expect(pill).toContain("transform: translateY(6px);");
+describe("FULLA+ is not in the header (the side menu ☰ and /account have it)", () => {
+  it("no /plus link, no gold pill and no FULLA+ styles in the header", () => {
+    const tsx = readFileSync("src/shared/BuyerHeader.tsx", "utf8");
+    expect(tsx).not.toContain('to="/plus"');
+    expect(tsx).not.toContain("PlusTryOnIcon");
+    expect(tsx).not.toContain("FULLA+\n");
+    const css = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+    expect(css).not.toMatch(/\.plus(Top|InNav|Label)\b/);
+    expect(css).not.toContain("--header-plus");
+    expect(readFileSync("src/shared/tokens.css", "utf8")).not.toContain(
+      "--header-plus",
+    );
   });
 
-  it("darker gold on hover; on /plus a gold ring around it; the keyboard ring as before", () => {
-    expect(laptop()).toMatch(
-      /\.iconLink:hover \.plusLabel \{\s*border-color: var\(--header-plus-hover\);\s*background-color: var\(--header-plus-hover\);\s*color: var\(--header-plus-text\);/,
+  it("the side menu ☰ has FULLA+ (→ /plus), «FULLA+ · Активна» with a subscription", () => {
+    const view = (plusActive: boolean) =>
+      renderToString(
+        <MemoryRouter>
+          <SideMenuView {...sideMenuBase} plusActive={plusActive} />
+        </MemoryRouter>,
+      );
+    expect(view(false)).toMatch(/<a[^>]*href="\/plus"[^>]*>[^]*?FULLA\+/);
+    expect(view(true)).toContain("FULLA+ · Активна");
+  });
+});
+
+describe("the header's colours", () => {
+  const css = readFileSync("src/shared/BuyerHeader.module.css", "utf8");
+
+  it("the gold-to-black fill everywhere the header is drawn", () => {
+    expect(
+      css.match(/background-image: var\(--header-gradient, none\);/g)?.length,
+    ).toBe(2);
+    const tokens = readFileSync("src/shared/tokens.css", "utf8");
+    expect(tokens).toContain("--header-gradient: var(--header-bg);");
+    expect(tokens).toContain(
+      "--color-header-background: var(--header-bg-base);",
     );
-    expect(laptop()).toMatch(
-      /\.iconLink\[aria-current\] \.plusLabel \{\s*box-shadow:\s*0 0 0 2px var\(--color-header-background\),\s*0 0 0 4px var\(--header-plus-color\);/,
+    expect(tokens).not.toContain("linear-gradient(90deg, #1f2a1f");
+    expect(readFileSync("src/shared/themes.css", "utf8")).not.toContain(
+      "#172017",
     );
-    expect(laptop()).toMatch(
-      /\.iconLink:focus-visible \.plusLabel \{\s*outline: var\(--focus-ring-width\) solid var\(--color-header-hover\);/,
+  });
+
+  it("☰ is dark on the gold (hover a dark wash, a dark keyboard ring)", () => {
+    expect(css).toMatch(
+      /\.header \.sideMenuButton \{[^}]*color: var\(--header-on-gold\);/,
+    );
+    expect(css).toMatch(
+      /\.header \.sideMenuButton\.sideMenuButton:hover \{\s*background-color: color-mix\(in srgb, var\(--header-on-gold\) 12%, transparent\);/,
+    );
+    expect(css).toMatch(
+      /\.header \.sideMenuButton:focus-visible \{\s*outline: var\(--focus-ring-width\) solid var\(--header-on-gold\);/,
+    );
+  });
+
+  it("the logo: a light shadow; no frame after a click, a rounded dark ring from the keyboard", () => {
+    expect(css).toMatch(
+      /\.logoImage \{[^}]*filter: drop-shadow\(0 1px 2px rgb\(0 0 0 \/ 0\.4\)\);/,
+    );
+    expect(css).toMatch(
+      /\.header \.logo:focus:not\(:focus-visible\) \{\s*outline: none;/,
+    );
+    expect(css).toMatch(
+      /\.header \.logo:focus-visible \{\s*border-radius: var\(--radius-md\);\s*outline: var\(--focus-ring-width\) solid var\(--header-on-gold\);/,
+    );
+    expect(css).not.toMatch(
+      /\.logo:focus-visible[^{]*\{[^}]*--color-header-hover/,
     );
   });
 });

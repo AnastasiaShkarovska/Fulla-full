@@ -27,8 +27,9 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * «Запитати бренд» (ADR-0035): the thread's states, access (another account's thread is 404 —
- * IDOR), the hourly limit, plain text without HTML, the public Q&A without the buyer's name,
- * the 24-hour highlight, reports and the administrator's decision.
+ * IDOR), the hourly limit, plain text without HTML, privacy (no public Q&A: a question is seen
+ * only by its buyer, the product's brand and the administrator), the 24-hour highlight, reports
+ * and the administrator's decision.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -68,7 +69,7 @@ class QuestionsTest {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.status").value("OPEN"))
             .andExpect(jsonPath("$.topic").value("SIZE"))
-            .andExpect(jsonPath("$.isPublic").value(false))
+            .andExpect(jsonPath("$.isPublic").doesNotExist())
             .andExpect(jsonPath("$.canReply").value(true))
             .andExpect(jsonPath("$.product.id").value(product.toString()))
             .andExpect(jsonPath("$.product.name").value("Светр оверсайз"))
@@ -145,9 +146,6 @@ class QuestionsTest {
         answer(other, id, "Так").andExpect(status().isNotFound());
         mvc.perform(post("/api/cabinet/questions/" + id + "/close").session(other).with(csrf()))
             .andExpect(status().isNotFound());
-        mvc.perform(put("/api/cabinet/questions/" + id + "/public").session(other).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"isPublic\":false}"))
-            .andExpect(status().isNotFound());
         mvc.perform(get("/api/cabinet/questions").session(other)).andExpect(jsonPath("$").isEmpty());
 
         // Unknown IDs are the same 404.
@@ -206,44 +204,59 @@ class QuestionsTest {
     }
 
     @Test
-    void thePublicQaShowsOnlyChosenThreadsWithoutTheBuyersName() throws Exception {
+    void questionsArePrivateBetweenTheBuyerAndTheBrand() throws Exception {
         MockHttpSession olena = buyer("Олена Коваль");
-        MockHttpSession anon = buyer("Марко");
-        String shown = idOf(ask(olena, product, "MATERIAL", "Який склад?"));
-        String hidden = idOf(ask(olena, product, "DELIVERY", "Коли доставка?"));
-        String noName = idOf(ask(anon, product, "SIZE", "Сідає в розмір?"));
+        // Only the text: the topic is optional (OTHER).
+        String id = idOf(mvc.perform(post("/api/questions").session(olena).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productId\":\"" + product + "\",\"text\":\"Який склад?\"}")));
+        mvc.perform(get("/api/questions/" + id).session(olena)).andExpect(jsonPath("$.topic").value("OTHER"));
 
-        // Not public before an answer: 409.
-        setPublic(brand, shown, true).andExpect(status().isConflict())
-            .andExpect(jsonPath("$.error.code").value("INVALID_STATE"));
-        answer(brand, shown, "100% вовна.").andExpect(status().isOk());
-        write(olena, shown, "Дякую!").andExpect(status().isOk());
-        answer(brand, shown, "Будь ласка").andExpect(status().isOk());
-        answer(brand, hidden, "Завтра.").andExpect(status().isOk());
-        answer(brand, noName, "Так.").andExpect(status().isOk());
-        setPublic(brand, shown, true).andExpect(status().isOk()).andExpect(jsonPath("$.isPublic").value(true));
-        setPublic(brand, noName, true).andExpect(status().isOk());
+        // The brand of the product answers; the author sees the answer.
+        answer(brand, id, "100% вовна.").andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("ANSWERED"));
+        mvc.perform(get("/api/questions").session(olena))
+            .andExpect(jsonPath("$[0].id").value(id))
+            .andExpect(jsonPath("$[0].lastMessage").value("100% вовна."))
+            .andExpect(jsonPath("$[0].unread").value(true));
+        mvc.perform(get("/api/questions/" + id).session(olena))
+            .andExpect(jsonPath("$.messages[1].author").value("BRAND"))
+            .andExpect(jsonPath("$.messages[1].text").value("100% вовна."));
 
-        String qa = mvc.perform(get("/api/products/" + product + "/qa"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.count").value(2))
+        // The brand's list: the buyer by first name and initial, never the e-mail or phone.
+        String list = mvc.perform(get("/api/cabinet/questions?filter=ANSWERED").session(brand))
+            .andExpect(jsonPath("$[0].askedBy").value("Олена К."))
             .andReturn().getResponse().getContentAsString();
-        assertThat(qa).doesNotContain("Коваль").doesNotContain("Коли доставка").doesNotContain("Дякую")
-            .doesNotContain("Будь ласка").doesNotContain("@example.com");
-        mvc.perform(get("/api/products/" + product + "/qa"))
-            .andExpect(jsonPath("$.items[?(@.id == '" + shown + "')].question").value("Який склад?"))
-            .andExpect(jsonPath("$.items[?(@.id == '" + shown + "')].answer").value("100% вовна."))
-            .andExpect(jsonPath("$.items[?(@.id == '" + shown + "')].askedBy").value("Олена К."))
-            .andExpect(jsonPath("$.items[?(@.id == '" + shown + "')].topic").value("MATERIAL"));
-        // One word: the first name only (no name at all: QuestionNamesTest).
-        java.util.List<Object> names = JsonPath.read(qa, "$.items[?(@.id == '" + noName + "')].askedBy");
-        assertThat(names).containsExactly("Марко");
+        assertThat(list).doesNotContain("@example.com").doesNotContain("Коваль");
 
-        // Off again: gone. A draft product shows nothing.
-        setPublic(brand, noName, false).andExpect(status().isOk());
-        mvc.perform(get("/api/products/" + product + "/qa")).andExpect(jsonPath("$.count").value(1));
-        jdbc.sql("UPDATE products SET status = 'draft', published_at = NULL WHERE id = :id").param("id", product).update();
-        mvc.perform(get("/api/products/" + product + "/qa")).andExpect(jsonPath("$.count").value(0));
+        // No public list: the old endpoint and the «Показати всім» switch are gone.
+        mvc.perform(get("/api/products/" + product + "/qa")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/products/" + product + "/qa").session(olena)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/cabinet/questions/" + id + "/public").session(brand).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"isPublic\":true}"))
+            .andExpect(status().is4xxClientError());
+        assertThat(jdbc.sql("SELECT is_public FROM product_questions WHERE id = :id")
+            .param("id", UUID.fromString(id)).query(Boolean.class).single()).isFalse();
+
+        // Another buyer and another brand see nothing of it (404, Q-04); a guest must log in.
+        MockHttpSession marko = buyer("Марко");
+        mvc.perform(get("/api/questions/" + id).session(marko)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/questions").session(marko)).andExpect(jsonPath("$").isEmpty());
+        MockHttpSession other = otherBrand();
+        mvc.perform(get("/api/cabinet/questions/" + id).session(other)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/cabinet/questions?filter=ANSWERED").session(other)).andExpect(jsonPath("$").isEmpty());
+        answer(other, id, "Не ваше").andExpect(status().isNotFound());
+        mvc.perform(get("/api/questions/" + id)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/cabinet/questions/" + id)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theMigrationMadeEveryExistingQuestionPrivate() {
+        // V20270111_1200 ran on start: no thread is public, and no thread was removed by it.
+        assertThat(jdbc.sql("SELECT count(*) FROM product_questions WHERE is_public").query(Integer.class).single())
+            .isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM flyway_schema_history WHERE version = '20270111.1200' AND success")
+            .query(Integer.class).single()).isEqualTo(1);
     }
 
     @Test
@@ -272,7 +285,6 @@ class QuestionsTest {
         String thread = answer(brand, id, "Погана відповідь").andReturn().getResponse().getContentAsString();
         String buyerMessage = JsonPath.read(thread, "$.messages[0].id");
         String brandMessage = JsonPath.read(thread, "$.messages[1].id");
-        setPublic(brand, id, true).andExpect(status().isOk());
 
         // Only the other side's message; twice is one report.
         report(olena, "/api/questions", buyerMessage).andExpect(status().isBadRequest());
@@ -306,11 +318,10 @@ class QuestionsTest {
         resolve(admin, UUID.randomUUID().toString(), "HIDE").andExpect(status().isNotFound());
         resolve(admin, brandReport, "HIDE").andExpect(status().isNoContent());
 
-        // Hidden for both sides and gone from the public Q&A.
+        // Hidden for both sides.
         mvc.perform(get("/api/questions/" + id).session(olena))
             .andExpect(jsonPath("$.messages[1].hidden").value(true))
             .andExpect(jsonPath("$.messages[1].text").doesNotExist());
-        mvc.perform(get("/api/products/" + product + "/qa")).andExpect(jsonPath("$.count").value(0));
         mvc.perform(get("/api/admin/question-reports?status=RESOLVED").session(admin))
             .andExpect(jsonPath("$[?(@.id == '" + brandReport + "')].resolution").value("HIDDEN"));
     }
@@ -334,11 +345,6 @@ class QuestionsTest {
     private ResultActions answer(MockHttpSession brandSession, String id, String text) throws Exception {
         return mvc.perform(post("/api/cabinet/questions/" + id + "/messages").session(brandSession).with(csrf())
             .contentType(MediaType.APPLICATION_JSON).content("{\"text\":" + json(text) + "}"));
-    }
-
-    private ResultActions setPublic(MockHttpSession brandSession, String id, boolean value) throws Exception {
-        return mvc.perform(put("/api/cabinet/questions/" + id + "/public").session(brandSession).with(csrf())
-            .contentType(MediaType.APPLICATION_JSON).content("{\"isPublic\":" + value + "}"));
     }
 
     private ResultActions report(MockHttpSession session, String base, String messageId) throws Exception {

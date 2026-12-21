@@ -108,7 +108,12 @@
   cursor: pointer;
 }
 
-.page .nameButton:hover {
+/* Not the global button's dark hover fill: only the underline. */
+.page .nameButton:hover,
+.page .nameButton:hover:not(:disabled) {
+  border: none;
+  background: none;
+  color: inherit;
   text-decoration: underline;
 }
 
@@ -184,6 +189,31 @@
   text-underline-offset: 2px;
 }
 
+/* A line «під мірки» (api.md §2.8): the short measurements, the days and «Змінити». */
+.measured {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.changeMeasurements {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--tailor-tile-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.changeMeasurements:focus-visible,
 .brandLink:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-primary);
   outline-offset: 2px;
@@ -434,8 +464,33 @@
   border: 0;
 }
 
-.summaryProblem {
-  margin-top: var(--space-2);
+/* «2 товари зараз недоступні й не потраплять у замовлення · Показати» and «Усі товари зараз
+   недоступні»: calm, gray (not an error); the lines stay in the cart. */
+.unavailableNote {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  line-height: var(--line-height-base);
+}
+
+.page .showUnavailable,
+.page .showUnavailable:hover:not(:disabled) {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.page .showUnavailable:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 /* «Оформити замовлення»: the site's black pill, ~68px tall, 20px/600, the whole width of the
@@ -516,4 +571,98 @@
 .discountRow {
   color: var(--color-discount);
   font-weight: var(--font-weight-semibold);
+}
+
+/* ---------- A line that can't be ordered now (GET /api/cart unavailableReason) ---------- */
+
+/* The photo in gray, the name and the price muted (the price struck through). */
+.line[data-unavailable-line] .photo {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.line[data-unavailable-line] .lineName,
+.line[data-unavailable-line] .lineBody {
+  color: var(--color-text-muted);
+}
+
+.priceOut {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+/* «Показати» of the summary puts the focus on the line. */
+.line[data-unavailable-line]:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: 4px;
+  border-radius: var(--radius-md);
+}
+
+/* In place of the quantity: the reason in a pill, the actions under it. */
+.outBox {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.reasonPill {
+  margin: 0;
+  padding: 6px var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.outActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* «Обрати інший розмір», «Зменшити до N», «У вподобане»: quiet outlined pills (the site's
+   global button would be a black fill). */
+.page .outAction,
+.page .outAction:hover:not(:disabled) {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-text);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.page .outAction:hover:not(:disabled) {
+  background: var(--color-background);
+}
+
+.page .outAction:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* A brand whose every line is unavailable: its card muted too. */
+.page .card[data-unavailable] {
+  background-color: var(--color-background);
+}
+
+.page .card[data-unavailable] > h2 {
+  color: var(--color-text-muted);
+}
+
+.brandOut {
+  margin: calc(-1 * var(--space-1)) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }

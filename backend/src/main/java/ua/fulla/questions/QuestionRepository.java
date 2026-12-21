@@ -15,7 +15,6 @@ import ua.fulla.questions.QuestionValues.Author;
 import ua.fulla.questions.QuestionValues.Status;
 import ua.fulla.questions.QuestionValues.Topic;
 import ua.fulla.questions.QuestionViews.ProductRef;
-import ua.fulla.questions.QuestionViews.QaItem;
 import ua.fulla.questions.QuestionViews.ReportedMessage;
 import ua.fulla.questions.QuestionViews.Report;
 
@@ -47,7 +46,7 @@ class QuestionRepository {
 
     /** A thread's row with its product, for both sides. */
     record QuestionRow(UUID id, UUID productId, UUID brandId, UUID buyerId, Topic topic, Status status,
-            boolean isPublic, boolean buyerUnread, Instant waitingSince, Instant createdAt, Instant updatedAt,
+            boolean buyerUnread, Instant waitingSince, Instant createdAt, Instant updatedAt,
             ProductRef product, String buyerName) {}
 
     record MessageRow(UUID id, Author author, String text, Instant hiddenAt, Instant createdAt,
@@ -123,17 +122,6 @@ class QuestionRepository {
             .param("id", questionId).param("owner", brandId).update() == 1;
     }
 
-    /** «Показати всім»: on only with a visible brand answer; off always. */
-    boolean setPublic(UUID brandId, UUID questionId, boolean value) {
-        return jdbc.sql("""
-                UPDATE product_questions q SET is_public = :value
-                WHERE q.id = :id AND q.brand_id = :owner
-                  AND (NOT :value OR EXISTS (SELECT 1 FROM question_messages m
-                       WHERE m.question_id = q.id AND m.author_type = 'brand' AND m.hidden_at IS NULL))
-                """)
-            .param("id", questionId).param("owner", brandId).param("value", value).update() == 1;
-    }
-
     void markRead(UUID buyerId, UUID questionId) {
         jdbc.sql("UPDATE product_questions SET buyer_unread = false WHERE id = :id AND buyer_id = :owner"
                 + " AND buyer_unread")
@@ -162,7 +150,7 @@ class QuestionRepository {
     /* ---------- Reads of threads ---------- */
 
     private static final String QUESTION_COLUMNS = """
-        q.id, q.product_id, q.brand_id, q.buyer_id, q.topic, q.status, q.is_public, q.buyer_unread,
+        q.id, q.product_id, q.brand_id, q.buyer_id, q.topic, q.status, q.buyer_unread,
         q.waiting_since, q.created_at, q.updated_at, p.name AS product_name, p.price_uah,
         CASE WHEN p.photo_image_id IS NOT NULL THEN '/api/images/' || p.photo_image_id ELSE p.photo_url END
             AS product_photo,
@@ -272,37 +260,6 @@ class QuestionRepository {
             .single();
     }
 
-    /* ---------- The public Q&A ---------- */
-
-    private static final String QA_FROM = """
-        FROM product_questions q
-        JOIN products p ON p.id = q.product_id AND p.status = 'published'
-        JOIN buyer_accounts b ON b.id = q.buyer_id
-        JOIN LATERAL (SELECT m.text, m.created_at, m.hidden_at FROM question_messages m
-                      WHERE m.question_id = q.id AND m.author_type = 'buyer'
-                      ORDER BY m.created_at, m.id LIMIT 1) fq ON true
-        JOIN LATERAL (SELECT m.text, m.created_at, m.hidden_at FROM question_messages m
-                      WHERE m.question_id = q.id AND m.author_type = 'brand'
-                      ORDER BY m.created_at, m.id LIMIT 1) fa ON true
-        WHERE q.product_id = :product AND q.is_public AND fq.hidden_at IS NULL AND fa.hidden_at IS NULL
-        """;
-
-    int publicCount(UUID productId) {
-        return jdbc.sql("SELECT count(*) " + QA_FROM).param("product", productId).query(Integer.class).single();
-    }
-
-    List<QaItem> publicItems(UUID productId, int limit) {
-        return jdbc.sql("""
-                SELECT q.id, q.topic, b.display_name, fq.text AS question, fq.created_at AS asked_at,
-                       fa.text AS answer, fa.created_at AS answered_at
-                """ + QA_FROM + " ORDER BY fa.created_at DESC, q.id LIMIT :limit")
-            .param("product", productId).param("limit", limit)
-            .query((rs, n) -> new QaItem(rs.getObject("id", UUID.class), Topic.fromDb(rs.getString("topic")),
-                rs.getString("question"), QuestionNames.shortName(rs.getString("display_name")),
-                Timestamps.instant(rs, "asked_at"), rs.getString("answer"), Timestamps.instant(rs, "answered_at")))
-            .list();
-    }
-
     /* ---------- Reports ---------- */
 
     /** A message of a thread the reader may see, or empty (another account's → 404). */
@@ -392,7 +349,7 @@ class QuestionRepository {
         UUID productId = rs.getObject("product_id", UUID.class);
         return new QuestionRow(rs.getObject("id", UUID.class), productId, rs.getObject("brand_id", UUID.class),
             rs.getObject("buyer_id", UUID.class), Topic.fromDb(rs.getString("topic")),
-            Status.fromDb(rs.getString("status")), rs.getBoolean("is_public"), rs.getBoolean("buyer_unread"),
+            Status.fromDb(rs.getString("status")), rs.getBoolean("buyer_unread"),
             Timestamps.instant(rs, "waiting_since"), Timestamps.instant(rs, "created_at"),
             Timestamps.instant(rs, "updated_at"),
             new ProductRef(productId, rs.getString("product_name"), rs.getString("product_photo"),

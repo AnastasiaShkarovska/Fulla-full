@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import type {
   EligibleReturnOrder,
@@ -61,36 +62,72 @@ export function ReturnsPage() {
     return <p role="status">{t.loading}</p>;
 
   return (
-    <section className={styles.page} aria-labelledby="returns-title">
+    <section
+      className={`${styles.page} ${styles.pageWide}`}
+      aria-labelledby="returns-title"
+    >
       <h1 id="returns-title" className={styles.title}>
         {t.title}
       </h1>
       {!active ? (
         <ReturnsGuestView loggedIn={loggedIn} enabled={enabled} />
-      ) : order !== null ? (
-        <ReturnForm brandOrderId={order} />
       ) : (
-        <>
-          {step === "pick" ? (
-            <OrderPicker
-              orders={eligible.data}
-              pending={eligible.isPending}
-              failed={eligible.isError}
-            />
+        <ReturnsLayout>
+          {order !== null ? (
+            <ReturnForm brandOrderId={order} />
           ) : (
-            <Link to={RETURNS_PICK_PATH} className={styles.primary}>
-              <ReturnIcon className={styles.icon} />
-              {t.start}
-            </Link>
+            <>
+              {step === "pick" ? (
+                <OrderPicker
+                  orders={eligible.data}
+                  pending={eligible.isPending}
+                  failed={eligible.isError}
+                />
+              ) : (
+                <Link to={RETURNS_PICK_PATH} className={styles.primary}>
+                  <ReturnIcon className={styles.icon} />
+                  {t.start}
+                </Link>
+              )}
+              <MyRequests
+                requests={requests.data}
+                pending={requests.isPending}
+              />
+            </>
           )}
-          <MyRequests requests={requests.data} pending={requests.isPending} />
-          <details className={styles.card}>
-            <summary className={styles.strong}>{t.rulesTitle}</summary>
-            <Rules />
-          </details>
-        </>
+        </ReturnsLayout>
       )}
     </section>
+  );
+}
+
+/**
+ * The buyer's /returns: under 1024px one column — the order (or the form), «Мої заявки», and
+ * the rules folded at the bottom (<details>); from 1024px two columns over the content's width —
+ * the same left column (~60%) and «Правила» open on the right (~40%), sticky while scrolling.
+ * The two rule blocks are the same text; CSS shows one of them (the other is display: none, so
+ * screen readers hear it once).
+ */
+export function ReturnsLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.columns}>
+      <div className={styles.mainColumn}>
+        {children}
+        <details className={`${styles.card} ${styles.rulesFolded}`}>
+          <summary className={styles.strong}>{t.rulesTitle}</summary>
+          <Rules />
+        </details>
+      </div>
+      <aside
+        className={`${styles.card} ${styles.rulesAside}`}
+        aria-labelledby="returns-rules-title"
+      >
+        <h2 id="returns-rules-title" className={styles.subtitle}>
+          {t.rulesTitle}
+        </h2>
+        <Rules />
+      </aside>
+    </div>
   );
 }
 
@@ -102,19 +139,22 @@ export function ReturnsGuestView({
   loggedIn: boolean;
   enabled: boolean;
 }) {
+  // From 1024px: the intro and «Увійти» on the left, the rules on the right (always open).
   return (
-    <>
-      <p className={styles.text}>{t.intro}</p>
-      <div className={styles.card}>
+    <div className={styles.columns}>
+      <div className={styles.mainColumn}>
+        <p className={styles.text}>{t.intro}</p>
+        {!loggedIn && enabled && (
+          <Link to={loginPathWithNext("/returns")} className={styles.primary}>
+            {t.guestLogin}
+          </Link>
+        )}
+      </div>
+      <div className={`${styles.card} ${styles.sticky}`}>
         <h2 className={styles.subtitle}>{t.rulesTitle}</h2>
         <Rules />
       </div>
-      {!loggedIn && enabled && (
-        <Link to={loginPathWithNext("/returns")} className={styles.primary}>
-          {t.guestLogin}
-        </Link>
-      )}
-    </>
+    </div>
   );
 }
 
@@ -202,7 +242,9 @@ export function MyRequests({
         {t.myRequests}
       </h2>
       {pending && <p role="status">{t.loading}</p>}
-      {requests?.length === 0 && <p className={styles.muted}>{t.noRequests}</p>}
+      {requests?.length === 0 && (
+        <p className={`${styles.card} ${styles.emptyCard}`}>{t.noRequests}</p>
+      )}
       {requests !== undefined && requests.length > 0 && (
         <ul className={styles.list}>
           {requests.map((request) => (

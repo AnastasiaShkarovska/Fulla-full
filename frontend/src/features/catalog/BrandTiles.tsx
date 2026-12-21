@@ -29,6 +29,8 @@ import {
 } from "./brandGrid";
 import { brandOrderSeed, brandStatsByKey, orderBrands } from "./brandOrder";
 import { recordBrandClick } from "../../shared/brandClicks";
+import { AwardChip } from "../../shared/RewardBadge/AwardChip";
+import { useBrandAwards, type AwardKind } from "../../shared/rewards";
 import styles from "./BrandTiles.module.css";
 
 const TITLE_ID = "brand-tiles-title";
@@ -229,9 +231,11 @@ export function BrandTile({
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const nameRef = useRef<HTMLSpanElement>(null);
   const truncated = useIsTruncated(nameRef, option.label);
+  const [award] = useBrandAwards(option.label);
   return (
     <BrandTileView
       option={option}
+      award={award}
       logoUrl={logoUrl !== null && logoUrl !== failedUrl ? logoUrl : null}
       onLogoError={() => setFailedUrl(logoUrl)}
       logoBackground={logoBackground}
@@ -275,6 +279,8 @@ interface BrandTileViewProps {
   nameRef?: Ref<HTMLSpanElement>;
   /** The name is cut off: the full name is shown over this tile on hover and focus. */
   truncated?: boolean;
+  /** ADR-0037: the brand's heaviest award, a small chip over the tile's corner. */
+  award?: AwardKind;
 }
 
 /**
@@ -292,6 +298,7 @@ export function BrandTileView({
   logoBackground = "light",
   nameRef,
   truncated = false,
+  award,
 }: BrandTileViewProps) {
   return (
     <div className={styles.tileWrap}>
@@ -338,6 +345,12 @@ export function BrandTileView({
       {truncated && (
         <span className={styles.tooltip} aria-hidden="true">
           {option.label}
+        </span>
+      )}
+      {/* Beside the link, not in it (a button inside a link is not allowed). */}
+      {award !== undefined && (
+        <span className={styles.award}>
+          <AwardChip kind={award} size="sm" />
         </span>
       )}
     </div>

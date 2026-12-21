@@ -5,7 +5,7 @@
  * Where the links go:
  * - a link with a search word («Пуховики» = outerwear + «пухов») → /search?gender=&category=&q=;
  *   the words are the stems of the season rules (features/feed/feedRules.ts);
- * - a whole category or group, a colour → «Категорії» (/categories?gender=&category=&color=),
+ * - a whole category or column, «Новинки» → «Категорії» (/categories?gender=&category=&sort=),
  *   the filtered catalogue: /search needs a query of at least 2 letters, «Категорії» does not;
  * - «Свайпати …» and the looks → the swipe feed with the same filter parameters (/feed?gender=…).
  */
@@ -15,34 +15,35 @@ import type {
   SectionCategories,
 } from "../../api/types";
 import { CATEGORY_KEYS } from "../categories";
-import { BASE_COLORS, type BaseColorKey, type ColorKey } from "../colors";
-import { CATEGORY_PARAM, COLOR_PARAM, GENDER_PARAM } from "../filterLinks";
+import {
+  BRAND_PARAM,
+  CATEGORY_PARAM,
+  COLOR_PARAM,
+  GENDER_PARAM,
+} from "../filterLinks";
 import type { Section } from "../genders";
-import { SORT_PARAM } from "../productSort";
+import { NEW_PARAM } from "../newArrivals";
+import type { DeckCard } from "../../features/feed/smartDeck";
+import { fitsTheme } from "../../features/looks/outfit";
+import {
+  activeLooks,
+  LOOK_PERIOD_DAYS,
+  lookCover,
+  seasonOfUtc,
+} from "../../features/looks/rotation";
 import {
   COLLECTION_THEMES,
-  SEASON_CLOTHES,
   type CollectionTheme,
-  type Season,
 } from "../../features/feed/feedRules";
-
-/** The left column, top to bottom. */
-export const CATALOG_SECTIONS = [
-  "women",
-  "men",
-  "brands",
-  "looks",
-  "new",
-  "season",
-] as const;
-
-export type CatalogSection = (typeof CATALOG_SECTIONS)[number];
 
 /** «Категорії» (/categories): the catalogue filtered by the URL, no search word needed. */
 export const CATEGORIES_PATH = "/categories";
 
-/** «Новинки» everywhere: the newest first (shared/productSort.ts). */
-export const NEWEST_SORT = "newest";
+/**
+ * «Новинки» everywhere: ?new=true — only the cards first published within the last 14 days
+ * (ADR-0036, shared/newArrivals.ts); ?sort=newest is just an order.
+ */
+export { NEW_PARAM } from "../newArrivals";
 
 /** A link of the menu: a category, optionally narrowed by a search word. */
 export interface CatalogItem {
@@ -60,7 +61,7 @@ export interface CatalogGroup {
   items: readonly CatalogItem[];
 }
 
-/** The groups of «Жіноче», «Чоловіче», «Новинки» and «Сезон», in this order. */
+/** The groups of «Жіноче» and «Чоловіче», in this order (folded into four columns below). */
 export const CATALOG_GROUPS: readonly CatalogGroup[] = [
   {
     key: "outer",
@@ -111,38 +112,11 @@ export const CATALOG_GROUPS: readonly CatalogGroup[] = [
   },
 ];
 
-/** «Популярне»: 8 quick searches per section (always with a word). */
-export const POPULAR: Readonly<Record<Section, readonly CatalogItem[]>> = {
-  women: [
-    { key: "puffers", category: "outerwear", q: "пухов" },
-    { key: "coats", category: "outerwear", q: "пальт" },
-    { key: "sweaters", category: "knitwear", q: "светр" },
-    { key: "cardigans", category: "knitwear", q: "кардиган" },
-    { key: "jeans", category: "trousers", q: "джинс" },
-    { key: "midiDresses", category: "dresses", q: "міді" },
-    { key: "trenches", category: "outerwear", q: "тренч" },
-    { key: "blazers", category: "jackets", q: "жакет" },
-  ],
-  men: [
-    { key: "puffers", category: "outerwear", q: "пухов" },
-    { key: "coats", category: "outerwear", q: "пальт" },
-    { key: "sweaters", category: "knitwear", q: "светр" },
-    { key: "hoodies", category: "knitwear", q: "худі" },
-    { key: "jeans", category: "trousers", q: "джинс" },
-    { key: "trousers", category: "trousers", q: "штан" },
-    { key: "shirtsWord", category: "shirts", q: "сорочк" },
-    { key: "tShirts", category: "tops", q: "футболк" },
-  ],
-};
-
-/** The 9 colour circles under «Колір». */
-export const MENU_COLORS: readonly BaseColorKey[] = BASE_COLORS;
-
 /* ---------- Links ---------- */
 
 interface LinkOptions {
   section?: Section | null;
-  /** «Новинки»: the newest first. */
+  /** «Новинки» (ADR-0036): only the new arrivals, ?new=true. */
   newest?: boolean;
 }
 
@@ -152,7 +126,7 @@ function query(
 ): string {
   const params = new URLSearchParams();
   for (const [name, value] of entries) params.append(name, value);
-  if (newest) params.set(SORT_PARAM, NEWEST_SORT);
+  if (newest) params.set(NEW_PARAM, "true");
   return params.toString();
 }
 
@@ -191,17 +165,9 @@ export function categoriesHref(
   )}`;
 }
 
-/** A colour circle: the section's things of that colour (with its shades). */
-export function colorHref(color: ColorKey, section: Section | null): string {
-  return `${CATEGORIES_PATH}?${query(
-    [...sectionEntry(section), [COLOR_PARAM, color]],
-    false,
-  )}`;
-}
-
 /**
  * «Свайпати …»: the swipe feed with the same filters; «Свайпати новинки» (`newest`) adds
- * ?sort=newest, so the feed deals the newest cards first (FeedPage), not its usual mix.
+ * ?new=true, so the feed deals only the new arrivals, the newest first (FeedPage).
  */
 export function swipeHref(
   section: Section | null,
@@ -219,10 +185,29 @@ export function swipeHref(
 }
 
 /**
+ * «Свайпати» on a brand's slide of the hero carousel: the swipe feed with that one brand
+ * chosen, the same ?brand=<key> as the feed's filter panel («Фільтри · 1», removable there or
+ * by «Бренд: … ×» over the card). `brandKey` is catalog.ts brandKey(name).
+ */
+export function swipeHrefForBrand(brandKey: string): string {
+  return `/feed?${new URLSearchParams({ [BRAND_PARAM]: brandKey }).toString()}`;
+}
+
+/**
  * A look («Образ на побачення»): the feed filtered by the theme's categories and colours (the
- * feed's ?collection= is a brand's collection, ADR-0020, so the theme travels as filters).
+ * feed's ?collection= is a brand's collection, ADR-0020, so the theme travels as filters). A
+ * look picked by words only («Денім на денім», «Сезон тренчів») has no such filter: the search
+ * for its first word.
  */
 export function lookHref(theme: CollectionTheme): string {
+  const firstWord = theme.words[0];
+  if (
+    theme.categories.length === 0 &&
+    theme.colors.length === 0 &&
+    firstWord !== undefined
+  ) {
+    return `/search?${new URLSearchParams({ q: firstWord }).toString()}`;
+  }
   const search = query(
     [
       ...theme.categories.map((c) => [CATEGORY_PARAM, c] as const),
@@ -291,59 +276,8 @@ export function shownGroups(
   });
 }
 
-/** «Популярне» of a section: only the links whose category has things. */
-export function shownPopular(
-  section: Section,
-  present: ReadonlySet<ProductCategory>,
-): CatalogItem[] {
-  return POPULAR[section].filter((item) => present.has(item.category));
-}
-
-/** All things of a section (the «Свайпати» tile); null while the counts load. */
-export function totalOf(
-  counts: Partial<Record<ProductCategory, number>> | null,
-  only: readonly ProductCategory[] | null = null,
-): number | null {
-  if (counts === null) return null;
-  return CATEGORY_KEYS.filter((c) => only === null || only.includes(c)).reduce(
-    (sum, c) => sum + (counts[c] ?? 0),
-    0,
-  );
-}
-
-/** The categories of the season (features/feed/feedRules.ts SEASON_CLOTHES). */
-export function seasonCategories(season: Season): readonly ProductCategory[] {
-  return SEASON_CLOTHES[season].categories;
-}
-
 /** The looks: every theme of the swipe feed's collections. */
 export const LOOK_THEMES: readonly CollectionTheme[] = COLLECTION_THEMES;
-
-/* ---------- Keyboard ---------- */
-
-/** ↑ / ↓ between the sections (wrapping), Home / End; null for other keys. */
-export function sectionAfterKey(
-  current: CatalogSection,
-  key: string,
-): CatalogSection | null {
-  const at = CATALOG_SECTIONS.indexOf(current);
-  const last = CATALOG_SECTIONS.length - 1;
-  switch (key) {
-    case "ArrowDown":
-      return CATALOG_SECTIONS[at === last ? 0 : at + 1]!;
-    case "ArrowUp":
-      return CATALOG_SECTIONS[at === 0 ? last : at - 1]!;
-    case "Home":
-      return CATALOG_SECTIONS[0];
-    case "End":
-      return CATALOG_SECTIONS[last]!;
-    default:
-      return null;
-  }
-}
-
-/** How long the mouse must rest on a section before it opens (a diagonal move to the content passes others). */
-export const HOVER_DELAY_MS = 120;
 
 /** What closes the open menu: a key, or a pointer press inside or outside the menu. */
 export type CloseTrigger =
@@ -358,30 +292,120 @@ export function closeOn(trigger: CloseTrigger): "focus" | "quiet" | null {
   return trigger.inside ? null : "quiet";
 }
 
+/** The laptop layout: the wide panel from this width, the phone sheet under it. */
+export const DESKTOP_QUERY = "(min-width: 1024px)";
+
+/* ---------- The minimal menu: columns, the left links, «Образ тижня» ---------- */
+
+/** The genders of the left column that switch the columns (on hover or focus, at once). */
+export const MENU_GENDERS: readonly Section[] = ["women", "men"];
+
+/** The four columns, left to right; «Сукні» also takes the suits. */
+export const MENU_COLUMNS = ["outer", "top", "bottom", "dresses"] as const;
+export type MenuColumnKey = (typeof MENU_COLUMNS)[number];
+
+/** Which shown group goes into which column («Для дому» into none). */
+const COLUMN_OF: Readonly<Record<string, MenuColumnKey | undefined>> = {
+  outer: "outer",
+  top: "top",
+  bottom: "bottom",
+  dresses: "dresses",
+  suits: "dresses",
+};
+
+export interface MenuColumn {
+  key: MenuColumnKey;
+  categories: ProductCategory[];
+  items: CatalogItem[];
+  /** null while the counts load. */
+  count: number | null;
+}
+
+/** The shown groups folded into the four columns, only those with things, in order. */
+export function menuColumns(groups: readonly ShownGroup[]): MenuColumn[] {
+  const columns = new Map<MenuColumnKey, MenuColumn>();
+  for (const shown of groups) {
+    const key = COLUMN_OF[shown.group.key];
+    if (key === undefined) continue;
+    const column = columns.get(key);
+    if (column === undefined) {
+      columns.set(key, {
+        key,
+        categories: [...shown.categories],
+        items: [...shown.items],
+        count: shown.count,
+      });
+    } else {
+      column.categories.push(...shown.categories);
+      column.items.push(...shown.items);
+      column.count =
+        column.count === null || shown.count === null
+          ? null
+          : column.count + shown.count;
+    }
+  }
+  return MENU_COLUMNS.flatMap((key) => {
+    const column = columns.get(key);
+    return column === undefined ? [] : [column];
+  });
+}
+
+/** «Новинки» of the left column: the new arrivals page (?new=true, ADR-0036). */
+export const NEW_HREF = categoriesHref([], { newest: true });
+
+/** A look changes every this many days, the same for everyone (features/looks/rotation.ts). */
+export const WEEKLY_LOOK_DAYS = LOOK_PERIOD_DAYS;
+
+/** The thing a look needs to know about a card. */
+export type LookCard = DeckCard & { photoUrl: string; brandName: string };
+
+export interface WeeklyLook {
+  theme: CollectionTheme;
+  /** The period's cover (rotation.ts lookCover): never the previous period's photo. */
+  photo: string | null;
+  /** How many things of the loaded catalogue fit it, from how many brands. */
+  items: number;
+  brands: number;
+}
+
 /**
- * The hover delay: `enter` waits `delay` ms before choosing the section, a new `enter` or
- * `cancel` (the mouse left, a click chose) drops the waiting one.
+ * «Образ тижня»: the first look of these 3 days in the rotation's order (rotation.ts
+ * activeLooks: only looks with ≥ 3 things, the holiday ones in their dates, never the same
+ * first look two periods in a row), with its cover. null when no look has enough things.
  */
-export function hoverIntent<T>(
-  onSettle: (value: T) => void,
-  delay = HOVER_DELAY_MS,
-) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const cancel = () => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-  };
+export function weeklyLook<C extends LookCard>(
+  cards: readonly C[],
+  date: Date,
+  themes: readonly CollectionTheme[] = LOOK_THEMES,
+): WeeklyLook | null {
+  const theme = activeLooks(date, seasonOfUtc(date), cards, themes)[0];
+  if (theme === undefined) return null;
+  const fitting = cards.filter((card) => fitsTheme(card, theme));
   return {
-    enter(value: T) {
-      cancel();
-      timer = setTimeout(() => {
-        timer = undefined;
-        onSettle(value);
-      }, delay);
-    },
-    cancel,
+    theme,
+    photo: lookCover(theme, date, cards)?.photoUrl ?? null,
+    items: fitting.length,
+    brands: new Set(fitting.map((card) => card.brandName)).size,
   };
 }
 
-/** The laptop layout: the wide panel from this width, the phone sheet under it. */
-export const DESKTOP_QUERY = "(min-width: 1024px)";
+/** ↑ / ↓ (round), Home / End between `count` items of the left column; null for other keys. */
+export function indexAfterKey(
+  current: number,
+  count: number,
+  key: string,
+): number | null {
+  const last = count - 1;
+  switch (key) {
+    case "ArrowDown":
+      return current === last ? 0 : current + 1;
+    case "ArrowUp":
+      return current === 0 ? last : current - 1;
+    case "Home":
+      return 0;
+    case "End":
+      return last;
+    default:
+      return null;
+  }
+}

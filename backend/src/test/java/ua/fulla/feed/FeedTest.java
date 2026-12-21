@@ -58,7 +58,10 @@ class FeedTest {
         // createdAt, photoImageId, brand ID or logo (US-08.2 CL); the category (ADR-0019) is
         // guessed from the name when the brand sent none; so is the gender («сукня» → WOMEN)
         assertThat(card(json, id)).containsOnlyKeys("id", "name", "brandName", "priceUah", "photoUrl", "productUrl",
-                "category", "gender", "brandStoreCities", "publishedAt")
+                "category", "gender", "brandStoreCities", "publishedAt",
+                // ADR-0036: published through the API, so first published now: «Новинка».
+                "firstPublishedAt", "isNew", "newUntil")
+            .containsEntry("isNew", true)
             .containsEntry("gender", "WOMEN")
             .hasEntrySatisfying("publishedAt", value -> assertThat(value.toString()).matches(
                 "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"))

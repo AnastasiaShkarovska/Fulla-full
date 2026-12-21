@@ -105,9 +105,14 @@
 }
 
 .search .clear:focus-visible,
-.search .back:focus-visible,
-.search .find:focus-visible {
+.search .back:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-olive);
+  outline-offset: 2px;
+}
+
+/* «Знайти» (gold): a dark ring. */
+.search .find:focus-visible {
+  outline: var(--focus-ring-width) solid var(--header-on-gold);
   outline-offset: 2px;
 }
 
@@ -128,8 +133,9 @@
   padding-inline: var(--space-3);
   border: none;
   border-radius: 6px;
-  background-color: var(--search-find-background, var(--color-sage));
-  color: var(--color-on-sage);
+  /* Gold with dark text (tokens.css --header-find-*). */
+  background-color: var(--header-find-background);
+  color: var(--header-find-text);
   font-family: var(--font-body);
   font-size: var(--font-size-md);
   font-weight: 600;
@@ -140,11 +146,8 @@
 
 .search .find:hover {
   border: none;
-  background-color: var(
-    --search-find-background-hover,
-    var(--color-sage-hover)
-  );
-  color: var(--color-on-sage);
+  background-color: var(--header-find-background-hover);
+  color: var(--header-find-text);
 }
 
 /* ---------- The suggestions ---------- */

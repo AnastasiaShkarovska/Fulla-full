@@ -1,6 +1,7 @@
-/* «Каталог» in the buyer header (CatalogMenu.tsx). Mobile-first: ⊞ in the left cell and a
-   full-screen dialog in two levels; from --bp-desktop (1024px) a white panel across the whole
-   window right under the header, over a darkened page. The panel is positioned against the
+/* «Каталог» in the buyer header (CatalogMenu.tsx), minimal: no cards, frames or shadows inside,
+   only text and thin lines on --color-catalog-bg. Mobile-first: ⊞ in the left cell and a
+   full-screen sheet; from --bp-desktop (1024px) a panel right under the header, over a
+   darkened page. The panel is positioned against the
    header's fixed shell (the nearest positioned box), so it always starts at its bottom edge.
    Selectors are prefixed with .menu so they win over the global element styles in index.css. */
 
@@ -12,10 +13,10 @@
 }
 
 /* ---------- The button ----------
-   Phone and tablet: no frame, no fill; white text (--header-link-color) with ⊞ (✕ while open)
+   Phone and tablet: no frame, no fill; cream text (--header-link-color) with ⊞ (✕ while open)
    and, from the tablet, a thin half-transparent underline. Laptop (the --bp-desktop block
-   below): the hanger and the word in a rounded gold frame, gold text; a little darker with a
-   light gold wash under the mouse and while open. */
+   below): the hanger and the word in a rounded cream frame, cream text; cherry with cream text
+   under the mouse and while open. */
 .menu .trigger {
   position: relative;
   display: inline-flex;
@@ -38,6 +39,7 @@
   white-space: nowrap;
   transition:
     color var(--transition-fast),
+    background-color var(--transition-fast),
     border-color var(--transition-fast);
 }
 
@@ -95,15 +97,162 @@
   white-space: nowrap;
 }
 
-/* ---------- Phone and tablet: the full-screen dialog ---------- */
+/* ---------- Shared parts ---------- */
+
+/* The app's global button and heading styles (index.css: a filled, uppercase, spaced button; an
+   uppercase display heading) do not belong here: inside the menu everything is plain text. */
+.menu .genderButton,
+.menu .accButton,
+.menu .leftItem {
+  justify-content: flex-start;
+  border-color: transparent;
+  background-color: transparent;
+  font-family: var(--font-body);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* No fill under the mouse either; the text only darkens. */
+.menu .genderButton:hover:not(:disabled),
+.menu .accButton:hover:not(:disabled),
+.menu .leftItem:hover:not(:disabled) {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-text);
+}
+
+.menu .sheetTitle,
+.accHeading,
+.columnHead {
+  font-family: var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+  hyphens: none;
+}
+
+/* The muted text and the cherry of «Свайпати жіноче» (the banner's button). */
+.sheet,
+.panel {
+  --menu-muted: var(--catalog-muted);
+  --menu-line: var(--border-width) solid var(--color-catalog-line);
+  --menu-accent: var(--hero-cta-background);
+  --menu-accent-hover: var(--hero-cta-background-hover);
+}
+
+.menu .swipeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: var(--touch-target-min);
+  padding: 0;
+  color: var(--menu-accent);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.menu .swipeLink:hover {
+  color: var(--menu-accent-hover);
+  text-decoration: underline;
+  text-decoration-thickness: var(--border-width);
+  text-underline-offset: var(--underline-offset);
+}
+
+.menu .itemLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+}
+
+.menu .itemLink:hover {
+  color: var(--menu-accent);
+  text-decoration: underline;
+  text-decoration-thickness: var(--border-width);
+  text-underline-offset: var(--underline-offset);
+}
+
+.status {
+  margin: var(--space-1) 0;
+  color: var(--menu-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* «Образ тижня»: a photo and text, no card. */
+.menu .weekly {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.weeklyPhoto {
+  flex: none;
+  overflow: hidden;
+  border-radius: 8px;
+  background-color: var(--color-catalog-line);
+}
+
+.weeklyPhoto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.weeklyText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.weeklyKicker {
+  color: var(--menu-muted);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.weeklyTitle {
+  font-size: var(--font-size-md);
+  font-weight: 500;
+}
+
+.weeklyMeta {
+  color: var(--menu-muted);
+  font-size: var(--font-size-sm);
+}
+
+.menu .weekly:hover .weeklyTitle,
+.menu .weekly:hover .weeklyMeta {
+  color: var(--menu-accent);
+}
+
+/* The keyboard ring of everything inside. */
+.menu .panel a:focus-visible,
+.menu .panel button:focus-visible,
+.menu .sheet a:focus-visible,
+.menu .sheet button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-text);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- Phone and tablet: the full-screen sheet ---------- */
 .sheet {
   position: fixed;
   inset: 0;
   z-index: var(--z-drawer);
   display: flex;
+  height: 100dvh;
   flex-direction: column;
-  /* The cabinet's milky page (/account) with white cards on it. */
-  background-color: var(--color-cream);
+  overflow: hidden;
+  background-color: var(--color-catalog-bg);
   color: var(--color-text);
   animation: catalog-in var(--transition-fast);
 }
@@ -115,522 +264,173 @@
   gap: var(--space-1);
   min-height: calc(var(--icon-button-size) + var(--space-2));
   padding: var(--space-1) var(--layout-gutter);
-  border-bottom: var(--border-width) solid var(--color-cream-border);
+  padding-top: calc(var(--space-1) + env(safe-area-inset-top, 0px));
 }
 
 .menu .sheetTitle {
   flex: 1;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
-  /* Gold and spaced, as «Мій кабінет» on /account. */
-  color: var(--color-gold-text);
+  color: var(--color-text);
   font-size: var(--font-size-lg);
-  letter-spacing: var(--letter-spacing-wide);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 500;
+  line-height: var(--line-height-tight);
 }
 
-.menu .back,
 .menu .close {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: var(--space-half);
   min-width: var(--icon-button-size);
   height: var(--icon-button-size);
   min-height: 0;
-  padding: 0 var(--space-half);
+  padding: 0;
   border: none;
   background-color: transparent;
   color: var(--color-text);
-  font-size: var(--font-size-sm);
 }
 
-.menu .back svg,
 .menu .close svg {
   font-size: var(--icon-size);
 }
 
+/* Жіноче / Чоловіче: words, the chosen one underlined. */
+.genderSwitch {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+  padding: 0 var(--layout-gutter);
+  border-bottom: var(--menu-line);
+}
+
+.menu .genderButton {
+  min-height: var(--touch-target-min);
+  padding: 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--menu-muted);
+  font-size: var(--font-size-md);
+}
+
+.menu .genderButton[aria-pressed="true"] {
+  border-bottom-color: var(--color-text);
+  color: var(--color-text);
+  font-weight: 500;
+}
+
 .sheetBody {
+  display: flex;
   flex: 1;
   min-height: 0;
+  flex-direction: column;
+  gap: var(--space-3);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-1) var(--layout-gutter) var(--space-3);
 }
 
-/* ---------- The cards: the /account cards (a white card, a warm frame, rounded) ---------- */
-.sections,
-.popular,
-.menu .group,
 .accordion,
-.colors,
-.brands,
-.looks {
-  min-width: 0;
-  margin: 0;
-  padding: var(--catalog-menu-card-padding);
-  border: var(--border-width) solid var(--color-cream-border);
-  border-radius: var(--catalog-menu-card-radius);
-  background-color: var(--color-surface);
-}
-
-/* ---------- The sections (the left column; the phone's first level) ---------- */
-/* The rows of the cabinet's own menu (Профіль / Мої замовлення …): an icon and the text, grey;
-   the active one dark and bolder; no fills. */
-.sections {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-half);
-  padding: var(--space-1);
-  list-style: none;
-}
-
-.menu .sectionButton {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  width: 100%;
-  min-height: var(--icon-button-size);
-  padding: var(--space-1);
-  border: none;
-  border-radius: var(--radius-md);
-  background-color: transparent;
-  color: var(--color-text-muted);
-  font-family: var(--font-body);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-medium);
-  text-align: left;
-  text-transform: none;
-  letter-spacing: normal;
-}
-
-.menu .sectionButton:hover:not(:disabled),
-.menu .sectionButton[aria-current="true"] {
-  border: none;
-  background-color: transparent;
-  color: var(--color-text);
-}
-
-.menu .sectionButton[aria-current="true"] {
-  font-weight: var(--font-weight-semibold);
-}
-
-/* «Акції» (a link to /sales) under the sections: the sections' look, its text sale-red. */
-.menu a.sectionButton[data-sales-link] {
-  color: var(--color-sale);
-  text-decoration: none;
-}
-
-.sectionIcon {
-  display: inline-flex;
-  flex: none;
-  color: var(--color-gold-text);
-  font-size: var(--icon-size);
-}
-
-.sectionText {
-  flex: 1;
-  min-width: 0;
-}
-
-.sectionArrow {
-  display: inline-flex;
-  flex: none;
-  color: var(--color-gray-text);
-  font-size: var(--icon-size-sm);
-}
-
-/* ---------- One section ----------
-   On top the cherry «Свайпати …» and «Популярне» beside it (under it when there is no room);
-   under them the groups' cards and «Колір». */
-.sectionGrid {
-  display: flex;
-  flex-direction: column;
-  gap: var(--catalog-menu-gap);
-}
-
-/* The card titles: small, uppercase, spaced, gold (the /account card titles). A long title
-   («СУКНІ Й КОМБІНЕЗОНИ») wraps between words only, never mid-word with a hyphen. */
-.menu .blockTitle,
-.menu .groupTitle,
-.summary {
-  margin: 0 0 var(--space-1);
-  hyphens: none;
-  overflow-wrap: normal;
-  word-break: normal;
-  color: var(--color-gold-text);
-  font-family: var(--font-body);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-heading);
-  letter-spacing: var(--letter-spacing-wide);
-  text-transform: uppercase;
-}
-
-/* «Популярне»: chips in one row that scrolls sideways on a phone. */
-.popularList {
-  display: flex;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0 0 var(--space-half);
-  overflow-x: auto;
-  list-style: none;
-  scroll-snap-type: x proximity;
-}
-
-.popularList > li {
-  flex: none;
-  scroll-snap-align: start;
-}
-
-.menu .popularLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--icon-button-size);
-  padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-cream-border);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.menu .popularLink:hover {
-  border-color: var(--color-gold-text);
-  color: var(--color-text);
-}
-
-/* The groups: a card each; one under another on a phone (an accordion), a grid on a laptop. */
-.groups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--catalog-menu-gap);
-  min-width: 0;
-}
-
-.accordion {
-  padding-block: 0;
-}
-
-.summary {
-  display: flex;
-  align-items: center;
-  min-height: var(--icon-button-size);
-  margin: 0;
-  cursor: pointer;
-}
-
-.summary:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-gold-text-deep);
-  outline-offset: calc(-1 * var(--focus-ring-width));
-}
-
-.accordionBody {
-  padding: 0 0 var(--space-1);
-}
-
-/* The phone's «Переглянути все →»: the accordion's first row, on the right. */
-.accordionAll {
-  display: flex;
-  justify-content: flex-end;
-  margin: 0;
-}
-
-.count {
-  color: var(--color-text-muted);
-  font-weight: var(--font-weight-regular);
-  letter-spacing: normal;
-}
-
-.itemList {
+.moreLinks,
+.itemList,
+.accItems,
+.leftList {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.menu .groupLink,
-.menu .itemLink {
+.accRow {
+  border-bottom: var(--menu-line);
+}
+
+.accHeading {
+  margin: 0;
+  font: inherit;
+}
+
+.menu .sheet .accButton {
   display: flex;
+  width: 100%;
+  min-height: 48px;
   align-items: center;
-  min-height: var(--icon-button-size);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-/* «Переглянути все →» on the right of the card's title row: the cabinet's gold link
-   («Перейти у вподобане →»). */
-.menu .groupLink {
-  flex: none;
-  color: var(--color-gold-text-deep);
-  white-space: nowrap;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-}
-
-.menu .itemLink {
-  font-size: var(--font-size-md);
-}
-
-.menu .itemLink:hover {
-  color: var(--color-gold-text-deep);
-}
-
-.menu .groupLink:hover {
-  text-decoration: underline;
-  text-underline-offset: var(--underline-offset);
-}
-
-.menu .group {
-  display: flex;
-  flex-direction: column;
-}
-
-/* The group card's top row: the title on the left, «Переглянути все →» on the right. */
-.groupHead {
-  display: flex;
-  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-1);
-  margin-bottom: var(--space-half);
-}
-
-.menu .groupHead .groupTitle {
-  min-width: 0;
-  margin: 0;
-}
-
-.menu .groupHead .groupLink {
-  min-height: 0;
-}
-
-/* The top row: «Свайпати …» first, «Популярне» beside it; under it where it doesn't fit. */
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--catalog-menu-gap);
-  min-width: 0;
-}
-
-.top .popular {
-  flex: 1 1 100%;
-}
-
-.menu .swipeTile {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--menu-swipe-gap);
-  max-width: 100%;
-  height: var(--menu-swipe-height);
-  padding: 0 var(--menu-swipe-padding-inline);
-  border-radius: var(--radius-pill);
-  background-color: var(--hero-cta-background);
-  color: var(--hero-cta-text);
-  text-decoration: none;
-}
-
-.menu .swipeTile:hover {
-  background-color: var(--hero-cta-background-hover);
-  color: var(--hero-cta-text);
-}
-
-.swipeIcon {
-  display: inline-flex;
-  flex: none;
-  color: currentColor;
-  font-size: var(--menu-swipe-icon-size);
-}
-
-.swipeTitle {
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--menu-swipe-letter-spacing);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-/* The count in a small translucent white pill. */
-.swipeCount {
-  flex: none;
-  padding: 2px var(--space-1);
-  border-radius: var(--radius-pill);
-  background-color: var(--menu-swipe-count-background);
-  font-size: var(--menu-swipe-count-font-size);
-  font-weight: var(--font-weight-semibold);
-  line-height: 1.4;
-}
-
-.visuallyHidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.colorList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin: 0;
   padding: 0;
-  list-style: none;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  text-align: left;
 }
 
-/* A circle of 32px inside a 44px target. */
-.menu .colorDot {
-  position: relative;
-  display: block;
-  width: var(--icon-button-size);
-  height: var(--icon-button-size);
-  border: var(--space-1) solid var(--color-surface);
-  border-radius: var(--radius-pill);
-  box-shadow: inset 0 0 0 var(--border-width) var(--color-gray-border);
-  outline-offset: 0;
+.accChevron {
+  flex: none;
+  color: var(--menu-muted);
+  transition: transform var(--transition-fast);
 }
 
-.menu .colorDot::after {
-  position: absolute;
-  inset: calc(-1 * var(--space-half));
-  border: var(--border-width) solid var(--color-cream-border);
-  border-radius: var(--radius-pill);
-  content: "";
+.accButton[aria-expanded="true"] .accChevron {
+  transform: rotate(180deg);
 }
 
-.menu .colorDot:hover::after {
-  border-color: var(--color-gold-text);
-}
-
-/* Brands: logos in a grid, the name under each; no logo = the name itself. */
-.brandGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-  padding: 0;
-  list-style: none;
-}
-
-.menu .brandLink {
+/* The open row: indented, a thin line on the left. */
+.accBody {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--space-half);
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-  text-align: center;
-  text-decoration: none;
+  margin: 0 0 var(--space-2) var(--space-1);
+  padding-left: var(--space-2);
+  border-left: var(--menu-line);
 }
 
-.brandLogo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  padding: var(--space-1);
-  border: var(--border-width) solid var(--color-cream-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-surface);
+.accBody[hidden] {
+  display: none;
 }
 
-.brandLogo img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+.accBody > .itemLink {
+  font-weight: 500;
 }
 
-.brandText {
-  font-family: var(--font-heading);
-  font-weight: var(--font-weight-bold);
-  overflow-wrap: anywhere;
-}
-
-.brandName {
-  overflow-wrap: anywhere;
-}
-
-.menu .brandLink:hover .brandLogo {
-  border-color: var(--color-gold-text);
-}
-
-.menu .allLink {
-  color: var(--color-gold-text-deep);
-  font-weight: var(--font-weight-semibold);
-  text-decoration: none;
-}
-
-.menu .allLink:hover {
-  text-decoration: underline;
-}
-
-/* Looks: photo tiles with the theme's title. */
-.looks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  list-style: none;
-}
-
-.menu .lookTile {
+.accItems {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  color: var(--color-text);
+}
+
+.moreLinks li {
+  border-bottom: var(--menu-line);
+}
+
+.menu .moreLink {
+  display: flex;
+  min-height: var(--touch-target-min);
+  align-items: center;
+  justify-content: space-between;
+  color: var(--menu-muted);
+  font-size: var(--font-size-md);
   text-decoration: none;
 }
 
-.lookPhoto {
-  display: block;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
-  border-radius: var(--radius-md);
-  background-color: var(--color-cream);
+.menu .moreLink:hover {
+  color: var(--color-text);
 }
 
-.lookPhoto img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.menu .weekly[data-layout="mobile"] .weeklyPhoto {
+  width: 56px;
+  height: 56px;
 }
 
-.lookTitle {
-  font-weight: var(--font-weight-semibold);
+/* «Свайпати … →» fixed at the bottom, clear of the home indicator. */
+.sheetFoot {
+  flex: none;
+  padding: var(--space-1) var(--layout-gutter)
+    calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
+  border-top: var(--menu-line);
+  background-color: var(--color-catalog-bg);
 }
 
-.menu .lookTile:hover .lookTitle {
-  color: var(--color-gold-text-deep);
-}
-
-.status {
-  margin: var(--space-1) 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-/* The keyboard ring of every link inside. */
-.menu .sectionButton:focus-visible,
-.menu .back:focus-visible,
-.menu .close:focus-visible,
-.menu .popularLink:focus-visible,
-.menu .groupLink:focus-visible,
-.menu .itemLink:focus-visible,
-.menu .swipeTile:focus-visible,
-.menu .colorDot:focus-visible,
-.menu .brandLink:focus-visible,
-.menu .allLink:focus-visible,
-.menu .lookTile:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-olive-dark);
-  outline-offset: var(--focus-ring-width);
-}
-
-/* The panel's darkened page and the panel itself (laptop only, see below). */
 .backdrop {
   position: fixed;
   inset: 0;
@@ -660,7 +460,8 @@
   }
 
   .menu .trigger,
-  .menu .trigger::after {
+  .menu .trigger::after,
+  .accChevron {
     transition: none;
   }
 }
@@ -678,32 +479,24 @@
     overflow: visible;
     clip-path: none;
   }
-
-  .brandGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .looks {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
 /* ---------- --bp-desktop: the panel under the header ---------- */
 @media (min-width: 1024px) {
   /* «КАТАЛОГ» with a hanger in one rounded frame instead of the underline; no taller than
      the search field (24px icon + 2 × 13.5px + 2 × 1.5px = 54px, the field's height). Always
-     gold: the frame, icon and text (--color-gold, the gold of «FULLA+», the same in every
-     theme). The transition (150ms) and its prefers-reduced-motion switch-off stay in the rules
-     above. */
+     cream: the frame, icon and text (--header-on; gold was lost on the header's gold glow),
+     the same in every theme. The transition (150ms) and its prefers-reduced-motion switch-off
+     stay in the rules above. */
   /* As wide as its content: the hanger, the gap and the word between equal insets. */
   .menu .trigger {
     gap: var(--header-catalog-gap);
     height: auto;
     padding: var(--header-catalog-padding-block) var(--header-catalog-inset);
-    border: var(--header-catalog-border-width) solid var(--color-gold);
+    border: var(--header-catalog-border-width) solid var(--header-on);
     border-radius: var(--header-catalog-radius);
     background-color: transparent;
-    color: var(--color-gold);
+    color: var(--header-on);
     font-size: var(--header-catalog-font-size);
     line-height: 1;
   }
@@ -724,31 +517,31 @@
     display: none;
   }
 
-  /* Keyboard focus: gold as at rest (this undoes the lighter colour of the hover / open rule
-     above). */
+  /* Keyboard focus: cream as at rest (this undoes the lighter colour of the hover / open rule
+     above); under the mouse or while open the cherry rule below still wins. */
   .menu .trigger:focus-visible {
-    border: var(--header-catalog-border-width) solid var(--color-gold);
+    border: var(--header-catalog-border-width) solid var(--header-on);
     background-color: transparent;
-    color: var(--color-gold);
+    color: var(--header-on);
   }
 
-  /* Under the mouse and while open: a little darker gold and a light gold wash, so it answers. */
+  /* Under the mouse and while open: cherry, the frame the same cherry (the size stays), the
+     word and the hanger cream. */
   .menu .trigger:hover:not(:disabled),
   .menu .trigger[aria-expanded="true"] {
-    border: var(--header-catalog-border-width) solid var(--color-gold-hover);
-    background-color: color-mix(in srgb, var(--color-gold) 12%, transparent);
-    color: var(--color-gold-hover);
+    border: var(--header-catalog-border-width) solid var(--color-cherry);
+    background-color: var(--color-cherry);
+    color: var(--header-on);
   }
 
-  /* Keyboard: a gold ring around the gold frame. */
+  /* Keyboard: a cream ring around the cream frame. */
   .menu .trigger:focus-visible {
-    outline: var(--focus-ring-width) solid var(--color-gold);
+    outline: var(--focus-ring-width) solid var(--header-on);
     outline-offset: var(--focus-ring-width);
   }
 
-  /* A dropdown under the header, as wide as the page's content (--container-wide, xwide from
-     1440px), as tall as its content up to 70vh (then it scrolls inside); the darkened page
-     shows below it. */
+  /* A panel under the header, as wide as the page's content, up to 70vh (then it scrolls
+     inside); the darkened page shows below it. No shadow, no frame. */
   .panel {
     position: absolute;
     top: 100%;
@@ -762,12 +555,8 @@
     margin-inline: auto;
     overflow-y: auto;
     overscroll-behavior: contain;
-    /* The cabinet's milky page, rounded below like its cards. */
-    border-radius: 0 0 var(--catalog-menu-card-radius)
-      var(--catalog-menu-card-radius);
-    background-color: var(--color-cream);
+    background-color: var(--color-catalog-bg);
     color: var(--color-text);
-    box-shadow: var(--shadow-lg);
     animation: catalog-in var(--transition-fast);
   }
 
@@ -778,77 +567,121 @@
     height: 100dvh;
   }
 
-  /* Sections 240px (as tall as they are) | the section's content, the cards
-     --catalog-menu-gap apart. */
+  /* The left column (~180px) | a thin vertical line | the columns and «Образ тижня». */
   .inner {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
-    align-items: start;
-    gap: var(--catalog-menu-gap);
-    padding: var(--catalog-menu-panel-padding);
+    grid-template-columns: 180px minmax(0, 1fr);
+    align-items: stretch;
+    padding: var(--space-3) var(--catalog-menu-panel-padding);
   }
 
-  .menu .sectionButton {
-    min-height: 40px;
-    font-size: var(--font-size-sm);
+  .left {
+    display: flex;
+    flex-direction: column;
+    padding-right: var(--space-3);
+    border-right: var(--menu-line);
   }
 
-  /* No «›» on a laptop: the section opens beside the list, not on a second level. */
-  .sectionArrow {
-    display: none;
+  .menu .leftItem {
+    display: flex;
+    width: 100%;
+    min-height: 36px;
+    align-items: center;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: var(--menu-muted);
+    font-size: var(--font-size-md);
+    text-align: left;
+    text-decoration: none;
+  }
+
+  .menu .leftItem:hover,
+  .menu .leftItem[aria-current="true"] {
+    color: var(--color-text);
+  }
+
+  .menu .leftItem[aria-current="true"] {
+    font-weight: 500;
+  }
+
+  .leftRule {
+    height: 0;
+    margin: var(--space-2) 0 var(--space-1);
+    border-top: var(--menu-line);
   }
 
   .content {
+    display: flex;
     min-width: 0;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-left: var(--space-3);
   }
 
-  /* «Популярне» beside the swipe pill while it has 360px. */
-  .top .popular {
-    flex: 1 1 360px;
-  }
-
-  /* The chips wrap onto more rows instead of scrolling sideways. */
-  .popularList {
-    flex-wrap: wrap;
-    padding: 0;
-    overflow: visible;
-  }
-
-  .menu .popularLink {
-    min-height: 36px;
-  }
-
-  /* The groups' cards and «Колір»: 3 columns, 4 from 1440px; each card as tall as its
-     content. */
-  .groups {
+  /* Four text columns between thin vertical lines. */
+  .columns {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: start;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  /* The categories: dense rows, no fixed height. */
+  .column {
+    min-width: 0;
+    padding: 0 var(--space-3);
+    border-left: var(--menu-line);
+  }
+
+  .column:first-child {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  .columnHead {
+    margin: 0 0 var(--space-1);
+    font: inherit;
+  }
+
+  .menu .columnTitle {
+    color: var(--menu-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+
+  .menu .columnTitle:hover {
+    color: var(--menu-accent);
+    text-decoration: underline;
+    text-decoration-thickness: var(--border-width);
+    text-underline-offset: var(--underline-offset);
+  }
+
   .menu .itemLink {
     min-height: 0;
-    font-size: var(--font-size-sm);
     line-height: var(--catalog-menu-item-line-height);
   }
 
-  .menu .groupLink {
-    min-height: 0;
+  /* «Образ тижня»: a 16:9 photo with 8px corners on the left, the text on the right. */
+  .menu .weekly[data-layout="desktop"] {
+    padding-top: var(--space-3);
+    border-top: var(--menu-line);
   }
 
-  .menu .colorDot {
-    width: 36px;
-    height: 36px;
-    border-width: 6px;
+  .menu .weekly[data-layout="desktop"] .weeklyPhoto {
+    width: 200px;
+    aspect-ratio: 16 / 9;
   }
 
-  .brandGrid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* No sheet parts on a laptop. */
+  .moreLinks,
+  .sheetFoot {
+    display: none;
   }
 }
 
-/* As wide as the wide pages' container from 1440px (index.css .layout--wide); 4 columns. */
+/* As wide as the wide pages' container from 1440px (index.css .layout--wide). */
 @media (min-width: 1440px) {
   .panel {
     width: min(
@@ -856,14 +689,9 @@
       var(--container-xwide) + 2 * var(--catalog-menu-panel-padding)
     );
   }
-
-  .groups {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
-/* --bp-desktop: the underline (hidden there under the frame) a little higher. The button's
-   height comes from its padding (the rule above), no fixed height. */
+/* --bp-desktop: the underline (hidden there under the frame) a little higher. */
 @media (min-width: 1024px) {
   .menu .trigger::after {
     bottom: 2px;

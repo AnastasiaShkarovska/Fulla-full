@@ -36,6 +36,7 @@ import {
   sizeOptions,
   colorOptions,
   withoutColorFilter,
+  withoutSeasonFilter,
   sortByStoreIn,
   storeBadge,
   withSelectedSizes,
@@ -68,6 +69,8 @@ import {
   type ProductModalState,
 } from "./productParam";
 import { FilterPanel } from "./FilterPanel";
+import { SEASONS, seasonCounts } from "../../shared/seasons";
+import { seasonOf } from "../feed/season";
 import { HeroBanner } from "./HeroBanner";
 import { revealDelay, useReveal } from "../../shared/reveal";
 import {
@@ -101,6 +104,8 @@ import {
   type ProductSort,
 } from "../../shared/productSort";
 import { useBlockingQuery } from "../../shared/HedgehogScreen/blockingLoad";
+import { AwardRow } from "../../shared/RewardBadge/AwardChip";
+import { useBrandAwards } from "../../shared/rewards";
 
 const PANEL_ID = "catalog-filters";
 /** Below --bp-desktop (1024px) the filter panel is a drawer over the page. */
@@ -212,6 +217,7 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
     toggleNearby,
     toggleSize,
     toggleColor,
+    toggleSeason,
     selectCollection,
     applyPrice: applyPriceRange,
     resetPrice,
@@ -286,6 +292,19 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allItems, filterKey, cityKey, brokenPhotos],
   );
+  // «Сезон»: each season's cards under the OTHER filters (all-season cards count in every one).
+  const seasons = useMemo(() => {
+    const counts = seasonCounts(
+      filterCatalog(
+        withoutBrokenPhotos(allItems, brokenPhotos),
+        withoutSeasonFilter(filters),
+        city,
+      ),
+    );
+    return SEASONS.map((key) => ({ key, count: counts[key] }));
+    // filterKey / cityKey stand for objects that are new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allItems, filterKey, cityKey, brokenPhotos]);
   const place = selectionIn(city);
   const chosenCategory =
     brandView === null && filters.categories.length === 1
@@ -388,9 +407,9 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
     ).matches;
     // With the laptop column open, its row goes to the top: the sticky panel then fits the
     // window, «Показати N товарів» included. Otherwise the toolbar with the count does.
-    // A brand page has no «Усі товари» row: the list itself then.
+    // A brand page has no «Усі товари» heading (only «Фільтри» there): the list itself then.
     const target =
-      (filtersOpen && !isDrawer) || toolbarRef.current?.childElementCount === 0
+      (filtersOpen && !isDrawer) || titleRef.current === null
         ? catalogRef
         : toolbarRef;
     target.current?.scrollIntoView({
@@ -499,13 +518,16 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
             brandCount: options.length,
           }) && <BrandTiles options={feed.isPending ? null : options} />}
 
-        <div ref={toolbarRefCallback} className={styles.toolbar}>
+        <div
+          ref={toolbarRefCallback}
+          className={`${styles.toolbar} ${styles.headRow}`}
+        >
           {brandView === null && (
             // tabIndex -1: the focus comes here after a choice in the header menu (see above).
             <h2 ref={titleRef} className={styles.title} tabIndex={-1}>
               {/* One category chosen (the header's «Категорії» menu, ?category=): its name instead
-                of «Усі товари», with «×» that clears it; «Новинки» for the newest first. */}
-              {catalogTitle(chosenCategory, sort)}
+                of «Усі товари», with «×» that clears it. */}
+              {catalogTitle(chosenCategory)}
               {chosenCategory !== null && (
                 <button
                   type="button"
@@ -537,13 +559,13 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
               )}
             </h2>
           )}
+          {/* «Фільтри ②» in the same row, at the right of the heading (alone on a brand page). */}
+          <FiltersBar
+            panelId={PANEL_ID}
+            count={activeCount}
+            className={styles.filtersBar}
+          />
         </div>
-        {/* The row of filter chips: «Фільтри · N» and the quick chips, over the grid. */}
-        <FiltersBar
-          panelId={PANEL_ID}
-          count={activeCount}
-          className={styles.filtersBar}
-        />
         {loadingMore && (
           <p className={styles.loadingMore} role="status">
             {t.loadingMore(
@@ -595,6 +617,12 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
                 selected: filters.colors ?? [],
                 onToggle: toggleColor,
               }}
+              season={{
+                options: feed.isPending ? null : seasons,
+                selected: filters.seasons ?? [],
+                current: seasonOf(new Date()),
+                onToggle: toggleSeason,
+              }}
               onResetAll={resetAllHere}
               resultCount={items.length}
               resultsPending={feed.isPending}
@@ -640,19 +668,24 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
   );
 }
 
-/** The heading over the grid: the one chosen category, «Новинки» or «Усі товари». */
-export function catalogTitle(
-  category: ProductCategory | null,
-  sort: ProductSort | null,
-): string {
-  if (category !== null) return categoryLabels[category];
-  return sort === "newest" ? t.newest : t.title;
+/**
+ * The heading over the grid: the one chosen category or «Усі товари». ?sort=newest is only an
+ * order; «Новинки» is its own page (?new=true, features/new-arrivals, ADR-0036).
+ */
+export function catalogTitle(category: ProductCategory | null): string {
+  return category !== null ? categoryLabels[category] : t.title;
 }
 
 /** The brand key of a «Сторінка бренду» URL, or null for the ordinary catalogue. */
 function brandViewKey(params: URLSearchParams): string | null {
   const raw = parseFilters(params);
   return isSingleBrandView(raw) ? (raw.brands[0] ?? null) : null;
+}
+
+/** ADR-0037: the brand's awards under its name, each with its hint; nothing without any. */
+function BrandAwards({ label }: { label: string }) {
+  const kinds = useBrandAwards(label);
+  return <AwardRow kinds={kinds} className={styles.brandAwards} />;
 }
 
 interface BrandHeaderProps {
@@ -679,6 +712,7 @@ export function BrandHeader({ label, count }: BrandHeaderProps) {
       {label !== undefined && count !== null && (
         <span className={styles.brandCount}>{t.count(count)}</span>
       )}
+      {label !== undefined && <BrandAwards label={label} />}
     </header>
   );
 }

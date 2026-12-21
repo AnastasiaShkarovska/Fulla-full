@@ -98,12 +98,20 @@ class CartTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":5}"))
             .andExpect(status().isConflict());
 
-        // the stock drops below the cart: the line is flagged and checkout is blocked
+        // the stock drops below the cart: the line says how many are left; nothing else to order
         jdbc.sql("UPDATE product_variants SET stock = 1 WHERE id = :v").param("v", dressS).update();
         mvc.perform(get("/api/cart").cookie(guest))
-            .andExpect(jsonPath("$.groups[0].items[0].problem").value("OUT_OF_STOCK"))
+            .andExpect(jsonPath("$.groups[0].items[0].available").value(false))
+            .andExpect(jsonPath("$.groups[0].items[0].unavailableReason").value("NOT_ENOUGH_QUANTITY"))
+            .andExpect(jsonPath("$.groups[0].items[0].stock").value(1))
             .andExpect(jsonPath("$.readyForCheckout").value(false))
             .andExpect(jsonPath("$.totalUah").value(0));
+        // «Зменшити до 1»: available again
+        mvc.perform(patch("/api/cart/items/{v}", dressS).cookie(guest).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":1}"))
+            .andExpect(jsonPath("$.groups[0].items[0].available").value(true))
+            .andExpect(jsonPath("$.groups[0].items[0].unavailableReason").doesNotExist())
+            .andExpect(jsonPath("$.readyForCheckout").value(true));
     }
 
     @Test
@@ -144,7 +152,8 @@ class CartTest {
         jdbc.sql("UPDATE products SET status = 'draft', published_at = NULL WHERE id = :p").param("p", dress).update();
         mvc.perform(get("/api/cart").cookie(guest))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.groups[0].items[0].problem").value("PRODUCT_UNAVAILABLE"))
+            .andExpect(jsonPath("$.groups[0].items[0].available").value(false))
+            .andExpect(jsonPath("$.groups[0].items[0].unavailableReason").value("WITHDRAWN"))
             .andExpect(jsonPath("$.groups[0].items[0].productUrl").value("https://example.com/p"))
             .andExpect(jsonPath("$.groups[0].items[0].lineTotalUah").value(2 * 2400))
             .andExpect(jsonPath("$.groups[0].subtotalUah").value(0))
@@ -159,6 +168,52 @@ class CartTest {
         mvc.perform(delete("/api/cart/items/{v}", dressM).cookie(guest).with(csrf()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.groups.length()").value(0));
+    }
+
+    @Test
+    void eachUnavailableLineSaysWhyAndTheOthersStayOrderable() throws Exception {
+        UUID coat = publishedProduct(jdbc, brand, "Пальто", 7000, null);
+        UUID coatRedS = variant(jdbc, coat, "S", 2);
+        UUID coatBlueM = variant(jdbc, coat, "M", 3);
+        jdbc.sql("UPDATE product_variants SET color = 'червоний' WHERE id = :v").param("v", coatRedS).update();
+        jdbc.sql("UPDATE product_variants SET color = 'синій' WHERE id = :v").param("v", coatBlueM).update();
+        UUID otherBrand = brand(jdbc, "Bevza");
+        UUID skirtS = variant(jdbc, publishedProduct(jdbc, otherBrand, "Спідниця", 1800, null), "S", null);
+
+        Cookie guest = guestCookie(add(post("/api/cart/items"), dressS, 1).andExpect(status().isOk()));
+        add(post("/api/cart/items").cookie(guest), dressM, 1).andExpect(status().isOk());
+        add(post("/api/cart/items").cookie(guest), coatRedS, 1).andExpect(status().isOk());
+        add(post("/api/cart/items").cookie(guest), skirtS, 1).andExpect(status().isOk());
+
+        // S of the dress is no longer offered (M is): only that size is missing
+        jdbc.sql("UPDATE product_variants SET active = false WHERE id = :v").param("v", dressS).update();
+        // the red coat sold out, the blue one is there: the colour is missing
+        jdbc.sql("UPDATE product_variants SET stock = 0 WHERE id = :v").param("v", coatRedS).update();
+        // Bevza withdrew its consent: it takes no orders now
+        jdbc.sql("UPDATE brand_profiles SET consent_given_at = NULL, consent_text = NULL WHERE brand_id = :b").param("b", otherBrand).update();
+
+        mvc.perform(get("/api/cart").cookie(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.groups[0].items[?(@.size == 'S' && @.name == 'Сукня')].unavailableReason")
+                .value("SIZE_OUT_OF_STOCK"))
+            .andExpect(jsonPath("$.groups[0].items[?(@.size == 'M')].available").value(true))
+            .andExpect(jsonPath("$.groups[0].items[?(@.name == 'Пальто')].unavailableReason")
+                .value("COLOR_OUT_OF_STOCK"))
+            .andExpect(jsonPath("$.groups[1].items[0].unavailableReason").value("BRAND_UNAVAILABLE"))
+            // only the available line is counted, and it can be ordered
+            .andExpect(jsonPath("$.groups[0].subtotalUah").value(2400))
+            .andExpect(jsonPath("$.groups[1].subtotalUah").value(0))
+            .andExpect(jsonPath("$.totalUah").value(2400))
+            .andExpect(jsonPath("$.itemCount").value(1))
+            .andExpect(jsonPath("$.readyForCheckout").value(true));
+
+        // nothing of the dress in stock at all
+        jdbc.sql("UPDATE product_variants SET active = false WHERE product_id = :p").param("p", dress).update();
+        mvc.perform(get("/api/cart").cookie(guest))
+            .andExpect(jsonPath("$.groups[0].items[?(@.name == 'Сукня')].unavailableReason")
+                .value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("OUT_OF_STOCK"))))
+            .andExpect(jsonPath("$.totalUah").value(0))
+            .andExpect(jsonPath("$.readyForCheckout").value(false));
     }
 
     @Test

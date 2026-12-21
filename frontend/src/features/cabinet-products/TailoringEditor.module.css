@@ -1,0 +1,67 @@
+/* «Пошиття під мірки» in the brand's card page (TailoringEditor.tsx). Tokens only. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.toggle,
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.toggle {
+  font-weight: var(--font-weight-semibold);
+}
+
+.toggle input,
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--tailor-accent);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.days,
+.measurements {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.daysInputs {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+}
+
+.inline input {
+  width: 6em;
+}
+
+.checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0 var(--space-2);
+}

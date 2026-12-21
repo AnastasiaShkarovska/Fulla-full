@@ -359,3 +359,36 @@
     display: flex;
   }
 }
+
+/* «QR-кодом через застосунок банку»: the QR icon before the method's name. */
+.payLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.payIcon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* «Під мірки» (api.md §2.8): the no-return warning with its required «Я розумію» — a cream
+   note with the warm frame, above the payment notes. */
+.tailorWarning {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--tailor-panel-border);
+  border-radius: var(--radius-md);
+  background-color: var(--tailor-warning-bg);
+}
+
+.tailorWarningText {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-base);
+}

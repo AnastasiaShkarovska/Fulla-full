@@ -49,7 +49,7 @@ class BuyerThemeTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.theme").value("auto"));
 
-        for (String theme : new String[] {"light", "eye", "dark"}) {
+        for (String theme : new String[] {"eye", "auto", "dark"}) {
             mvc.perform(patch("/api/me/settings").session(first).with(csrf())
                     .contentType(MediaType.APPLICATION_JSON).content("{\"theme\":\"" + theme + "\"}"))
                 .andExpect(status().isOk())
@@ -82,6 +82,26 @@ class BuyerThemeTest {
             .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
             .andExpect(jsonPath("$.error.fields.theme").value("VALIDATION_FAILED"));
         mvc.perform(get("/api/me/settings").session(buyer)).andExpect(jsonPath("$.theme").value("auto"));
+    }
+
+    @Test
+    void lightIsNoLongerAChoice() throws Exception {
+        MockHttpSession buyer = buyer("light");
+        mvc.perform(patch("/api/me/settings").session(buyer).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"theme\":\"light\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.fields.theme").value("VALIDATION_FAILED"));
+        mvc.perform(get("/api/me/settings").session(buyer)).andExpect(jsonPath("$.theme").value("auto"));
+    }
+
+    /** V20270109_1200: a stored 'light' became 'auto', and the CHECK refuses 'light' now. */
+    @Test
+    void theDatabaseRefusesLight() throws Exception {
+        String email = "theme-light-db-" + UUID.randomUUID() + "@example.com";
+        register(email);
+        assertThatThrownBy(() -> jdbc.sql("UPDATE buyer_accounts SET theme = 'light' WHERE email = :email")
+                .param("email", email).update())
+            .hasMessageContaining("buyer_accounts_theme");
     }
 
     @Test

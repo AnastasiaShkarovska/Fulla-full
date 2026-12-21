@@ -40,7 +40,9 @@ class CheckoutFlagTest {
     void configSaysCheckoutIsOff() throws Exception {
         mvc.perform(get("/api/config"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.checkoutEnabled").value(false));
+            .andExpect(jsonPath("$.checkoutEnabled").value(false))
+            // The QR code of a payment is built from it (FULLA_PUBLIC_BASE_URL, no trailing «/»).
+            .andExpect(jsonPath("$.publicBaseUrl").value("http://localhost:5173"));
     }
 
     @Test

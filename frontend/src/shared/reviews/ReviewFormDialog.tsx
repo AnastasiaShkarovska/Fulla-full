@@ -8,13 +8,14 @@ import {
 } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
-import { REVIEW_FITS, type Review, type ReviewFit } from "../../api/types";
+import type { Review, ReviewFit } from "../../api/types";
 import { errorCodeOf, errorMessage } from "../errors";
 import { CloseIcon } from "../icons";
 import { messages, reviewTexts as t } from "../messages";
 import { handleCancelEvent, isBackdropClick } from "../modalControl";
 import {
   EMPTY_REVIEW_FORM,
+  FIT_ANSWERS,
   ratingForKey,
   reviewRequest,
   validateReview,
@@ -26,8 +27,10 @@ import {
   deleteMyReview,
   myReviewKey,
   putMyReview,
+  reviewableKey,
   reviewsKey,
 } from "./reviewsApi";
+import { Star } from "./Star";
 import { useModal } from "./useModal";
 import styles from "./Reviews.module.css";
 
@@ -41,7 +44,6 @@ export function initialValues(mine: Review | null): ReviewFormValues {
   return {
     rating: mine.rating,
     text: mine.text,
-    sizeLabel: mine.sizeLabel ?? "",
     fit: mine.fit,
   };
 }
@@ -70,12 +72,26 @@ export function serverErrors(error: unknown): {
   return { fields: {}, form: errorMessage(error) };
 }
 
+/**
+ * One star of the form: «preview» (grey) up to the star under the pointer while it hovers,
+ * else «on» (gold) up to the chosen rating, «empty» (beige) after it.
+ */
+export function starState(
+  star: number,
+  rating: number,
+  hover: number,
+): "preview" | "on" | "empty" {
+  if (hover > 0) return star <= hover ? "preview" : "empty";
+  return star <= rating ? "on" : "empty";
+}
+
 export interface ReviewFormViewProps {
   titleId: string;
   values: ReviewFormValues;
   errors: ReviewFormErrors;
   formError: string | null;
-  sizes: readonly string[];
+  /** The purchased size, shown read-only (the review takes it); null when unknown. */
+  purchasedSize?: string | null;
   editing: boolean;
   busy: "save" | "delete" | null;
   confirmDelete: boolean;
@@ -86,20 +102,23 @@ export interface ReviewFormViewProps {
   dialogRef?: Ref<HTMLDialogElement>;
   closeRef?: Ref<HTMLButtonElement>;
   starRefs?: (rating: number) => Ref<HTMLButtonElement>;
+  /** The star under the pointer (0: none): the stars up to it turn grey as a preview. */
+  hoverRating?: number;
+  onHoverRating?: (rating: number) => void;
 }
 
 /**
  * The review form in a native <dialog>, without hooks (the tests read its markup): 5 stars as a
- * radiogroup (arrow keys, Home, End; one tab stop), the size of the product's sizes
- * (optional), «Як сів розмір» as three toggle buttons, the text with «N/1000», «Надіслати» and,
- * for an own review, «Видалити» (asks once more).
+ * radiogroup (arrow keys, Home, End; one tab stop), «Ви купили розмір M», «Розмір підійшов?»
+ * (optional: Маломірить / Точно / Великомірить as toggle buttons), the text with «N/1000»,
+ * «Надіслати» and, for an own review, «Видалити» (asks once more).
  */
 export function ReviewFormView({
   titleId,
   values,
   errors,
   formError,
-  sizes,
+  purchasedSize = null,
   editing,
   busy,
   confirmDelete,
@@ -110,6 +129,8 @@ export function ReviewFormView({
   dialogRef,
   closeRef,
   starRefs,
+  hoverRating = 0,
+  onHoverRating,
 }: ReviewFormViewProps) {
   const ratingErrorId = `${titleId}-rating-error`;
   const textErrorId = `${titleId}-text-error`;
@@ -172,6 +193,7 @@ export function ReviewFormView({
               aria-describedby={errors.rating ? ratingErrorId : undefined}
               aria-invalid={errors.rating ? true : undefined}
               className={styles.starGroup}
+              onMouseLeave={() => onHoverRating?.(0)}
             >
               {[1, 2, 3, 4, 5].map((rating) => {
                 const checked = values.rating === rating;
@@ -188,11 +210,12 @@ export function ReviewFormView({
                     aria-label={t.ratingStar(rating)}
                     tabIndex={tabbable ? 0 : -1}
                     className={styles.starButton}
-                    data-on={rating <= values.rating}
+                    data-state={starState(rating, values.rating, hoverRating)}
+                    onMouseEnter={() => onHoverRating?.(rating)}
                     onClick={() => onChange({ ...values, rating })}
                     onKeyDown={onStarKey}
                   >
-                    ★
+                    <Star />
                   </button>
                 );
               })}
@@ -204,33 +227,19 @@ export function ReviewFormView({
             )}
           </fieldset>
 
-          {sizes.length > 0 && (
-            <div className={styles.field}>
-              <label className={styles.label} htmlFor={`${titleId}-size`}>
-                {t.sizeLabel}
-              </label>
-              <select
-                id={`${titleId}-size`}
-                className={styles.select}
-                value={values.sizeLabel}
-                onChange={(event) =>
-                  onChange({ ...values, sizeLabel: event.target.value })
-                }
-              >
-                <option value="">{t.sizeNone}</option>
-                {sizes.map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </div>
+          {purchasedSize !== null && purchasedSize !== "" && (
+            <p className={styles.purchasedSize}>
+              {t.purchasedSize(purchasedSize)}
+            </p>
           )}
 
           <fieldset className={styles.field}>
-            <legend className={styles.label}>{t.fitLabel}</legend>
+            <legend className={styles.label}>
+              {t.fitLabel}{" "}
+              <span className={styles.optional}>({t.optional})</span>
+            </legend>
             <div className={styles.fitButtons}>
-              {REVIEW_FITS.map((fit: ReviewFit) => (
+              {FIT_ANSWERS.map((fit: ReviewFit) => (
                 <button
                   key={fit}
                   type="button"
@@ -243,7 +252,7 @@ export function ReviewFormView({
                     })
                   }
                 >
-                  {t.fits[fit]}
+                  {t.fitAnswers[fit]}
                 </button>
               ))}
             </div>
@@ -314,12 +323,12 @@ export function ReviewFormView({
  */
 export function ReviewFormDialog({
   productId,
-  sizes,
+  purchasedSize = null,
   mine,
   onClose,
 }: {
   productId: string;
-  sizes: readonly string[];
+  purchasedSize?: string | null;
   mine: Review | null;
   onClose: () => void;
 }) {
@@ -331,10 +340,15 @@ export function ReviewFormDialog({
   const [errors, setErrors] = useState<ReviewFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [hoverRating, setHoverRating] = useState(0);
 
   const refresh = async (review: Review | null) => {
     queryClient.setQueryData(myReviewKey(productId), review);
-    await queryClient.invalidateQueries({ queryKey: reviewsKey(productId) });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: reviewsKey(productId) }),
+      // «Що я можу оцінити»: «Мої замовлення» and the card's button.
+      queryClient.invalidateQueries({ queryKey: reviewableKey }),
+    ]);
   };
   const save = useMutation({
     mutationFn: () => putMyReview(productId, reviewRequest(values)),
@@ -363,7 +377,7 @@ export function ReviewFormDialog({
       values={values}
       errors={errors}
       formError={formError}
-      sizes={sizes}
+      purchasedSize={purchasedSize ?? mine?.sizeLabel ?? null}
       editing={mine !== null}
       busy={save.isPending ? "save" : remove.isPending ? "delete" : null}
       confirmDelete={confirmDelete}
@@ -372,6 +386,8 @@ export function ReviewFormDialog({
       starRefs={(rating) => (element) => {
         stars.current[rating] = element;
       }}
+      hoverRating={hoverRating}
+      onHoverRating={setHoverRating}
       onChange={(next) => {
         // The arrow keys move the focus with the choice (a radio group's one tab stop).
         if (next.rating !== values.rating) stars.current[next.rating]?.focus();

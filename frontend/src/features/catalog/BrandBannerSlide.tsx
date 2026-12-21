@@ -1,7 +1,9 @@
 import { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { recordBrandClick } from "../../shared/brandClicks";
-import { catalogTexts as t } from "../../shared/messages";
+import { CrownIcon, SwipeIcon } from "../../shared/icons";
+import { swipeHrefForBrand } from "../../shared/CatalogMenu/catalogMenuRules";
+import { catalogTexts as t, rewardsTexts } from "../../shared/messages";
 import {
   photosBySize,
   photoTooSmall,
@@ -102,7 +104,7 @@ export function withoutFailed(
 /**
  * Hook-free markup of a slide with a photo: a solid cherry panel (~42% on the left of a wide
  * slide, the lower ~40% of a narrow one) with the big name, the collection (only when there is
- * one) and a light «Переглянути» (→ /?brand=<key>) in white; the rest of the slide (above the
+ * one), a light «СВАЙПАТИ» (→ /feed?brand=<key>) and «Усі речі бренду →» (→ /?brand=<key>); the rest of the slide (above the
  * strip on a phone) is a flat warm cream with two photo cards side by side, centred: the first
  * two different photos of `slide.photos` (cardPhotos), 3:4, rounded, each photo covering its
  * card (faces kept in) under its own warm cream veil. One photo left: one card of the same
@@ -178,6 +180,25 @@ export function BrandBannerSlideView({
       )}
       <div className={styles.inner}>
         <div className={styles.text}>
+          {slide.ribbon !== undefined && (
+            <p className={styles.ribbon}>
+              <CrownIcon className={styles.ribbonIcon} />
+              <span>{slide.ribbon}</span>
+            </p>
+          )}
+          {slide.logo !== undefined && (
+            // ADR-0037: «Бренд тижня» shows the brand's logo over its name.
+            <span className={styles.logoBox}>
+              <img
+                className={styles.logo}
+                src={slide.logo}
+                alt={rewardsTexts.brandOfWeekLogo(slide.label)}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                draggable={false}
+              />
+            </span>
+          )}
           <h2
             className={styles.name}
             style={
@@ -189,18 +210,39 @@ export function BrandBannerSlideView({
           {slide.collection !== null && (
             <p className={styles.collection}>{slide.collection}</p>
           )}
-          <Link
-            to={brandHref(slide.key)}
-            className={styles.cta}
-            aria-label={t.brandBannerCtaLabel(slide.label, slide.count)}
-            // The brand page starts at its top, like «← Увесь каталог».
-            onClick={() => {
-              recordBrandClick(slide.key);
-              window.scrollTo({ top: 0 });
-            }}
-          >
-            {t.brandBannerCta}
-          </Link>
+          {/* «СВАЙПАТИ» (the swipe feed of only this brand) and, beside it (under it on a
+              narrow phone), «Усі речі бренду →» (the brand's page; «Дивитись бренд →» on the
+              «Бренд тижня» slide). */}
+          <div className={styles.actions}>
+            <Link
+              to={swipeHrefForBrand(slide.key)}
+              className={styles.cta}
+              aria-label={t.brandBannerSwipeLabel(slide.label)}
+              data-brand-swipe=""
+              onClick={() => recordBrandClick(slide.key)}
+            >
+              <SwipeIcon className={styles.ctaIcon} />
+              {t.brandBannerSwipe}
+            </Link>
+            <Link
+              to={brandHref(slide.key)}
+              className={styles.allLink}
+              aria-label={
+                slide.cta === undefined
+                  ? t.brandBannerAllLabel(slide.label, slide.count)
+                  : `${slide.cta} ${slide.label}`
+              }
+              data-brand-all=""
+              // The brand page starts at its top, like «← Увесь каталог».
+              onClick={() => {
+                recordBrandClick(slide.key);
+                window.scrollTo({ top: 0 });
+              }}
+            >
+              {slide.cta ?? t.brandBannerAll}
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
         </div>
       </div>
     </div>

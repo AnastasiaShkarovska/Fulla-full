@@ -357,7 +357,7 @@ describe("the header search: suggestions, keys, Esc, click outside", () => {
     expect(headerSearchTarget("   ")).toBeNull();
   });
 
-  it("the look: a light pill under the logo, olive «Знайти», full screen with «Назад» under 1024px", () => {
+  it("the look: a light pill under the logo, gold «Знайти», full screen with «Назад» under 1024px", () => {
     const fieldCss = readFileSync(
       "src/features/search/HeaderSearch.module.css",
       "utf8",
@@ -373,16 +373,25 @@ describe("the header search: suggestions, keys, Esc, click outside", () => {
       /\.search \{[^}]*border-radius: 8px;[^}]*background-color: var\(--color-white\);/,
     );
     expect(fieldCss).toMatch(
-      /\.search \.find \{[^}]*border-radius: 6px;[^}]*background-color: var\(--search-find-background, var\(--color-sage\)\);[^}]*color: var\(--color-on-sage\);/,
+      /\.search \.find \{[^}]*border-radius: 6px;[^}]*background-color: var\(--header-find-background\);[^}]*color: var\(--header-find-text\);/,
     );
-    // «Знайти»: the muted sage of the hedgehog's bag, not the bright grass green.
+    // «Знайти»: the gold of FULLA+ with dark text, a darker gold on hover, a dark ring.
     expect(fieldCss).toMatch(
-      /\.search \.find:hover \{[^}]*background-color: var\(\s*--search-find-background-hover,\s*var\(--color-sage-hover\)\s*\);[^}]*color: var\(--color-on-sage\);/,
+      /\.search \.find:hover \{[^}]*background-color: var\(--header-find-background-hover\);[^}]*color: var\(--header-find-text\);/,
     );
     const tokens = readFileSync("src/shared/tokens.css", "utf8");
     expect(tokens).toContain("--color-sage: #3f6b3a;");
     expect(tokens).toContain("--color-sage-hover: #335a2f;");
     expect(tokens).toContain("--color-on-sage: var(--color-fixed-white);");
+    expect(tokens).toContain("--header-find-background: var(--color-gold);");
+    expect(tokens).toContain(
+      "--header-find-background-hover: var(--color-gold-hover);",
+    );
+    expect(tokens).toContain("--header-find-text: var(--header-on-gold);");
+    expect(fieldCss).toMatch(
+      /\.search \.find:focus-visible \{\s*outline: var\(--focus-ring-width\) solid var\(--header-on-gold\);/,
+    );
+    // Sage stays (the carousel's dot, confirmations, /returns).
     expect(tokens).toContain("--search-find-background: var(--color-sage);");
     expect(tokens).not.toContain("#4fa34a");
     expect(fieldCss).toMatch(

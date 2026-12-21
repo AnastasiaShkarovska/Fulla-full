@@ -40,7 +40,6 @@ import {
   getBrandQuestionCounts,
   getBrandQuestions,
   reportAsBrand,
-  setQuestionPublic,
 } from "../../shared/questions/questionsApi";
 import styles from "./BrandQuestions.module.css";
 
@@ -56,7 +55,12 @@ export function filterOf(value: string | null): BrandQuestionFilter {
     : "NEW";
 }
 
-/** A tab's number: «Нові» = OPEN, «Відповіли» = ANSWERED, «Закриті» = CLOSED. */
+/** «Розмір і заміри · …» only for a chosen topic: the card's question has none (OTHER). */
+export function topicLabel(topic: QuestionSummary["topic"]): string | null {
+  return topic === "OTHER" ? null : t.topics[topic];
+}
+
+/** A tab's number: «Без відповіді» = OPEN, «Відповіли» = ANSWERED, «Закриті» = CLOSED. */
 export function tabCount(
   counts: BrandQuestionCounts | undefined,
   tab: BrandQuestionFilter,
@@ -67,13 +71,6 @@ export function tabCount(
     : tab === "ANSWERED"
       ? counts.answered
       : counts.closed;
-}
-
-/** Whether the brand may show the thread to everyone: it has a visible answer of its own. */
-export function canMakePublic(thread: QuestionThread): boolean {
-  return thread.messages.some(
-    (message) => message.author === "BRAND" && !message.hidden,
-  );
 }
 
 /* ---------- The menu ---------- */
@@ -130,21 +127,39 @@ export function BrandQuestionItem({
         data-overdue={question.overdue}
         onClick={onOpen}
       >
-        <span className={styles.itemHead}>
-          <span className={styles.itemName}>{question.product.name}</span>
-          <span className={styles.meta}>
-            {formatMessageTime(question.updatedAt)}
-          </span>
-        </span>
-        <span className={styles.meta}>
-          {askedByLabel(question.askedBy)} · {t.topics[question.topic]}
-        </span>
-        <span className={styles.preview}>
-          {question.lastMessage ?? t.hiddenMessage}
-        </span>
-        {question.overdue && (
-          <span className={styles.overdue}>{b.overdue}</span>
+        {question.product.photoUrl ? (
+          <img
+            className={styles.itemPhoto}
+            src={question.product.photoUrl}
+            alt=""
+            loading="lazy"
+          />
+        ) : (
+          <span className={styles.itemPhoto} aria-hidden="true" />
         )}
+        <span className={styles.itemBody}>
+          <span className={styles.itemHead}>
+            <span className={styles.itemName}>{question.product.name}</span>
+            <span className={styles.meta}>
+              {formatMessageTime(question.updatedAt)}
+            </span>
+          </span>
+          {/* The buyer's first name and initial only — never the e-mail or phone. */}
+          <span className={styles.meta}>
+            {[askedByLabel(question.askedBy), topicLabel(question.topic)]
+              .filter((part) => part !== null)
+              .join(" · ")}
+          </span>
+          <span className={styles.preview}>
+            {question.lastMessage ?? t.hiddenMessage}
+          </span>
+          {question.overdue && (
+            <span className={styles.overdue}>{b.overdue}</span>
+          )}
+          {question.status === "ANSWERED" && (
+            <span className={styles.answered}>✓ {b.answered}</span>
+          )}
+        </span>
       </button>
     </li>
   );
@@ -153,9 +168,10 @@ export function BrandQuestionItem({
 /* ---------- The page ---------- */
 
 /**
- * /brand/questions: the questions about the brand's products. Tabs «Нові» / «Відповіли» /
- * «Закриті» (the overdue ones first and highlighted), the chosen thread as a chat with «Показати
- * всім на сторінці товару» and «Закрити». ?filter= and ?id= keep the choice in the address.
+ * /brand/questions «Питання покупців»: the private questions about the brand's products (only the
+ * buyer who asked and this brand see them). Tabs «Без відповіді · N» / «Відповіли» / «Закриті»
+ * (the overdue ones first and highlighted), the chosen thread as a chat with «Відповісти» and
+ * «Закрити». ?filter= and ?id= keep the choice in the address.
  */
 export function BrandQuestionsPage() {
   useDocumentTitle(`${b.title} — FULLA`);
@@ -186,6 +202,7 @@ export function BrandQuestionsPage() {
   return (
     <div className={styles.page}>
       <h1 className={styles.title}>{b.title}</h1>
+      <p className={styles.muted}>{b.privateNote}</p>
       <div className={styles.tabs} role="group" aria-label={b.tabsLabel}>
         {BRAND_QUESTION_TABS.map((tab) => {
           const count = tabCount(counts.data, tab);
@@ -272,17 +289,11 @@ function BrandThread({ id, onBack }: { id: string; onBack: () => void }) {
     onSuccess: updated,
     onError: failed,
   });
-  const share = useMutation({
-    mutationFn: (value: boolean) => setQuestionPublic(id, value),
-    onSuccess: updated,
-    onError: failed,
-  });
   const reports = useReportState(reportAsBrand);
 
   if (thread.isPending) return <p role="status">{t.loading}</p>;
   if (thread.isError) return <p role="alert">{errorMessage(thread.error)}</p>;
   const data = thread.data;
-  const publicAllowed = canMakePublic(data);
   return (
     <>
       <button type="button" className={styles.back} onClick={onBack}>
@@ -290,30 +301,17 @@ function BrandThread({ id, onBack }: { id: string; onBack: () => void }) {
       </button>
       <div className={styles.panelHead}>
         <h2 className={styles.panelTitle}>
-          {t.topics[data.topic]} · {askedByLabel(data.askedBy)}
+          {[topicLabel(data.topic), askedByLabel(data.askedBy)]
+            .filter((part) => part !== null)
+            .join(" · ")}
         </h2>
         {data.overdue && <span className={styles.overdue}>{b.overdue}</span>}
+        {data.status === "ANSWERED" && (
+          <span className={styles.answered}>✓ {b.answered}</span>
+        )}
       </div>
       <MiniCard product={data.product} />
       <div className={styles.controls}>
-        <div>
-          <label className={styles.switch}>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={data.isPublic}
-              aria-checked={data.isPublic}
-              disabled={share.isPending || (!data.isPublic && !publicAllowed)}
-              onChange={(event) => share.mutate(event.target.checked)}
-            />
-            {b.publicLabel}
-          </label>
-          <p className={styles.hint}>
-            {publicAllowed || data.isPublic
-              ? b.publicHint
-              : b.publicNeedsAnswer}
-          </p>
-        </div>
         {data.status !== "CLOSED" && (
           <button
             type="button"
@@ -335,6 +333,7 @@ function BrandThread({ id, onBack }: { id: string; onBack: () => void }) {
         reported={reports.reported}
         confirmReport={reports.confirm}
         placeholder={b.write}
+        sendLabel={b.reply}
         closedNote={b.closed}
         onDraft={setDraft}
         onSend={() => answer.mutate()}

@@ -23,6 +23,7 @@ import {
   retryPayment,
 } from "./api";
 import { nextPart, returnStep, stepOf } from "./paySteps";
+import { handoffRedirect } from "./qrPay";
 
 /** How long /checkout/return waits for the provider's callback before showing the order. */
 const RETURN_POLL_MS = 2000;
@@ -101,6 +102,49 @@ export function FakePayPage() {
           <p className={styles.problem} role="alert">
             {error}
           </p>
+        )}
+      </section>
+    </CheckoutOnly>
+  );
+}
+
+/**
+ * /checkout/pay/go?to=&data=&signature= : what the QR code of «QR-кодом через застосунок банку»
+ * opens on the phone. LiqPay Checkout is opened by a form POST only, so this page posts the same
+ * form there at once — to LiqPay only (handoffRedirect), never to another site. «Перейти до
+ * оплати» does the same by hand.
+ */
+export function PaymentHandoffPage() {
+  useDocumentTitle(`${t.handoffTitle} — FULLA`);
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const redirect = handoffRedirect(params);
+  const go = () => {
+    if (redirect !== null) goToPayment(redirect, (path) => void navigate(path));
+  };
+
+  useEffect(() => {
+    if (redirect !== null) goToPayment(redirect, (path) => void navigate(path));
+    // Once, on opening: the form is posted a single time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <CheckoutOnly>
+      <section className={`${styles.page} ${styles.narrow}`}>
+        {redirect === null ? (
+          <p className={styles.problem} role="alert">
+            {t.handoffInvalid}
+          </p>
+        ) : (
+          <>
+            <h1 className={styles.title}>{t.handoffTitle}</h1>
+            <div className={styles.actions}>
+              <button type="button" className={styles.primary} onClick={go}>
+                {t.handoffButton}
+              </button>
+            </div>
+          </>
         )}
       </section>
     </CheckoutOnly>

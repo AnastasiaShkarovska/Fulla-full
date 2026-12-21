@@ -11,6 +11,8 @@ export const BRAND_PARAM = "brand";
 export const SIZE_PARAM = "size";
 /** ?color=<key>&color=<key2>: colours of the fixed list (shared/colors.ts), OR. */
 export const COLOR_PARAM = "color";
+/** ?season=winter&season=summer: the seasons (shared/seasons.ts), OR; all-season cards always pass. */
+export const SEASON_PARAM = "season";
 /** Repeated: ?category=dresses&category=skirts (shared/categories.ts keys, ADR-0019). */
 export const CATEGORY_PARAM = "category";
 /** ?nearby=1: only brands with a shop in the buyer's city / region (shared/cities.ts). */
@@ -35,6 +37,7 @@ export const FILTER_PARAMS: readonly string[] = [
   COLLECTION_PARAM,
   SIZE_PARAM,
   COLOR_PARAM,
+  SEASON_PARAM,
 ];
 
 /** Only the filter parameters of a query string, in their order (other parameters dropped). */

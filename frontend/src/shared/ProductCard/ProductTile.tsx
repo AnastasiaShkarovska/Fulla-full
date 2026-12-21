@@ -24,6 +24,8 @@ export interface ProductTileProps {
   onPhotoError?: () => void;
   /** The wrapper, for the entrance animation (useReveal). */
   revealRef?: Ref<HTMLDivElement>;
+  /** «Вподобане»: the price at the like; a higher one is shown struck through (SalePrice). */
+  priceWasUah?: number;
 }
 
 /**
@@ -40,6 +42,7 @@ export function ProductTile({
   storeBadge,
   onPhotoError,
   revealRef,
+  priceWasUah,
 }: ProductTileProps) {
   return (
     <div ref={revealRef} className={styles.tile}>
@@ -51,6 +54,7 @@ export function ProductTile({
         onOpen={onOpen}
         storeBadge={storeBadge}
         onPhotoError={onPhotoError}
+        priceWasUah={priceWasUah}
       />
     </div>
   );

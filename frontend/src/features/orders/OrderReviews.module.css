@@ -1,0 +1,155 @@
+/* «Мої замовлення»: the prompt to rate the received items and each line's review. Tokens only. */
+
+/* An unobtrusive strip: the page's surface with an olive edge, never a loud banner. */
+.prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-left: 3px solid var(--color-olive);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.promptText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.promptCount {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.promptLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border-top: var(--border-width) solid var(--color-border);
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  scroll-margin-top: calc(var(--touch-target-min) * 3);
+}
+
+.row:target {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-olive);
+  outline-offset: 4px;
+}
+
+.photo {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 55px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-offwhite);
+  object-fit: cover;
+}
+
+.body {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.leave,
+.leave:hover:not(:disabled) {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-text);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.leave:hover:not(:disabled) {
+  background-color: var(--color-offwhite);
+}
+
+.yours {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.stars {
+  display: inline-flex;
+  gap: 1px;
+  font-size: var(--font-size-sm);
+}
+
+.change,
+.change:hover:not(:disabled) {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-half);
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  text-transform: none;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.change:hover:not(:disabled) {
+  color: var(--color-olive-dark);
+}
+
+.leave:focus-visible,
+.change:focus-visible,
+.promptLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: 2px;
+}

@@ -7,8 +7,6 @@ import { NO_SCORES } from "./brandAffinity";
 import { buildCollection, outfitAround, slotOf } from "./feedCollections";
 import { COLLECTION_THEMES, FEED_RULES } from "./feedRules";
 import {
-  catalogBaseline,
-  isFresh,
   isNew,
   NO_POPULARITY,
   noveltyFactor,
@@ -401,45 +399,58 @@ describe("season words", () => {
   });
 });
 
-describe("5. new arrivals", () => {
+describe("5. new arrivals (ADR-0036: the server's isNew, by the first publication)", () => {
   const at = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString();
+  /** A card first published `daysAgo` days ago, as the server sends it (14-day rule). */
+  const firstPublished = (daysAgo: number) => ({
+    isNew: daysAgo < 14,
+    firstPublishedAt: at(daysAgo),
+    newUntil: at(daysAgo - 14),
+  });
 
-  it("the boost falls linearly from ×1.5 to ×1 on day 7", () => {
-    expect(noveltyFactor(at(0), NOW)).toBeCloseTo(FEED_RULES.newMaxBoost);
-    expect(noveltyFactor(at(3.5), NOW)).toBeCloseTo(
+  it("the boost falls linearly from ×1.5 at the first publication to ×1 at newUntil", () => {
+    expect(noveltyFactor(firstPublished(0), NOW)).toBeCloseTo(
+      FEED_RULES.newMaxBoost,
+    );
+    expect(noveltyFactor(firstPublished(7), NOW)).toBeCloseTo(
       1 + (FEED_RULES.newMaxBoost - 1) / 2,
     );
-    expect(noveltyFactor(at(6), NOW)).toBeCloseTo(
-      1 + (FEED_RULES.newMaxBoost - 1) / 7,
+    expect(noveltyFactor(firstPublished(13), NOW)).toBeCloseTo(
+      1 + (FEED_RULES.newMaxBoost - 1) / 14,
     );
-    expect(noveltyFactor(at(7), NOW)).toBe(1);
-    expect(noveltyFactor(at(30), NOW)).toBe(1);
-    expect(noveltyFactor(undefined, NOW)).toBe(1);
+    expect(noveltyFactor(firstPublished(14), NOW)).toBe(1);
+    expect(noveltyFactor(firstPublished(30), NOW)).toBe(1);
+    expect(noveltyFactor({}, NOW)).toBe(1);
   });
 
-  it("«Новинка» for the first 7 days only", () => {
-    expect(isNew(at(6.9), NOW)).toBe(true);
-    expect(isNew(at(7), NOW)).toBe(false);
-    const fresh = card("A", { publishedAt: at(1) });
+  it("«Новинка» is exactly the server's isNew: 14 days from the first publication", () => {
+    expect(isNew(firstPublished(13.9), NOW)).toBe(true);
+    expect(isNew(firstPublished(14), NOW)).toBe(false);
+    expect(isNew({})).toBe(false);
+    const fresh = card("A", firstPublished(1));
     expect(cardWeight(fresh, context()).reasons).toContain("new");
+    const old = card("B", firstPublished(20));
+    expect(cardWeight(old, context()).reasons).not.toContain("new");
   });
 
-  it("a catalogue imported at once is not «Новинка», only what came a day after it", () => {
-    const imported = Array.from({ length: 9 }, (_, i) =>
-      card(`old${i}`, { publishedAt: at(2) }),
-    );
-    const later = card("later", { publishedAt: at(0.5) });
-    const baseline = catalogBaseline([...imported, later]);
-    expect(baseline).toBe(Date.parse(at(2)));
-    expect(isFresh(at(2), NOW, baseline)).toBe(false);
-    expect(isFresh(at(0.5), NOW, baseline)).toBe(true);
-    expect(
-      cardWeight(imported[0]!, { ...context(), catalogSince: baseline })
-        .reasons,
-    ).not.toContain("new");
-    expect(
-      cardWeight(later, { ...context(), catalogSince: baseline }).reasons,
-    ).toContain("new");
+  it("a republished card is not «Новинка»: publishedAt alone never makes a card new", () => {
+    // Republished an hour ago, first published three weeks ago.
+    const republished = card("R", {
+      publishedAt: at(1 / 24),
+      ...firstPublished(21),
+    });
+    expect(isNew(republished, NOW)).toBe(false);
+    expect(noveltyFactor(republished, NOW)).toBe(1);
+    expect(cardWeight(republished, context()).reasons).not.toContain("new");
+    // A card without the server's flag (old saved data) is never new, however fresh.
+    const unknown = card("U", { publishedAt: at(0.1) });
+    expect(cardWeight(unknown, context()).reasons).not.toContain("new");
+  });
+
+  it("a card stops being new at newUntil even while the page stays open", () => {
+    const loaded = firstPublished(13.5);
+    expect(isNew(loaded, NOW)).toBe(true);
+    expect(isNew(loaded, NOW + DAY)).toBe(false);
   });
 });
 
@@ -618,7 +629,7 @@ describe("8. collections: one outfit", () => {
     expect(buildCollection(queue, context())).toBeNull();
   });
 
-  it("the themes go in turn; «Тепло й стильно» only in the cold seasons", () => {
+  it("the looks go in turn in the rotation's order; «Тепло й стильно» only in winter", () => {
     const queue = ["A", "B", "C", "D"].flatMap((b) => [
       card(b, {
         category: "outerwear",
@@ -636,23 +647,21 @@ describe("8. collections: one outfit", () => {
         colors: [{ name: "чорний", hex: "#000000" }],
       }),
     ]);
-    const summer = context({
-      seasonal: { season: "SUMMER", weather: null, rain: false },
-    });
-    const themes = [0, 1, 2, 3, 4].map(
-      (collections) =>
-        buildCollection(queue, {
-          ...summer,
-          memory: { ...WARM, collections },
-        })?.theme,
-    );
-    expect(themes).not.toContain("warm");
-    expect(themes).toContain("office");
-    const winter = buildCollection(queue, {
-      ...context(),
-      memory: { ...WARM, collections: 3 },
-    });
-    expect(winter?.theme).toBe("warm");
+    const themesIn = (season: "SUMMER" | "WINTER") => {
+      const ctx = context({
+        seasonal: { season, weather: null, rain: false },
+      });
+      return Array.from(
+        { length: 12 },
+        (_, collections) =>
+          buildCollection(queue, { ...ctx, memory: { ...WARM, collections } })
+            ?.theme,
+      );
+    };
+    const summer = themesIn("SUMMER");
+    expect(summer).not.toContain("warm");
+    expect(summer).toContain("office");
+    expect(themesIn("WINTER")).toContain("warm");
   });
 });
 

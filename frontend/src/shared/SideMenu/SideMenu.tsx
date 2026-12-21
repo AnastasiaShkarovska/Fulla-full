@@ -32,6 +32,7 @@ import {
   CloseIcon,
   CoinIcon,
   FiltersIcon,
+  GiftIcon,
   HeartIcon,
   OrdersIcon,
   ParcelIcon,
@@ -45,6 +46,7 @@ import {
 } from "../icons";
 import {
   buyerProfileTexts,
+  certificateTexts,
   discountTexts,
   filtersBarTexts,
   INFO_MENU_SLUGS,
@@ -54,6 +56,7 @@ import {
   sideMenuTexts as t,
   type InfoSlug,
 } from "../messages";
+import { CERTIFICATE_PATH } from "../../features/certificate/certificatePath";
 import { useBonuses } from "../bonuses";
 import { useMyQuestionsUnread } from "../questions/useQuestionsBadge";
 import { SALES_PATH, useSalesCount } from "../salesSummary";
@@ -504,6 +507,11 @@ export function SideMenuView({
               to={FOR_YOU_PATH}
               icon={<SparkleIcon />}
               label={t.forYou}
+            />
+            <MenuRow
+              to={CERTIFICATE_PATH}
+              icon={<GiftIcon />}
+              label={certificateTexts.menu}
             />
           </ul>
 

@@ -177,9 +177,9 @@ describe("filter panel groups", () => {
     expect(markup).not.toContain("Колір");
   });
 
-  it("nothing chosen: only «Розмір» is open; each card says «Будь-який» / «Будь-яка» / «Усі»", () => {
+  it("nothing chosen: every group is collapsed; each card says «Будь-який» / «Будь-яка» / «Усі»", () => {
     const markup = panel(NO_PRICE_RANGE);
-    expect(markup).toMatch(/id="f-size-button"[^>]*aria-expanded="true"/);
+    expect(markup).toMatch(/id="f-size-button"[^>]*aria-expanded="false"/);
     expect(markup).toMatch(/id="f-price-button"[^>]*aria-expanded="false"/);
     expect(markup).toMatch(/id="f-brand-button"[^>]*aria-expanded="false"/);
     expect(markup).not.toContain("Скоро");
@@ -193,22 +193,38 @@ describe("filter panel groups", () => {
     expect(markup).not.toContain("data-active");
   });
 
-  it("«Ціна» opens expanded when a price filter is applied", () => {
+  it("a price filter applied: «Ціна» stays collapsed, its heading says «Ціна · 1» and the range", () => {
     const markup = panel({ min: 500, max: 2500 });
     expect(markup).toMatch(
-      /id="f-price-button"[^>]*aria-expanded="true"[^>]*aria-controls="f-price-body"/,
+      /id="f-price-button"[^>]*aria-expanded="false"[^>]*aria-controls="f-price-body"/,
     );
-    expect(markup).toContain('id="f-price-body"');
-    // The summary on the card's heading row, and its gold border.
+    expect(markup).not.toContain('id="f-price-body"');
+    expect(markup).not.toContain('role="slider"');
+    // The count and the summary on the card's heading row, and its gold border.
+    expect(markup).toMatch(/Ціна<span[^>]*> · 1<\/span>/);
     expect(plain(markup)).toContain(">500–2 500 грн<");
     expect(markup).toMatch(
       /<section[^>]*data-active=""[^>]*><h3[^>]*><button id="f-price-button"/,
     );
-    // Something is chosen elsewhere: «Розмір» no longer opens by itself.
     expect(markup).toMatch(/id="f-size-button"[^>]*aria-expanded="false"/);
-    expect(markup.match(/role="slider"/g)).toHaveLength(2);
-    expect(markup).toContain('value="500"');
-    expect(markup).toContain('value="2\u00a0500"');
+  });
+
+  it("every filter chosen: still every group collapsed, each heading with its count", () => {
+    const markup = panel(
+      { min: 500, max: 2500 },
+      {
+        selected: ["gunia", "barricade"],
+        sizes: [{ key: "M", label: "M", count: 3 }],
+        selectedSizes: ["M"],
+      },
+    );
+    const expanded = [...markup.matchAll(/aria-expanded="(true|false)"/g)];
+    expect(expanded.length).toBeGreaterThanOrEqual(3);
+    expect(expanded.every(([, value]) => value === "false")).toBe(true);
+    expect(markup).toMatch(/Розмір<span[^>]*> · 1<\/span>/);
+    expect(markup).toMatch(/Ціна<span[^>]*> · 1<\/span>/);
+    expect(markup).toMatch(/Бренд<span[^>]*> · 2<\/span>/);
+    expect(markup).not.toContain('role="region"');
   });
 });
 
@@ -245,6 +261,25 @@ describe("a collapsible group", () => {
     expect(markup).not.toContain("вміст");
     (byId(tree, "g-button").props.onClick as () => void)();
     expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("a count: «Ціна · 2» in the title, also while collapsed; none for 0", () => {
+    const props = {
+      id: "g",
+      title: "Ціна",
+      icon: null,
+      summary: "800–3 500 грн",
+      empty: "Будь-яка",
+      open: false,
+      onToggle: () => undefined,
+      reduceMotion: true,
+      children: <p>вміст</p>,
+    };
+    const counted = renderToString(<FilterGroupView {...props} count={2} />);
+    expect(counted).toMatch(/aria-expanded="false"/);
+    expect(counted).toMatch(/>Ціна<span[^>]*> · 2<\/span><\/span>/);
+    const none = renderToString(<FilterGroupView {...props} count={0} />);
+    expect(none).not.toContain(" · ");
   });
 
   it("expanded with a choice: the summary, the gold border, the turned chevron and the content in a region named by the heading", () => {
@@ -452,19 +487,19 @@ describe("applied filters: in the panel, never on the screen", () => {
 });
 
 describe("brand group", () => {
-  it("collapsed by default («Усі»); opens with the chosen brands named on its heading row", () => {
+  it("collapsed («Усі»); with chosen brands still collapsed, named and counted on its heading row", () => {
     const closed = panel(NO_PRICE_RANGE);
     expect(closed).toMatch(
       /id="f-brand-button"[^>]*aria-expanded="false"[^>]*aria-controls="f-brand-body"/,
     );
     expect(closed).not.toContain('type="checkbox"');
 
-    const open = panel(NO_PRICE_RANGE, { selected: ["gunia", "barricade"] });
-    expect(open).toMatch(/id="f-brand-button"[^>]*aria-expanded="true"/);
-    expect(open).toMatch(
-      /Бренд<\/span><span[^>]*><span[^>]*>Gunia, Barricade<\/span>/,
+    const chosen = panel(NO_PRICE_RANGE, { selected: ["gunia", "barricade"] });
+    expect(chosen).toMatch(/id="f-brand-button"[^>]*aria-expanded="false"/);
+    expect(chosen).toMatch(
+      /Бренд<span[^>]*> · 2<\/span><\/span><span[^>]*><span[^>]*>Gunia, Barricade<\/span>/,
     );
-    expect(open.match(/type="checkbox"/g)).toHaveLength(2);
+    expect(chosen).not.toContain('type="checkbox"');
   });
 
   it("the toggle of the group is its heading row", () => {
