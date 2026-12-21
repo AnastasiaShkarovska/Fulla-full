@@ -113,6 +113,27 @@ export interface ClothesGroup {
   words: readonly string[];
 }
 
+/** Spring and autumn lift the same clothes (ADR-0031): one list for both. */
+const MID_SEASON_CLOTHES: ClothesGroup = {
+  categories: ["jackets"],
+  words: [
+    "тренч",
+    "плащ",
+    "вітрівк",
+    "бомбер",
+    "косух",
+    "жакет",
+    "піджак",
+    "кардиган",
+    "джинс",
+    "легк",
+    "trench",
+    "bomber",
+    "cardigan",
+    "jeans",
+  ],
+};
+
 /** What goes up in each season (п. 4). */
 export const SEASON_CLOTHES: Readonly<Record<Season, ClothesGroup>> = {
   WINTER: {
@@ -133,25 +154,7 @@ export const SEASON_CLOTHES: Readonly<Record<Season, ClothesGroup>> = {
       "hoodie",
     ],
   },
-  SPRING: {
-    categories: ["jackets"],
-    words: [
-      "тренч",
-      "плащ",
-      "вітрівк",
-      "бомбер",
-      "косух",
-      "жакет",
-      "піджак",
-      "кардиган",
-      "джинс",
-      "легк",
-      "trench",
-      "bomber",
-      "cardigan",
-      "jeans",
-    ],
-  },
+  SPRING: MID_SEASON_CLOTHES,
   SUMMER: {
     categories: ["dresses", "shorts", "tops", "shirts"],
     words: [
@@ -174,18 +177,7 @@ export const SEASON_CLOTHES: Readonly<Record<Season, ClothesGroup>> = {
       "sandal",
     ],
   },
-  AUTUMN: {
-    categories: ["jackets"],
-    words: [
-      "тренч",
-      "жакет",
-      "кардиган",
-      "джинс",
-      "trench",
-      "cardigan",
-      "jeans",
-    ],
-  },
+  AUTUMN: MID_SEASON_CLOTHES,
 };
 
 /** What goes up in cold, hot and rainy weather (п. 4). */
