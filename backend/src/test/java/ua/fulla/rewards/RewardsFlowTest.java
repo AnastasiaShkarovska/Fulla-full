@@ -17,6 +17,7 @@ import static ua.fulla.rewards.RewardsTestSupport.review;
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -324,7 +325,9 @@ class RewardsFlowTest {
 
     @Test
     void aNewBrandIsBoostedForFourteenDaysAfterItsFirstPublication() {
-        Instant now = Instant.now();
+        // Postgres keeps microseconds; on Linux Instant.now() has nanoseconds, which would round
+        // "exactly 14 days ago" to a moment just after it and keep "Old" new.
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         Item fresh = item(jdbc, brand(jdbc, "Fresh"));
         Item old = item(jdbc, brand(jdbc, "Old"));
         jdbc.sql("UPDATE products SET first_published_at = :t WHERE id = :id")
