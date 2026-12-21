@@ -19,7 +19,11 @@ public enum UnavailableReason {
     /** This size is sold out or no longer offered (other sizes are). */
     SIZE_OUT_OF_STOCK,
     /** Fewer left than the line's quantity ({@code stock} says how many). */
-    NOT_ENOUGH_QUANTITY;
+    NOT_ENOUGH_QUANTITY,
+    /** «Під мірки»: the brand no longer sews this card to measurements. */
+    TAILORING_OFF,
+    /** «Під мірки»: a measurement the brand now asks is missing or out of range («Змінити»). */
+    MEASUREMENTS_REQUIRED;
 
     /** The reason for {@code quantity} of the offer, or null when the line can be ordered. */
     static UnavailableReason of(VariantOffer offer, VariantAvailability facts, int quantity) {
@@ -28,6 +32,9 @@ public enum UnavailableReason {
         }
         if (!facts.brandAccepts() || !offer.payment().any()) {
             return BRAND_UNAVAILABLE;
+        }
+        if (offer.tailored() && !facts.variantActive()) {
+            return TAILORING_OFF;
         }
         boolean soldOut = !facts.variantActive() || (offer.stock() != null && offer.stock() <= 0);
         if (soldOut) {

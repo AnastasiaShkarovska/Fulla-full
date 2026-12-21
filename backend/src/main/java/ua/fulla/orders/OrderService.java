@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import ua.fulla.common.Measurements;
 import ua.fulla.bonus.BonusService;
 import ua.fulla.brandauth.BrandAuthService;
 import ua.fulla.cart.CartService;
@@ -225,7 +226,8 @@ public class OrderService {
         List<Discounts.Line> lines = new ArrayList<>();
         for (Map.Entry<UUID, Integer> line : cart.quantities().entrySet()) {
             VariantOffer offer = offers.get(line.getKey());
-            if (offer == null || !offer.buyable() || !offer.hasStockFor(line.getValue())) {
+            if (offer == null || !offer.buyable() || !offer.hasStockFor(line.getValue())
+                    || !CartService.measuredReady(offer, cart.measured().get(line.getKey()))) {
                 continue;
             }
             quantities.put(line.getKey(), line.getValue());
@@ -304,9 +306,14 @@ public class OrderService {
             UUID brandOrderId = repository.insertBrandOrder(orderId, brand.getKey(), subtotal,
                 amounts.get(brand.getKey()), status, reservedUntil);
             for (VariantOffer o : brand.getValue()) {
+                CartService.Measured measured = o.tailored() ? cart.measured().get(o.variantId()) : null;
                 repository.insertItem(brandOrderId, new ItemRow(brandOrderId, o.productId(), o.variantId(),
                     o.productName(), o.size(), o.color(), o.sku(), o.photoUrl(), o.priceUah(),
-                    quantities.get(o.variantId())));
+                    quantities.get(o.variantId()),
+                    measured == null ? null : measured.measurementsJson(),
+                    measured == null ? null : measured.comment(),
+                    o.tailored() ? o.tailoring().leadTimeMinDays() : null,
+                    o.tailored() ? o.tailoring().leadTimeMaxDays() : null));
             }
         }
         carts.removeLines(cart.cartId(), quantities.keySet());
@@ -696,7 +703,9 @@ public class OrderService {
 
     private static ItemView itemView(ItemRow item) {
         return new ItemView(item.productId(), item.productName(), item.size(), item.color(), item.sku(),
-            item.photoUrl(), item.unitPriceUah(), item.quantity());
+            item.photoUrl(), item.unitPriceUah(), item.quantity(), item.measurementsJson() != null,
+            Measurements.fromJson(item.measurementsJson()), item.measurementComment(),
+            item.leadTimeMinDays(), item.leadTimeMaxDays());
     }
 
     /** Letters of a confirmed order (cash on delivery: at once; card: when paid), after the commit. */

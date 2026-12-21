@@ -75,12 +75,16 @@ export type ErrorCode =
   | "PROMO_MIN_ORDER"
   | "PROMO_ALREADY_USED"
   | "REVIEW_TEXT_REJECTED"
+  | "REVIEW_NOT_PURCHASED"
   // Returns and exchanges (ADR-0034)
   | "RETURN_INVALID"
   | "RETURN_PHOTO_REQUIRED"
   | "RETURN_WINDOW_CLOSED"
   | "RETURN_QUANTITY_EXCEEDED"
   | "EXCHANGE_VARIANT_UNAVAILABLE"
+  // «Пошиття під мірки» (api.md §2.8)
+  | "MEASUREMENTS_INVALID"
+  | "TAILORING_INVALID"
   | "TOO_MANY_REQUESTS"
   | "SERVICE_UNAVAILABLE";
 
@@ -947,6 +951,11 @@ export interface AppConfig {
   freeUntil?: string | null;
   /** ADR-0036: a card is new this many days after its first publication (14). */
   newArrivalDays?: number;
+  /**
+   * FULLA_PUBLIC_BASE_URL, without a trailing «/»: the QR code of a payment points there, so a
+   * phone can open it; optional for an older backend (then the page's own origin).
+   */
+  publicBaseUrl?: string;
 }
 
 /** One size of a card; `stock` left out = «під замовлення / уточнюється». */
@@ -969,6 +978,39 @@ export interface PublicVariants {
   purchasable: boolean;
   variants: ProductVariant[];
   paymentReady?: boolean;
+  /** «Під мої мірки» (api.md §2.8): present only while the brand sews this card. */
+  tailoring?: PublicTailoring;
+}
+
+/** A measurement key (shared/tailoring/measurements.ts: the one list, cm, with ranges). */
+export type MeasurementKey =
+  "height" | "chest" | "waist" | "hips" | "sleeve" | "inseam" | "shoulders";
+
+/** Centimetres by key (whole or half). */
+export type MeasurementValues = Partial<Record<MeasurementKey, number>>;
+
+/** The card's «Під мірки» line: what to add, the surcharge, the sewing days, what to ask. */
+export interface PublicTailoring {
+  variantId: string;
+  surchargeUah: number;
+  leadTimeMinDays: number;
+  leadTimeMaxDays: number;
+  requiredMeasurements: MeasurementKey[];
+}
+
+/** GET/PUT /api/brand/products/{id}/tailoring («Пошиття під мірки» in the cabinet). */
+export interface TailoringSettings {
+  enabled: boolean;
+  surchargeUah: number;
+  leadTimeMinDays: number | null;
+  leadTimeMaxDays: number | null;
+  requiredMeasurements: MeasurementKey[];
+}
+
+/** GET/PUT /api/me/measurements («Мої мірки»); `{}` while none are saved. */
+export interface SavedMeasurements {
+  measurements: MeasurementValues;
+  updatedAt?: string;
 }
 
 /** GET/PUT /api/brand/products/{id}/variants. */
@@ -991,7 +1033,11 @@ export type CartUnavailableReason =
   | "OUT_OF_STOCK"
   | "COLOR_OUT_OF_STOCK"
   | "SIZE_OUT_OF_STOCK"
-  | "NOT_ENOUGH_QUANTITY";
+  | "NOT_ENOUGH_QUANTITY"
+  /** «Під мірки»: the brand no longer sews this card. */
+  | "TAILORING_OFF"
+  /** «Під мірки»: the brand now asks a measurement the line lacks («Змінити»). */
+  | "MEASUREMENTS_REQUIRED";
 
 export interface CartLine {
   variantId: string;
@@ -1014,6 +1060,13 @@ export interface CartLine {
   /** It goes into the order; false = it stays in the cart, `unavailableReason` says why. */
   available: boolean;
   unavailableReason?: CartUnavailableReason;
+  /** «Під мірки» (api.md §2.8): sewn to `measurements`; `priceUah` includes the surcharge. */
+  tailored?: boolean;
+  measurements?: MeasurementValues;
+  measurementComment?: string;
+  leadTimeMinDays?: number;
+  leadTimeMaxDays?: number;
+  requiredMeasurements?: MeasurementKey[];
 }
 
 export interface CartBrandGroup {
@@ -1199,6 +1252,12 @@ export interface OrderItem {
   photoUrl?: string;
   priceUah: number;
   quantity: number;
+  /** «Під мірки» (api.md §2.8): the buyer's measurements, comment and the sewing days. */
+  tailored?: boolean;
+  measurements?: MeasurementValues;
+  measurementComment?: string;
+  leadTimeMinDays?: number;
+  leadTimeMaxDays?: number;
 }
 
 export interface BrandOrderView {
@@ -1481,11 +1540,35 @@ export interface ReviewPage {
 }
 
 /** PUT /api/products/{id}/reviews/mine. */
+/** PUT /api/products/{id}/reviews/mine: the size is the purchased one (never sent). */
 export interface ReviewRequest {
   rating: number;
   text: string;
-  sizeLabel: string | null;
   fit: ReviewFit | null;
+}
+
+/**
+ * A received order line of the buyer (only the buyer sees it): `rating` of the buyer's review of
+ * the product, null while there is none (api.md §2.9).
+ */
+export interface PurchasedItem {
+  orderItemId: string;
+  orderNumber: string;
+  productId: string;
+  productName: string;
+  photoUrl: string | null;
+  sizeLabel: string;
+  deliveredAt: string | null;
+  rating: number | null;
+}
+
+/**
+ * GET /api/me/reviewable: `toReview` — received lines without a review (one per product, latest
+ * delivery first), «що я можу оцінити»; `reviewed` — lines whose product the buyer reviewed.
+ */
+export interface Reviewable {
+  toReview: PurchasedItem[];
+  reviewed: PurchasedItem[];
 }
 
 /** The cabinet's chips: «Усі», «Нові», «Без відповіді», «1–3 ★». */
@@ -1761,7 +1844,6 @@ export interface QuestionThread {
   product: QuestionProductRef;
   topic: QuestionTopic;
   status: QuestionStatus;
-  isPublic: boolean;
   /** «Олена К.», «Олена» or null («Покупець»). */
   askedBy?: string | null;
   /** OPEN and waiting for the brand for more than 24 hours. */
@@ -1777,7 +1859,6 @@ export interface QuestionSummary {
   product: QuestionProductRef;
   topic: QuestionTopic;
   status: QuestionStatus;
-  isPublic: boolean;
   askedBy?: string | null;
   /** ≤ 140 characters; null when hidden. */
   lastMessage?: string | null;
@@ -1792,7 +1873,8 @@ export interface QuestionSummary {
 
 export interface AskQuestionRequest {
   productId: string;
-  topic: QuestionTopic;
+  /** Optional: «Запитати бренд про цю річ» sends only the text (the server takes OTHER). */
+  topic?: QuestionTopic;
   text: string;
 }
 
@@ -1805,21 +1887,6 @@ export interface BrandQuestionCounts {
   answered: number;
   closed: number;
   overdue: number;
-}
-
-export interface ProductQaItem {
-  id: string;
-  topic: QuestionTopic;
-  question: string;
-  askedBy?: string | null;
-  askedAt: string;
-  answer: string;
-  answeredAt: string;
-}
-
-export interface ProductQaPage {
-  count: number;
-  items: ProductQaItem[];
 }
 
 export type QuestionReportStatus = "OPEN" | "RESOLVED";

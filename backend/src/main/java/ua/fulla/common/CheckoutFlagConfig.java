@@ -27,6 +27,9 @@ class CheckoutFlagConfig implements WebMvcConfigurer {
         "/api/brand/payment-settings", "/api/brand/payment-settings/**",
         "/api/products/*/variants",
         "/api/brand/products/*/variants",
+        // «Пошиття під мірки» is bought through the cart: off with checkout.
+        "/api/brand/products/*/tailoring",
+        "/api/me/measurements",
     };
 
     private final CheckoutProperties checkout;

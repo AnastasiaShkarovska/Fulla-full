@@ -6,7 +6,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../../api/client";
-import type { Cart, PublicVariants } from "../../api/types";
+import type { Cart, MeasurementValues, PublicVariants } from "../../api/types";
 import { useCheckoutEnabled } from "../appConfig";
 import { cartQueryKey, createCartSync, type CartSync } from "./cartSync";
 
@@ -29,8 +29,34 @@ export function getCart(): Promise<Cart> {
   return apiGet<Cart>("/api/cart");
 }
 
-export function addCartItem(variantId: string, quantity = 1): Promise<Cart> {
-  return apiPost<Cart>("/api/cart/items", { variantId, quantity });
+/** «Під мірки» (api.md §2.8): the line's measurements and the comment for the brand. */
+export interface MeasuredInput {
+  measurements: MeasurementValues;
+  measurementComment?: string;
+}
+
+export function addCartItem(
+  variantId: string,
+  quantity = 1,
+  measured?: MeasuredInput,
+): Promise<Cart> {
+  return apiPost<Cart>("/api/cart/items", {
+    variantId,
+    quantity,
+    ...measured,
+  });
+}
+
+/** «Змінити» of a line «під мірки»: new measurements, the same quantity. */
+export function setCartMeasurements(
+  variantId: string,
+  quantity: number,
+  measured: MeasuredInput,
+): Promise<Cart> {
+  return apiPatch<Cart>(`/api/cart/items/${encodeURIComponent(variantId)}`, {
+    quantity,
+    ...measured,
+  });
 }
 
 export function setCartQuantity(
@@ -78,10 +104,28 @@ export function useAddToCart() {
     mutationFn: ({
       variantId,
       quantity,
+      measured,
     }: {
       variantId: string;
       quantity?: number;
-    }) => addCartItem(variantId, quantity ?? 1),
+      measured?: MeasuredInput;
+    }) => addCartItem(variantId, quantity ?? 1, measured),
+    onSuccess: (cart) => storeCart(client, cart),
+  });
+}
+
+export function useSetCartMeasurements() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      variantId,
+      quantity,
+      measured,
+    }: {
+      variantId: string;
+      quantity: number;
+      measured: MeasuredInput;
+    }) => setCartMeasurements(variantId, quantity, measured),
     onSuccess: (cart) => storeCart(client, cart),
   });
 }

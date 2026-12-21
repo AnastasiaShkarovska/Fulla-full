@@ -2,6 +2,7 @@ package ua.fulla.reviews;
 
 import static io.zonky.test.db.AutoConfigureEmbeddedDatabase.DatabaseProvider.ZONKY;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
@@ -27,7 +29,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Product reviews: the buyer's one review per product, «Купила на FULLA», the swear-word filter,
+ * Product reviews: only a buyer who received the product writes one (tied to the order line,
+ * «Покупка підтверджена»), one per product, «що я можу оцінити», the swear-word filter,
  * the rate limit and the brand's cabinet (only its own products, reply, report, «нове», hints). The
  * stars on the feed's cards: feed/FeedCardReviewsTest.
  */
@@ -41,6 +44,9 @@ class ReviewsTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    org.springframework.transaction.PlatformTransactionManager transactions;
 
     MockHttpSession brand;
     UUID brandId;
@@ -80,16 +86,15 @@ class ReviewsTest {
 
     @Test
     void oneReviewPerBuyerAndProductCreatedThenUpdated() throws Exception {
-        MockHttpSession olena = buyer("Олена Коваль");
-        write(olena, product, "{\"rating\":4,\"text\":\"  Теплий і м'який  \",\"sizeLabel\":\"M\","
-                + "\"fit\":\"RUNS_SMALL\"}")
+        MockHttpSession olena = received("Олена Коваль", product);
+        write(olena, product, "{\"rating\":4,\"text\":\"  Теплий і м'який  \",\"fit\":\"RUNS_SMALL\"}")
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.author").value("Олена"))
             .andExpect(jsonPath("$.rating").value(4))
             .andExpect(jsonPath("$.text").value("Теплий і м'який"))
             .andExpect(jsonPath("$.sizeLabel").value("M"))
             .andExpect(jsonPath("$.fit").value("RUNS_SMALL"))
-            .andExpect(jsonPath("$.verifiedPurchase").value(false))
+            .andExpect(jsonPath("$.verifiedPurchase").value(true))
             .andExpect(jsonPath("$.mine").value(true));
         write(olena, product, review(2, "Передумала")).andExpect(status().isOk());
 
@@ -123,7 +128,7 @@ class ReviewsTest {
 
     @Test
     void theRulesOfAReview() throws Exception {
-        MockHttpSession buyer = buyer("Олена");
+        MockHttpSession buyer = received("Олена", product);
         write(buyer, product, review(0, "Гарний")).andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.fields.rating").value("VALIDATION_FAILED"));
         write(buyer, product, review(6, "Гарний")).andExpect(status().isBadRequest());
@@ -131,8 +136,6 @@ class ReviewsTest {
             .andExpect(jsonPath("$.error.fields.text").value("VALIDATION_FAILED"));
         write(buyer, product, review(5, "a".repeat(1001))).andExpect(status().isBadRequest());
         write(buyer, product, review(5, "a".repeat(1000))).andExpect(status().isOk());
-        write(buyer, product, "{\"rating\":5,\"text\":\"ok\",\"sizeLabel\":\"XXXL\"}").andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.fields.sizeLabel").value("VALIDATION_FAILED"));
         write(buyer, product, "{\"rating\":5,\"text\":\"ok\",\"fit\":\"TIGHT\"}").andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.fields.fit").value("VALIDATION_FAILED"));
         write(buyer, UUID.randomUUID(), review(5, "ok")).andExpect(status().isNotFound());
@@ -145,7 +148,7 @@ class ReviewsTest {
 
     @Test
     void aSwearWordIsRejectedButAnOrdinaryWordWithTheSameStartIsNot() throws Exception {
-        MockHttpSession buyer = buyer("Олена");
+        MockHttpSession buyer = received("Олена", product);
         write(buyer, product, review(1, "Якась ХУЙня, а не светр")).andExpect(status().is(422))
             .andExpect(jsonPath("$.error.code").value("REVIEW_TEXT_REJECTED"))
             .andExpect(jsonPath("$.error.fields.text").value("REVIEW_TEXT_REJECTED"));
@@ -156,9 +159,11 @@ class ReviewsTest {
 
     @Test
     void atMostTenReviewsAnHour() throws Exception {
-        MockHttpSession buyer = buyer("Олена");
+        MockHttpSession buyer = received("Олена", product);
         for (int i = 0; i < 10; i++) {
-            write(buyer, product(brandId, "Річ " + i), review(5, "Добре")).andExpect(status().isOk());
+            UUID thing = product(brandId, "Річ " + i);
+            order(buyerId(buyer), thing, "delivered");
+            write(buyer, thing, review(5, "Добре")).andExpect(status().isOk());
         }
         write(buyer, product, review(5, "Добре")).andExpect(status().isTooManyRequests())
             .andExpect(jsonPath("$.error.code").value("TOO_MANY_REQUESTS"));
@@ -169,24 +174,183 @@ class ReviewsTest {
     }
 
     @Test
-    void verifiedPurchaseOnlyWithAnOrderThatIsNotCancelled() throws Exception {
-        MockHttpSession bought = buyer("Олена");
-        order(buyerId(bought), product, "delivered");
-        write(bought, product, review(5, "Купила")).andExpect(jsonPath("$.verifiedPurchase").value(true));
+    void onlyABuyerWhoReceivedTheProductWritesAReview() throws Exception {
+        // Never bought it: 403 REVIEW_NOT_PURCHASED.
+        write(buyer("Ніна"), product, review(5, "Гарний")).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("REVIEW_NOT_PURCHASED"));
+        // Bought, but not received yet (new, confirmed, shipped) or cancelled: 403 too.
+        for (String notReceived : List.of("new", "confirmed", "shipped", "cancelled")) {
+            MockHttpSession waiting = buyer("Марко");
+            order(buyerId(waiting), product, notReceived);
+            write(waiting, product, review(4, "Ще чекаю")).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("REVIEW_NOT_PURCHASED"));
+        }
+        // Bought another product only: 403.
+        MockHttpSession other = received("Іра", product(brandId, "Інша річ"));
+        write(other, product, review(5, "Гарний")).andExpect(status().isForbidden());
+        assertThat(jdbc.sql("SELECT count(*) FROM product_reviews WHERE product_id = :p").param("p", product)
+            .query(Integer.class).single()).isZero();
 
-        MockHttpSession cancelled = buyer("Марко");
-        order(buyerId(cancelled), product, "cancelled");
-        write(cancelled, product, review(4, "Скасував")).andExpect(jsonPath("$.verifiedPurchase").value(false));
+        // Received: the review is tied to the order line, with the purchased size.
+        MockHttpSession olena = received("Олена Коваль", product);
+        write(olena, product, review(5, "Купила")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.verifiedPurchase").value(true))
+            .andExpect(jsonPath("$.sizeLabel").value("M"));
+        UUID line = jdbc.sql("""
+                SELECT oi.id FROM order_items oi JOIN brand_orders bo ON bo.id = oi.brand_order_id
+                JOIN orders o ON o.id = bo.order_id WHERE o.buyer_id = :b AND oi.product_id = :p
+                """).param("b", buyerId(olena)).param("p", product).query(UUID.class).single();
+        assertThat(jdbc.sql("SELECT order_item_id FROM product_reviews WHERE product_id = :p")
+            .param("p", product).query(UUID.class).single()).isEqualTo(line);
+    }
 
-        mvc.perform(get("/api/products/" + product + "/reviews?sort=best"))
+    @Test
+    void oneReviewPerPurchasedLineAndARepeatOrderChangesTheSameReview() throws Exception {
+        MockHttpSession olena = received("Олена", product);
+        write(olena, product, review(5, "Перший")).andExpect(status().isOk());
+        write(olena, product, review(3, "Змінила думку")).andExpect(status().isOk());
+        // A second received order of the same product: still the one review (no second one).
+        order(buyerId(olena), product, "delivered");
+        write(olena, product, review(4, "Купила ще раз")).andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT count(*) FROM product_reviews WHERE product_id = :p").param("p", product)
+            .query(Integer.class).single()).isEqualTo(1);
+        // One order line carries at most one review (the unique index).
+        UUID line = jdbc.sql("SELECT order_item_id FROM product_reviews WHERE product_id = :p")
+            .param("p", product).query(UUID.class).single();
+        MockHttpSession marko = buyer("Марко");
+        assertThatThrownBy(() -> jdbc.sql("""
+                INSERT INTO product_reviews (product_id, buyer_id, rating, text, verified_purchase, order_item_id)
+                VALUES (:p, :b, 5, 'Чужа позиція', true, :line)
+                """).param("p", product).param("b", buyerId(marko)).param("line", line).update())
+            .isInstanceOf(DataIntegrityViolationException.class);
+        // «Покупка підтверджена» is exactly «tied to an order line».
+        assertThatThrownBy(() -> jdbc.sql("""
+                INSERT INTO product_reviews (product_id, buyer_id, rating, text, verified_purchase)
+                VALUES (:p, :b, 5, 'Без покупки', true)
+                """).param("p", product).param("b", buyerId(marko)).update())
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void anOlderReviewWithoutAPurchaseStaysUnmarkedAndMayBeChanged() throws Exception {
+        MockHttpSession nina = buyer("Ніна");
+        jdbc.sql("""
+                INSERT INTO product_reviews (product_id, buyer_id, rating, text, size_label)
+                VALUES (:p, :b, 4, 'Старий відгук', 'S')
+                """).param("p", product).param("b", buyerId(nina)).update();
+        write(nina, product, review(5, "Оновила")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.verifiedPurchase").value(false))
+            .andExpect(jsonPath("$.sizeLabel").value("S"));
+        // Once deleted, it needs a purchase like a new one.
+        mvc.perform(delete("/api/products/" + product + "/reviews/mine").session(nina).with(csrf()))
+            .andExpect(status().isNoContent());
+        write(nina, product, review(5, "Знову")).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("REVIEW_NOT_PURCHASED"));
+        // After a received purchase: verified, with the purchased size.
+        order(buyerId(nina), product, "delivered");
+        write(nina, product, review(5, "Купила")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.verifiedPurchase").value(true))
+            .andExpect(jsonPath("$.sizeLabel").value("M"));
+    }
+
+    @Test
+    void thePublicListShowsVerifiedAndTheSizeButNothingOfTheOrder() throws Exception {
+        write(received("Олена Коваль", product), product, review(5, "Купила")).andExpect(status().isOk());
+        String body = mvc.perform(get("/api/products/" + product + "/reviews"))
             .andExpect(jsonPath("$.items[0].verifiedPurchase").value(true))
-            .andExpect(jsonPath("$.items[1].verifiedPurchase").value(false));
+            .andExpect(jsonPath("$.items[0].sizeLabel").value("M"))
+            .andExpect(jsonPath("$.items[0].author").value("Олена"))
+            .andExpect(jsonPath("$.items[0].orderItemId").doesNotExist())
+            .andExpect(jsonPath("$.items[0].orderNumber").doesNotExist())
+            .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("FUL-", "buyer@example.com", "+380", "Коваль", "Відділення", "buyerId");
+    }
+
+    @Test
+    void theMigrationMarksOnlyTheOlderReviewsThatMatchAReceivedPurchase() throws Exception {
+        MockHttpSession bought = buyer("Олена");
+        MockHttpSession onTheWay = buyer("Марко");
+        MockHttpSession never = buyer("Ніна");
+        order(buyerId(bought), product, "delivered");
+        order(buyerId(onTheWay), product, "shipped");
+        String sql = new String(getClass().getResourceAsStream(
+                "/db/migration/V20270113_1200__reviews_verified_purchase.sql").readAllBytes(),
+            java.nio.charset.StandardCharsets.UTF_8);
+        List<String> updates = java.util.Arrays.stream(sql.replaceAll("(?m)^\\s*--.*$", "").split(";"))
+            .map(String::strip)
+            .filter(statement -> statement.startsWith("UPDATE"))
+            .toList();
+        assertThat(updates).hasSize(3);
+        new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            // The reviews as they were before the migration (all three «Купила на FULLA» false/true).
+            jdbc.sql("ALTER TABLE product_reviews DROP CONSTRAINT product_reviews_verified_item").update();
+            for (MockHttpSession session : List.of(bought, onTheWay, never)) {
+                try {
+                    jdbc.sql("""
+                            INSERT INTO product_reviews (product_id, buyer_id, rating, text, size_label, verified_purchase)
+                            VALUES (:p, :b, 5, 'Старий', 'S', true)
+                            """).param("p", product).param("b", buyerId(session)).update();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+            updates.forEach(update -> jdbc.sql(update).update());
+            var rows = jdbc.sql("""
+                    SELECT b.display_name, r.verified_purchase, r.order_item_id IS NOT NULL AS tied, r.size_label
+                    FROM product_reviews r JOIN buyer_accounts b ON b.id = r.buyer_id
+                    WHERE r.product_id = :p ORDER BY b.display_name
+                    """).param("p", product)
+                .query((rs, n) -> rs.getString(1) + ":" + rs.getBoolean(2) + ":" + rs.getBoolean(3) + ":"
+                    + rs.getString(4))
+                .list();
+            // None deleted; only the received purchase is verified, with the purchased size.
+            assertThat(rows).containsExactly("Марко:false:false:S", "Ніна:false:false:S", "Олена:true:true:M");
+            tx.setRollbackOnly();
+        });
+        assertThat(jdbc.sql("SELECT count(*) FROM product_reviews WHERE product_id = :p").param("p", product)
+            .query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void whatTheBuyerCanReview() throws Exception {
+        mvc.perform(get("/api/me/reviewable")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me/reviewable").session(brand)).andExpect(status().isForbidden());
+
+        MockHttpSession olena = received("Олена", product);
+        UUID dress = product(brandId, "Сукня");
+        order(buyerId(olena), dress, "delivered");
+        // A repeat order of the светр: asked once.
+        order(buyerId(olena), product, "delivered");
+        // Not received yet: not listed.
+        order(buyerId(olena), product(brandId, "Штани"), "shipped");
+        mvc.perform(get("/api/me/reviewable").session(olena))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.toReview.length()").value(2))
+            .andExpect(jsonPath("$.toReview[*].productId").value(
+                org.hamcrest.Matchers.containsInAnyOrder(product.toString(), dress.toString())))
+            .andExpect(jsonPath("$.toReview[0].orderItemId").exists())
+            .andExpect(jsonPath("$.toReview[0].orderNumber").value(org.hamcrest.Matchers.startsWith("FUL-")))
+            .andExpect(jsonPath("$.toReview[0].sizeLabel").value("M"))
+            .andExpect(jsonPath("$.toReview[0].rating").doesNotExist())
+            .andExpect(jsonPath("$.reviewed").isEmpty());
+
+        write(olena, product, review(4, "Добре")).andExpect(status().isOk());
+        mvc.perform(get("/api/me/reviewable").session(olena))
+            .andExpect(jsonPath("$.toReview.length()").value(1))
+            .andExpect(jsonPath("$.toReview[0].productId").value(dress.toString()))
+            // Both lines of the светр show «Ваш відгук ★★★★☆».
+            .andExpect(jsonPath("$.reviewed.length()").value(2))
+            .andExpect(jsonPath("$.reviewed[0].rating").value(4));
+        // Another buyer sees only their own.
+        mvc.perform(get("/api/me/reviewable").session(buyer("Марко")))
+            .andExpect(jsonPath("$.toReview").isEmpty())
+            .andExpect(jsonPath("$.reviewed").isEmpty());
     }
 
     @Test
     void sortAndPages() throws Exception {
         for (int i = 0; i < 12; i++) {
-            write(buyer("Б" + i), product, review(1 + i % 5, "Відгук " + i)).andExpect(status().isOk());
+            write(received("Б" + i, product), product, review(1 + i % 5, "Відгук " + i)).andExpect(status().isOk());
         }
         String first = mvc.perform(get("/api/products/" + product + "/reviews?sort=best"))
             .andExpect(jsonPath("$.items.length()").value(10))
@@ -206,7 +370,7 @@ class ReviewsTest {
 
     @Test
     void theBrandSeesOnlyItsOwnAndAnswers() throws Exception {
-        MockHttpSession olena = buyer("Олена");
+        MockHttpSession olena = received("Олена", product);
         String id = reviewId(write(olena, product, "{\"rating\":2,\"text\":\"Маломірить\",\"fit\":\"RUNS_SMALL\"}"));
 
         // Another brand: nothing, and 404 on its review.
@@ -262,9 +426,9 @@ class ReviewsTest {
     @Test
     void filtersProductAndSeen() throws Exception {
         UUID second = product(brandId, "Сукня");
-        String low = reviewId(write(buyer("А"), product, review(2, "Так собі")));
-        String high = reviewId(write(buyer("Б"), product, review(5, "Супер")));
-        reviewId(write(buyer("В"), second, review(4, "Добре")));
+        String low = reviewId(write(received("А", product), product, review(2, "Так собі")));
+        String high = reviewId(write(received("Б", product), product, review(5, "Супер")));
+        reviewId(write(received("В", second), second, review(4, "Добре")));
 
         mvc.perform(get("/api/brand/reviews?filter=low").session(brand))
             .andExpect(jsonPath("$.items.length()").value(1))
@@ -290,7 +454,7 @@ class ReviewsTest {
 
     @Test
     void aReportHidesTheReviewFromEveryone() throws Exception {
-        String id = reviewId(write(buyer("Олена"), product, review(1, "Спам спам спам")));
+        String id = reviewId(write(received("Олена", product), product, review(1, "Спам спам спам")));
         mvc.perform(post("/api/brand/reviews/" + id + "/report").session(brand).with(csrf()))
             .andExpect(status().isNoContent());
         mvc.perform(get("/api/products/" + product + "/reviews"))
@@ -306,19 +470,19 @@ class ReviewsTest {
     @Test
     void insightsFromThirtyPercentOfAtLeastThreeReviews() throws Exception {
         // Светр: 2 of 3 say «маломірить» (67 %) → a hint.
-        write(buyer("А"), product, "{\"rating\":3,\"text\":\"Мало\",\"fit\":\"RUNS_SMALL\"}");
-        write(buyer("Б"), product, "{\"rating\":3,\"text\":\"Мало\",\"fit\":\"RUNS_SMALL\"}");
-        write(buyer("В"), product, "{\"rating\":5,\"text\":\"Норм\",\"fit\":\"TRUE_TO_SIZE\"}");
+        write(received("А", product), product, "{\"rating\":3,\"text\":\"Мало\",\"fit\":\"RUNS_SMALL\"}");
+        write(received("Б", product), product, "{\"rating\":3,\"text\":\"Мало\",\"fit\":\"RUNS_SMALL\"}");
+        write(received("В", product), product, "{\"rating\":5,\"text\":\"Норм\",\"fit\":\"TRUE_TO_SIZE\"}");
         // Сукня: 1 of 4 says «великомірить» (25 %) → none.
         UUID dress = product(brandId, "Сукня");
-        write(buyer("Г"), dress, "{\"rating\":3,\"text\":\"Велика\",\"fit\":\"RUNS_LARGE\"}");
+        write(received("Г", dress), dress, "{\"rating\":3,\"text\":\"Велика\",\"fit\":\"RUNS_LARGE\"}");
         for (String name : List.of("Д", "Е", "Є")) {
-            write(buyer(name), dress, review(5, "Добре"));
+            write(received(name, dress), dress, review(5, "Добре"));
         }
         // Штани: 2 of 2 → too few reviews.
         UUID trousers = product(brandId, "Штани");
-        write(buyer("Ж"), trousers, "{\"rating\":3,\"text\":\"Великі\",\"fit\":\"RUNS_LARGE\"}");
-        write(buyer("З"), trousers, "{\"rating\":3,\"text\":\"Великі\",\"fit\":\"RUNS_LARGE\"}");
+        write(received("Ж", trousers), trousers, "{\"rating\":3,\"text\":\"Великі\",\"fit\":\"RUNS_LARGE\"}");
+        write(received("З", trousers), trousers, "{\"rating\":3,\"text\":\"Великі\",\"fit\":\"RUNS_LARGE\"}");
 
         mvc.perform(get("/api/brand/reviews/insights").session(brand))
             .andExpect(jsonPath("$.length()").value(1))
@@ -364,6 +528,16 @@ class ReviewsTest {
                 .content("{\"name\":\"" + name + "\",\"login\":\"" + email + "\",\"password\":\"secret-123\"}"))
             .andExpect(status().isCreated())
             .andReturn().getRequest().getSession(false);
+    }
+
+    /** A buyer who ordered each product and received it (the brand order delivered). */
+    private MockHttpSession received(String name, UUID... products) throws Exception {
+        MockHttpSession session = buyer(name);
+        UUID id = buyerId(session);
+        for (UUID productId : products) {
+            order(id, productId, "delivered");
+        }
+        return session;
     }
 
     private UUID buyerId(MockHttpSession buyer) throws Exception {

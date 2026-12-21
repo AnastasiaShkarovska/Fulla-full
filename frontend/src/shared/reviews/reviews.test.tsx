@@ -4,8 +4,13 @@ import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { ApiError } from "../../api/client";
-import type { FeedCard, Review, ReviewPage } from "../../api/types";
-import { loginPathWithNext, parseNextPath } from "../loginNext";
+import type {
+  FeedCard,
+  PurchasedItem,
+  Review,
+  ReviewPage,
+} from "../../api/types";
+import { parseNextPath } from "../loginNext";
 import { messages, reviewTexts as t } from "../messages";
 import { OpenProductCard } from "../ProductCard/ProductCard";
 import { AllReviewsView } from "./AllReviewsDialog";
@@ -19,13 +24,14 @@ import {
 } from "./ReviewFormDialog";
 import {
   EMPTY_REVIEW_FORM,
+  cardReviewAction,
   fitChips,
   isLongReview,
   previewText,
   ratingForKey,
   reviewRequest,
+  orderPurchases,
   sizeFitLine,
-  sizeOptions,
   validateReview,
 } from "./reviewLogic";
 import { reviewsPath } from "./reviewsApi";
@@ -53,6 +59,20 @@ function review(over: Partial<Review> = {}): Review {
     brandReply: null,
     brandRepliedAt: null,
     mine: false,
+    ...over,
+  };
+}
+
+function purchase(over: Partial<PurchasedItem> = {}): PurchasedItem {
+  return {
+    orderItemId: "oi1",
+    orderNumber: "FUL-2026-000000001",
+    productId: "p1",
+    productName: "Светр оверсайз",
+    photoUrl: null,
+    sizeLabel: "M",
+    deliveredAt: "2026-12-15T10:00:00Z",
+    rating: null,
     ...over,
   };
 }
@@ -106,7 +126,7 @@ describe("the card's reviews block", () => {
           { count: 12 },
         )}
         brandName="Lileya"
-        hasMine={false}
+        action="write"
         onAll={() => {}}
         onWrite={() => {}}
         {...props}
@@ -127,14 +147,23 @@ describe("the card's reviews block", () => {
     expect(out).toContain("Залишити відгук");
   });
 
-  it("each review: name or «Покупець», stars, «Розмір S · В розмір», «✓ Купила на FULLA»", () => {
+  it("each review: name or «Покупець», stars, «Розмір: S · В розмір», «✓ Покупка підтверджена»", () => {
     const out = html();
     expect(out).toContain("Олена");
     expect(out).toContain("Покупець");
     expect(out).toContain('aria-label="4 з 5"');
-    expect(out).toContain("★★★★<!-- -->☆");
-    expect(out).toContain("Розмір S · В розмір");
-    expect(out.match(/✓ Купила на FULLA/g)).toHaveLength(1);
+    // 5 soft stars: four gold, one empty (Star.tsx), no text stars.
+    expect(out).not.toContain("★★★★");
+    expect(out).toMatch(
+      /aria-label="4 з 5">(?:<svg[^>]*data-fill="1"[\s\S]*?<\/svg>){4}<svg[^>]*data-fill="0"/,
+    );
+    expect(out).toContain("Розмір: S · В розмір");
+    // Only the verified review has the mark: an olive tick (an icon) and the text.
+    expect(out.match(/Покупка підтверджена/g)).toHaveLength(1);
+    expect(out).toMatch(
+      /data-verified=""[^>]*>\s*<svg[^>]*verifiedIcon[\s\S]*?<\/svg>Покупка підтверджена/,
+    );
+    expect(out).not.toContain("Купила на FULLA");
   });
 
   it("the brand's reply in a grey block «<BRAND>: …»", () => {
@@ -153,19 +182,40 @@ describe("the card's reviews block", () => {
     expect(out).not.toContain(long);
   });
 
-  it("«Редагувати мій відгук» with an own review; no «Усі відгуки» and an invitation without any", () => {
-    expect(html({ hasMine: true })).toContain("Редагувати мій відгук");
-    const empty = html({ page: page([], { count: 0, average: null }) });
-    expect(empty).toContain(t.empty);
+  it("«Редагувати мій відгук» for its author; no button for anybody who didn't receive the item", () => {
+    expect(html({ action: "edit" })).toContain("Редагувати мій відгук");
+    const none = html({ action: null });
+    expect(none).not.toContain("Залишити відгук");
+    expect(none).not.toContain("Редагувати мій відгук");
+    const empty = html({
+      page: page([], { count: 0, average: null }),
+      action: null,
+    });
+    expect(empty).toContain(
+      "Поки що немає відгуків. Відгук можуть залишити ті, хто купив цю річ.",
+    );
+    expect(empty).not.toContain("Будьте першими");
     expect(empty).not.toContain("Усі відгуки");
-    expect(empty).toContain("Залишити відгук");
+    expect(empty).not.toContain("Залишити відгук");
+  });
+
+  it("«Залишити відгук» only for a buyer who received this product and has no review of it", () => {
+    const received = [purchase({ productId: CARD.id })];
+    expect(cardReviewAction(CARD.id, false, received)).toBe("write");
+    expect(cardReviewAction(CARD.id, true, received)).toBe("edit");
+    // A guest or a buyer who didn't buy it / hasn't received it (not in «що я можу оцінити»).
+    expect(cardReviewAction(CARD.id, false, null)).toBeNull();
+    expect(cardReviewAction(CARD.id, false, [])).toBeNull();
+    expect(
+      cardReviewAction(CARD.id, false, [purchase({ productId: "other" })]),
+    ).toBeNull();
   });
 
   it("clicks, taps and keys inside never flip or swipe the card", () => {
     const tree = CardReviewsView({
       page: page([review()]),
       brandName: "Lileya",
-      hasMine: false,
+      action: "write",
       onAll: () => {},
       onWrite: () => {},
     });
@@ -193,6 +243,8 @@ describe("the card's reviews block", () => {
       </QueryClientProvider>,
     );
     expect(back).toContain("Відгуки · 1");
+    // A guest: no «Залишити відгук» on the card.
+    expect(back).not.toContain("Залишити відгук");
   });
 });
 
@@ -292,7 +344,7 @@ describe("the review form", () => {
       values: { ...EMPTY_REVIEW_FORM, rating: 3, text: "Гарний" },
       errors: {},
       formError: null,
-      sizes: ["S", "M"],
+      purchasedSize: "M",
       editing: false,
       busy: null,
       confirmDelete: false,
@@ -352,20 +404,21 @@ describe("the review form", () => {
     expect(event.preventDefault).toHaveBeenCalled();
   });
 
-  it("the size of the product's sizes (optional), three fit buttons, the N/1000 counter", () => {
-    expect(sizeOptions(CARD.sizes)).toEqual(["S", "M"]);
+  it("the purchased size (no size to choose), «Розмір підійшов?» (optional), the N/1000 counter", () => {
     const out = renderToString(<ReviewFormView {...form().props} />);
-    expect(out).toContain("Не вказувати");
-    expect(out).toContain('<option value="M">M</option>');
-    expect(out).toContain("В розмір");
-    expect(out).toContain("Маломірить");
-    expect(out).toContain("Великомірить");
+    expect(out).toContain("Ви купили розмір M");
+    expect(out).not.toContain("<select");
+    expect(out).toContain("Розмір підійшов?");
+    expect(out).toContain("необов&#x27;язково");
+    expect(out).toMatch(/Маломірить[\s\S]*Точно[\s\S]*Великомірить/);
     expect(out).toContain("6/1000");
     expect(out).toContain("Надіслати");
     expect(out).not.toContain("Видалити");
     expect(
-      renderToString(<ReviewFormView {...form({ sizes: [] }).props} />),
-    ).not.toContain("Не вказувати");
+      renderToString(
+        <ReviewFormView {...form({ purchasedSize: null }).props} />,
+      ),
+    ).not.toContain("Ви купили");
   });
 
   it("a fit button toggles", () => {
@@ -405,18 +458,8 @@ describe("the review form", () => {
       }),
     ).toEqual({});
     expect(
-      reviewRequest({
-        rating: 5,
-        text: "  Гарний  ",
-        sizeLabel: "",
-        fit: "RUNS_LARGE",
-      }),
-    ).toEqual({
-      rating: 5,
-      text: "Гарний",
-      sizeLabel: null,
-      fit: "RUNS_LARGE",
-    });
+      reviewRequest({ rating: 5, text: "  Гарний  ", fit: "RUNS_LARGE" }),
+    ).toEqual({ rating: 5, text: "Гарний", fit: "RUNS_LARGE" });
   });
 
   it("shows the errors, the 422 «неприпустимі слова» under the text", () => {
@@ -430,6 +473,10 @@ describe("the review form", () => {
       form: null,
     });
     expect(messages.REVIEW_TEXT_REJECTED).toContain("неприпустимі слова");
+    // 403 REVIEW_NOT_PURCHASED: once for the form.
+    expect(serverErrors(new ApiError(403, "REVIEW_NOT_PURCHASED")).form).toBe(
+      messages.REVIEW_NOT_PURCHASED,
+    );
     expect(serverErrors(new ApiError(429, "TOO_MANY_REQUESTS")).form).toBe(
       t.tooMany,
     );
@@ -448,7 +495,6 @@ describe("the review form", () => {
     expect(initialValues(mine)).toEqual({
       rating: 2,
       text: mine.text,
-      sizeLabel: "",
       fit: null,
     });
     expect(initialValues(null)).toEqual(EMPTY_REVIEW_FORM);
@@ -466,9 +512,9 @@ describe("the review form", () => {
     ).toContain("Точно видалити?");
   });
 
-  it("«Розмір S · В розмір» and its parts", () => {
-    expect(sizeFitLine("S", "TRUE_TO_SIZE")).toBe("Розмір S · В розмір");
-    expect(sizeFitLine("S", null)).toBe("Розмір S");
+  it("«Розмір: S · В розмір» and its parts", () => {
+    expect(sizeFitLine("S", "TRUE_TO_SIZE")).toBe("Розмір: S · В розмір");
+    expect(sizeFitLine("S", null)).toBe("Розмір: S");
     expect(sizeFitLine(null, "RUNS_LARGE")).toBe("Великомірить");
     expect(sizeFitLine(null, null)).toBeNull();
     expect(fitChips(page([]).summary).map((chip) => chip.fit)).toEqual([
@@ -478,14 +524,22 @@ describe("the review form", () => {
   });
 });
 
-describe("a guest's «Залишити відгук»", () => {
-  it("goes to /login and comes back to the page", () => {
-    const path = loginPathWithNext("/catalog?category=sweaters");
-    expect(path).toBe("/login?next=%2Fcatalog%3Fcategory%3Dsweaters");
-    const search = new URLSearchParams(path.split("?")[1]);
-    expect(parseNextPath(search)).toBe("/catalog?category=sweaters");
+describe("«Мої замовлення»: the received lines of an order", () => {
+  it("each line once: those to review and those reviewed, of this order only", () => {
+    const toReview = [purchase({ orderItemId: "a", orderNumber: "FUL-1" })];
+    const reviewed = [
+      purchase({ orderItemId: "b", orderNumber: "FUL-1", rating: 4 }),
+      purchase({ orderItemId: "c", orderNumber: "FUL-2", rating: 5 }),
+    ];
+    expect(
+      orderPurchases("FUL-1", { toReview, reviewed }).map((i) => i.orderItemId),
+    ).toEqual(["a", "b"]);
+    expect(orderPurchases("FUL-3", { toReview, reviewed })).toEqual([]);
+    expect(orderPurchases("FUL-1", null)).toEqual([]);
   });
+});
 
+describe("the login's «next»", () => {
   it("never leaves the site after login", () => {
     for (const next of [
       "https://evil.example",

@@ -583,3 +583,26 @@ export function GiftIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A QR code: «QR-кодом через застосунок банку» and «Сканувати» at checkout. */
+export function QrIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="3.5" width="6" height="6" rx="0.5" />
+      <rect x="14.5" y="3.5" width="6" height="6" rx="0.5" />
+      <rect x="3.5" y="14.5" width="6" height="6" rx="0.5" />
+      <path d="M14.5 14.5h2.5v2.5h-2.5zM18 18h2.5v2.5H18zM14.5 20.5h1M20.5 14.5v1" />
+    </Icon>
+  );
+}
+
+/** «Під мої мірки» (shared/tailoring): open scissors. */
+export function ScissorsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="6" cy="6.5" r="2.5" />
+      <circle cx="6" cy="17.5" r="2.5" />
+      <path d="M8.2 7.7 20 17M8.2 16.3 20 7M13.5 12h0" />
+    </Icon>
+  );
+}

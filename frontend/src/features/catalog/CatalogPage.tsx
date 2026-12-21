@@ -407,9 +407,9 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
     ).matches;
     // With the laptop column open, its row goes to the top: the sticky panel then fits the
     // window, «Показати N товарів» included. Otherwise the toolbar with the count does.
-    // A brand page has no «Усі товари» row: the list itself then.
+    // A brand page has no «Усі товари» heading (only «Фільтри» there): the list itself then.
     const target =
-      (filtersOpen && !isDrawer) || toolbarRef.current?.childElementCount === 0
+      (filtersOpen && !isDrawer) || titleRef.current === null
         ? catalogRef
         : toolbarRef;
     target.current?.scrollIntoView({
@@ -518,7 +518,10 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
             brandCount: options.length,
           }) && <BrandTiles options={feed.isPending ? null : options} />}
 
-        <div ref={toolbarRefCallback} className={styles.toolbar}>
+        <div
+          ref={toolbarRefCallback}
+          className={`${styles.toolbar} ${styles.headRow}`}
+        >
           {brandView === null && (
             // tabIndex -1: the focus comes here after a choice in the header menu (see above).
             <h2 ref={titleRef} className={styles.title} tabIndex={-1}>
@@ -556,13 +559,13 @@ export function CatalogPage({ view = "home" }: { view?: CatalogView }) {
               )}
             </h2>
           )}
+          {/* «Фільтри ②» in the same row, at the right of the heading (alone on a brand page). */}
+          <FiltersBar
+            panelId={PANEL_ID}
+            count={activeCount}
+            className={styles.filtersBar}
+          />
         </div>
-        {/* The row of filter chips: «Фільтри · N» and the quick chips, over the grid. */}
-        <FiltersBar
-          panelId={PANEL_ID}
-          count={activeCount}
-          className={styles.filtersBar}
-        />
         {loadingMore && (
           <p className={styles.loadingMore} role="status">
             {t.loadingMore(

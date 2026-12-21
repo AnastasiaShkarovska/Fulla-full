@@ -23,9 +23,6 @@ final class QuestionViews {
     /** POST …/messages/{messageId}/report. */
     record ReportRequest(String reason) {}
 
-    /** PUT /api/cabinet/questions/{id}/public. */
-    record PublicRequest(Boolean isPublic) {}
-
     /** POST /api/admin/question-reports/{id}/resolve. */
     record ResolveRequest(String action) {}
 
@@ -46,12 +43,12 @@ final class QuestionViews {
      * opened yet (buyer) or the thread waits for the brand (brand). {@code overdue}: OPEN for
      * longer than {@code fulla.questions.answer-hours}.
      */
-    record Summary(UUID id, ProductRef product, Topic topic, Status status, boolean isPublic, String askedBy,
+    record Summary(UUID id, ProductRef product, Topic topic, Status status, String askedBy,
             String lastMessage, Author lastAuthor, boolean unread, boolean overdue, int messagesCount,
             Instant createdAt, Instant updatedAt) {}
 
     /** A whole thread. */
-    record Thread(UUID id, ProductRef product, Topic topic, Status status, boolean isPublic, String askedBy,
+    record Thread(UUID id, ProductRef product, Topic topic, Status status, String askedBy,
             boolean overdue, boolean canReply, List<Message> messages, Instant createdAt, Instant updatedAt) {}
 
     /** GET /api/questions/unread-count. */
@@ -59,12 +56,6 @@ final class QuestionViews {
 
     /** GET /api/cabinet/questions/counts: the cabinet's tabs and the menu badge ({@code open}). */
     record BrandCounts(int open, int answered, int closed, int overdue) {}
-
-    /** The public Q&A of a product. */
-    record QaItem(UUID id, Topic topic, String question, String askedBy, Instant askedAt, String answer,
-            Instant answeredAt) {}
-
-    record QaPage(int count, List<QaItem> items) {}
 
     /* ---------- The administrator ---------- */
 

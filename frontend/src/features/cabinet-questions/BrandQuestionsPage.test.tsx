@@ -3,22 +3,28 @@ import { renderToString as render } from "react-dom/server";
 
 const renderToString = (node: Parameters<typeof render>[0]) =>
   render(node).replaceAll("<!-- -->", "");
-import type { QuestionSummary, QuestionThread } from "../../api/types";
+import { readFileSync } from "node:fs";
+import type { QuestionSummary } from "../../api/types";
 import {
   BrandQuestionItem,
   QuestionsNavLabel,
-  canMakePublic,
   filterOf,
   tabCount,
+  topicLabel,
 } from "./BrandQuestionsPage";
 
 function summary(over: Partial<QuestionSummary> = {}): QuestionSummary {
   return {
     id: "t1",
-    product: { id: "p1", name: "Светр", priceUah: 2400, brandName: "Lileya" },
+    product: {
+      id: "p1",
+      name: "Светр",
+      photoUrl: "https://cdn.example.com/p.jpg",
+      priceUah: 2400,
+      brandName: "Lileya",
+    },
     topic: "STOCK",
     status: "OPEN",
-    isPublic: false,
     askedBy: null,
     lastMessage: "Є M?",
     lastAuthor: "BUYER",
@@ -31,9 +37,11 @@ function summary(over: Partial<QuestionSummary> = {}): QuestionSummary {
   };
 }
 
-describe("«Питання» of the brand cabinet", () => {
+describe("«Питання покупців» of the brand cabinet", () => {
   it("has a badge of the questions waiting for an answer", () => {
-    expect(renderToString(<QuestionsNavLabel count={0} />)).toBe("Питання");
+    expect(renderToString(<QuestionsNavLabel count={0} />)).toBe(
+      "Питання покупців",
+    );
     const html = renderToString(<QuestionsNavLabel count={3} />);
     expect(html).toContain(">3<");
     expect(html).toContain("3 питання без відповіді");
@@ -57,7 +65,45 @@ describe("«Питання» of the brand cabinet", () => {
     expect(fresh).toContain("Покупець · Наявність");
   });
 
-  it("has the tabs «Нові» / «Відповіли» / «Закриті»", () => {
+  it("a row: the product's photo and name, the text, the date, the buyer's name — no e-mail", () => {
+    const html = renderToString(
+      <BrandQuestionItem
+        question={summary({ askedBy: "Олена К.", topic: "OTHER" })}
+        current={false}
+        onOpen={() => {}}
+      />,
+    );
+    expect(html).toContain('src="https://cdn.example.com/p.jpg"');
+    expect(html).toContain("Светр");
+    expect(html).toContain("Є M?");
+    expect(html).toContain("10.12.2026");
+    // The card's question has no topic: only the name.
+    expect(html).toMatch(/>Олена К\.</);
+    expect(html).not.toContain("@");
+    expect(topicLabel("OTHER")).toBeNull();
+    expect(topicLabel("SIZE")).toBe("Розмір і заміри");
+  });
+
+  it("marks an answered question «✓ Відповіли»", () => {
+    const answered = renderToString(
+      <BrandQuestionItem
+        question={summary({ status: "ANSWERED", lastAuthor: "BRAND" })}
+        current={false}
+        onOpen={() => {}}
+      />,
+    );
+    expect(answered).toContain("✓ Відповіли");
+    const open = renderToString(
+      <BrandQuestionItem
+        question={summary()}
+        current={false}
+        onOpen={() => {}}
+      />,
+    );
+    expect(open).not.toContain("Відповіли");
+  });
+
+  it("has the tabs «Без відповіді» / «Відповіли» / «Закриті»", () => {
     expect(filterOf(null)).toBe("NEW");
     expect(filterOf("CLOSED")).toBe("CLOSED");
     expect(filterOf("x")).toBe("NEW");
@@ -67,24 +113,13 @@ describe("«Питання» of the brand cabinet", () => {
     expect(tabCount(undefined, "CLOSED")).toBeNull();
   });
 
-  it("allows «Показати всім» only with a visible answer of the brand", () => {
-    const base = {
-      id: "m",
-      text: "x",
-      mine: false,
-      reportedByMe: false,
-      createdAt: "2026-12-10T10:00:00Z",
-    };
-    const thread = (messages: QuestionThread["messages"]) =>
-      ({ messages }) as QuestionThread;
-    expect(
-      canMakePublic(thread([{ ...base, author: "BUYER", hidden: false }])),
-    ).toBe(false);
-    expect(
-      canMakePublic(thread([{ ...base, author: "BRAND", hidden: true }])),
-    ).toBe(false);
-    expect(
-      canMakePublic(thread([{ ...base, author: "BRAND", hidden: false }])),
-    ).toBe(true);
+  it("answers with «Відповісти»; no «Показати всім» — questions are private", () => {
+    const page = readFileSync(
+      new URL("./BrandQuestionsPage.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(page).toContain("sendLabel={b.reply}");
+    expect(page).not.toMatch(/isPublic|setQuestionPublic|publicLabel/);
+    expect(page).toContain("{b.privateNote}");
   });
 });

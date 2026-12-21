@@ -112,6 +112,8 @@ public enum ErrorCode {
     TRY_ON_GARMENT_UNSUPPORTED,
     /** Product reviews: the text contains a word of the swear-word list (reviews/banned-words.txt). */
     REVIEW_TEXT_REJECTED,
+    /** A review without a received purchase of the product (403): only buyers who got it may write one. */
+    REVIEW_NOT_PURCHASED,
     // Returns and exchanges (ADR-0034)
     /** A field of the request is wrong (type, reason, comment, lines, photos, a reason to reject…): see {@code fields}. */
     RETURN_INVALID,
@@ -123,6 +125,15 @@ public enum ErrorCode {
     RETURN_QUANTITY_EXCEEDED,
     /** The exchange size or colour is not another variant of the same product, or is not in stock. */
     EXCHANGE_VARIANT_UNAVAILABLE,
+    // «Пошиття під мірки» (2027-01-12)
+    /**
+     * The buyer's measurements: a required one is missing, a value is out of its range
+     * (Measurements), an unknown key, or the comment is too long; {@code fields} names each one
+     * ({@code measurements.chest}, {@code measurementComment}). Also measurements on an ordinary size.
+     */
+    MEASUREMENTS_INVALID,
+    /** The brand's tailoring settings: surcharge, sewing days or the measurements to ask; see {@code fields}. */
+    TAILORING_INVALID,
     TOO_MANY_REQUESTS,
     SERVICE_UNAVAILABLE
 }

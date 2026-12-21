@@ -4,7 +4,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
 import { Link, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
-import type { Cart, PaymentMethod } from "../../api/types";
+import type {
+  Cart,
+  CartLine,
+  PaymentMethod,
+  PaymentRedirect,
+} from "../../api/types";
 import {
   BonusToggle,
   DiscountLines,
@@ -37,11 +42,18 @@ import {
   cartTexts,
   checkoutTexts as t,
   errorText,
+  tailoringTexts,
 } from "../../shared/messages";
+import {
+  hasTailored,
+  parcelLeadTime,
+} from "../../shared/tailoring/checkoutTailoring";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { PageHeading } from "../../shared/PageHeading/PageHeading";
 import { formatPrice } from "../../shared/price";
 import { goToPayment, placeOrder, saveDeliveryAfterOrder } from "./api";
+import { QrPayDialog } from "./QrPayDialog";
+import { QrIcon } from "../../shared/icons";
 import {
   advanceStep,
   allErrors,
@@ -123,7 +135,17 @@ function CheckoutForm({ cart }: { cart: Cart }) {
   const reducedMotion = useReducedMotion() === true;
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  // «Під мірки» (api.md §2.8): «Я розумію» under the no-return warning is required.
+  const [understood, setUnderstood] = useState(false);
+  const [understoodError, setUnderstoodError] = useState(false);
+  const understoodRef = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
+  // «QR-кодом через застосунок банку»: the placed order's payment page, shown as a QR code.
+  const [qrPayment, setQrPayment] = useState<{
+    orderNumber: string;
+    amountUah: number;
+    redirect: PaymentRedirect;
+  } | null>(null);
   const [prefilled, setPrefilled] = useState(false);
   const deliveryProfile = useDeliveryProfile();
   const savedProfile = buyer !== null ? deliveryProfile.data : undefined;
@@ -143,11 +165,13 @@ function CheckoutForm({ cart }: { cart: Cart }) {
   const methods = discounts.quote?.paymentMethods ?? ALL_METHODS;
   // Only the brands with an available line ship a parcel (the others stay in the cart).
   const brandCount = availableGroups(cart.groups).length;
+  const tailored = hasTailored(cart);
   // A method a brand does not accept is never sent: the first accepted one takes its place.
   const paymentMethod: PaymentMethod =
     methods.includes(values.paymentMethod) || methods.length === 0
       ? values.paymentMethod
       : methods[0]!;
+  const payByQr = paymentMethod === "CARD" && values.payByQr;
   const saveProfile = shouldSaveProfile(
     buyer !== null,
     saveChoice,
@@ -248,6 +272,11 @@ function CheckoutForm({ cart }: { cart: Cart }) {
       showErrors(found);
       return;
     }
+    if (tailored && !understood) {
+      setUnderstoodError(true);
+      understoodRef.current?.focus();
+      return;
+    }
     setErrors({});
     setSubmitting(true);
     setFormError(null);
@@ -269,6 +298,13 @@ function CheckoutForm({ cart }: { cart: Cart }) {
         await navigate(
           `/checkout/pay?order=${encodeURIComponent(placed.orderNumber)}`,
         );
+      } else if (placed.payment !== undefined && payByQr) {
+        // The QR code of the payment page; this window waits for the payment.
+        setQrPayment({
+          orderNumber: placed.orderNumber,
+          amountUah: placed.totalUah,
+          redirect: placed.payment,
+        });
       } else if (placed.payment !== undefined) {
         goToPayment(placed.payment, (path) => void navigate(path));
       } else {
@@ -384,11 +420,15 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             done={stepDone(2, values, steps)}
             onToggle={toggle}
             summary={
-              paymentMethod === "CARD" ? t.payCardSummary : t.payCodSummary
+              paymentMethod === "COD"
+                ? t.payCodSummary
+                : payByQr
+                  ? t.payQrSummary
+                  : t.payCardSummary
             }
           >
             <PaymentStep
-              values={{ ...values, paymentMethod }}
+              values={{ ...values, paymentMethod, payByQr }}
               update={update}
               methods={methods}
               brandCount={brandCount}
@@ -425,6 +465,42 @@ function CheckoutForm({ cart }: { cart: Cart }) {
               </span>
             </label>
             <FieldError code={errors.acceptTerms} />
+            {tailored && (
+              <div className={css.tailorWarning} data-tailor-warning="">
+                <p id="tailor-warning" className={css.tailorWarningText}>
+                  {tailoringTexts.noReturnWarning}
+                </p>
+                <label className={styles.choice}>
+                  <input
+                    ref={understoodRef}
+                    type="checkbox"
+                    required
+                    checked={understood}
+                    aria-invalid={understoodError && !understood}
+                    aria-describedby={
+                      understoodError && !understood
+                        ? "tailor-warning tailor-understood-error"
+                        : "tailor-warning"
+                    }
+                    data-tailor-understood=""
+                    onChange={(event) => {
+                      setUnderstood(event.target.checked);
+                      if (event.target.checked) setUnderstoodError(false);
+                    }}
+                  />
+                  <span>{tailoringTexts.understand}</span>
+                </label>
+                {understoodError && !understood && (
+                  <p
+                    id="tailor-understood-error"
+                    className={styles.problem}
+                    role="alert"
+                  >
+                    {tailoringTexts.understandRequired}
+                  </p>
+                )}
+              </div>
+            )}
             {paymentMethod === "CARD" && (
               <p className={styles.muted}>{t.reservationNote}</p>
             )}
@@ -446,9 +522,11 @@ function CheckoutForm({ cart }: { cart: Cart }) {
             >
               {submitting
                 ? t.submitting
-                : paymentMethod === "CARD"
-                  ? `${t.submitCard} · ${formatPrice(totalUah)}`
-                  : `${t.submitCod} · ${formatPrice(totalUah)}`}
+                : paymentMethod === "COD"
+                  ? `${t.submitCod} · ${formatPrice(totalUah)}`
+                  : payByQr
+                    ? `${t.submitQr} · ${formatPrice(totalUah)}`
+                    : `${t.submitCard} · ${formatPrice(totalUah)}`}
             </button>
           </Step>
         </div>
@@ -466,6 +544,10 @@ function CheckoutForm({ cart }: { cart: Cart }) {
                   onRemove={() => {
                     discounts.removePromo();
                     setPromoInput("");
+                  }}
+                  onScanned={(code) => {
+                    setPromoInput(code);
+                    discounts.apply(code);
                   }}
                   error={discounts.promoError}
                   applying={discounts.applying}
@@ -485,6 +567,13 @@ function CheckoutForm({ cart }: { cart: Cart }) {
           }
         />
       </div>
+      {qrPayment !== null && (
+        <QrPayDialog
+          orderNumber={qrPayment.orderNumber}
+          amountUah={qrPayment.amountUah}
+          redirect={qrPayment.redirect}
+        />
+      )}
     </section>
   );
 }
@@ -615,38 +704,55 @@ export function PaymentStep({
     <fieldset className={styles.choices}>
       {(
         [
-          ["CARD", t.payCard, t.payCardHint],
-          ["COD", t.payCod, t.payCodHint],
+          ["CARD", false, t.payCard, t.payCardHint, null],
+          [
+            "CARD",
+            true,
+            t.payQr,
+            t.payQrHint,
+            <QrIcon key="qr" className={css.payIcon} />,
+          ],
+          ["COD", false, t.payCod, t.payCodHint, null],
         ] as const
-      ).map(([method, label, hint]) => {
-        const available = methods.includes(method);
-        return (
-          <label
-            key={method}
-            className={styles.choice}
-            data-unavailable={!available || undefined}
-          >
-            <input
-              type="radio"
-              name="paymentMethod"
-              checked={values.paymentMethod === method}
-              disabled={!available}
-              onChange={() => update({ paymentMethod: method })}
-            />
-            <span>
-              <strong>{label}</strong>
-              <br />
-              <span className={styles.muted}>
-                {!available
-                  ? t.payUnavailable
-                  : method === "CARD" && brandCount > 1
-                    ? `${hint} ${t.splitPayments(brandCount)}`
-                    : hint}
+      )
+        // QR: one payment page in one code — an order of several brands pays brand by brand.
+        .filter(([, qr]) => !qr || brandCount <= 1)
+        .map(([method, qr, label, hint, icon]) => {
+          const available = methods.includes(method);
+          return (
+            <label
+              key={qr ? "QR" : method}
+              className={styles.choice}
+              data-unavailable={!available || undefined}
+              data-pay-choice={qr ? "QR" : method}
+            >
+              <input
+                type="radio"
+                name="paymentMethod"
+                checked={
+                  values.paymentMethod === method &&
+                  (method === "COD" || values.payByQr === qr)
+                }
+                disabled={!available}
+                onChange={() => update({ paymentMethod: method, payByQr: qr })}
+              />
+              <span>
+                <strong className={icon === null ? undefined : css.payLabel}>
+                  {icon}
+                  {label}
+                </strong>
+                <br />
+                <span className={styles.muted}>
+                  {!available
+                    ? t.payUnavailable
+                    : method === "CARD" && brandCount > 1
+                      ? `${hint} ${t.splitPayments(brandCount)}`
+                      : hint}
+                </span>
               </span>
-            </span>
-          </label>
-        );
-      })}
+            </label>
+          );
+        })}
     </fieldset>
   );
 }
@@ -697,6 +803,15 @@ export function OrderSummary({
         {availableGroups(cart.groups).map((group) => (
           <div key={group.brandName} className={css.brand}>
             <p className={css.brandName}>{group.brandName}</p>
+            {/* The parcel waits for the sewing: «Пошиття 7–14 днів, потім доставка». */}
+            {parcelLeadTime(group.items) !== null && (
+              <p className={css.note} data-parcel-lead-time="">
+                {tailoringTexts.parcelLeadTime(
+                  parcelLeadTime(group.items)!.min,
+                  parcelLeadTime(group.items)!.max,
+                )}
+              </p>
+            )}
             <ul className={css.items}>
               {group.items.map((item) => (
                 <li key={item.variantId} className={css.item}>
@@ -714,7 +829,7 @@ export function OrderSummary({
                   <div className={css.itemBody}>
                     <p className={css.itemName}>{item.name}</p>
                     <p className={css.itemMeta}>
-                      {sizeName(item.size)} × {item.quantity}
+                      {lineSize(item)} × {item.quantity}
                     </p>
                   </div>
                   <p className={css.itemPrice}>
@@ -734,6 +849,11 @@ export function OrderSummary({
       </div>
     </aside>
   );
+}
+
+/** The size of a summary line: «M», or «Під мірки» for a line sewn to measure. */
+function lineSize(item: CartLine): string {
+  return item.tailored === true ? tailoringTexts.cartSize : sizeName(item.size);
 }
 
 /** «Анастасія Шкаровська · +380 67 123 45 67 · name@mail.com». */

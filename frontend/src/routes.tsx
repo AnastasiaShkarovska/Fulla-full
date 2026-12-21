@@ -26,6 +26,7 @@ import { BrandProductPage } from "./features/cabinet-products/BrandProductPage";
 import { CartPage } from "./features/cart/CartPage";
 import { CheckoutPage } from "./features/checkout/CheckoutPage";
 import {
+  PaymentHandoffPage,
   FakePayPage,
   OrderFailedPage,
   OrderSuccessPage,
@@ -92,6 +93,7 @@ export const routes: RouteObject[] = [
           { path: "/cart", element: <CartPage /> },
           { path: "/checkout", element: <CheckoutPage /> },
           { path: "/checkout/pay/fake", element: <FakePayPage /> },
+          { path: "/checkout/pay/go", element: <PaymentHandoffPage /> },
           { path: "/checkout/pay", element: <PayStepsPage /> },
           { path: "/checkout/return", element: <PaymentReturnPage /> },
           { path: "/checkout/success", element: <OrderSuccessPage /> },

@@ -20,6 +20,13 @@ import returnStyles from "../returns/Returns.module.css";
 import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
 import { getMyOrder, getMyOrders } from "./api";
+import { orderPurchases } from "../../shared/reviews/reviewLogic";
+import { getReviewable, reviewableKey } from "../../shared/reviews/reviewsApi";
+import {
+  PurchaseReviewsView,
+  ReviewPromptView,
+  usePurchaseReview,
+} from "./OrderReviews";
 
 /** /account/orders: the buyer's orders, newest first (ADR-0029). Behind RequireBuyer. */
 export function MyOrdersPage() {
@@ -37,6 +44,13 @@ export function MyOrdersPage() {
     queryFn: getEligibleReturnOrders,
     enabled,
   });
+  // Reviews only from a received purchase: «Залишити відгук» beside each received line.
+  const reviewable = useQuery({
+    queryKey: reviewableKey,
+    queryFn: getReviewable,
+    enabled,
+  });
+  const review = usePurchaseReview();
   if (config.isPending) return <p role="status">{t.loading}</p>;
   if (!enabled) return <NotFoundPage />;
   return (
@@ -44,6 +58,7 @@ export function MyOrdersPage() {
       <h1 id="my-orders-title" className={styles.title}>
         {t.title}
       </h1>
+      <ReviewPromptView toReview={reviewable.data?.toReview ?? []} />
       {orders.isPending && <p role="status">{t.loading}</p>}
       {orders.data?.length === 0 && <p className={styles.empty}>{t.empty}</p>}
       <ul className={styles.list}>
@@ -79,9 +94,14 @@ export function MyOrdersPage() {
                 (part) => part.orderNumber === order.number,
               )}
             />
+            <PurchaseReviewsView
+              items={orderPurchases(order.number, reviewable.data ?? null)}
+              onOpen={review.open}
+            />
           </li>
         ))}
       </ul>
+      {review.dialog}
     </section>
   );
 }

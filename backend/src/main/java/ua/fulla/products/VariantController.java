@@ -34,9 +34,22 @@ class VariantController {
         }
     }
 
-    /** {@code paymentReady}: the brand takes some payment (ADR-0033); else «В кошик» stays disabled. */
+    /**
+     * {@code paymentReady}: the brand takes some payment (ADR-0033); else «В кошик» stays disabled.
+     * {@code tailoring}: «Під мої мірки» (the brand sews this card to the buyer's measurements);
+     * left out while it is off.
+     */
     record PublicVariantsResponse(UUID productId, boolean purchasable, List<VariantResponse> variants,
-            boolean paymentReady) {}
+            boolean paymentReady,
+            @JsonInclude(JsonInclude.Include.NON_NULL) VariantService.PublicTailoring tailoring) {}
+
+    /** «Пошиття під мірки» in the cabinet (GET and PUT). */
+    record TailoringRequest(
+            @NotNull(message = "TAILORING_INVALID: enabled is required") Boolean enabled,
+            @NotNull(message = "TAILORING_INVALID: surchargeUah is required") Integer surchargeUah,
+            Integer leadTimeMinDays,
+            Integer leadTimeMaxDays,
+            List<String> requiredMeasurements) {}
 
     record VariantsRequest(
             @NotNull(message = "VARIANTS_INVALID: variants is required")
@@ -53,7 +66,21 @@ class VariantController {
     PublicVariantsResponse publicVariants(@PathVariable UUID id) {
         VariantService.PublicVariants result = service.publicVariants(id);
         return new PublicVariantsResponse(result.productId(), result.purchasable(),
-            result.variants().stream().map(VariantResponse::of).toList(), result.paymentReady());
+            result.variants().stream().map(VariantResponse::of).toList(), result.paymentReady(),
+            result.tailoring());
+    }
+
+    @GetMapping("/api/brand/products/{id}/tailoring")
+    TailoringSettings tailoring(@AuthenticationPrincipal SessionAccount brand, @PathVariable UUID id) {
+        return service.brandTailoring(brand.accountId(), id);
+    }
+
+    @PutMapping("/api/brand/products/{id}/tailoring")
+    TailoringSettings saveTailoring(@AuthenticationPrincipal SessionAccount brand, @PathVariable UUID id,
+            @Valid @RequestBody TailoringRequest body) {
+        return service.saveTailoring(brand.accountId(), id, new TailoringSettings(body.enabled(),
+            body.surchargeUah(), body.leadTimeMinDays(), body.leadTimeMaxDays(),
+            body.requiredMeasurements() == null ? List.of() : body.requiredMeasurements()));
     }
 
     @GetMapping("/api/brand/products/{id}/variants")

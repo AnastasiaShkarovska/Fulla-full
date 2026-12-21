@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { OrderItemMeasurements } from "../../shared/tailoring/OrderItemMeasurements";
 import { useContext, useState } from "react";
 import { NavLink } from "react-router";
 import { ApiError } from "../../api/client";
@@ -216,6 +217,8 @@ export function BrandOrderBody({
             {item.color ? `, ${item.color}` : ""}
             {item.sku ? ` (${t.sku(item.sku)})` : ""} × {item.quantity} ={" "}
             {formatPrice(item.priceUah * item.quantity)}
+            {/* «Під мірки»: every measurement, the comment, the sewing days. */}
+            <OrderItemMeasurements item={item} full />
           </li>
         ))}
       </ul>

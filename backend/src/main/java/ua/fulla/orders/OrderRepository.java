@@ -38,8 +38,17 @@ class OrderRepository {
             BrandOrderStatus status, int subtotalUah, String ttn, String cancelReason, Instant createdAt,
             PaymentStatus paymentStatus, int amountUah, Instant reservedUntil, Instant stockReleasedAt) {}
 
+    /** {@code measurementsJson} … {@code leadTimeMaxDays}: an item «під мірки»; all null on a size. */
     record ItemRow(UUID brandOrderId, UUID productId, UUID variantId, String productName, String size,
-            String color, String sku, String photoUrl, int unitPriceUah, int quantity) {}
+            String color, String sku, String photoUrl, int unitPriceUah, int quantity,
+            String measurementsJson, String measurementComment, Integer leadTimeMinDays, Integer leadTimeMaxDays) {
+
+        ItemRow(UUID brandOrderId, UUID productId, UUID variantId, String productName, String size,
+                String color, String sku, String photoUrl, int unitPriceUah, int quantity) {
+            this(brandOrderId, productId, variantId, productName, size, color, sku, photoUrl, unitPriceUah, quantity,
+                null, null, null, null);
+        }
+    }
 
     private static final String SELECT_ORDER = """
         SELECT id, number, buyer_id, guest_token, first_name, last_name, phone, email, delivery_method,
@@ -132,9 +141,15 @@ class OrderRepository {
     void insertItem(UUID brandOrderId, ItemRow item) {
         jdbc.sql("""
                 INSERT INTO order_items (brand_order_id, product_id, variant_id, product_name, size_label, color,
-                    sku, photo_url, unit_price_uah, quantity)
-                VALUES (:bo, :product, :variant, :name, :size, :color, :sku, :photo, :price, :qty)
+                    sku, photo_url, unit_price_uah, quantity, measurements, measurement_comment,
+                    lead_time_min_days, lead_time_max_days)
+                VALUES (:bo, :product, :variant, :name, :size, :color, :sku, :photo, :price, :qty,
+                    CAST(:measurements AS jsonb), :comment, :leadMin, :leadMax)
                 """)
+            .param("measurements", item.measurementsJson())
+            .param("comment", item.measurementComment())
+            .param("leadMin", item.leadTimeMinDays())
+            .param("leadMax", item.leadTimeMaxDays())
             .param("bo", brandOrderId)
             .param("product", item.productId())
             .param("variant", item.variantId())
@@ -421,7 +436,11 @@ class OrderRepository {
             rs.getString("sku"),
             rs.getString("photo_url"),
             rs.getInt("unit_price_uah"),
-            rs.getInt("quantity"));
+            rs.getInt("quantity"),
+            rs.getString("measurements"),
+            rs.getString("measurement_comment"),
+            (Integer) rs.getObject("lead_time_min_days"),
+            (Integer) rs.getObject("lead_time_max_days"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

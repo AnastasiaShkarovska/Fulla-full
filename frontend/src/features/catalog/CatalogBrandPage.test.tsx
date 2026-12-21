@@ -132,7 +132,7 @@ describe("brand page (/?brand=<key>)", () => {
     const heading = markup.slice(0, markup.indexOf("</header>"));
     expect(heading).not.toMatch(/>Бренд</);
     // The row over the page: only «Фільтри · N», the brand counted; no quick chips.
-    expect(markup).toContain("Фільтри · 1");
+    expect(markup).toContain('data-filters-count="">1<');
     expect(markup).not.toContain('aria-label="Бренд, вибрано"');
     expect(markup).toMatch(/<h1[^>]*>MINT<\/h1>/);
     expect(markup).toContain("2 товари");
@@ -153,9 +153,10 @@ describe("brand page (/?brand=<key>)", () => {
     expect(markup).not.toContain("Скинути фільтр:");
     // «Фільтри · 2» in the row of chips over the grid (shared/FiltersBar), not in the header.
     expect(markup).toContain('aria-controls="catalog-filters"');
-    expect(markup).toContain("Фільтри · 2");
+    expect(markup).toContain('data-filters-count="">2<');
+    // One row: the heading at the left, «Фільтри» right after it, at the right.
     expect(markup).toMatch(
-      /Усі товари<span[^>]*>1 товар<\/span><\/h2><\/div><div data-filters-bar/,
+      /Усі товари<span[^>]*>1 товар<\/span><\/h2><div data-filters-bar/,
     );
     expect(
       countActiveFilters(

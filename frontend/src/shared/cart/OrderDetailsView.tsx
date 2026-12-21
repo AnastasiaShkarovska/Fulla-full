@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { OrderItemMeasurements } from "../tailoring/OrderItemMeasurements";
 import type { OrderDetails } from "../../api/types";
 import {
   myOrdersTexts as t,
@@ -135,6 +136,7 @@ export function OrderDetailsView({
                     {sizeName(item.size)}
                     {item.color ? ` · ${item.color}` : ""} × {item.quantity}
                   </p>
+                  <OrderItemMeasurements item={item} />
                   <p className={styles.price}>
                     {formatPrice(item.priceUah * item.quantity)}
                   </p>

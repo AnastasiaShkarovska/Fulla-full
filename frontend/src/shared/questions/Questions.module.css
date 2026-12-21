@@ -1,12 +1,11 @@
-/* «Запитати бренд» (ADR-0035): the card's button and Q&A, the dialogs and the chat. FULLA's green
+/* «Запитати бренд» (ADR-0035): the card's link, the dialogs and the chat. FULLA's green
    #4fa34a; no black: the darkest ink is the green mixed into the theme's text colour, so the dark
    themes stay readable. */
 
 .root,
 .section,
 .dialog,
-.chat,
-.askButton {
+.chat {
   --q-green: #4fa34a;
   --q-green-hover: color-mix(in srgb, #4fa34a 82%, var(--color-surface));
   --q-green-soft: color-mix(in srgb, #4fa34a 16%, var(--color-surface));
@@ -19,133 +18,50 @@
   );
 }
 
-/* ---------- The card: «Запитати бренд» under «Додати в кошик» ---------- */
+/* ---------- The card: «Запитати бренд про цю річ» beside the sizes ----------
+   A secondary link of the site: plain text, underlined, a small speech bubble; no frame or fill
+   in any state (the global button look is reset). Questions are private: there is no public
+   list on the card. */
 
-.askButton {
+.askLink,
+.askLink:hover:not(:disabled) {
   display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  width: 100%;
+  gap: var(--space-half);
+  align-self: flex-start;
   min-height: var(--touch-target-min);
   margin: var(--space-1) 0 0;
-  padding: 0 var(--space-2);
-  border: 1.5px solid var(--q-green);
-  border-radius: 999px;
-  background-color: transparent;
-  color: var(--q-ink);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.04em;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-align: left;
+  text-decoration: none;
+  text-transform: none;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
-.askButton:hover {
-  background-color: var(--q-green-faint);
-  border-color: var(--q-green-hover);
+/* No fill, no frame, no green: the text colour and an underline on hover. */
+.askLink:hover:not(:disabled) {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
 }
 
-.askButton:focus-visible {
-  outline: var(--focus-ring-width) solid var(--q-green);
+.askLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
   outline-offset: 2px;
 }
 
 .askIcon {
   flex: none;
-  width: 1.25em;
-  height: 1.25em;
-  color: var(--q-green);
-}
-
-/* ---------- The card: «Питання і відповіді · N» ---------- */
-
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  padding-top: var(--space-2);
-  padding-bottom: var(--space-2);
-  border-top: var(--border-width) solid var(--color-border);
-  cursor: auto;
-}
-
-.title {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-wide);
-  text-transform: uppercase;
-}
-
-.qaList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.qaItem {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-half);
-}
-
-.qaMeta {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.qaQuestion {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-base);
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-
-.qaAnswer {
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-left: 3px solid var(--q-green);
-  border-radius: var(--radius-sm);
-  background-color: var(--q-green-faint);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-base);
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-
-.qaAnswerLabel {
-  display: block;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  color: var(--q-ink);
-}
-
-.muted {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
-.linkButton {
-  align-self: flex-start;
-  min-height: var(--touch-target-min);
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--q-ink);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  text-decoration: underline;
-  text-underline-offset: var(--underline-offset);
-  cursor: pointer;
+  width: 1.15em;
+  height: 1.15em;
 }
 
 /* ---------- The dialogs (the question, «Увійдіть, щоб запитати») ---------- */
@@ -260,35 +176,6 @@
 .label {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.chip {
-  min-height: var(--touch-target-min);
-  padding: 0 var(--space-2);
-  border: 1.5px solid var(--color-border);
-  border-radius: 999px;
-  background-color: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.chip[aria-pressed="true"] {
-  border-color: var(--q-green);
-  background-color: var(--q-green-soft);
-  color: var(--q-ink);
-  font-weight: var(--font-weight-semibold);
-}
-
-.chip:focus-visible {
-  outline: var(--focus-ring-width) solid var(--q-green);
-  outline-offset: 2px;
 }
 
 .textarea {
@@ -540,4 +427,36 @@
     transform: translateY(12px);
     opacity: 0;
   }
+}
+
+/* «Надіслати» of the question: the site's cherry action. */
+.send,
+.send:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-cherry);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-cherry);
+  color: var(--color-fixed-white);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.send:hover:not(:disabled) {
+  border-color: var(--color-cherry-hover);
+  background-color: var(--color-cherry-hover);
+}
+
+.send:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.send:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: 2px;
 }

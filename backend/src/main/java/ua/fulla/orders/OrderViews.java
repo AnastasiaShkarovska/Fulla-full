@@ -34,7 +34,17 @@ final class OrderViews {
             @JsonInclude(Include.NON_NULL) String sku,
             @JsonInclude(Include.NON_NULL) String photoUrl,
             int priceUah,
-            int quantity) {}
+            int quantity,
+            /**
+             * «Під мірки»: sewn to {@code measurements} (cm by key) with the buyer's comment, in
+             * {@code leadTimeMinDays}–{@code leadTimeMaxDays} days. Only in the buyer's own order
+             * and the brand's own brand order.
+             */
+            boolean tailored,
+            @JsonInclude(Include.NON_NULL) java.util.Map<String, java.math.BigDecimal> measurements,
+            @JsonInclude(Include.NON_NULL) String measurementComment,
+            @JsonInclude(Include.NON_NULL) Integer leadTimeMinDays,
+            @JsonInclude(Include.NON_NULL) Integer leadTimeMaxDays) {}
 
     /**
      * One brand's part. Since ADR-0033 each part is paid separately into the brand's LiqPay:

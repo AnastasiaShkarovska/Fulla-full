@@ -73,11 +73,23 @@
   padding-left: calc(var(--icon-button-size) + var(--space-1));
 }
 
+/* ☰ sits on the brightest gold of the header: dark, a dark wash on hover, a dark ring. */
 .header .sideMenuButton {
   grid-area: cats;
   justify-self: start;
   align-self: center;
   z-index: 1;
+  color: var(--header-on-gold);
+}
+
+.header .sideMenuButton.sideMenuButton:hover {
+  background-color: color-mix(in srgb, var(--header-on-gold) 12%, transparent);
+  color: var(--header-on-gold);
+}
+
+.header .sideMenuButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--header-on-gold);
+  outline-offset: var(--focus-ring-width);
 }
 
 /* Logo: the FULLA image (hedgehog + FULLA + SWIPING, 1200×533), centred. Its height decides
@@ -99,6 +111,8 @@
   max-width: 100%;
   height: var(--header-logo-height);
   object-fit: contain;
+  /* A light shadow, so the cream FULLA reads on the gold. */
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
 }
 
 /* Hover: a slight fade; the image keeps its own colours. On the link, not the image: the
@@ -202,9 +216,19 @@
 }
 
 .header .iconLink:focus-visible,
-.header .burger:focus-visible,
-.header .logo:focus-visible {
+.header .burger:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-header-hover);
+  outline-offset: var(--focus-ring-width);
+}
+
+/* The logo on the gold: no frame after a click; from the keyboard a rounded dark ring. */
+.header .logo:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.header .logo:focus-visible {
+  border-radius: var(--radius-md);
+  outline: var(--focus-ring-width) solid var(--header-on-gold);
   outline-offset: var(--focus-ring-width);
 }
 
@@ -748,89 +772,6 @@
 @media (max-width: 767px) {
   .cats > :nth-child(1) > button:first-child {
     display: none;
-  }
-}
-
-/* FULLA+: with the icons on a phone and tablet; on a laptop in the top row, above the swipe
-   icon (below). */
-.plusTop {
-  display: none;
-}
-
-/* FULLA+ text pill: only on a laptop (on smaller screens the hanger icon). */
-.plusLabel {
-  display: none;
-}
-
-/* On a laptop FULLA+ is a small filled gold pill at the start of the icon row (before the
-   swipe icon), instead of the hanger: always gold with black text (8.2:1), a little darker on
-   hover; on /plus a thin gold ring around it, clear of the pill by the header's colour. */
-@media (min-width: 1024px) {
-  .plusTop {
-    display: none;
-  }
-
-  .header .plusInNav {
-    order: -1;
-    margin-right: var(--space-1);
-  }
-
-  .header .plusInNav .icon {
-    display: none;
-  }
-
-  .header .plusInNav .iconLink {
-    width: auto;
-    height: auto;
-  }
-
-  .plusLabel {
-    display: inline-block;
-    padding: 7px 16px;
-    /* The frame is the fill's colour: the same size as before, filled or not. */
-    border: 1.5px solid var(--header-plus-color);
-    border-radius: var(--radius-pill);
-    background-color: var(--header-plus-color);
-    color: var(--header-plus-text);
-    font-family: var(--font-body);
-    font-size: 14px;
-    font-weight: 700;
-    transform: translateY(6px);
-    letter-spacing: 0.08em;
-    line-height: 1;
-    transition:
-      background-color var(--transition-fast),
-      border-color var(--transition-fast),
-      color var(--transition-fast);
-  }
-
-  .header .plusInNav .iconLink:hover .plusLabel {
-    border-color: var(--header-plus-hover);
-    background-color: var(--header-plus-hover);
-    color: var(--header-plus-text);
-  }
-
-  /* The open page: the same fill, and a thin gold ring 2px out (the header's colour between). */
-  .header .plusInNav .iconLink[aria-current] .plusLabel {
-    box-shadow:
-      0 0 0 2px var(--color-header-background),
-      0 0 0 4px var(--header-plus-color);
-  }
-
-  /* The pill marks the open page itself (the gold ring): no underline under it, and no square
-     focus frame around the link — the keyboard ring goes round the pill instead. */
-  .header .plusInNav .iconLink::after {
-    display: none;
-  }
-
-  .header .plusInNav .iconLink:focus,
-  .header .plusInNav .iconLink:focus-visible {
-    outline: none;
-  }
-
-  .header .plusInNav .iconLink:focus-visible .plusLabel {
-    outline: var(--focus-ring-width) solid var(--color-header-hover);
-    outline-offset: 2px;
   }
 }
 

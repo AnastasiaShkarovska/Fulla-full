@@ -91,9 +91,11 @@ const PAIRS: Array<[string, string]> = [
   ["--color-sale", "--color-surface"],
   ["--color-on-danger", "--color-danger"],
   ["--color-on-gold", "--color-gold"],
-  // FULLA+ in the header (laptop): the filled gold pill on hover.
-  ["--header-plus-text", "--header-plus-color"],
-  ["--header-plus-text", "--header-plus-hover"],
+  // The header: dark ☰ and the logo's ring on its brightest gold; «Знайти» dark on gold and on
+  // its hover.
+  ["--header-on-gold", "--header-gold"],
+  ["--header-find-text", "--header-find-background"],
+  ["--header-find-text", "--header-find-background-hover"],
   ["--color-gold-text", "--color-surface"],
   ["--color-gold-text-deep", "--color-cream"],
   // «Приміряти», FULLA+ and the swipe tile: white text on the dark olive in light.
@@ -165,7 +167,7 @@ describe("contrast of the themes", () => {
     expect(hex(dark, "--color-text")).toBe("#e8e6e1");
     expect(hex(dark, "--color-text-muted")).toBe("#a8a49b");
     expect(hex(dark, "--color-border")).toBe("#333333");
-    expect(hex(dark, "--color-header-background")).toBe("#000000");
+    expect(hex(dark, "--color-header-background")).toBe("#121110");
     expect(hex(dark, "--color-accent")).toBe("#c9b27a");
     expect(hex(dark, "--color-accent-text")).toBe("#141414");
     expect(hex(dark, "--color-sale")).toBe("#e5626a");
@@ -185,12 +187,34 @@ describe("contrast of the themes", () => {
     expect(hex(eye, "--color-sale")).toBe("#a3242c");
   });
 
+  it("the header: an even fade from the gold of FULLA+ on the left to near black", () => {
+    const light = palette("light");
+    expect(light["--header-gold"]).toBe("var(--color-gold)");
+    expect(hex(light, "--header-gold")).toBe("#c9a44c");
+    expect(hex(light, "--header-gold-2")).toBe("#9c7f38");
+    expect(hex(light, "--header-gold-3")).toBe("#5c4920");
+    expect(hex(light, "--header-dark-2")).toBe("#241e14");
+    expect(hex(light, "--header-bg-base")).toBe("#121110");
+    expect(light["--header-bg"]).toBe(
+      "linear-gradient( 90deg, var(--header-gold) 0%, var(--header-gold-2) 14%, var(--header-gold-3) 34%, var(--header-dark-2) 58%, var(--header-bg-base) 78% )",
+    );
+    expect(light["--header-gradient"]).toBe("var(--header-bg)");
+    expect(tokensCss).not.toContain("radial-gradient(");
+    // The dark theme: the same header.
+    const dark = palette("dark");
+    expect(dark["--header-gradient"]).toBe("var(--header-bg)");
+    expect(hex(dark, "--header-on-gold")).toBe("#1d1d1b");
+    expect(hex(light, "--header-find-background")).toBe("#c9a44c");
+    expect(hex(light, "--header-find-background-hover")).toBe("#b08d3c");
+    expect(hex(light, "--header-find-text")).toBe("#1d1d1b");
+  });
+
   it("light stays the current colours", () => {
     const light = palette("light");
     expect(hex(light, "--color-bg")).toBe("#fafaf8");
     expect(hex(light, "--color-surface")).toBe("#ffffff");
     expect(hex(light, "--color-text")).toBe("#0d0d0d");
-    expect(hex(light, "--color-header-bg")).toBe("#0d0d0d");
+    expect(hex(light, "--color-header-bg")).toBe("#121110");
     expect(themesCss).not.toMatch(/\[data-theme="light"\]/);
   });
 

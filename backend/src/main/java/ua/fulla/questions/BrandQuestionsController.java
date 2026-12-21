@@ -7,7 +7,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -16,7 +15,6 @@ import ua.fulla.common.SessionAccount;
 import ua.fulla.questions.QuestionRepository.Scope;
 import ua.fulla.questions.QuestionViews.BrandCounts;
 import ua.fulla.questions.QuestionViews.MessageRequest;
-import ua.fulla.questions.QuestionViews.PublicRequest;
 import ua.fulla.questions.QuestionViews.ReportRequest;
 import ua.fulla.questions.QuestionViews.Summary;
 import ua.fulla.questions.QuestionViews.Thread;
@@ -60,12 +58,6 @@ class BrandQuestionsController {
     @PostMapping("/api/cabinet/questions/{id}/close")
     Thread close(@AuthenticationPrincipal SessionAccount brand, @PathVariable UUID id) {
         return service.close(brand.accountId(), id);
-    }
-
-    @PutMapping("/api/cabinet/questions/{id}/public")
-    Thread setPublic(@AuthenticationPrincipal SessionAccount brand, @PathVariable UUID id,
-            @RequestBody(required = false) PublicRequest body) {
-        return service.setPublic(brand.accountId(), id, body == null ? null : body.isPublic());
     }
 
     @PostMapping("/api/cabinet/questions/messages/{messageId}/report")

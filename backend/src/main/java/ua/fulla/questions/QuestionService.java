@@ -28,7 +28,6 @@ import ua.fulla.questions.QuestionValues.Topic;
 import ua.fulla.questions.QuestionViews.BrandCounts;
 import ua.fulla.questions.QuestionViews.CreateRequest;
 import ua.fulla.questions.QuestionViews.Message;
-import ua.fulla.questions.QuestionViews.QaPage;
 import ua.fulla.questions.QuestionViews.Report;
 import ua.fulla.questions.QuestionViews.Summary;
 import ua.fulla.questions.QuestionViews.Thread;
@@ -46,7 +45,6 @@ class QuestionService {
     static final int MAX_TEXT = 1000;
     static final int MAX_REASON = 500;
     static final int PREVIEW = 140;
-    static final int PUBLIC_LIMIT = 50;
 
     private static final Logger log = LoggerFactory.getLogger(QuestionService.class);
 
@@ -60,12 +58,6 @@ class QuestionService {
         this.properties = properties;
     }
 
-    /* ---------- Everyone ---------- */
-
-    QaPage publicQa(UUID productId) {
-        return new QaPage(repository.publicCount(productId), repository.publicItems(productId, PUBLIC_LIMIT));
-    }
-
     /* ---------- The buyer ---------- */
 
     /** A new thread: checks in form order (product, topic, text), then the hourly limit. */
@@ -76,7 +68,8 @@ class QuestionService {
         }
         UUID brandId = repository.brandOfPublished(request.productId())
             .orElseThrow(() -> notFound("No such published product"));
-        Topic topic = Topic.parse(request.topic())
+        // The topic is optional: «Запитати бренд про цю річ» has only the text (OTHER then).
+        Topic topic = request.topic() == null ? Topic.OTHER : Topic.parse(request.topic())
             .orElseThrow(() -> invalid("topic", "topic: SIZE, MATERIAL, STOCK, DELIVERY or OTHER"));
         String text = text(request.text());
         if (repository.questionsInLastHour(buyerId) >= properties.maxQuestionsPerHour()) {
@@ -159,21 +152,6 @@ class QuestionService {
         return thread(scope, questionId);
     }
 
-    /** «Показати всім на сторінці товару»: on only once the brand has answered (409 before). */
-    @Transactional
-    Thread setPublic(UUID brandId, UUID questionId, Boolean value) {
-        if (value == null) {
-            throw invalid("isPublic", "isPublic: true or false");
-        }
-        Scope scope = Scope.brand(brandId);
-        if (!repository.setPublic(brandId, questionId, value)) {
-            repository.statusOf(scope, questionId).orElseThrow(() -> notFound("No such question"));
-            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.INVALID_STATE,
-                "Only a question with a brand answer can be shown to everyone");
-        }
-        return thread(scope, questionId);
-    }
-
     /* ---------- Reports (both sides) ---------- */
 
     /** «Поскаржитися» on a message of the other side in one's own thread. */
@@ -221,7 +199,7 @@ class QuestionService {
         List<Message> messages = repository.messages(questionId, scope).stream()
             .map(message -> message(message, scope.side()))
             .toList();
-        return new Thread(row.id(), row.product(), row.topic(), row.status(), row.isPublic(),
+        return new Thread(row.id(), row.product(), row.topic(), row.status(),
             QuestionNames.shortName(row.buyerName()), overdue(row), row.status() != Status.CLOSED, messages,
             row.createdAt(), row.updatedAt());
     }
@@ -236,7 +214,7 @@ class QuestionService {
         QuestionRow q = row.question();
         String last = row.lastHiddenAt() != null ? null : preview(row.lastText());
         boolean unread = reader == Author.BUYER ? q.buyerUnread() : q.status() == Status.OPEN;
-        return new Summary(q.id(), q.product(), q.topic(), q.status(), q.isPublic(),
+        return new Summary(q.id(), q.product(), q.topic(), q.status(),
             QuestionNames.shortName(q.buyerName()), last, row.lastAuthor(), unread, overdue(q), row.messagesCount(),
             q.createdAt(), q.updatedAt());
     }

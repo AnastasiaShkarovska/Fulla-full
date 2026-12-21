@@ -17,6 +17,8 @@ export interface ChatThreadViewProps {
   /** The message whose «Поскаржитися» asks once more. */
   confirmReport: string | null;
   placeholder: string;
+  /** The send button: «Надіслати» (default), «Відповісти» in the brand cabinet. */
+  sendLabel?: string;
   closedNote: string;
   onDraft: (text: string) => void;
   onSend: () => void;
@@ -38,6 +40,7 @@ export function ChatThreadView({
   reported,
   confirmReport,
   placeholder,
+  sendLabel = t.sendMessage,
   closedNote,
   onDraft,
   onSend,
@@ -109,7 +112,7 @@ export function ChatThreadView({
             className={styles.primary}
             disabled={sending || !canSend(draft)}
           >
-            {t.sendMessage}
+            {sendLabel}
           </button>
         </form>
       ) : (

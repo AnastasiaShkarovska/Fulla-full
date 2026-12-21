@@ -4,34 +4,32 @@ import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { ApiError } from "../../api/client";
+import { readFileSync } from "node:fs";
 import type {
   FeedCard,
-  ProductQaPage,
   QuestionMessage,
   QuestionThread,
 } from "../../api/types";
 import { questionTexts as t } from "../messages";
 import { OpenProductCard } from "../ProductCard/ProductCard";
 import {
+  ASK_PARAM,
   AskBrandButton,
   AskBrandButtonView,
   LoginToAskView,
   QuestionFormView,
+  askReturnPath,
   type QuestionFormViewProps,
 } from "./AskBrand";
-import { CardQa, CardQaView } from "./CardQa";
 import { ChatThreadView, type ChatThreadViewProps } from "./ChatThread";
 import {
   EMPTY_QUESTION,
-  QA_SHOWN,
   askedByLabel,
   badgeLabel,
   canSend,
-  qaVisibleCount,
   questionServerErrors,
   validateQuestion,
 } from "./questionLogic";
-import { productQaKey } from "./questionsApi";
 
 const CARD: FeedCard = {
   id: "p1",
@@ -50,21 +48,6 @@ function inApp(node: ReactNode, client = new QueryClient()) {
       <MemoryRouter>{node}</MemoryRouter>
     </QueryClientProvider>,
   );
-}
-
-function qa(count: number): ProductQaPage {
-  return {
-    count,
-    items: Array.from({ length: count }, (_, i) => ({
-      id: `q${i}`,
-      topic: "SIZE" as const,
-      question: `Питання ${i}`,
-      askedBy: i === 0 ? null : "Олена К.",
-      askedAt: "2026-12-10T10:00:00Z",
-      answer: `Відповідь ${i}`,
-      answeredAt: "2026-12-10T12:00:00Z",
-    })),
-  };
 }
 
 function message(over: Partial<QuestionMessage> = {}): QuestionMessage {
@@ -92,7 +75,6 @@ function thread(over: Partial<QuestionThread> = {}): QuestionThread {
     },
     topic: "SIZE",
     status: "ANSWERED",
-    isPublic: false,
     askedBy: "Олена К.",
     overdue: false,
     canReply: true,
@@ -147,20 +129,13 @@ function form(over: Partial<QuestionFormViewProps> = {}) {
 }
 
 describe("the rules of a question", () => {
-  it("needs a topic and 1–1000 characters", () => {
-    expect(validateQuestion(EMPTY_QUESTION)).toEqual({
-      topic: t.topicRequired,
-      text: t.textRequired,
-    });
-    expect(validateQuestion({ topic: "SIZE", text: "   " }).text).toBe(
+  it("needs only 1–1000 characters (no topic)", () => {
+    expect(validateQuestion(EMPTY_QUESTION)).toEqual({ text: t.textRequired });
+    expect(validateQuestion({ text: "   " }).text).toBe(t.textRequired);
+    expect(validateQuestion({ text: "a".repeat(1001) }).text).toBe(
       t.textRequired,
     );
-    expect(
-      validateQuestion({ topic: "SIZE", text: "a".repeat(1001) }).text,
-    ).toBe(t.textRequired);
-    expect(validateQuestion({ topic: "SIZE", text: "a".repeat(1000) })).toEqual(
-      {},
-    );
+    expect(validateQuestion({ text: "a".repeat(1000) })).toEqual({});
     expect(canSend(" ")).toBe(false);
     expect(canSend("Так")).toBe(true);
   });
@@ -186,61 +161,114 @@ describe("the rules of a question", () => {
 });
 
 describe("«Запитати бренд» on the open card", () => {
-  it("is an outlined button with the message icon that never flips the card", () => {
+  it("is a secondary link with the speech bubble that never flips the card", () => {
     const html = renderToString(<AskBrandButtonView onClick={() => {}} />);
-    expect(html).toContain("Запитати бренд");
+    expect(html).toContain(">Запитати бренд</button>");
+    expect(html).toMatch(/class="[^"]*askLink/);
     expect(html).toContain("<svg");
     expect(html).toContain('data-no-flip=""');
+    const css = readFileSync(
+      new URL("./Questions.module.css", import.meta.url),
+      "utf8",
+    );
+    const rule =
+      /\.askLink,\s*\.askLink:hover:not\(:disabled\) \{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? "";
+    expect(rule).toContain("background: none;");
+    expect(rule).toContain("border: none;");
+    // muted text, underlined only on hover, never green
+    expect(rule).toContain("color: var(--color-text-muted);");
+    expect(rule).toContain("text-decoration: none;");
+    expect(css).not.toMatch(/\.askLink[^{]*\{[^}]*olive/);
+    const hover =
+      /no green[^\n]*\n\.askLink:hover:not\(:disabled\) \{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? "";
+    expect(hover).toContain("text-decoration: underline;");
   });
 
-  it("is on the back of the open card under «Додати в кошик», with the public Q&A", () => {
+  it("sits beside the sizes; the card has no public «Питання і відповіді» any more", () => {
     expect(renderToString(<AskBrandButton card={CARD} />)).toBe("");
-    expect(renderToString(<CardQa productId="p1" />)).toBe("");
-    const client = new QueryClient();
-    client.setQueryData(productQaKey(CARD.id), qa(1));
-    const html = inApp(<OpenProductCard card={CARD} />, client);
+    const html = inApp(
+      <OpenProductCard
+        card={{ ...CARD, sizes: [{ label: "M", available: true }] }}
+      />,
+    );
     expect(html).toContain("Запитати бренд");
-    expect(html).toContain("Питання і відповіді · 1");
-    // Under the bar of «Додати в кошик» / «Перейти на сайт бренду».
+    expect(html).not.toContain("Питання і відповіді");
+    expect(html).not.toContain("Питань ще немає");
+    expect(html).not.toContain("Запитайте першими");
+    // Beside the sizes: before the price and «Додати в кошик» / «Перейти на сайт бренду».
     expect(html.indexOf("Запитати бренд")).toBeGreaterThan(
-      html.indexOf("Питання і відповіді"),
+      html.indexOf("РОЗМІР") > -1
+        ? html.indexOf("РОЗМІР")
+        : html.indexOf("Розмір"),
+    );
+    expect(html.indexOf("Запитати бренд")).toBeLessThan(
+      html.lastIndexOf("2400"),
     );
   });
 
-  it("asks a guest to log in, coming back to the same page", () => {
+  it("asks a guest to log in, coming back with the dialog open", () => {
+    // On a page with the product window: the same page and ?ask=.
+    expect(askReturnPath("/search", "?q=светр&product=p1", "p1")).toBe(
+      `/search?q=%D1%81%D0%B2%D0%B5%D1%82%D1%80&product=p1&${ASK_PARAM}=p1`,
+    );
+    // The feed (no product window): the catalogue opens the product's window.
+    expect(askReturnPath("/feed", "", "p1")).toBe("/?product=p1&ask=p1");
     const html = renderToString(
       <MemoryRouter>
         <LoginToAskView
           titleId="l"
-          loginTo="/login?next=%2Ffeed"
-          registerTo="/register?next=%2Ffeed"
+          loginTo="/login?next=%2F%3Fproduct%3Dp1%26ask%3Dp1"
+          registerTo="/register?next=%2F%3Fproduct%3Dp1%26ask%3Dp1"
           onClose={() => {}}
         />
       </MemoryRouter>,
     );
     expect(html).toContain("Увійдіть, щоб запитати");
-    expect(html).toContain('href="/login?next=%2Ffeed"');
-    expect(html).toContain('href="/register?next=%2Ffeed"');
+    expect(html).toContain('href="/login?next=%2F%3Fproduct%3Dp1%26ask%3Dp1"');
+  });
+
+  it("reopens the dialog after the login (?ask=<this card>) and drops the parameter", () => {
+    const source = readFileSync(
+      new URL("./AskBrand.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(source).toMatch(
+      /params\.get\(ASK_PARAM\) === card\.id && session\.isLoggedIn/,
+    );
+    expect(source).toMatch(/next\.delete\(ASK_PARAM\)/);
+    // The dialog opens while rendering; the address changes in an effect.
+    expect(source).toMatch(/if \(returning && !reopened\) \{/);
+    expect(source).toMatch(
+      /useEffect\(\(\) => \{\s*if \(!returning\) return;\s*setParams/,
+    );
   });
 });
 
 describe("the question dialog", () => {
-  it("has the mini card, the topic chips, the text, the hint and «Надіслати»", () => {
-    const html = form({ values: { topic: "MATERIAL", text: "Склад?" } });
+  it("has the mini card, the text with its counter, the private hint and the cherry «Надіслати»", () => {
+    const html = form({ values: { text: "Склад?" } });
     expect(html).toContain("Светр оверсайз");
     expect(html).toContain("Lileya");
-    for (const label of Object.values(t.topics)) expect(html).toContain(label);
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Склад і догляд</);
-    expect(html).toContain("Відповідь прийде в «Мої питання»");
+    expect(html).toContain("<textarea");
+    expect(html).toContain(
+      "Бренд відповість вам особисто — відповідь з&#x27;явиться в розділі «Мої питання»",
+    );
     expect(html).toContain("6/1000");
-    expect(html).toContain(">Надіслати<");
+    expect(html).toMatch(/class="[^"]*send[^"]*"[^>]*>Надіслати</);
+    // No topic chips.
+    expect(html).not.toContain(t.topicLabel);
+    expect(html).not.toContain("aria-pressed");
   });
 
-  it("shows the errors and, once sent, the way to «Мої питання»", () => {
-    const errors = form({ errors: { topic: t.topicRequired } });
-    expect(errors).toContain(t.topicRequired);
+  it("shows the errors and, once sent, «Питання надіслано бренду» with «Мої питання»", () => {
+    const errors = form({ errors: { text: t.textRequired } });
+    expect(errors).toContain(t.textRequired);
     const sent = form({ sent: true });
-    expect(sent).toContain("Питання надіслано");
+    expect(sent).toContain("Питання надіслано бренду");
     expect(sent).toContain('href="/questions"');
     expect(sent).not.toContain("<textarea");
   });
@@ -248,75 +276,26 @@ describe("the question dialog", () => {
   it("never flips or swipes the card behind it", () => {
     expect(form()).toContain('data-no-swipe=""');
   });
+
+  it("sends only the product and the text (the server takes OTHER)", () => {
+    const source = readFileSync(
+      new URL("./AskBrand.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(source).toContain(
+      "askQuestion({ productId: product.id, text: values.text.trim() })",
+    );
+  });
 });
 
-describe("«Питання і відповіді · N»", () => {
-  it("is folded, «Показати ще» opens more", () => {
-    const view = (expanded: number) =>
-      renderToString(
-        <CardQaView
-          page={qa(6)}
-          expanded={expanded}
-          onMore={() => {}}
-          onLess={() => {}}
-        />,
-      );
-    const folded = view(0);
-    expect(folded).toContain("Питання і відповіді · 6");
-    expect(folded).toContain("Питання 1");
-    expect(folded).not.toContain(`Питання ${QA_SHOWN}`);
-    expect(folded).toContain("Показати ще");
-    expect(view(2)).toContain("Питання 5");
-    expect(view(2)).toContain("Згорнути");
-    expect(qaVisibleCount(6, 0)).toBe(QA_SHOWN);
-    expect(qaVisibleCount(6, 5)).toBe(6);
-  });
-
-  it("names the buyer only «Олена К.» or «Покупець» and shows the brand's answer", () => {
-    const html = renderToString(
-      <CardQaView
-        page={qa(2)}
-        expanded={0}
-        onMore={() => {}}
-        onLess={() => {}}
-      />,
+describe("no public questions", () => {
+  it("the API has no public list of a product's questions", () => {
+    const api = readFileSync(
+      new URL("./questionsApi.ts", import.meta.url),
+      "utf8",
     );
-    expect(html).toContain("Покупець");
-    expect(html).toContain("Олена К.");
-    expect(html).toContain("Відповідь бренду");
-  });
-
-  it("says when there are none", () => {
-    expect(
-      renderToString(
-        <CardQaView
-          page={qa(0)}
-          expanded={0}
-          onMore={() => {}}
-          onLess={() => {}}
-        />,
-      ),
-    ).toContain(t.qaEmpty);
-  });
-
-  it("renders text as text, never as HTML", () => {
-    const page = qa(1);
-    page.items[0] = {
-      ...page.items[0]!,
-      question: SCRIPT,
-      answer: "<b>так</b>",
-    };
-    const html = renderToString(
-      <CardQaView
-        page={page}
-        expanded={0}
-        onMore={() => {}}
-        onLess={() => {}}
-      />,
-    );
-    expect(html).not.toContain("<script>");
-    expect(html).not.toContain("<b>");
-    expect(html).toContain("&lt;script&gt;");
+    expect(api).not.toMatch(/\/qa[`"']/);
+    expect(api).not.toContain("/public");
   });
 });
 

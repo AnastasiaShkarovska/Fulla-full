@@ -179,7 +179,7 @@ Shapes:
 
 | Endpoint | Access | Notes |
 |---|---|---|
-| `GET /api/config` | public | adds `platformFundedDiscounts: boolean` (FULLA's own discounts, default `false`) and `freeUntil: "YYYY-MM-DD" \| null` (/terms for brands); 2026-12-18 (ADR-0036): `newArrivalDays: 14` |
+| `GET /api/config` | public | adds `platformFundedDiscounts: boolean` (FULLA's own discounts, default `false`) and `freeUntil: "YYYY-MM-DD" \| null` (/terms for brands); 2026-12-18 (ADR-0036): `newArrivalDays: 14`; 2026-12-21: `publicBaseUrl: string` (`FULLA_PUBLIC_BASE_URL` without a trailing `/`): the QR code «QR-кодом через застосунок банку» points to the payment page under it, so a phone can open it. That method is the same `CARD` payment shown as a QR code on the client: no new `paymentMethod` value |
 | `GET /api/brand/payment-settings` | brand | `{ provider: "LIQPAY", publicKey, privateKeyMask: "••••v9fw", sandbox, codEnabled, status: "NOT_CONFIGURED" \| "NOT_VERIFIED" \| "VERIFIED" \| "ERROR", verifiedAt, updatedAt, cardPayments }`. The private key is never returned |
 | `PUT /api/brand/payment-settings` | brand | `{ publicKey, privateKey, sandbox, codEnabled }`; `privateKey: ""` keeps the stored key, both keys `""` remove them. New keys clear the check. `400 PAYMENT_SETTINGS_INVALID` (`fields.publicKey` / `fields.privateKey`) |
 | `POST /api/brand/payment-settings/verify` | brand | a test request to LiqPay with the stored keys → the settings with `VERIFIED`; `409 PAYMENT_KEYS_INVALID` (saved as `ERROR`), `409 PAYMENT_SETTINGS_INVALID` without keys, `503 SERVICE_UNAVAILABLE` when LiqPay does not answer |
@@ -258,11 +258,13 @@ New error codes: `RETURN_INVALID`, `RETURN_PHOTO_REQUIRED`, `RETURN_WINDOW_CLOSE
 
 Not behind a flag. JSON enums: `topic` `SIZE | MATERIAL | STOCK | DELIVERY | OTHER`; `status` `OPEN | ANSWERED | CLOSED`; `author` / `reporterType` `BUYER | BRAND`. Another account's thread or message is `404 NOT_FOUND`; a write to a closed thread is `409 INVALID_STATE`. Text: 1–1000 characters after trimming, plain text (no HTML; links and phones kept); `400 VALIDATION_FAILED` with `fields.text`. No new error codes.
 
-`ProductRef` = `{ id, name, photoUrl?, priceUah, brandName }`. `QuestionMessage` = `{ id, author, text? (null when hidden), hidden, mine, reportedByMe, createdAt }`. `QuestionThread` = `{ id, product: ProductRef, topic, status, isPublic, askedBy?, overdue, canReply, messages: QuestionMessage[], createdAt, updatedAt }`. `QuestionSummary` = `{ id, product, topic, status, isPublic, askedBy?, lastMessage? (≤ 140 characters, null when hidden), lastAuthor, unread, overdue, messagesCount, createdAt, updatedAt }`. `askedBy` = «Олена К.» (first name + initial of the last), the first name alone, or `null` («Покупець»).
+`ProductRef` = `{ id, name, photoUrl?, priceUah, brandName }`. `QuestionMessage` = `{ id, author, text? (null when hidden), hidden, mine, reportedByMe, createdAt }`. `QuestionThread` = `{ id, product: ProductRef, topic, status, askedBy?, overdue, canReply, messages: QuestionMessage[], createdAt, updatedAt }`. `QuestionSummary` = `{ id, product, topic, status, askedBy?, lastMessage? (≤ 140 characters, null when hidden), lastAuthor, unread, overdue, messagesCount, createdAt, updatedAt }`. `askedBy` = «Олена К.» (first name + initial of the last), the first name alone, or `null` («Покупець»).
+
+> **Private since 2026-12-21** (`V20270111_1200__questions_private.sql`): questions are seen only by their buyer, the product's brand and the administrator (reports). `GET /api/products/{id}/qa` and `PUT /api/cabinet/questions/{id}/public` are removed (no route: `404`); `isPublic` is gone from the JSON; existing threads were kept and made private.
 
 | Endpoint | Access | Contract |
 |---|---|---|
-| `POST /api/questions` | buyer | `{ productId, topic, text }` → `201 QuestionThread` (`OPEN`). `404` unknown or unpublished product; `400 VALIDATION_FAILED` (`fields.productId/topic/text`); `429 TOO_MANY_REQUESTS` (> 5 new questions an hour per buyer). The brand gets a demo mail |
+| `POST /api/questions` | buyer | `{ productId, topic?, text }` (no `topic` = `OTHER`) → `201 QuestionThread` (`OPEN`). `404` unknown or unpublished product; `400 VALIDATION_FAILED` (`fields.productId/topic/text`); `429 TOO_MANY_REQUESTS` (> 5 new questions an hour per buyer). The brand gets a demo mail |
 | `GET /api/questions` | buyer | `QuestionSummary[]`, newest activity first; `unread` = a brand answer not opened yet |
 | `GET /api/questions/unread-count` | buyer | `{ count }` — the badge of «Мої питання» |
 | `GET /api/questions/{id}` | buyer | `QuestionThread`; opening it clears `unread` |
@@ -273,11 +275,45 @@ Not behind a flag. JSON enums: `topic` `SIZE | MATERIAL | STOCK | DELIVERY | OTH
 | `GET /api/cabinet/questions/{id}` | brand | `QuestionThread` |
 | `POST /api/cabinet/questions/{id}/messages` | brand | `{ text }` → `QuestionThread` (`ANSWERED`); `409` when `CLOSED`. The buyer gets a demo mail (if it has an e-mail) |
 | `POST /api/cabinet/questions/{id}/close` | brand | `OPEN`/`ANSWERED` → `CLOSED` |
-| `PUT /api/cabinet/questions/{id}/public` | brand | `{ isPublic }` → `QuestionThread`; `true` without a visible brand answer → `409 INVALID_STATE` |
 | `POST /api/cabinet/questions/messages/{messageId}/report` | brand | as for the buyer, about the buyer's message |
-| `GET /api/products/{id}/qa` | public | `{ count, items: [{ id, topic, question, askedBy?, askedAt, answer, answeredAt }] }` — only `isPublic` threads of a published product, only the first question and the first brand answer, newest answer first, at most 50 items; a hidden message removes the thread |
 | `GET /api/admin/question-reports?status=` | admin | `status` `OPEN` \| `RESOLVED` \| none → `[{ id, status, resolution? ("DISMISSED"\|"HIDDEN"), reporterType, reason?, createdAt, resolvedAt?, message: { id, author, text, hiddenAt?, createdAt }, questionId, topic, productId, productName, brandName, reportsCount }]`, open ones first |
 | `POST /api/admin/question-reports/{id}/resolve` | admin | `{ action: "DISMISS"\|"HIDE" }` → `204`; `HIDE` hides the message for everyone and resolves every open report of it; `409 INVALID_STATE` when already resolved |
+
+### 2.8. «Пошиття під мірки покупця» (2027-01-12, behind `fulla.checkout.enabled`)
+
+A brand may sew a card to the buyer's own measurements, for a surcharge and in some days. The measurements are one fixed list, in centimetres (whole or half), each with its range (`ua.fulla.common.Measurements` = `frontend/src/shared/tailoring/measurements.ts`): `height` 120–220, `chest` 60–160, `waist` 50–150, `hips` 60–170, `sleeve` 40–80, `inseam` 50–100, `shoulders` 30–60; plus an optional comment for the brand (≤ 500 characters). A card's «Під мірки» line is one more variant of the card (`managed_by = 'tailor'`, size «Під мірки», no stock), so the cart, the order and the reservation treat it like a size; it is never in a list of sizes.
+
+| Endpoint | Access | Notes |
+|---|---|---|
+| `GET /api/brand/products/{id}/tailoring` | brand (own card; another brand's → 404) | `TailoringSettings = { enabled, surchargeUah, leadTimeMinDays \| null, leadTimeMaxDays \| null, requiredMeasurements: string[] }` (keys in the list's order) |
+| `PUT /api/brand/products/{id}/tailoring` | brand (own card, any status) | body = `TailoringSettings` → the stored settings. `enabled: true` needs `leadTimeMinDays` 1–365 ≤ `leadTimeMaxDays` ≤ 365 and at least one known measurement; `surchargeUah` 0–1 000 000. `400 TAILORING_INVALID` with `fields.surchargeUah / leadTimeMinDays / leadTimeMaxDays / requiredMeasurements`. Turning it off makes cart lines «під мірки» unavailable (`TAILORING_OFF`) |
+| `GET /api/products/{id}/variants` | public | adds `tailoring?: { variantId, surchargeUah, leadTimeMinDays, leadTimeMaxDays, requiredMeasurements }` while the brand sews this card (left out otherwise); `variants` never lists the «Під мірки» line |
+| `POST /api/cart/items` | public | for `tailoring.variantId` also `measurements: { <key>: number }` (every required key, in range) and `measurementComment?`; they replace what the line had (one line «під мірки» per card). `400 MEASUREMENTS_INVALID` with `fields["measurements.<key>"]` per missing / out-of-range / unknown key and `fields.measurementComment`; measurements on an ordinary size → `400 MEASUREMENTS_INVALID` (`fields.measurements`) |
+| `PATCH /api/cart/items/{variantId}` | public | `{ quantity, measurements?, measurementComment? }`: «Змінити» of a line «під мірки» (same checks) |
+| `GET /api/cart` | public | each `CartLine` adds `tailored: boolean`; a line «під мірки» also `measurements`, `measurementComment?`, `leadTimeMinDays`, `leadTimeMaxDays`, `requiredMeasurements`; its `priceUah` = the card's price + `surchargeUah` (also `oldPriceUah` during a sale). New `unavailableReason` values `TAILORING_OFF` (the brand stopped sewing it) and `MEASUREMENTS_REQUIRED` (the brand now asks a measurement the line lacks: «Змінити») |
+| `POST /api/checkout/orders` | public | a line «під мірки» is ordered with its measurements, comment and the sewing days of that moment; lines with `TAILORING_OFF` / `MEASUREMENTS_REQUIRED` stay in the cart |
+| `GET /api/me/orders/{number}`, `GET /api/checkout/orders/{number}`, `GET /api/brand/orders/{id}` | buyer / guest cookie / brand (own brand order only) | each item adds `tailored: boolean`; an item «під мірки» also `measurements`, `measurementComment?`, `leadTimeMinDays`, `leadTimeMaxDays`, and `size: "Під мірки"`. Nobody but the buyer and that brand reads them |
+| `GET /api/me/measurements` | buyer | «Мої мірки»: `{ measurements: { <key>: number }, updatedAt? }`; `{}` and no `updatedAt` while none are saved |
+| `PUT /api/me/measurements` | buyer | `{ measurements }`: any keys of the list, in range, at least one → the saved set (it replaces the old one). `400 MEASUREMENTS_INVALID` (`fields["measurements.<key>"]`). The card saves them when «Зберегти мірки в профілі» is ticked |
+| `DELETE /api/me/measurements` | buyer | `204`; removes the saved set |
+
+New error codes: `MEASUREMENTS_INVALID`, `TAILORING_INVALID`.
+
+### 2.9. Product reviews — only from a received purchase (2026-12-21)
+
+A review is written only by a buyer who **bought and received** the product: an order line of that product whose brand order is `DELIVERED` (`brand_orders.status = 'delivered'`). The review is tied to that order line (`product_reviews.order_item_id`, `V20270113_1200__reviews_verified_purchase.sql`) — «Покупка підтверджена» — and takes its size. Still **one review per buyer and product**: a repeat order of the same product changes the one review, it gives no second one; an order line carries at most one review. Reviews written before were kept: the ones matching a received purchase were tied to it and marked, the others stay unmarked (and may still be changed by their author; once deleted, a new one needs a purchase).
+
+`ReviewFit` = `TRUE_TO_SIZE | RUNS_SMALL | RUNS_LARGE`. `Review` = `{ id, author? (first name; null → «Покупець»), rating 1–5, text, sizeLabel? (the purchased size of a verified review), fit?, verifiedPurchase, createdAt, updatedAt, brandReply?, brandRepliedAt?, mine }` — nothing of the order (number, line, delivery) or the buyer's contacts. `PurchasedItem` = `{ orderItemId, orderNumber, productId, productName, photoUrl?, sizeLabel, deliveredAt?, rating? }` (the buyer's own data only).
+
+| Endpoint | Access | Contract |
+|---|---|---|
+| `GET /api/products/{id}/reviews?sort=&cursor=` | public | `sort` `new` (default) \| `best` \| `worst` → `{ summary: { count, average?, fit: { TRUE_TO_SIZE, RUNS_SMALL, RUNS_LARGE } }, items: Review[] (≤ 10), nextCursor? }`; published reviews only |
+| `GET /api/products/{id}/reviews/mine` | buyer | the buyer's own `Review`; `404` when there is none |
+| `PUT /api/products/{id}/reviews/mine` | buyer | `{ rating, text, fit? }` → `Review` (created or changed). `404` unknown or unpublished product; **`403 REVIEW_NOT_PURCHASED`** without a received purchase (not bought, bought but not delivered, cancelled) unless the buyer already has a review of it; `400 VALIDATION_FAILED` (`fields.rating/text/fit`; text 1–1000 after trimming); `422 REVIEW_TEXT_REJECTED`; `429 TOO_MANY_REQUESTS` (> 10 writes an hour) |
+| `DELETE /api/products/{id}/reviews/mine` | buyer | `204`; `404` when there is none |
+| `GET /api/me/reviewable` | buyer | «Що я можу оцінити»: `{ toReview: PurchasedItem[] (received lines without a review, one per product, the latest delivery first; products no longer published left out), reviewed: PurchasedItem[] (lines whose product the buyer reviewed, with its rating) }` |
+
+New error code: `REVIEW_NOT_PURCHASED`.
 
 ---
 
@@ -361,6 +397,9 @@ Outside the 400–409 range, same envelope:
 | 409 | `RETURN_WINDOW_CLOSED` | `POST /api/returns`: the brand order is not delivered, or 14 days after delivery are over | ADR-0034 |
 | 409 | `RETURN_QUANTITY_EXCEEDED` | `POST /api/returns`: more items than were bought and are not in another request | ADR-0034 |
 | 409 | `EXCHANGE_VARIANT_UNAVAILABLE` | `POST /api/returns`: the exchange size / colour is not another variant of the same product in stock | ADR-0034 |
+| 403 | `REVIEW_NOT_PURCHASED` | `PUT /api/products/{id}/reviews/mine`: the buyer has no received purchase of the product (and no review of it yet); a deliberate exception to «403 = wrong account type or CSRF only» | §2.9 |
+| 400 | `MEASUREMENTS_INVALID` | `POST /api/cart/items`, `PATCH /api/cart/items/{id}`, `PUT /api/me/measurements`: a required measurement is missing, out of its range or unknown, or the comment is over 500 characters (`fields["measurements.<key>"]`, `fields.measurementComment`); measurements on an ordinary size | §2.8 |
+| 400 | `TAILORING_INVALID` | `PUT /api/brand/products/{id}/tailoring`: surcharge, sewing days or measurements not valid (see `fields`) | §2.8 |
 | 429 | `TOO_MANY_REQUESTS` | > ~10 login/register attempts per minute per IP (also password-reset requests and confirms); also a second site check of a brand within 30 s; > 3 new return requests per minute per buyer | ADR-0006, Q-13, ADR-0017 |
 | 503 | `SERVICE_UNAVAILABLE` | DB unreachable; feed/«Вподобане» show retry, local favourites kept | `integrations.md` §4 |
 

@@ -15,9 +15,11 @@ class ConfigController {
      * @param freeUntil               until when FULLA is free for brands (/terms); null = not announced
      * @param newArrivalDays          «Новинки» (ADR-0036): a card is new this many days after its first
      *                                publication — {@link NewArrivals#NEW_ARRIVAL_DAYS}, for the page's texts
+     * @param publicBaseUrl           the address buyers open ({@code FULLA_PUBLIC_BASE_URL}, no trailing «/»):
+     *                                the QR code of a payment points there, so a phone can open it
      */
     record ConfigResponse(boolean checkoutEnabled, boolean platformFundedDiscounts, LocalDate freeUntil,
-            int newArrivalDays) {}
+            int newArrivalDays, String publicBaseUrl) {}
 
     private final CheckoutProperties checkout;
     private final PlatformDiscounts discounts;
@@ -32,6 +34,6 @@ class ConfigController {
     @GetMapping("/api/config")
     ConfigResponse config() {
         return new ConfigResponse(checkout.enabled(), discounts.enabled(), commission.freeUntil(),
-            NewArrivals.NEW_ARRIVAL_DAYS);
+            NewArrivals.NEW_ARRIVAL_DAYS, checkout.publicBaseUrl().replaceAll("/+$", ""));
     }
 }

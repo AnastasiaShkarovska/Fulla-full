@@ -13,6 +13,64 @@
   margin: var(--space-3) auto var(--space-4);
 }
 
+/* /returns: the whole width of the site's content (the layout's own container, as the
+   catalogue), the page's warm milky background showing around the cards. */
+.pageWide {
+  width: 100%;
+}
+
+.columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.mainColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mainColumn > .primary {
+  align-self: flex-start;
+}
+
+/* The rules: folded at the bottom under 1024px, open on the right from 1024px. (.card.… so
+   these win over .card's own display, declared further down.) */
+.card.rulesAside {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--space-4);
+  }
+
+  .card.rulesFolded {
+    display: none;
+  }
+
+  .card.rulesAside {
+    display: flex;
+  }
+
+  .rulesAside,
+  .sticky {
+    position: sticky;
+    top: calc(var(--header-compact-offset) + var(--space-3));
+  }
+}
+
+/* «Заявок ще немає.»: a small card, so the column never looks empty. */
+.emptyCard {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
 .title {
   margin: 0;
   color: var(--color-olive-dark);
@@ -21,9 +79,10 @@
   overflow-wrap: anywhere;
 }
 
+/* Card headings in the cabinets' gold. */
 .subtitle {
   margin: 0;
-  color: var(--color-olive-dark);
+  color: var(--color-gold-text-deep);
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
 }
@@ -45,9 +104,10 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: 12px;
+  padding: var(--space-3);
+  /* The cabinets' cards: white, a thin warm gold frame. */
+  border: var(--border-width) solid var(--color-cream-border);
+  border-radius: var(--radius-lg);
   background-color: var(--color-surface);
 }
 

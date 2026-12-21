@@ -45,6 +45,8 @@ const ALLOWED = new Set([
   "features/plus/PlusPage.module.css",
   // /certificate: «FULLA» in gold on the cherry certificate, the gold frames of the amounts.
   "features/certificate/CertificatePage.module.css",
+  // /returns: the cards look like the cabinets' (the warm gold frame, gold headings).
+  "features/returns/Returns.module.css",
 ]);
 const CABINET_TOKEN = /--color-cream|--color-gold|goldButton\.module\.css/;
 

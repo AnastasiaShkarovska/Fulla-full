@@ -52,9 +52,11 @@ import { NotFoundPage } from "../../shared/NotFoundPage";
 import { formatPrice } from "../../shared/price";
 import { discountLabel } from "../../shared/cart/Discounts";
 import { useCartQuote } from "../../shared/cart/quote";
-import { discountTexts } from "../../shared/messages";
+import { discountTexts, tailoringTexts } from "../../shared/messages";
 import { SalePrice } from "../../shared/SalePrice/SalePrice";
 import { CloseIcon } from "../../shared/icons";
+import { measurementSummary } from "../../shared/tailoring/measurements";
+import { ChangeMeasurementsDialog } from "../../shared/tailoring/ChangeMeasurementsDialog";
 import { PageHeading } from "../../shared/PageHeading/PageHeading";
 import { createTwoStepConfirm } from "../../shared/twoStepConfirm";
 import { RESULTS_SCROLL_STATE } from "../../shared/resultsScroll";
@@ -352,6 +354,11 @@ interface CartLineMarkupProps {
   onMoveToFavorites?: () => void;
   /** The size window of «Обрати інший розмір», while it is open. */
   sizePicker?: ReactNode;
+  /** A line «під мірки»: «Змінити» opens its measurements (api.md §2.8). */
+  onChangeMeasurements?: () => void;
+  changeRef?: RefObject<HTMLButtonElement | null>;
+  /** The «Змінити» window, while it is open. */
+  measurementsDialog?: ReactNode;
 }
 
 /** Hook-free markup of one line (the tests read its element tree in node). */
@@ -369,6 +376,9 @@ export function CartLineMarkup({
   onChooseOtherSize = () => {},
   onMoveToFavorites = () => {},
   sizePicker = null,
+  onChangeMeasurements = () => {},
+  changeRef,
+  measurementsDialog = null,
 }: CartLineMarkupProps) {
   const max = maxQuantity(line);
   // «−» at 1 asks to remove the line, like ✕; it is never disabled for the quantity.
@@ -432,9 +442,39 @@ export function CartLineMarkup({
         <div className={css.lineBody}>
           <LineName line={line} card={card} onOpen={onOpen} />
           <p className={styles.muted}>
-            {t.sizeLabel(sizeName(line.size))}
+            {line.tailored === true
+              ? tailoringTexts.cartSize
+              : t.sizeLabel(sizeName(line.size))}
             {line.color ? ` · ${line.color}` : ""}
           </p>
+          {/* «Під мірки»: «Груди 88 · Талія 68 · Стегна 94», the sewing days, «Змінити». */}
+          {line.tailored === true && (
+            <div className={css.measured} data-cart-measured="">
+              <p className={styles.muted}>
+                {measurementSummary(line.measurements)}
+              </p>
+              {line.leadTimeMinDays !== undefined &&
+                line.leadTimeMaxDays !== undefined && (
+                  <p className={styles.muted}>
+                    {tailoringTexts.leadTime(
+                      line.leadTimeMinDays,
+                      line.leadTimeMaxDays,
+                    )}
+                  </p>
+                )}
+              <button
+                ref={changeRef}
+                type="button"
+                className={css.changeMeasurements}
+                aria-label={tailoringTexts.changeLabel(line.name)}
+                aria-haspopup="dialog"
+                onClick={onChangeMeasurements}
+              >
+                {tailoringTexts.change}
+              </button>
+              {measurementsDialog}
+            </div>
+          )}
           {/* A brand's sale: the price red, the old one struck through. An unavailable line:
               the price muted and struck through. */}
           {unavailable ? (
@@ -670,6 +710,9 @@ function CartLineView({ line, card, onOpen }: LineOpenerProps) {
     setPicker(PICKER_CLOSED);
     setSizes(null);
   };
+  // «Змінити» of a line «під мірки».
+  const [changing, setChanging] = useState(false);
+  const changeRef = useRef<HTMLButtonElement>(null);
 
   return (
     <CartLineMarkup
@@ -698,6 +741,17 @@ function CartLineView({ line, card, onOpen }: LineOpenerProps) {
       removeRef={removeRef}
       onChooseOtherSize={chooseOtherSize}
       onMoveToFavorites={moveToFavorites}
+      onChangeMeasurements={() => setChanging(true)}
+      changeRef={changeRef}
+      measurementsDialog={
+        changing ? (
+          <ChangeMeasurementsDialog
+            line={line}
+            opener={changeRef}
+            onClose={() => setChanging(false)}
+          />
+        ) : null
+      }
       sizePicker={
         picker.open && sizes !== null ? (
           <CartSizePicker

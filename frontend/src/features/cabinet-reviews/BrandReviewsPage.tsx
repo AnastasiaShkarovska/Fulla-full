@@ -18,6 +18,7 @@ import { useDocumentTitle } from "../../shared/documentTitle";
 import { errorMessage } from "../../shared/errors";
 import { cabinetReviewTexts as t, reviewTexts } from "../../shared/messages";
 import { StarsLine } from "../../shared/reviews/ReviewEntry";
+import { Star } from "../../shared/reviews/Star";
 import {
   authorName,
   insightText,
@@ -122,9 +123,9 @@ export function StatsTiles({ stats }: { stats: BrandReviewStats | null }) {
         <dt className={styles.tileLabel}>{t.tileAverage}</dt>
         <dd className={styles.tileValue}>
           {average !== t.noAverage && (
-            <span className={styles.star} aria-hidden="true">
-              ★{" "}
-            </span>
+            <>
+              <Star className={styles.star} />{" "}
+            </>
           )}
           {average}
         </dd>

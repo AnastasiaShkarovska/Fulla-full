@@ -253,3 +253,9 @@ export const rewardsTexts: Widen<typeof uk.rewardsTexts> = EN
 export const certificateTexts: Widen<typeof uk.certificateTexts> = EN
   ? en.certificateTexts
   : uk.certificateTexts;
+export const swipeGuideTexts: Widen<typeof uk.swipeGuideTexts> = EN
+  ? en.swipeGuideTexts
+  : uk.swipeGuideTexts;
+export const tailoringTexts: Widen<typeof uk.tailoringTexts> = EN
+  ? en.tailoringTexts
+  : uk.tailoringTexts;

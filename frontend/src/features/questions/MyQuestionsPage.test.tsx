@@ -16,7 +16,6 @@ function summary(over: Partial<QuestionSummary> = {}): QuestionSummary {
     },
     topic: "SIZE",
     status: "ANSWERED",
-    isPublic: false,
     askedBy: "Олена К.",
     lastMessage: "Обхват грудей 104 см",
     lastAuthor: "BRAND",
@@ -37,13 +36,29 @@ const render = (questions: QuestionSummary[]) =>
   ).replaceAll("<!-- -->", "");
 
 describe("«Мої питання»", () => {
-  it("lists the threads with the product, the topic and the last message", () => {
+  it("lists the threads with the product and the brand's answer", () => {
     const html = render([summary()]);
     expect(html).toContain('href="/questions/t1"');
     expect(html).toContain("Светр оверсайз");
     expect(html).toContain("Lileya · Розмір і заміри");
+    expect(html).toContain("Відповідь бренду: ");
     expect(html).toContain("Обхват грудей 104 см");
     expect(html).toContain("Є відповідь");
+  });
+
+  it("a question without an answer: «Чекаємо на відповідь бренду»; no topic for the card's question", () => {
+    const html = render([
+      summary({
+        status: "OPEN",
+        topic: "OTHER",
+        lastAuthor: "BUYER",
+        lastMessage: "Який склад?",
+      }),
+    ]);
+    expect(html).toContain("Чекаємо на відповідь бренду");
+    expect(html).toContain("Який склад?");
+    expect(html).not.toContain("Відповідь бренду:");
+    expect(html).not.toContain("Інше");
   });
 
   it("marks a new brand answer", () => {

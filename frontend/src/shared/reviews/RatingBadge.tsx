@@ -1,6 +1,7 @@
 import type { FeedCard } from "../../api/types";
 import { reviewTexts as t } from "../messages";
 import { formatAverage } from "./reviewsApi";
+import { Star } from "./Star";
 import styles from "./Reviews.module.css";
 
 /**
@@ -18,9 +19,7 @@ export function RatingBadge({
   const shown = formatAverage(average);
   return (
     <p className={styles.badge} aria-label={t.badgeLabel(shown, count)}>
-      <span className={styles.star} aria-hidden="true">
-        ★
-      </span>{" "}
+      <Star className={styles.star} />{" "}
       <span aria-hidden="true">{`${shown} · ${count}`}</span>
     </p>
   );

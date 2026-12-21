@@ -4,13 +4,10 @@
 
 /* The row of filter chips (shared/FiltersBar) with the sort on its right; on a phone the chips
    take the whole line (scrolling sideways) and the sort goes under them. */
-.filtersRow {
+/* The sort under the heading row («Фільтри» is in that row, at the right): at the right too. */
+.sortRow {
+  justify-content: flex-end;
   margin-bottom: var(--space-2);
-}
-
-.filtersBar {
-  flex: 1 1 320px;
-  margin-inline: -4px;
 }
 
 /* Every heading of the search page — «Результати за запитом…», «Пошук: «…»» (nothing found),

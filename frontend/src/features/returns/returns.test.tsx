@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -35,7 +36,12 @@ import {
 } from "./logic";
 import { ReturnDetailsView } from "./ReturnDetailsPage";
 import { ReturnFormView } from "./ReturnForm";
-import { MyRequests, ReturnsGuestView, returnFormPath } from "./ReturnsPage";
+import {
+  MyRequests,
+  ReturnsGuestView,
+  ReturnsLayout,
+  returnFormPath,
+} from "./ReturnsPage";
 
 // Returns and exchanges (ADR-0034): the buyer's pages, the brand's cards and settings, the admin.
 
@@ -296,6 +302,49 @@ describe("/returns", () => {
     );
     expect(out).toContain('href="/returns/r1"');
     expect(out).toContain(t.statuses.REFUNDED);
+  });
+
+  it("«Мої заявки» empty: «Заявок ще немає.» as a small card", () => {
+    const out = html(<MyRequests requests={[]} pending={false} />);
+    expect(out).toMatch(
+      new RegExp(
+        `<p class="[^"]*_card_[^"]*_emptyCard_[^"]*">${text(t.noRequests)}</p>`,
+      ),
+    );
+  });
+
+  it("the page: the left column, the rules folded at the bottom (phone) and open on the right (laptop)", () => {
+    const out = html(
+      <ReturnsLayout>
+        <MyRequests requests={[]} pending={false} />
+      </ReturnsLayout>,
+    );
+    // Left: the content, then the folded <details> (closed by default).
+    expect(out).toMatch(
+      /_mainColumn_[^>]*>[\s\S]*my-returns-title[\s\S]*<details class="[^"]*_rulesFolded_[^"]*"><summary/,
+    );
+    expect(out).not.toContain("<details open");
+    // Right: the same rules, open, with a heading and no summary toggle.
+    expect(out).toMatch(
+      /<aside class="[^"]*_rulesAside_[^"]*" aria-labelledby="returns-rules-title"><h2 id="returns-rules-title"/,
+    );
+    for (const rule of t.rules) {
+      expect(out.split(text(rule)).length - 1).toBe(2);
+    }
+    const css = readFileSync("src/features/returns/Returns.module.css", "utf8");
+    expect(css).toMatch(/\.pageWide \{\s*width: 100%;/);
+    expect(css).toMatch(
+      /@media \(min-width: 1024px\) \{\s*\.columns \{\s*display: grid;\s*grid-template-columns: minmax\(0, 3fr\) minmax\(0, 2fr\);/,
+    );
+    expect(css).toMatch(/\.card\.rulesFolded \{\s*display: none;/);
+    expect(css).toMatch(/\.card\.rulesAside \{\s*display: none;/);
+    expect(readFileSync("src/shared/Layout.tsx", "utf8")).toContain(
+      'pathname === "/returns" ||',
+    );
+    expect(css).toMatch(/\.rulesAside,\s*\.sticky \{\s*position: sticky;/);
+    expect(css).toMatch(
+      /\.card \{[^}]*border: var\(--border-width\) solid var\(--color-cream-border\);\s*border-radius: var\(--radius-lg\);/,
+    );
   });
 
   it("«Мої замовлення» lead straight to the form of the order", () => {

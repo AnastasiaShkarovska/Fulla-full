@@ -29,7 +29,6 @@ import {
   CloseIcon,
   FavoritesIcon,
   PinIcon,
-  PlusTryOnIcon,
   SwipeIcon,
   UserIcon,
 } from "./icons";
@@ -58,7 +57,6 @@ import {
   cartTexts,
   discountTexts,
   headerTexts as t,
-  plusTexts,
 } from "./messages";
 import { usePriceDropDot } from "./priceDrops";
 import { useCheckoutEnabled } from "./appConfig";
@@ -351,17 +349,6 @@ function HeaderContent({
           menuOpen ? `${styles.prefs} ${styles.prefsOpen}` : styles.prefs
         }
       >
-        {/* Laptop: FULLA+ in the top row, left of «Київ» (on smaller screens it stays with the
-            icons below; BuyerHeader.module.css .plusTop / .plusInNav). */}
-        <ul className={`${styles.group} ${styles.plusTop}`}>
-          <IconLink
-            to="/plus"
-            label={plusTexts.subscribeCta}
-            active={pathname === "/plus"}
-          >
-            <PlusTryOnIcon className={styles.icon} />
-          </IconLink>
-        </ul>
         <CityPicker
           value={city}
           onChange={onCity}
@@ -382,7 +369,8 @@ function HeaderContent({
       </div>
 
       <nav className={styles.nav} aria-label={t.navLabel}>
-        {/* One group, left to right: Свайпати, Вподобане, Кошик, FULLA+, Профіль. */}
+        {/* One group, left to right: Свайпати, Вподобане, Кошик, Профіль. FULLA+ is not in the
+            header: the side menu ☰ has its card, the account page its block. */}
         <ul
           ref={reveal ? iconsRef : undefined}
           className={`${styles.group} ${styles.groupShop}`}
@@ -406,21 +394,6 @@ function HeaderContent({
           </IconLink>
           {/* ADR-0029: only while checkout is on (renders nothing otherwise). */}
           <CartIconLink active={pathname === "/cart"} />
-          {/* FULLA+ (ADR-0030): /plus, for guests and buyers alike; on a laptop it is in the
-              top row next to the city instead. */}
-          <IconLink
-            to="/plus"
-            label={plusTexts.subscribeCta}
-            active={pathname === "/plus"}
-            itemClassName={styles.plusInNav}
-          >
-            <PlusTryOnIcon className={styles.icon} />
-            {/* Laptop: the gold «FULLA+» pill instead of the hanger (decorative: the link's
-                aria-label names it). */}
-            <span className={styles.plusLabel} aria-hidden="true">
-              FULLA+
-            </span>
-          </IconLink>
           {buyerName === null ? (
             <IconLink
               to="/login"

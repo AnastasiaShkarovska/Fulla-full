@@ -25,7 +25,6 @@ import {
 import type { CardLayout } from "./ProductCardFront";
 import { CardReviews } from "../reviews/CardReviews";
 import { AskBrandButton } from "../questions/AskBrand";
-import { CardQa } from "../questions/CardQa";
 
 export interface ProductCardBackProps {
   card: FeedCard;
@@ -103,6 +102,9 @@ export function ProductCardBack({
               {lowStock.length > 0 && (
                 <p className={styles.lowStock}>{t.lowStockSummary(lowStock)}</p>
               )}
+              {/* «Запитати бренд про цю річ» (ADR-0035, private): beside the sizes, on the
+                  open card only. */}
+              {layout === "full" && <AskBrandButton card={card} />}
             </div>
           </div>
           <div className={styles.backSideCol}>
@@ -134,26 +136,23 @@ export function ProductCardBack({
         {!hasDetails && <p className={styles.noDetails}>{t.noDetails}</p>}
         {/* «Відгуки · N» after the description, on the open card only (tiles stay small). */}
         {layout === "full" && <CardReviews card={card} />}
-        {/* «Питання і відповіді · N» (ADR-0035): what the brand showed to everyone. */}
-        {layout === "full" && <CardQa productId={card.id} />}
       </div>
 
       <SalePrice
         card={card}
         className={`${styles.price} ${styles.backPrice}`}
       />
-      {/* «Додати в кошик» / «Перейти на сайт бренду» (wide), then «НАЗАД» (or ♥). */}
+      {/* The open card: «‹ Назад» (shows the front again) on the left, then «Додати в кошик» /
+          «Перейти на сайт бренду» in the rest of the row (~2/3). Tiles: the button, then ♥. */}
       <div className={styles.backBar}>
-        <div className={styles.backMain}>
-          <CartAddButton fallback={<BrandSiteLink card={card} />} />
-        </div>
         {onFlipBack !== undefined && (
           <FlipButton side="back" onFlip={onFlipBack} />
         )}
+        <div className={styles.backMain}>
+          <CartAddButton fallback={<BrandSiteLink card={card} />} />
+        </div>
         {heart !== undefined && <HeartButton heart={heart} placement="row" />}
       </div>
-      {/* «Запитати бренд» (ADR-0035) under «Додати в кошик», on the open card only. */}
-      {layout === "full" && <AskBrandButton card={card} />}
       <CartStatus className={styles.backStatus} />
     </CartChoiceProvider>
   );

@@ -29,6 +29,11 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export interface CheckoutValues extends DeliveryValues {
   email: string;
   paymentMethod: PaymentMethod;
+  /**
+   * «QR-кодом через застосунок банку»: a `CARD` payment whose page is shown as a QR code
+   * (QrPayDialog); the server only ever sees `paymentMethod`.
+   */
+  payByQr: boolean;
   acceptTerms: boolean;
 }
 
@@ -38,6 +43,7 @@ export const EMPTY_CHECKOUT: CheckoutValues = {
   ...EMPTY_DELIVERY,
   email: "",
   paymentMethod: "CARD",
+  payByQr: false,
   acceptTerms: false,
 };
 

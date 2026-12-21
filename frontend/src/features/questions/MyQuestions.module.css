@@ -112,6 +112,15 @@
   white-space: nowrap;
 }
 
+/* The brand's answer reads in the text colour, after «Відповідь бренду:». */
+.preview[data-last-author="BRAND"] {
+  color: var(--color-text);
+}
+
+.answerLabel {
+  font-weight: var(--font-weight-semibold);
+}
+
 .status {
   flex: none;
   padding: 2px var(--space-1);

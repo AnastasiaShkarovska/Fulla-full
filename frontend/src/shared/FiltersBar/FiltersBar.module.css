@@ -1,7 +1,8 @@
-/* The row over a page's content (FiltersBar.tsx): only the dark «Фільтри · N» pill. The button
-   is --filters-chip-height high; the row adds 4px around it, so the focus ring is not cut off
-   (its height: 44px, which /feed counts in the card's height, FeedPage.module.css
-   --feed-filters). Tokens only (tokens.css, themes.css).
+/* The row over a page's content (FiltersBar.tsx): only «Фільтри», a transparent pill with a bold
+   gold frame at the right of the content, N in a small gold circle. The button is
+   --filters-chip-height high; the row adds 4px around it, so the focus ring is not cut off (its
+   height: 44px, which /feed counts in the card's height, FeedPage.module.css --feed-filters).
+   Tokens only (tokens.css --filters-button-*, themes.css).
    Selectors are doubled so they win over the global <button> styles of index.css. */
 
 .bar {
@@ -11,6 +12,7 @@
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-1);
+  justify-content: flex-end;
   min-width: 0;
   padding: 4px;
   overflow-x: auto;
@@ -30,10 +32,10 @@
   height: var(--filters-chip-height);
   min-height: 0;
   padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-chip-border);
+  border: 2px solid var(--filters-button-border);
   border-radius: var(--radius-pill);
-  background-color: var(--color-chip);
-  color: var(--color-chip-text);
+  background-color: transparent;
+  color: var(--filters-button-text);
   font-family: var(--font-body);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
@@ -45,16 +47,33 @@
     color var(--transition-fast);
 }
 
-.chip.chip[data-active],
-.chip.chip[data-active]:hover:not(:disabled) {
-  border-color: var(--color-chip-active);
-  background-color: var(--color-chip-active);
-  color: var(--color-on-chip-active);
+/* Hover and the open panel: a light gold fill; the text stays dark (light in the dark theme). */
+.chip.chip:hover:not(:disabled),
+.chip.chip[aria-expanded="true"] {
+  border-color: var(--filters-button-border);
+  background-color: var(--filters-button-hover);
+  color: var(--filters-button-text);
 }
 
 .chip.chip:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-chip-active);
-  outline-offset: 1px;
+  outline: var(--focus-ring-width) solid var(--filters-button-border);
+  outline-offset: 2px;
+}
+
+/* «Фільтри ②»: the number of active filters in a small gold circle. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background-color: var(--filters-badge-background);
+  color: var(--filters-badge-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
 }
 
 .icon {

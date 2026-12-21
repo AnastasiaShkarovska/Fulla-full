@@ -36,7 +36,7 @@
 
 .promoInput {
   flex: 1 1 auto;
-  min-width: 0;
+  min-width: 6ch;
   min-height: 44px;
   padding: 0 var(--space-1);
   border: var(--border-width) solid var(--color-gray-border);
@@ -61,6 +61,46 @@
 .promoApply:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/* «Сканувати»: a square cherry button with the QR icon (white on cherry 11.3:1); named by its
+   aria-label and title, so the code field keeps its room in the narrow summary column. */
+.promoScan {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: var(--border-width) solid var(--code-dialog-button);
+  border-radius: var(--radius-md);
+  background-color: var(--code-dialog-button);
+  color: var(--code-dialog-button-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.promoScan:hover:not(:disabled) {
+  border-color: var(--code-dialog-button-hover);
+  background-color: var(--code-dialog-button-hover);
+  color: var(--code-dialog-button-text);
+}
+
+.promoScan:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.promoScan:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.promoScanIcon {
+  width: 20px;
+  height: 20px;
 }
 
 .chip {

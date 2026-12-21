@@ -1,5 +1,5 @@
 import { useRef, type Ref, type SyntheticEvent } from "react";
-import { RotateIcon } from "../icons";
+import { ChevronLeftIcon, RotateIcon } from "../icons";
 import { productCardTexts as t } from "../messages";
 import { useNoDragStart } from "./parts";
 import styles from "./FlipButton.module.css";
@@ -51,8 +51,18 @@ export function FlipButtonView({
         onFlip();
       }}
     >
-      <RotateIcon className={styles.icon} />
-      {side === "front" ? t.flip : t.back}
+      {side === "front" ? (
+        <>
+          <RotateIcon className={styles.icon} />
+          {t.flip}
+        </>
+      ) : (
+        <>
+          <ChevronLeftIcon className={styles.icon} aria-hidden="true" />
+          {/* A narrow card (a phone): only ‹, the name stays in aria-label. */}
+          <span className={styles.backText}>{t.back}</span>
+        </>
+      )}
     </button>
   );
 }

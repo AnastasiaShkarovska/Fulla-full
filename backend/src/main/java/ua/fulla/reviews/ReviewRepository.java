@@ -14,6 +14,7 @@ import ua.fulla.common.Timestamps;
 import ua.fulla.reviews.ReviewViews.BrandItem;
 import ua.fulla.reviews.ReviewViews.BrandStats;
 import ua.fulla.reviews.ReviewViews.Item;
+import ua.fulla.reviews.ReviewViews.PurchasedItem;
 import ua.fulla.reviews.ReviewViews.Summary;
 
 /**
@@ -51,6 +52,9 @@ class ReviewRepository {
         }
     }
 
+    /** A received order line of the buyer: the review is tied to it, with its size. */
+    record Purchase(UUID orderItemId, String sizeLabel) {}
+
     /** One row of the fit counts per product, for the cabinet's «Підказки». */
     record FitCount(UUID productId, String name, ReviewFit fit, int count, int total) {}
 
@@ -67,30 +71,65 @@ class ReviewRepository {
             .param("id", productId).query(Boolean.class).single();
     }
 
-    /** The size labels of the product: its sizes (imported cards) and its variants (checkout). */
-    List<String> sizeLabels(UUID productId) {
+    /**
+     * «Покупка підтверджена»: the buyer's order line of this product whose brand order is
+     * delivered (received). The line the buyer's review already has comes first, then the first
+     * delivered one; a line tied to another review never.
+     */
+    Optional<Purchase> receivedPurchase(UUID productId, UUID buyerId) {
         return jdbc.sql("""
-                SELECT s.label FROM products p,
-                       jsonb_array_elements(CASE WHEN jsonb_typeof(p.sizes) = 'array' THEN p.sizes
-                                                 ELSE '[]'::jsonb END) AS e,
-                       LATERAL (SELECT e ->> 'label' AS label) s
-                WHERE p.id = :id AND s.label IS NOT NULL
-                UNION
-                SELECT size_label FROM product_variants WHERE product_id = :id AND active
+                SELECT oi.id, oi.size_label
+                FROM order_items oi
+                JOIN brand_orders bo ON bo.id = oi.brand_order_id
+                JOIN orders o ON o.id = bo.order_id
+                LEFT JOIN product_reviews r ON r.order_item_id = oi.id
+                WHERE o.buyer_id = :buyer AND oi.product_id = :product AND bo.status = 'delivered'
+                  AND (r.id IS NULL OR (r.buyer_id = :buyer AND r.product_id = :product))
+                ORDER BY (r.id IS NOT NULL) DESC, bo.delivered_at NULLS LAST, oi.id
+                LIMIT 1
                 """)
-            .param("id", productId).query(String.class).list();
+            .param("buyer", buyerId).param("product", productId)
+            .query((rs, n) -> new Purchase(rs.getObject("id", UUID.class), rs.getString("size_label")))
+            .optional();
     }
 
-    /** «Купила на FULLA»: an order of this buyer with the product, its brand order not cancelled. */
-    boolean boughtOnFulla(UUID productId, UUID buyerId) {
+    /** The buyer has a review of the product that is not deleted (published or hidden). */
+    boolean hasReview(UUID productId, UUID buyerId) {
         return jdbc.sql("""
-                SELECT EXISTS (
-                    SELECT 1 FROM order_items oi
-                    JOIN brand_orders bo ON bo.id = oi.brand_order_id
-                    JOIN orders o ON o.id = bo.order_id
-                    WHERE o.buyer_id = :buyer AND oi.product_id = :product AND bo.status <> 'cancelled')
+                SELECT EXISTS (SELECT 1 FROM product_reviews
+                               WHERE product_id = :product AND buyer_id = :buyer AND status <> 'deleted')
                 """)
             .param("buyer", buyerId).param("product", productId).query(Boolean.class).single();
+    }
+
+    /**
+     * The buyer's received order lines, the latest delivery first, with the rating of the
+     * buyer's review of the product (null: none yet). Lines of products no longer published are
+     * left out unless reviewed (they can't get a review).
+     */
+    List<PurchasedItem> receivedItems(UUID buyerId) {
+        return jdbc.sql("""
+                SELECT oi.id, o.number, oi.product_id, oi.product_name, oi.size_label, bo.delivered_at,
+                       COALESCE(oi.photo_url,
+                                CASE WHEN p.photo_image_id IS NOT NULL THEN '/api/images/' || p.photo_image_id END,
+                                p.photo_url) AS photo,
+                       r.rating
+                FROM order_items oi
+                JOIN brand_orders bo ON bo.id = oi.brand_order_id
+                JOIN orders o ON o.id = bo.order_id
+                JOIN products p ON p.id = oi.product_id
+                LEFT JOIN product_reviews r
+                       ON r.product_id = oi.product_id AND r.buyer_id = o.buyer_id AND r.status <> 'deleted'
+                WHERE o.buyer_id = :buyer AND bo.status = 'delivered'
+                  AND (p.status = 'published' OR r.id IS NOT NULL)
+                ORDER BY bo.delivered_at DESC NULLS LAST, o.number DESC, oi.id
+                """)
+            .param("buyer", buyerId)
+            .query((rs, n) -> new PurchasedItem(rs.getObject("id", UUID.class), rs.getString("number"),
+                rs.getObject("product_id", UUID.class), rs.getString("product_name"), rs.getString("photo"),
+                rs.getString("size_label"), Timestamps.instant(rs, "delivered_at"),
+                (Integer) rs.getObject("rating", Integer.class)))
+            .list();
     }
 
     /** The buyer's reviews written or changed in the last hour, the one of this product left out. */
@@ -105,18 +144,23 @@ class ReviewRepository {
     /* ---------- The buyer side ---------- */
 
     /**
-     * Creates the buyer's review or replaces its content. The brand sees it as new again
-     * (seen_by_brand_at = NULL); its reply stays. A deleted one comes back published, a hidden
-     * one stays hidden.
+     * Creates the buyer's review or replaces its content. With a purchase the review is tied to
+     * that order line and takes its size («Покупка підтверджена»); without one (an older review
+     * being edited) its line and size stay. The brand sees it as new again (seen_by_brand_at =
+     * NULL); its reply stays. A deleted one comes back published, a hidden one stays hidden.
      */
-    void upsert(UUID productId, UUID buyerId, int rating, String text, String sizeLabel, ReviewFit fit,
-            boolean verified) {
+    void upsert(UUID productId, UUID buyerId, int rating, String text, ReviewFit fit, Purchase purchase) {
         jdbc.sql("""
-                INSERT INTO product_reviews (product_id, buyer_id, rating, text, size_label, fit, verified_purchase)
-                VALUES (:product, :buyer, :rating, :text, :size, :fit, :verified)
+                INSERT INTO product_reviews (product_id, buyer_id, rating, text, size_label, fit, verified_purchase,
+                                             order_item_id)
+                VALUES (:product, :buyer, :rating, :text, :size, :fit, CAST(:item AS uuid) IS NOT NULL,
+                        CAST(:item AS uuid))
                 ON CONFLICT (product_id, buyer_id) DO UPDATE SET
-                    rating = EXCLUDED.rating, text = EXCLUDED.text, size_label = EXCLUDED.size_label,
-                    fit = EXCLUDED.fit, verified_purchase = EXCLUDED.verified_purchase,
+                    rating = EXCLUDED.rating, text = EXCLUDED.text, fit = EXCLUDED.fit,
+                    size_label = CASE WHEN EXCLUDED.order_item_id IS NOT NULL THEN EXCLUDED.size_label
+                                      ELSE product_reviews.size_label END,
+                    order_item_id = COALESCE(EXCLUDED.order_item_id, product_reviews.order_item_id),
+                    verified_purchase = COALESCE(EXCLUDED.order_item_id, product_reviews.order_item_id) IS NOT NULL,
                     status = CASE WHEN product_reviews.status = 'deleted' THEN 'published'
                                   ELSE product_reviews.status END,
                     created_at = CASE WHEN product_reviews.status = 'deleted' THEN now()
@@ -124,7 +168,9 @@ class ReviewRepository {
                     seen_by_brand_at = NULL, updated_at = now()
                 """)
             .param("product", productId).param("buyer", buyerId).param("rating", rating).param("text", text)
-            .param("size", sizeLabel).param("fit", fit == null ? null : fit.key()).param("verified", verified)
+            .param("size", purchase == null ? null : purchase.sizeLabel())
+            .param("fit", fit == null ? null : fit.key())
+            .param("item", purchase == null ? null : purchase.orderItemId().toString())
             .update();
     }
 

@@ -123,13 +123,17 @@ describe("the row over a page (shared/FiltersBar): only «Фільтри · N»"
     expect(source).not.toMatch(/FILTER_SECTIONS|openFilterSection|onSection/);
   });
 
-  it("«Фільтри · N» with the active filters, no number at 0", () => {
-    expect(chips(view(3))[0]).toBe("Фільтри · 3");
+  it("«Фільтри» with N in a gold circle when filters are on, no number at 0", () => {
+    expect(chips(view(3))[0]).toBe("Фільтри3");
+    expect(view(3)).toMatch(
+      /<span>Фільтри<\/span><span class="[^"]*_badge_[^"]*" aria-hidden="true" data-filters-count="">3<\/span><\/button>/,
+    );
+    expect(view(0)).not.toContain("data-filters-count");
     expect(view(3)).toContain('aria-label="Фільтри, активних фільтрів: 3"');
     expect(view(0)).toContain('aria-label="Фільтри"');
   });
 
-  it("«Фільтри» is the panel's disclosure with the id the focus comes back to; always dark", () => {
+  it("«Фільтри» is the panel's disclosure with the id the focus comes back to", () => {
     const markup = view(0);
     const first = /<button[^>]*>/.exec(markup)?.[0] ?? "";
     expect(first).toContain(`id="${FILTERS_BUTTON_ID}"`);
@@ -161,7 +165,7 @@ describe("the row over a page (shared/FiltersBar): only «Фільтри · N»"
     );
     expect(markup).toContain('aria-controls="search-filters"');
     expect(markup).toContain('aria-expanded="false"');
-    expect(markup).toContain("Фільтри · 2");
+    expect(markup).toContain('data-filters-count="">2<');
   });
 
   it("Esc closes the panel and the focus goes back to «Фільтри»; other keys do nothing", () => {
@@ -188,7 +192,7 @@ describe("the row over a page (shared/FiltersBar): only «Фільтри · N»"
     }
   });
 
-  it("the look: one scrolling line of pills, dark «Фільтри», tokens only (themes too)", () => {
+  it("the look: a transparent pill with a bold gold frame at the right, dark text, a gold N, tokens only", () => {
     const css = readFileSync(
       "src/shared/FiltersBar/FiltersBar.module.css",
       "utf8",
@@ -199,15 +203,29 @@ describe("the row over a page (shared/FiltersBar): only «Фільтри · N»"
     expect(css).toMatch(
       /\.chip\.chip \{[^}]*border-radius: var\(--radius-pill\);/,
     );
+    expect(css).toMatch(/\.bar \{[^}]*justify-content: flex-end;/);
     expect(css).toMatch(
-      /\.chip\.chip\[data-active\][^{]*\{[^}]*background-color: var\(--color-chip-active\);[^}]*color: var\(--color-on-chip-active\);/,
+      /\.chip\.chip \{[^}]*border: 2px solid var\(--filters-button-border\);[^}]*background-color: transparent;[^}]*color: var\(--filters-button-text\);/,
+    );
+    // Hover and the open panel: the same light gold fill.
+    expect(css).toMatch(
+      /\.chip\.chip:hover:not\(:disabled\),\s*\.chip\.chip\[aria-expanded="true"\] \{[^}]*background-color: var\(--filters-button-hover\);/,
+    );
+    expect(css).toMatch(
+      /\.chip\.chip:focus-visible \{[^}]*outline: var\(--focus-ring-width\) solid var\(--filters-button-border\);/,
+    );
+    expect(css).toMatch(
+      /\.badge \{[^}]*background-color: var\(--filters-badge-background\);[^}]*color: var\(--filters-badge-text\);/,
     );
     expect(css).not.toMatch(/#[0-9a-f]{3,6}\b/i);
     const tokens = readFileSync("src/shared/tokens.css", "utf8");
-    expect(tokens).toContain("--color-chip-active: #1f2a1f;");
-    expect(tokens).toContain("--color-on-chip-active: #ffffff;");
-    const themes = readFileSync("src/shared/themes.css", "utf8");
-    expect(themes.match(/--color-chip-active:/g)).toHaveLength(2);
+    expect(tokens).toContain("--filters-button-border: var(--color-gold);");
+    expect(tokens).toContain("--filters-button-text: var(--color-text);");
+    expect(tokens).toMatch(
+      /--filters-button-hover: color-mix\(\s*in srgb,\s*var\(--color-gold\) 15%,\s*transparent\s*\);/,
+    );
+    expect(tokens).toContain("--filters-badge-background: var(--color-gold);");
+    expect(tokens).toContain("--color-gold: #c9a44c;");
   });
 
   it("is not in the header any more", () => {

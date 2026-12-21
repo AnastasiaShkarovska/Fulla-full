@@ -556,13 +556,33 @@ describe("the look (CSS)", () => {
     );
   });
 
-  it("the laptop button is always gold; the panel only tokens, no raw hex colours", () => {
+  it("the laptop button is cream at rest, cherry under the mouse and while open; the panel only tokens, no raw hex colours", () => {
     expect(css).toMatch(
       /\.menu \.trigger \{[^}]*color: var\(--header-link-color\);/,
     );
+    // At rest: transparent, the 1.5px frame, the hanger and the word cream.
     expect(desktop).toMatch(
-      /\.menu \.trigger \{[^}]*border: var\(--header-catalog-border-width\) solid var\(--color-gold\);/,
+      /\.menu \.trigger \{[^}]*border: var\(--header-catalog-border-width\) solid var\(--header-on\);[^}]*background-color: transparent;[^}]*color: var\(--header-on\);/,
     );
+    // Hover and open: cherry, the frame the same cherry (the size stays), the word cream.
+    expect(desktop).toMatch(
+      /\.menu \.trigger:hover:not\(:disabled\),\s*\.menu \.trigger\[aria-expanded="true"\] \{\s*border: var\(--header-catalog-border-width\) solid var\(--color-cherry\);\s*background-color: var\(--color-cherry\);\s*color: var\(--header-on\);/,
+    );
+    // ~150ms on the colours, none with reduced motion.
+    expect(css).toMatch(
+      /\.menu \.trigger \{[^}]*transition:\s*color var\(--transition-fast\),\s*background-color var\(--transition-fast\),\s*border-color var\(--transition-fast\);/,
+    );
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.menu \.trigger,[^{]*\{\s*transition: none;/,
+    );
+    // Keyboard: a cream ring.
+    expect(desktop).toMatch(
+      /\.menu \.trigger:focus-visible \{\s*outline: var\(--focus-ring-width\) solid var\(--header-on\);/,
+    );
+    expect(desktop).not.toContain("--color-gold");
+    const tokens = readFileSync("src/shared/tokens.css", "utf8");
+    expect(tokens).toContain("--header-on: #f2e9d8;");
+    expect(tokens).toContain("--header-catalog-border-width: 1.5px;");
     expect(css).not.toMatch(/#[0-9a-f]{3,6}\b/i);
   });
 

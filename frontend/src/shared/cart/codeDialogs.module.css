@@ -1,0 +1,200 @@
+/* The QR payment («QR-кодом через застосунок банку») and the code scanner («Сканувати») at
+   checkout: the native <dialog> (centred, dimmed backdrop, Esc), a cream card with the
+   cabinet's warm gold frame. Tokens only (tokens.css --code-dialog-*). */
+
+.dialog {
+  width: min(var(--dialog-max-width), calc(100% - 2 * var(--space-2)));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-2));
+  padding: 0;
+  border: var(--border-width) solid var(--code-dialog-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--code-dialog-bg);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop {
+  background-color: var(--color-backdrop);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-tight);
+  hyphens: manual;
+  text-wrap: balance;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.qr {
+  display: block;
+  width: var(--code-dialog-qr-size);
+  height: var(--code-dialog-qr-size);
+  border: var(--border-width) solid var(--code-dialog-border);
+  border-radius: var(--radius-md);
+}
+
+.qrExpired {
+  opacity: 0.25;
+}
+
+.amount {
+  margin: 0;
+  color: var(--code-dialog-amount);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-xl);
+}
+
+/* «Чекаємо на оплату…» with three olive dots, one after another. */
+.waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--code-dialog-dots);
+  animation: code-dialog-dot 1.2s ease-in-out infinite;
+}
+
+.dot:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.dot:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes code-dialog-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+
+  40% {
+    opacity: 1;
+  }
+}
+
+.timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-error);
+  font-weight: var(--font-weight-semibold);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-1);
+}
+
+/* Cherry buttons, white text. */
+.button,
+.dialog .button {
+  min-height: 44px;
+  border: var(--border-width) solid var(--code-dialog-button);
+  border-radius: var(--radius-pill);
+  background-color: var(--code-dialog-button);
+  color: var(--code-dialog-button-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+}
+
+.dialog .button:hover:not(:disabled) {
+  border-color: var(--code-dialog-button-hover);
+  background-color: var(--code-dialog-button-hover);
+  color: var(--code-dialog-button-text);
+}
+
+/* The quiet actions: an outlined pill in the text colour. */
+.dialog .secondary {
+  min-height: 44px;
+  border: var(--border-width) solid var(--code-dialog-border);
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+}
+
+.dialog .secondary:hover:not(:disabled) {
+  border-color: var(--color-text-muted);
+  background-color: transparent;
+  color: var(--color-text);
+}
+
+/* «Інший спосіб оплати»: a plain underlined link, not a filled button. */
+.dialog .link,
+.dialog .link:hover:not(:disabled) {
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.button:focus-visible,
+.secondary:focus-visible,
+.link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-text);
+  outline-offset: 2px;
+}
+
+/* The camera picture of the scanner: square, the frame in the middle. */
+.video {
+  display: block;
+  width: var(--code-dialog-qr-size);
+  height: var(--code-dialog-qr-size);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fixed-black);
+  object-fit: cover;
+}
+
+.videoHidden {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+    opacity: 1;
+  }
+}

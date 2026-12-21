@@ -107,9 +107,15 @@ export const messages: Record<ErrorCode, string> = {
   RETURN_QUANTITY_EXCEEDED: "This item is already in another return request",
   EXCHANGE_VARIANT_UNAVAILABLE:
     "This size or colour of the product is not in stock right now",
+  MEASUREMENTS_INVALID:
+    "Check your measurements: fill in every field within the range shown next to it",
+  TAILORING_INVALID:
+    "Check the tailoring settings: the surcharge, the time and the measurements",
   TOO_MANY_REQUESTS: "Too many attempts. Please try again in a minute",
   REVIEW_TEXT_REJECTED:
     "The text contains words that aren't allowed. Please rewrite it without them",
+  REVIEW_NOT_PURCHASED:
+    "Reviews can be left by those who bought and received this item",
   VALIDATION_FAILED: "Please check the details and try again",
   UNAUTHENTICATED: "Log in to continue",
   FORBIDDEN: "Access denied. Refresh the page and try again",
@@ -674,9 +680,11 @@ export const catalogTexts: Widen<typeof uk.catalogTexts> = {
   brandLogoAlt: (name: string) => `${name} logo`,
   brandTileLabel: (name: string, count: number) =>
     `Brand ${name}, ${productsCount(count)}`,
-  brandBannerCta: "View",
-  brandBannerCtaLabel: (name: string, count: number) =>
-    `View brand ${name}, ${productsCount(count)}`,
+  brandBannerSwipe: "Swipe",
+  brandBannerSwipeLabel: (name: string) => `Swipe items of the brand ${name}`,
+  brandBannerAll: "All items of the brand",
+  brandBannerAllLabel: (name: string, count: number) =>
+    `All items of the brand ${name}, ${productsCount(count)}`,
   brandBannerPhotoAlt: (name: string) => `${name} — collection photo`,
   brandOfWeek: "Brand of the week",
   backToAll: "Whole catalogue",
@@ -1395,6 +1403,9 @@ export const cartTexts: Widen<typeof uk.cartTexts> = {
       `Size ${line.size} is out of stock`,
     NOT_ENOUGH_QUANTITY: (line: { stock?: number }) =>
       `Only ${line.stock ?? 0} left — reduce the quantity`,
+    TAILORING_OFF: () => "The brand no longer makes this item to measure",
+    MEASUREMENTS_REQUIRED: () =>
+      "The brand needs more measurements — press «Change»",
   },
   unavailableDescription: (reason: string) => `Unavailable: ${reason}`,
   chooseOtherSize: "Choose another size",
@@ -1449,6 +1460,9 @@ export const checkoutTexts: Widen<typeof uk.checkoutTexts> = {
   payCard: "Card online",
   payCardHint:
     "Payment on the payment service's secure page. FULLA doesn't see your card details.",
+  payQr: "QR code in your banking app",
+  payQrHint:
+    "Scan the QR code with your phone's camera or in your banking app and pay there — this window will see the payment.",
   payCod: "Cash on delivery",
   payCodHint:
     "Pay on collection at Nova Poshta (the carrier charges a transfer fee).",
@@ -1459,12 +1473,26 @@ export const checkoutTexts: Widen<typeof uk.checkoutTexts> = {
   terms: "I agree to the",
   termsLink: "terms of purchase",
   submitCard: "Go to payment",
+  submitQr: "Pay",
   submitCod: "Confirm order",
   submitting: "Placing order…",
   emptyCart: "There are no items in your cart to check out.",
   backToCart: "Back to cart",
   priceChanged: "Prices have been updated — check the total and confirm again.",
   payCardSummary: "Card payment online",
+  payQrSummary: "QR code in your banking app",
+  qrTitle: "Scan with your phone's camera or your banking app",
+  qrLabel: (amount: string) => `QR code to pay ${amount}`,
+  qrOrder: (number: string) => `Order ${number}`,
+  qrWaiting: "Waiting for the payment…",
+  qrTimeLeft: "The code is valid for",
+  qrExpired: "Time is up",
+  qrNew: "Show a new QR code",
+  qrOpenHere: "Open on this device",
+  qrOtherMethod: "Another payment method",
+  qrLocalHint:
+    "To open it from a phone, set a public address (FULLA_PUBLIC_BASE_URL).",
+  qrPreparing: "Preparing the QR code…",
   payCodSummary: "Cash on delivery",
   stepDone: "completed",
   saveDeliveryProfile: "Save these details for future orders",
@@ -1649,6 +1677,9 @@ export const plusTexts: Widen<typeof uk.plusTexts> = {
 
 export const paymentTexts: Widen<typeof uk.paymentTexts> = {
   fakeTitle: "Test payment",
+  handoffTitle: "Opening the payment page…",
+  handoffButton: "Go to payment",
+  handoffInvalid: "This payment link is not valid. Scan a new QR code.",
   fakeNote:
     "This is a test page for development (FakeProvider). No real money is charged.",
   fakeAmount: (amount: string, order: string) =>
@@ -2341,6 +2372,19 @@ export const discountTexts: Widen<typeof uk.discountTexts> = {
   promoApply: "Apply",
   promoApplying: "Checking…",
   promoRemove: (code: string) => `Remove promo code ${code}`,
+  promoScanLabel: "Scan the QR code of a promo code or a certificate",
+  scanTitle: "Point the camera at the QR code",
+  scanHint: "A FULLA promo code or certificate",
+  scanStarting: "Turning the camera on…",
+  scanClose: "Close",
+  scanInsecure: "The scanner works only over a secure connection (https).",
+  scanNoCamera: "No camera found. Enter the code by hand.",
+  scanDenied:
+    "Camera access is blocked. Allow it in your browser's settings or enter the code by hand.",
+  scanFailed: "The camera could not be turned on. Enter the code by hand.",
+  scanNotCode: "This QR code doesn't look like a promo code. Try another one.",
+  scanCertificate:
+    "Certificates are a demo for now and can't be applied to an order.",
   useBonuses: (available: number) =>
     `Use bonuses (${available.toLocaleString("en-GB")} UAH available)`,
   droppedNewLabel: "New price",
@@ -2556,6 +2600,8 @@ export const reviewTexts: Widen<typeof uk.reviewTexts> = {
   sectionTitle: (count: number) => `Reviews · ${count}`,
   badgeLabel: (average: string, count: number) =>
     `Rated ${average} out of 5, ${count} ${count === 1 ? "review" : "reviews"}`,
+  averageStarsLabel: (average: number) =>
+    `Rating ${average.toFixed(1)} out of 5`,
   starsLabel: (rating: number) => `${rating} out of 5`,
   fits: {
     TRUE_TO_SIZE: "True to size",
@@ -2564,8 +2610,8 @@ export const reviewTexts: Widen<typeof uk.reviewTexts> = {
   },
   fitChip: (label: string, count: number) => `${label} · ${count}`,
   fitSummaryLabel: "How the size fits",
-  size: (label: string) => `Size ${label}`,
-  verified: "✓ Bought on FULLA",
+  size: (label: string) => `Size: ${label}`,
+  verified: "Verified purchase",
   anonymous: "Buyer",
   readMore: "Read more",
   readLess: "Show less",
@@ -2574,7 +2620,7 @@ export const reviewTexts: Widen<typeof uk.reviewTexts> = {
   all: "All reviews →",
   write: "Write a review",
   editMine: "Edit my review",
-  empty: "No reviews yet. Be the first!",
+  empty: "No reviews yet. Reviews can be left by those who bought this item.",
   loading: "Loading reviews…",
   loadError: "Couldn't load the reviews",
   retry: "Try again",
@@ -2586,11 +2632,27 @@ export const reviewTexts: Widen<typeof uk.reviewTexts> = {
   formTitle: "Your review",
   editTitle: "My review",
   ratingLabel: "Rating",
-  ratingStar: (rating: number) =>
-    `${rating} ${rating === 1 ? "star" : "stars"}`,
+  ratingStar: (rating: number) => `${rating} out of 5`,
   sizeLabel: "Size",
   sizeNone: "Don't specify",
-  fitLabel: "How did it fit",
+  fitLabel: "Did the size fit?",
+  optional: "optional",
+  fitAnswers: {
+    RUNS_SMALL: "Runs small",
+    TRUE_TO_SIZE: "True to size",
+    RUNS_LARGE: "Runs large",
+  },
+  purchasedSize: (label: string) => `You bought size ${label}`,
+  orderReviewsLabel: "Reviews of the received items",
+  leave: "Leave a review",
+  yours: "Your review",
+  change: "Change",
+  changeOf: (name: string) => `Change the review of “${name}”`,
+  leaveFor: (name: string) => `Leave a review of “${name}”`,
+  promptText: "Rate your recent purchases — it helps others with the size",
+  promptCount: (count: number) =>
+    `${count} ${count === 1 ? "item is" : "items are"} waiting for your rating`,
+  promptLink: "Rate",
   textLabel: "Review",
   textPlaceholder: "What you liked, how it fits, the fabric…",
   counter: (length: number, max: number) => `${length}/${max}`,
@@ -2696,21 +2758,16 @@ export const questionTexts: Widen<typeof uk.questionTexts> = {
   },
   textLabel: "Your question",
   placeholder: "For example: what is the chest measurement in size M?",
-  hint: "The answer arrives in “My questions”",
+  hint: "The brand will answer you personally — the answer will appear in “My questions”",
   counter: (length: number, max: number) => `${length}/${max}`,
   send: "Send",
   sending: "Sending…",
-  topicRequired: "Choose a topic.",
   textRequired: "Write your question — up to 1000 characters.",
   tooMany: "Too many questions this hour. Please try again a bit later.",
-  sentTitle: "Question sent",
+  sentTitle: "Question sent to the brand",
   sentText:
     "The brand will answer in “My questions”. We will mark the new answer there.",
   openMine: "My questions",
-  qaTitle: (count: number) => `Questions and answers · ${count}`,
-  qaEmpty: "No questions yet. Be the first to ask.",
-  showMore: "Show more",
-  showLess: "Show less",
   buyer: "Buyer",
   brandAnswer: "The brand's answer",
   myTitle: "My questions",
@@ -2721,7 +2778,7 @@ export const questionTexts: Widen<typeof uk.questionTexts> = {
     "No questions yet. Ask a brand on a product card — the answer will appear here.",
   toCatalog: "To the catalogue",
   statuses: {
-    OPEN: "Waiting for an answer",
+    OPEN: "Waiting for the brand's answer",
     ANSWERED: "Answered",
     CLOSED: "Closed",
   },
@@ -2743,25 +2800,25 @@ export const questionTexts: Widen<typeof uk.questionTexts> = {
 };
 
 export const brandQuestionTexts: Widen<typeof uk.brandQuestionTexts> = {
-  nav: "Questions",
+  nav: "Buyers' questions",
   navNew: (count: number) =>
     `${count} ${count === 1 ? "question" : "questions"} without an answer`,
   title: "Buyers' questions",
   tabsLabel: "Questions by state",
-  tabs: { NEW: "New", ANSWERED: "Answered", CLOSED: "Closed" },
+  tabs: { NEW: "Unanswered", ANSWERED: "Answered", CLOSED: "Closed" },
   tabCount: (label: string, count: number) => `${label} · ${count}`,
   empty: {
-    NEW: "No new questions.",
+    NEW: "No unanswered questions.",
     ANSWERED: "Questions you have answered will be here.",
     CLOSED: "No closed questions.",
   },
   overdue: "Over 24 h without an answer",
   overdueSummary: (count: number) =>
     `${count} ${count === 1 ? "question has" : "questions have"} waited over 24 hours for an answer`,
-  publicLabel: "Show to everyone on the product page",
-  publicHint:
-    "Buyers will see the first question and your first answer — without the buyer's name.",
-  publicNeedsAnswer: "Answer the question first.",
+  answered: "Answered",
+  reply: "Reply",
+  privateNote:
+    "Only you and the buyer see a question — there are none on the product page.",
   close: "Close",
   closeHint: "The buyer won't be able to write in this question any more.",
   write: "Write an answer…",
@@ -3013,4 +3070,133 @@ export const certificateTexts: Widen<typeof uk.certificateTexts> = {
   confirmDemo:
     "This is a demo: the gift card is not sent yet and no payment is taken",
   confirmOk: "Got it",
+};
+
+export const swipeGuideTexts: Widen<typeof uk.swipeGuideTexts> = {
+  open: "How the swipe feed works",
+  // draft, Nastia will write the text
+  title: "How the swipe feed works",
+  // draft, Nastia will write the text
+  lineSwipe:
+    "Swipe right if you like it, left if you don't. Every swipe tells us a little about your taste.",
+  // draft, Nastia will write the text
+  lineLearns:
+    "The feed learns from your swipes: brands you like show up more often, and after «Not today» similar things — same brand, category and colour — come up less for a while.",
+  // draft, Nastia will write the text
+  lineSettings:
+    "To tune the feed even closer, open ✦ → «Set up the feed» and pick your favourite brands, colours and style.",
+  // draft, Nastia will write the text
+  lineMix:
+    "New arrivals, things for the season and the weather, and what others like right now come up a little more often. We also mix in brands that are new to you.",
+  // draft, Nastia will write the text
+  lineFavorites:
+    "Everything you liked waits in Favourites — come back and buy whenever it suits you.",
+  // draft, Nastia will write the text
+  start: "Start swiping",
+  close: "Close",
+};
+
+export const tailoringTexts = {
+  labels: {
+    height: "Height",
+    chest: "Chest",
+    waist: "Waist",
+    hips: "Hips",
+    sleeve: "Sleeve length",
+    inseam: "Inseam",
+    shoulders: "Shoulder width",
+  },
+  short: {
+    height: "Height",
+    chest: "Chest",
+    waist: "Waist",
+    hips: "Hips",
+    sleeve: "Sleeve",
+    inseam: "Inseam",
+    shoulders: "Shoulders",
+  },
+  tips: {
+    height:
+      "Stand straight against a wall without shoes, from the top of the head to the floor.",
+    chest:
+      "Around the fullest part of the chest, the tape parallel to the floor.",
+    waist:
+      "Around the narrowest part of the waist, without pulling the stomach in.",
+    hips: "Around the fullest part of the hips, feet together.",
+    sleeve: "From the shoulder point to the wrist along a slightly bent arm.",
+    inseam: "From the crotch to the floor along the inside of the leg.",
+    shoulders: "From one shoulder point to the other across the back.",
+  },
+  cm: "cm",
+  range: (min: number, max: number) => `${min}–${max} cm`,
+  outOfRange: (min: number, max: number) => `Enter ${min} to ${max} cm`,
+  required: "Fill in this measurement",
+  halfStep: "Up to 0.5 cm precision",
+  tile: "Made to measure",
+  tileLabel: "Make it to my measurements",
+  panelTitle: (surcharge: string, min: number, max: number) =>
+    `Made to your measurements · ${surcharge} · ${min}–${max} days`,
+  surcharge: (amount: string) => `+${amount}`,
+  howToMeasure: "How to measure",
+  guideTitle: "How to measure",
+  guideIntro:
+    "Measure with a soft tape over underwear; keep the tape snug but not tight. It's easier if someone helps.",
+  guideFigure: "A silhouette with the measurement lines",
+  guideClose: "Got it",
+  comment: "Comment for the brand",
+  commentHint: "Optional, up to 500 characters",
+  commentTooLong: "No more than 500 characters",
+  prefilled: "We filled in your saved measurements",
+  saveToProfile: "Save the measurements to my profile for next orders",
+  add: "Add to cart",
+  adding: "Adding…",
+  save: "Save measurements",
+  saving: "Saving…",
+  close: "Close",
+  cartSize: "Made to measure",
+  change: "Change",
+  changeLabel: (name: string) => `Change the measurements: ${name}`,
+  changeTitle: "Your measurements",
+  leadTime: (min: number, max: number) => `Tailoring ${min}–${max} days`,
+  noReturnWarning:
+    "Items made to your measurements usually can't be returned. The brand sets the terms.",
+  understand: "I understand",
+  understandRequired:
+    "Confirm that you understand the terms for made-to-measure items",
+  parcelLeadTime: (min: number, max: number) =>
+    `Tailoring ${min}–${max} days, then delivery`,
+  myTitle: "My measurements",
+  myLead:
+    "We'll fill them in when you order an item made to measure. Only you and the brand you order from see them.",
+  myEmpty: "No saved measurements yet.",
+  myUpdated: (date: string) => `Updated ${date}`,
+  mySaved: "Measurements saved",
+  myDelete: "Delete measurements",
+  myDeleteConfirm: "Delete the saved measurements?",
+  myDeleted: "Measurements deleted",
+  myEdit: "Change",
+  myAdd: "Add measurements",
+  myCancel: "Cancel",
+  myAtLeastOne: "Fill in at least one measurement",
+  cabinetTitle: "Made to measure",
+  cabinetEnabled: "Can be made to the buyer's measurements",
+  cabinetSurcharge: "Surcharge, ₴",
+  cabinetLeadTime: "Tailoring time, days",
+  cabinetFrom: "from",
+  cabinetTo: "to",
+  cabinetMeasurements: "Measurements needed",
+  cabinetHint:
+    "For trousers usually waist, hips and inseam; for a dress — chest, waist, hips and height.",
+  cabinetSave: "Save",
+  cabinetSaving: "Saving…",
+  cabinetSaved: "Saved",
+  cabinetLeadInvalid: "Enter 1 to 365 days, «from» not more than «to»",
+  cabinetSurchargeInvalid: "Surcharge from 0 to 1,000,000 ₴",
+  cabinetMeasurementsInvalid: "Choose at least one measurement",
+  cabinetCheckoutOff:
+    "Made to measure is available when ordering on FULLA is on.",
+  orderTitle: "Made to measure",
+  orderComment: "Buyer's comment",
+  orderLeadTime: (min: number, max: number) =>
+    `Tailoring time: ${min}–${max} days`,
 };

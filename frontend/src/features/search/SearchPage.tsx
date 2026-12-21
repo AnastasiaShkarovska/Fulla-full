@@ -336,51 +336,54 @@ export function SearchPage({
     // The catalogue's own container, heading, toolbar and grid (CatalogPage.module.css): the
     // results line up with «Усі товари» at every width.
     <div className={catalogStyles.page}>
-      {status === "pending" ? (
-        // Loading: no heading text yet (it depends on the result), only its height, so the
-        // heading appears once — «Результати за запитом…» or «Пошук: «…»» — and never switches.
-        <div
-          className={`${catalogStyles.title} ${styles.heading} ${styles.headingPending}`}
-          aria-hidden="true"
-        >
-          {"\u00a0"}
-        </div>
-      ) : empty && !saleHeading ? null : (
-        <>
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className={`${catalogStyles.title} ${styles.heading}`}
-          >
-            {saleHeading ? discountTexts.salesTitle : t.resultsFor(q)}
-            {status === "success" && (
-              <span className={catalogStyles.count} role="status">
-                {t.found(total)}
-              </span>
-            )}
-          </h1>
-        </>
-      )}
-
-      {/* The row of filter chips (shared/FiltersBar) and, once there are results, the sort
-          beside it. Also while loading, and when the filters left nothing: they can be changed.
-          Not when the words found nothing at all. */}
+      {/* The heading row: «Результати за запитом…» at the left, «Фільтри ②» at the right (the
+          catalogue's .headRow). «Фільтри» also while loading, and when the filters left nothing:
+          they can be changed. Not when the words found nothing at all. */}
       {!nothingAtAll && (
-        <div className={`${catalogStyles.toolbar} ${styles.filtersRow}`}>
-          <FiltersBar
-            panelId={PANEL_ID}
-            count={allActive}
-            className={styles.filtersBar}
-          />
-          {status === "success" && (!empty || saleHeading) && (
-            <SortSelect
-              layout="inline"
-              value={sort}
-              noneLabel={sortTexts.label}
-              sorts={SEARCH_SORTS}
-              onChange={changeSort}
+        <div className={`${catalogStyles.toolbar} ${catalogStyles.headRow}`}>
+          {status === "pending" ? (
+            // Loading: no heading text yet (it depends on the result), only its height, so the
+            // heading appears once — «Результати за запитом…» or «Пошук: «…»» — and never switches.
+            <div
+              className={`${catalogStyles.title} ${styles.heading} ${styles.headingPending}`}
+              aria-hidden="true"
+            >
+              {"\u00a0"}
+            </div>
+          ) : empty && !saleHeading ? null : (
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className={`${catalogStyles.title} ${styles.heading}`}
+            >
+              {saleHeading ? discountTexts.salesTitle : t.resultsFor(q)}
+              {status === "success" && (
+                <span className={catalogStyles.count} role="status">
+                  {t.found(total)}
+                </span>
+              )}
+            </h1>
+          )}
+          {!nothingAtAll && (
+            <FiltersBar
+              panelId={PANEL_ID}
+              count={allActive}
+              className={catalogStyles.filtersBar}
             />
           )}
+        </div>
+      )}
+
+      {/* The sort, once there are results: its own row under the heading, at the right. */}
+      {status === "success" && (!empty || saleHeading) && (
+        <div className={`${catalogStyles.toolbar} ${styles.sortRow}`}>
+          <SortSelect
+            layout="inline"
+            value={sort}
+            noneLabel={sortTexts.label}
+            sorts={SEARCH_SORTS}
+            onChange={changeSort}
+          />
         </div>
       )}
 

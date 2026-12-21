@@ -471,6 +471,20 @@
   gap: var(--space-2);
 }
 
+/* The heading row of the catalogue and /search: the heading at the left, «Фільтри» at the right
+   in the same row. The button sits on the heading's first line (first baseline): centred in a
+   one-line row, top-right when a long heading wraps. */
+.headRow {
+  flex-wrap: nowrap;
+  align-items: first baseline;
+  margin-bottom: var(--space-2);
+}
+
+.headRow > :first-child:not([data-filters-bar]) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .secondaryButton,
 .iconButton {
   border: var(--border-width) solid var(--color-black);
@@ -628,8 +642,9 @@
 .panel {
   /* Size container: the «Ціна» fields follow the panel's width, not the window's. */
   container: filters / inline-size;
+  /* From the right: the side of «Фільтри». */
   position: fixed;
-  inset: 0 auto 0 0;
+  inset: 0 0 0 auto;
   z-index: calc(var(--z-drawer) + 1);
   display: flex;
   flex-direction: column;
@@ -652,7 +667,7 @@
 
 @keyframes slideIn {
   from {
-    transform: translateX(-100%);
+    transform: translateX(100%);
   }
 }
 
@@ -1607,8 +1622,15 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  /* The column at the right of the grid, under «Фільтри» (the panel comes first in the DOM, so
+     the focus still goes from the button into it). */
   .catalog[data-filters-open="true"] {
-    grid-template-columns: var(--filter-panel-width) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) var(--filter-panel-width);
+  }
+
+  .catalog[data-filters-open="true"] > [data-layout="column"] {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .catalog[data-filters-open="true"] .grid {
@@ -1736,10 +1758,11 @@
   }
 }
 
-/* The row of filter chips over the grid (shared/FiltersBar). Its 4px around the chips (room for
-   the focus ring) hangs outside the column, so the chips line up with the grid's edge. */
+/* «Фільтри» at the right of the heading row (.headRow). Its 4px around the button (room for the
+   focus ring) hangs outside the column, so the pill lines up with the grid's right edge; alone
+   in the row (a brand page) it keeps to the right. */
 .filtersBar {
-  margin: 0 -4px var(--space-2);
+  margin: -4px -4px -4px auto;
 }
 
 /* The rest of the catalogue is still arriving page by page: a quiet line under the toolbar. */

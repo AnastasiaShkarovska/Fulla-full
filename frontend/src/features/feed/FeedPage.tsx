@@ -62,6 +62,7 @@ import { useCatalogFilters } from "../catalog/useCatalogFilters";
 import catalogStyles from "../catalog/CatalogPage.module.css";
 import { demoPictureNumber, withDemoFallback } from "./demoFeed";
 import { HintDialog } from "./HintDialog";
+import { SwipeGuideButton, SwipeGuideDialog } from "./SwipeGuideDialog";
 import { LuckyBanner, useLuckySwipe } from "./LuckyBanner";
 import { usePlatformDiscounts } from "../../shared/appConfig";
 import { useQuickCart } from "../../shared/cart/QuickCart";
@@ -471,6 +472,13 @@ export function FeedPage() {
   const [flipped, setFlipped] = useState(false);
   // Opens only by the «?» button, never on its own.
   const [hintOpen, setHintOpen] = useState(false);
+  // «Як працює свайп-стрічка»: the window and the button that opened it (focus goes back there).
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guideOpener = useRef<HTMLButtonElement | null>(null);
+  const openGuide = (button: HTMLButtonElement) => {
+    guideOpener.current = button;
+    setGuideOpen(true);
+  };
 
   /** Like or skip of the current card: swipe, buttons and keys all end here (BR-11). */
   const decide = useCallback(
@@ -671,6 +679,7 @@ export function FeedPage() {
     isReturning ||
     filtersOpen ||
     hintOpen ||
+    guideOpen ||
     stepOpen ||
     collection !== null;
   // Right after a collection the undo brings the collection back.
@@ -771,7 +780,8 @@ export function FeedPage() {
       hasCard: current !== null && flying === null,
     };
   });
-  const canAct = !hintOpen && !filtersOpen && !stepOpen && !collectionOpen;
+  const canAct =
+    !hintOpen && !guideOpen && !filtersOpen && !stepOpen && !collectionOpen;
   useEffect(() => {
     if (!canAct) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -893,19 +903,24 @@ export function FeedPage() {
           onToggle={personalToggle}
         />
       </span>
-      <button
-        type="button"
-        className={styles.hintButton}
-        aria-label={t.hintOpen}
-        aria-haspopup="dialog"
-        onClick={() => setHintOpen(true)}
-      >
-        <QuestionIcon />
-      </button>
-      {/* Shown on hover and on keyboard focus; the button already has the same aria-label. */}
-      <span className={styles.hintTooltip} aria-hidden="true">
-        {t.hintOpen}
+      <span className={styles.hintItem}>
+        <button
+          type="button"
+          className={styles.hintButton}
+          aria-label={t.hintOpen}
+          aria-haspopup="dialog"
+          onClick={() => setHintOpen(true)}
+        >
+          <QuestionIcon />
+        </button>
+        {/* Shown on hover and on keyboard focus; the button already has the same aria-label. */}
+        <span className={styles.hintTooltip} aria-hidden="true">
+          {t.hintOpen}
+        </span>
       </span>
+      {/* «Як працює свайп-стрічка», third in the row (✦ ? 👆). On a phone and tablet beside a
+          card it sits next to ✦ above the card (PersonalRow) instead. */}
+      <SwipeGuideButton onOpen={openGuide} className={styles.guideAboveHint} />
     </span>
   );
 
@@ -1168,6 +1183,7 @@ export function FeedPage() {
           empty={isEmptyStyle(stylePrefs)}
           on={stylePrefs.personalFeed}
           onToggle={personalToggle}
+          onGuide={openGuide}
         />
       )}
 
@@ -1248,6 +1264,11 @@ export function FeedPage() {
       <UndoNotice count={undoCount} />
 
       <HintDialog open={hintOpen} onClose={() => setHintOpen(false)} />
+      <SwipeGuideDialog
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        opener={guideOpener}
+      />
       {quickCart.view}
     </section>
   );
@@ -1344,6 +1365,7 @@ function PersonalRow({
   empty,
   on,
   onToggle,
+  onGuide,
 }: {
   matched: boolean;
   /** Why the card is there (ADR-0031 п. 9), from the deck. */
@@ -1351,6 +1373,7 @@ function PersonalRow({
   empty: boolean;
   on: boolean;
   onToggle: () => void;
+  onGuide: (button: HTMLButtonElement) => void;
 }) {
   const hints = reasonHints(reasons, matched);
   return (
@@ -1371,6 +1394,7 @@ function PersonalRow({
       </span>
       <span className={styles.personalInRow}>
         <PersonalButton empty={empty} on={on} onToggle={onToggle} />
+        <SwipeGuideButton onOpen={onGuide} />
       </span>
     </div>
   );

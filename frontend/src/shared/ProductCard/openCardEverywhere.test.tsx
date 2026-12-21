@@ -101,7 +101,7 @@ describe("the open card is the same in the swipe feed and in the modal", () => {
         expect(back).toContain(text);
       }
       expect(back).toMatch(
-        /<button[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/button>/,
+        /<button[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/span><\/button>/,
       );
     });
   }
@@ -224,13 +224,19 @@ describe("the back of the open card: «Додати в кошик»", () => {
     ["the swipe feed", swipe],
     ["the modal", modal],
   ] as const) {
-    it(`${where}: «Додати в кошик» wide on the left, no «Перейти на сайт бренду»`, () => {
+    it(`${where}: «‹ Назад» on the left, «Додати в кошик» in the rest of the row, no «Перейти на сайт бренду»`, () => {
       const back = backOf(inApp(page(), true));
       expect(back).not.toContain("Перейти на сайт бренду");
       expect(back).not.toMatch(/_brandSite_/);
-      // First in the bottom row, «НАЗАД» right of it; the price just above the row.
+      // «‹ Назад» first in the bottom row, the cart (with a bag) right of it; the price just
+      // above the row. One cart button only.
       expect(back).toMatch(
-        /_backPrice_[^"]*">[^<]*<\/p><div class="[^"]*_backBar_[^"]*"><div class="[^"]*_backMain_[^"]*"><button[^>]*_cardAdd_[^>]*>Додати в кошик<\/button><\/div><button[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/button><\/div>/,
+        /_backPrice_[^"]*">[^<]*<\/p><div class="[^"]*_backBar_[^"]*"><button[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/span><\/button><div class="[^"]*_backMain_[^"]*"><button[^>]*_cardAdd_[^>]*><svg[\s\S]*?<\/svg>Додати в кошик<\/button><\/div><\/div>/,
+      );
+      expect(back.split("data-cart-add").length - 1).toBe(1);
+      // «Запитати бренд» is a small link beside the sizes, not a big button under the cart.
+      expect(back.indexOf("data-ask-brand")).toBeLessThan(
+        back.indexOf("_backBar_"),
       );
       // The size buttons sit in «ОБЕРІТЬ РОЗМІР», only the size, no circles over them; a
       // sold-out size can't be chosen; no «під замовлення» anywhere.
@@ -296,12 +302,13 @@ describe("the back of the open card: «Додати в кошик»", () => {
     expect(onFlip).not.toHaveBeenCalled();
   });
 
-  it("the look: black, white capitals with letter spacing, as wide as the row allows", () => {
+  it("the look: cherry with white capitals and a bag, the site's button height, two thirds of the row", () => {
     const cart = readFileSync("src/shared/cart/AddToCart.module.css", "utf8");
     const rule = /\.cardAdd \{([^}]*)\}/.exec(cart)?.[1] ?? "";
     for (const part of [
-      "background-color: var(--color-black);",
-      "color: var(--color-white);",
+      "background-color: var(--color-cherry);",
+      "color: var(--color-fixed-white);",
+      "height: var(--control-height);",
       "text-transform: uppercase;",
       "letter-spacing: 0.06em;",
     ]) {
@@ -312,6 +319,9 @@ describe("the back of the open card: «Додати в кошик»", () => {
       "utf8",
     );
     expect(css).toMatch(/\.backMain \{[^}]*flex: 1 1 auto;/);
+    expect(css).toMatch(
+      /\.card\[data-layout="full"\] \.backMain \{[^}]*flex: 2 1 0;/,
+    );
     expect(css).not.toMatch(/\.backBar \{[^}]*border-top/);
   });
 
@@ -325,13 +335,13 @@ describe("the back of the open card: «Додати в кошик»", () => {
         "@container (min-width: 520px) {\n  /* A wide card (laptop): two columns.",
       ),
     );
-    // Phone first: one column (only the name and the brand share a row), the buttons one
-    // under the other.
+    // Phone first: one column (only the name and the brand share a row); «‹» and «Додати в
+    // кошик» in one row everywhere.
     expect(css).toMatch(
       /\.back \.backColumns \{[^}]*grid-template-areas:\s*"name brand"\s*"left left"\s*"right right";/,
     );
     expect(css).toMatch(
-      /\.card\[data-layout="full"\] \.backBar \{[^}]*flex-direction: column;/,
+      /\.card\[data-layout="full"\] \.backBar \{[^}]*flex-direction: row;/,
     );
     expect(wide).toMatch(
       /\.back \.backColumns \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);[^}]*column-gap: var\(--space-4\);/,
@@ -339,8 +349,8 @@ describe("the back of the open card: «Додати в кошик»", () => {
     expect(wide).toMatch(
       /\.backSideCol \{[^}]*padding-left: var\(--space-4\);[^}]*border-left: var\(--border-width\) solid/,
     );
-    expect(wide).toMatch(
-      /\.card\[data-layout="full"\] \.backBar \{[^}]*flex-direction: row;/,
+    expect(css).not.toMatch(
+      /flex-direction: column;[^}]*\}\s*\.card\[data-layout="full"\] \.backMain/,
     );
     // The price: large and heavy, at the bottom.
     expect(css).toMatch(

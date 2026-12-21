@@ -19,11 +19,27 @@ final class ReviewViews {
 
     /**
      * One review as buyers see it. {@code author}: the buyer's first name, null when there is none
-     * (the page then writes «Покупець»); {@code mine}: written by the buyer of the session.
+     * (the page then writes «Покупець»); {@code mine}: written by the buyer of the session;
+     * {@code verifiedPurchase}: tied to a received order line, {@code sizeLabel} then its size.
+     * Nothing of the order or the buyer's contacts.
      */
     record Item(UUID id, String author, int rating, String text, String sizeLabel, ReviewFit fit,
             boolean verifiedPurchase, Instant createdAt, Instant updatedAt, String brandReply,
             Instant brandRepliedAt, boolean mine) {}
+
+    /**
+     * A received order line of the buyer (only the buyer sees it): {@code rating} of the buyer's
+     * review of the product, null while there is none.
+     */
+    record PurchasedItem(UUID orderItemId, String orderNumber, UUID productId, String productName,
+            String photoUrl, String sizeLabel, Instant deliveredAt, Integer rating) {}
+
+    /**
+     * GET /api/me/reviewable: {@code toReview} — the received lines without a review (one per
+     * product, the latest delivery), «що я можу оцінити»; {@code reviewed} — the lines whose
+     * product the buyer has reviewed, for «Ваш відгук ★★★★☆» in «Мої замовлення».
+     */
+    record Reviewable(List<PurchasedItem> toReview, List<PurchasedItem> reviewed) {}
 
     /** GET /api/products/{id}/reviews: {@code nextCursor} null on the last page. */
     record Page(Summary summary, List<Item> items, String nextCursor) {}

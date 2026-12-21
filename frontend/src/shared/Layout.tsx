@@ -69,6 +69,9 @@ export function Layout() {
     pathname === "/plus" ||
     // «Сертифікат FULLA»: two columns over the content width.
     pathname === CERTIFICATE_PATH ||
+    // «Повернення і обмін»: the order and «Мої заявки» beside «Правила», over the content
+    // width (/returns/:id keeps its own narrow column, Returns.module.css .page).
+    pathname === "/returns" ||
     // The auth card is up to 880px wide (--auth-card-width): more than the narrow column.
     pathname === "/login" ||
     pathname === "/register" ||

@@ -89,6 +89,15 @@
 .hintWrap {
   position: relative;
   display: inline-flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+/* «?» and «Як працює свайп-стрічка»: each tooltip under its own button. */
+.hintItem,
+.guideItem {
+  position: relative;
+  display: inline-flex;
 }
 
 .hintButton {
@@ -636,6 +645,55 @@
   margin-top: var(--space-3);
 }
 
+/* «Як працює свайп-стрічка» (SwipeGuideDialog): the hint's window, its lines as short
+   paragraphs with a small olive dot, the cherry «Почати свайпати». The title may wrap. */
+.guideTitle {
+  white-space: normal;
+}
+
+.guideList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guideLine {
+  position: relative;
+  padding-left: var(--space-3);
+  color: var(--color-black);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.guideLine::before {
+  position: absolute;
+  top: 0.6em;
+  left: var(--space-half);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-olive);
+  content: "";
+}
+
+.guideStart,
+.guideStart:hover:not(:disabled) {
+  width: 100%;
+  min-height: 48px;
+  margin-top: var(--space-3);
+  border: var(--border-width) solid var(--color-cherry);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-cherry);
+  color: var(--color-fixed-white);
+}
+
+.guideStart:hover:not(:disabled) {
+  border-color: var(--color-cherry-hover);
+  background-color: var(--color-cherry-hover);
+}
+
 /* Short phone screens (e.g. 375×667): the captions of «Не сьогодні» / «Сподобалось» are hidden
    (each button keeps its aria-label), so the card keeps that height too. */
 @media (max-width: 767px) and (max-height: 700px) {
@@ -1117,11 +1175,6 @@
     --feed-personal: 0px;
   }
 
-  /* The chips centred over the card (the window is wider than the row). */
-  .filtersBar {
-    justify-content: center;
-  }
-
   .personalRow {
     position: absolute;
     /* Under the row of filter chips: level with the card's top. */
@@ -1271,6 +1324,22 @@
    left of «?» at the top of the «Сподобалось» column, on one horizontal line. */
 .personalAboveHint {
   display: none;
+}
+
+/* ✦ and «Як працює свайп-стрічка» side by side above the card (phone and tablet). */
+.personalInRow {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+/* Beside a card on a phone and tablet the guide button is the one next to ✦ (PersonalRow);
+   the copy beside «?» (by «Сподобалось», no room there) is hidden. Without a card (the top
+   bar) and on a laptop it stays beside «?». */
+@media (max-width: 1023px) {
+  .stage > .hintWrap .guideAboveHint {
+    display: none;
+  }
 }
 
 @media (min-width: 1024px) {

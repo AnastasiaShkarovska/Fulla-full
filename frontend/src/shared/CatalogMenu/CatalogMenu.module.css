@@ -13,10 +13,10 @@
 }
 
 /* ---------- The button ----------
-   Phone and tablet: no frame, no fill; white text (--header-link-color) with ⊞ (✕ while open)
+   Phone and tablet: no frame, no fill; cream text (--header-link-color) with ⊞ (✕ while open)
    and, from the tablet, a thin half-transparent underline. Laptop (the --bp-desktop block
-   below): the hanger and the word in a rounded gold frame, gold text; a little darker with a
-   light gold wash under the mouse and while open. */
+   below): the hanger and the word in a rounded cream frame, cream text; cherry with cream text
+   under the mouse and while open. */
 .menu .trigger {
   position: relative;
   display: inline-flex;
@@ -39,6 +39,7 @@
   white-space: nowrap;
   transition:
     color var(--transition-fast),
+    background-color var(--transition-fast),
     border-color var(--transition-fast);
 }
 
@@ -484,18 +485,18 @@
 @media (min-width: 1024px) {
   /* «КАТАЛОГ» with a hanger in one rounded frame instead of the underline; no taller than
      the search field (24px icon + 2 × 13.5px + 2 × 1.5px = 54px, the field's height). Always
-     gold: the frame, icon and text (--color-gold, the gold of «FULLA+», the same in every
-     theme). The transition (150ms) and its prefers-reduced-motion switch-off stay in the rules
-     above. */
+     cream: the frame, icon and text (--header-on; gold was lost on the header's gold glow),
+     the same in every theme. The transition (150ms) and its prefers-reduced-motion switch-off
+     stay in the rules above. */
   /* As wide as its content: the hanger, the gap and the word between equal insets. */
   .menu .trigger {
     gap: var(--header-catalog-gap);
     height: auto;
     padding: var(--header-catalog-padding-block) var(--header-catalog-inset);
-    border: var(--header-catalog-border-width) solid var(--color-gold);
+    border: var(--header-catalog-border-width) solid var(--header-on);
     border-radius: var(--header-catalog-radius);
     background-color: transparent;
-    color: var(--color-gold);
+    color: var(--header-on);
     font-size: var(--header-catalog-font-size);
     line-height: 1;
   }
@@ -516,25 +517,26 @@
     display: none;
   }
 
-  /* Keyboard focus: gold as at rest (this undoes the lighter colour of the hover / open rule
-     above). */
+  /* Keyboard focus: cream as at rest (this undoes the lighter colour of the hover / open rule
+     above); under the mouse or while open the cherry rule below still wins. */
   .menu .trigger:focus-visible {
-    border: var(--header-catalog-border-width) solid var(--color-gold);
+    border: var(--header-catalog-border-width) solid var(--header-on);
     background-color: transparent;
-    color: var(--color-gold);
+    color: var(--header-on);
   }
 
-  /* Under the mouse and while open: a little darker gold and a light gold wash, so it answers. */
+  /* Under the mouse and while open: cherry, the frame the same cherry (the size stays), the
+     word and the hanger cream. */
   .menu .trigger:hover:not(:disabled),
   .menu .trigger[aria-expanded="true"] {
-    border: var(--header-catalog-border-width) solid var(--color-gold-hover);
-    background-color: color-mix(in srgb, var(--color-gold) 12%, transparent);
-    color: var(--color-gold-hover);
+    border: var(--header-catalog-border-width) solid var(--color-cherry);
+    background-color: var(--color-cherry);
+    color: var(--header-on);
   }
 
-  /* Keyboard: a gold ring around the gold frame. */
+  /* Keyboard: a cream ring around the cream frame. */
   .menu .trigger:focus-visible {
-    outline: var(--focus-ring-width) solid var(--color-gold);
+    outline: var(--focus-ring-width) solid var(--header-on);
     outline-offset: var(--focus-ring-width);
   }
 

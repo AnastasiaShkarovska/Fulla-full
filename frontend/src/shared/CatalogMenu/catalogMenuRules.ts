@@ -15,7 +15,12 @@ import type {
   SectionCategories,
 } from "../../api/types";
 import { CATEGORY_KEYS } from "../categories";
-import { CATEGORY_PARAM, COLOR_PARAM, GENDER_PARAM } from "../filterLinks";
+import {
+  BRAND_PARAM,
+  CATEGORY_PARAM,
+  COLOR_PARAM,
+  GENDER_PARAM,
+} from "../filterLinks";
 import type { Section } from "../genders";
 import { NEW_PARAM } from "../newArrivals";
 import type { DeckCard } from "../../features/feed/smartDeck";
@@ -177,6 +182,15 @@ export function swipeHref(
     newest,
   );
   return search === "" ? "/feed" : `/feed?${search}`;
+}
+
+/**
+ * «Свайпати» on a brand's slide of the hero carousel: the swipe feed with that one brand
+ * chosen, the same ?brand=<key> as the feed's filter panel («Фільтри · 1», removable there or
+ * by «Бренд: … ×» over the card). `brandKey` is catalog.ts brandKey(name).
+ */
+export function swipeHrefForBrand(brandKey: string): string {
+  return `/feed?${new URLSearchParams({ [BRAND_PARAM]: brandKey }).toString()}`;
 }
 
 /**

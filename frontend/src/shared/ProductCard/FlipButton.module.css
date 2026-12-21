@@ -48,18 +48,43 @@
   font-size: 1.125rem;
 }
 
-/* «НАЗАД» on the back: the same pill, in the bottom row of the back (ProductCard.module.css,
-   .backBar): the whole width under «Додати в кошик» on a narrow card, as wide as its text right
-   of it on a wide one. */
+/* «‹ Назад» on the back: the secondary button on the left of the bottom row (ProductCard.module.css
+   .backBar) — no fill, a thin dark frame, the site's button height; about a third of the row
+   on a wide card. On a narrow card (a phone) only ‹ in a square, «Додати в кошик» takes the rest. */
 .flip[data-side="back"] {
-  justify-self: stretch;
-  width: 100%;
+  flex: 0 0 auto;
+  width: var(--control-height);
+  height: var(--control-height);
+  min-height: var(--control-height);
   margin: 0;
+  padding: 0;
+  border-width: var(--border-width);
+  border-color: var(--color-text);
+  background: transparent;
+  color: var(--color-text);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.flip[data-side="back"]:hover:not(:disabled) {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-surface);
+}
+
+/* The name is in aria-label: on a narrow card the text is not shown at all. */
+.backText {
+  display: none;
 }
 
 @container (min-width: 520px) {
   .flip[data-side="back"] {
+    flex: 1 1 0;
     width: auto;
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-2);
+  }
+
+  .backText {
+    display: inline;
   }
 }

@@ -1,25 +1,32 @@
 package ua.fulla.reviews;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import ua.fulla.common.ApiException;
 import ua.fulla.common.ErrorCode;
 import ua.fulla.reviews.ReviewRepository.BrandFilter;
+import ua.fulla.reviews.ReviewRepository.Purchase;
 import ua.fulla.reviews.ReviewRepository.Sort;
 import ua.fulla.reviews.ReviewViews.BrandPage;
 import ua.fulla.reviews.ReviewViews.Insight;
 import ua.fulla.reviews.ReviewViews.Item;
 import ua.fulla.reviews.ReviewViews.Page;
+import ua.fulla.reviews.ReviewViews.PurchasedItem;
+import ua.fulla.reviews.ReviewViews.Reviewable;
 
 /**
- * Product reviews: a buyer writes one per product (and changes or deletes it), everyone reads the
- * published ones, the product's brand answers, reports and gets hints from them.
+ * Product reviews: a buyer who bought and received the product writes one per product (and
+ * changes or deletes it), everyone reads the published ones, the product's brand answers, reports
+ * and gets hints from them.
  */
 @Service
 class ReviewService {
@@ -34,8 +41,8 @@ class ReviewService {
     /** …with at least this many reviews. */
     static final int INSIGHT_MIN_REVIEWS = 3;
 
-    /** PUT /api/products/{id}/reviews/mine. */
-    record WriteRequest(Integer rating, String text, String sizeLabel, String fit) {}
+    /** PUT /api/products/{id}/reviews/mine. The size is the purchased one (never sent). */
+    record WriteRequest(Integer rating, String text, String fit) {}
 
     private final ReviewRepository repository;
     private final ReviewTextFilter filter;
@@ -62,19 +69,39 @@ class ReviewService {
         return repository.mine(productId, buyerId);
     }
 
-    /** Creates or replaces the buyer's review of a published product (checks in form order). */
+    /** «Що я можу оцінити» and the reviewed lines (GET /api/me/reviewable). */
+    Reviewable reviewable(UUID buyerId) {
+        List<PurchasedItem> toReview = new ArrayList<>();
+        List<PurchasedItem> reviewed = new ArrayList<>();
+        Set<UUID> products = new HashSet<>();
+        for (PurchasedItem item : repository.receivedItems(buyerId)) {
+            if (item.rating() != null) {
+                reviewed.add(item);
+            } else if (products.add(item.productId())) {
+                // One review per product: a repeat order of it is not asked again.
+                toReview.add(item);
+            }
+        }
+        return new Reviewable(toReview, reviewed);
+    }
+
+    /**
+     * Creates or replaces the buyer's review of a published product (checks in form order). A new
+     * review needs a received purchase (403 REVIEW_NOT_PURCHASED); an older review without one may
+     * still be changed (it stays unmarked).
+     */
     Item write(UUID productId, UUID buyerId, WriteRequest request) {
         if (!repository.isPublished(productId)) {
             throw new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "No such product");
         }
+        Purchase purchase = repository.receivedPurchase(productId, buyerId).orElse(null);
+        if (purchase == null && !repository.hasReview(productId, buyerId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.REVIEW_NOT_PURCHASED,
+                "Only a buyer who received this product may review it");
+        }
         Integer rating = request.rating();
         if (rating == null || rating < 1 || rating > 5) {
             throw invalid("rating", "rating: 1-5");
-        }
-        String sizeLabel = request.sizeLabel() == null || request.sizeLabel().isBlank() ? null
-            : request.sizeLabel().strip();
-        if (sizeLabel != null && !repository.sizeLabels(productId).contains(sizeLabel)) {
-            throw invalid("sizeLabel", "sizeLabel: not a size of the product");
         }
         ReviewFit fit = null;
         if (request.fit() != null && !request.fit().isBlank()) {
@@ -93,8 +120,7 @@ class ReviewService {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_REQUESTS,
                 "At most " + MAX_WRITES_PER_HOUR + " reviews an hour");
         }
-        repository.upsert(productId, buyerId, rating, text, sizeLabel, fit,
-            repository.boughtOnFulla(productId, buyerId));
+        repository.upsert(productId, buyerId, rating, text, fit, purchase);
         return repository.mine(productId, buyerId).orElseThrow();
     }
 

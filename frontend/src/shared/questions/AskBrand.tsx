@@ -1,5 +1,6 @@
 import {
   useContext,
+  useEffect,
   useId,
   useState,
   type Ref,
@@ -11,12 +12,13 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Link, useInRouterContext, useLocation } from "react-router";
 import {
-  QUESTION_TOPICS,
-  type FeedCard,
-  type QuestionTopic,
-} from "../../api/types";
+  Link,
+  useInRouterContext,
+  useLocation,
+  useSearchParams,
+} from "react-router";
+import type { FeedCard } from "../../api/types";
 import { useBuyerSession } from "../buyerSession";
 import { CloseIcon, MessageIcon } from "../icons";
 import { loginPathWithNext } from "../loginNext";
@@ -44,10 +46,33 @@ export type MiniProduct = Pick<
   "id" | "name" | "brandName" | "priceUah"
 > & { photoUrl?: string | null };
 
+/** ?ask=<productId>: after logging in the buyer comes back with the question dialog open. */
+export const ASK_PARAM = "ask";
+
 /**
- * «Запитати бренд» under «Додати в кошик» on the open card: outlined green with a speech bubble.
- * A guest gets «Увійдіть, щоб запитати», a buyer the question dialog. Needs TanStack Query and the
- * router (the card is also drawn in tests without them: then nothing).
+ * Where a guest returns after logging in: this page with ?ask=<id>, so the dialog opens again.
+ * Without ?product= (the feed, a page without the product window) the catalogue opens the
+ * product's window (/?product=<id>&ask=<id>), so the card is surely there.
+ */
+export function askReturnPath(
+  pathname: string,
+  search: string,
+  productId: string,
+): string {
+  const params = new URLSearchParams(search);
+  if (!params.has("product")) {
+    return `/?${new URLSearchParams({ product: productId, [ASK_PARAM]: productId }).toString()}`;
+  }
+  params.set(ASK_PARAM, productId);
+  return `${pathname}?${params.toString()}`;
+}
+
+/**
+ * «Запитати бренд про цю річ» beside the sizes on the open card's back: a secondary link with a
+ * speech bubble. A guest gets «Увійдіть, щоб запитати» (and comes back to the dialog after
+ * logging in), a buyer the question dialog. Questions are private: only the brand sees them, the
+ * answer comes to «Мої питання». Needs TanStack Query and the router (the card is also drawn in
+ * tests without them: then nothing).
  */
 export function AskBrandButton({ card }: { card: MiniProduct }) {
   const hasQueries = useContext(QueryClientContext) !== undefined;
@@ -61,7 +86,8 @@ export function AskBrandButtonView({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      className={styles.askButton}
+      className={styles.askLink}
+      data-ask-brand=""
       data-no-flip=""
       data-no-swipe=""
       onPointerDown={stop}
@@ -79,7 +105,27 @@ export function AskBrandButtonView({ onClick }: { onClick: () => void }) {
 
 function AskBrandInner({ card }: { card: MiniProduct }) {
   const session = useBuyerSession();
+  const [params, setParams] = useSearchParams();
   const [dialog, setDialog] = useState<"login" | "ask" | null>(null);
+  // Back from the login with ?ask=<this card>: open the dialog once (state adjusted while
+  // rendering), then an effect drops the parameter (the router may not navigate while rendering).
+  const returning = params.get(ASK_PARAM) === card.id && session.isLoggedIn;
+  const [reopened, setReopened] = useState(false);
+  if (returning && !reopened) {
+    setReopened(true);
+    setDialog("ask");
+  }
+  useEffect(() => {
+    if (!returning) return;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete(ASK_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [returning, setParams]);
   return (
     <>
       <AskBrandButtonView
@@ -90,7 +136,10 @@ function AskBrandInner({ card }: { card: MiniProduct }) {
       />
       {dialog === "login" &&
         createPortal(
-          <LoginToAskDialog onClose={() => setDialog(null)} />,
+          <LoginToAskDialog
+            productId={card.id}
+            onClose={() => setDialog(null)}
+          />,
           document.body,
         )}
       {dialog === "ask" &&
@@ -163,11 +212,17 @@ export function LoginToAskView({
   );
 }
 
-function LoginToAskDialog({ onClose }: { onClose: () => void }) {
+function LoginToAskDialog({
+  productId,
+  onClose,
+}: {
+  productId: string;
+  onClose: () => void;
+}) {
   const titleId = useId();
   const location = useLocation();
   const { dialogRef, focusRef } = useModal<HTMLButtonElement>();
-  const here = `${location.pathname}${location.search}`;
+  const here = askReturnPath(location.pathname, location.search, productId);
   return (
     <LoginToAskView
       titleId={titleId}
@@ -199,9 +254,9 @@ export interface QuestionFormViewProps {
 }
 
 /**
- * The question dialog without hooks: the product's mini card, the topic chips (one chosen), the
- * text with «N/1000», «Відповідь прийде в "Мої питання"» and «Надіслати». On a phone it is a
- * bottom sheet over the whole width (Questions.module.css).
+ * The question dialog without hooks: the product's mini card, the text with «N/1000», «Бренд
+ * відповість вам особисто — …» and the cherry «Надіслати»; then «Питання надіслано бренду». On
+ * a phone it is a bottom sheet over the whole width (Questions.module.css).
  */
 export function QuestionFormView({
   titleId,
@@ -219,7 +274,6 @@ export function QuestionFormView({
 }: QuestionFormViewProps) {
   const textId = `${titleId}-text`;
   const textErrorId = `${titleId}-text-error`;
-  const topicErrorId = `${titleId}-topic-error`;
   const hintId = `${titleId}-hint`;
   return (
     <dialog
@@ -281,31 +335,6 @@ export function QuestionFormView({
               onSubmit();
             }}
           >
-            <fieldset
-              className={styles.field}
-              aria-describedby={errors.topic ? topicErrorId : undefined}
-            >
-              <legend className={styles.label}>{t.topicLabel}</legend>
-              <div className={styles.chips}>
-                {QUESTION_TOPICS.map((topic: QuestionTopic) => (
-                  <button
-                    key={topic}
-                    type="button"
-                    className={styles.chip}
-                    aria-pressed={values.topic === topic}
-                    onClick={() => onChange({ ...values, topic })}
-                  >
-                    {t.topics[topic]}
-                  </button>
-                ))}
-              </div>
-              {errors.topic && (
-                <p id={topicErrorId} className={styles.error} role="alert">
-                  {errors.topic}
-                </p>
-              )}
-            </fieldset>
-
             <div className={styles.field}>
               <label className={styles.label} htmlFor={textId}>
                 {t.textLabel}
@@ -344,7 +373,7 @@ export function QuestionFormView({
             )}
 
             <div className={styles.actions}>
-              <button type="submit" className={styles.primary} disabled={busy}>
+              <button type="submit" className={styles.send} disabled={busy}>
                 {busy ? t.sending : t.send}
               </button>
             </div>
@@ -395,12 +424,7 @@ export function QuestionDialog({
   const [formError, setFormError] = useState<string | null>(null);
   const ask = useMutation({
     mutationFn: () =>
-      askQuestion({
-        productId: product.id,
-        // validateQuestion has checked it.
-        topic: values.topic ?? "OTHER",
-        text: values.text.trim(),
-      }),
+      askQuestion({ productId: product.id, text: values.text.trim() }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: myQuestionsKey });
     },

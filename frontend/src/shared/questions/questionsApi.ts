@@ -1,14 +1,13 @@
 /**
  * «Запитати бренд» (ADR-0035): the requests (all through api/client.ts) and their TanStack Query
- * keys, for the card (the public Q&A, the question dialog), «Мої питання», the brand cabinet and
- * the administrator's «Скарги на питання».
+ * keys, for the card's question dialog, «Мої питання», the brand cabinet and the administrator's
+ * «Скарги на питання». Questions are private: there is no public list of a product's questions.
  */
-import { apiGet, apiPost, apiPut } from "../../api/client";
+import { apiGet, apiPost } from "../../api/client";
 import type {
   AskQuestionRequest,
   BrandQuestionCounts,
   BrandQuestionFilter,
-  ProductQaPage,
   QuestionReport,
   QuestionReportAction,
   QuestionReportStatus,
@@ -20,15 +19,6 @@ import type {
 export const QUESTION_TEXT_MAX = 1000;
 
 const id = (value: string) => encodeURIComponent(value);
-
-/* ---------- Everyone ---------- */
-
-export const productQaKey = (productId: string) =>
-  ["product-qa", productId] as const;
-
-export function getProductQa(productId: string): Promise<ProductQaPage> {
-  return apiGet<ProductQaPage>(`/api/products/${id(productId)}/qa`);
-}
 
 /* ---------- The buyer ---------- */
 
@@ -104,16 +94,6 @@ export function answerQuestion(
 export function closeQuestion(questionId: string): Promise<QuestionThread> {
   return apiPost<QuestionThread>(
     `/api/cabinet/questions/${id(questionId)}/close`,
-  );
-}
-
-export function setQuestionPublic(
-  questionId: string,
-  isPublic: boolean,
-): Promise<QuestionThread> {
-  return apiPut<QuestionThread>(
-    `/api/cabinet/questions/${id(questionId)}/public`,
-    { isPublic },
   );
 }
 

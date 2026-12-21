@@ -41,10 +41,14 @@ class CartRepository {
     /** Moves the guest's lines into the buyer's cart (quantities add up, at most 99) and drops the guest cart. */
     void mergeInto(UUID guestCartId, UUID buyerCartId) {
         jdbc.sql("""
-                INSERT INTO cart_items (cart_id, variant_id, quantity, added_at)
-                SELECT :buyerCart, variant_id, quantity, added_at FROM cart_items WHERE cart_id = :guestCart
+                INSERT INTO cart_items (cart_id, variant_id, quantity, added_at, measurements, measurement_comment)
+                SELECT :buyerCart, variant_id, quantity, added_at, measurements, measurement_comment
+                FROM cart_items WHERE cart_id = :guestCart
                 ON CONFLICT (cart_id, variant_id)
-                DO UPDATE SET quantity = LEAST(cart_items.quantity + EXCLUDED.quantity, 99)
+                DO UPDATE SET quantity = LEAST(cart_items.quantity + EXCLUDED.quantity, 99),
+                    measurements = COALESCE(EXCLUDED.measurements, cart_items.measurements),
+                    measurement_comment = CASE WHEN EXCLUDED.measurements IS NULL
+                        THEN cart_items.measurement_comment ELSE EXCLUDED.measurement_comment END
                 """)
             .param("buyerCart", buyerCartId)
             .param("guestCart", guestCartId)
@@ -52,12 +56,17 @@ class CartRepository {
         jdbc.sql("DELETE FROM carts WHERE id = :id").param("id", guestCartId).update();
     }
 
-    record Line(UUID variantId, int quantity) {}
+    /** {@code measurements} (jsonb text) and {@code comment}: a line «під мірки»; null on a size. */
+    record Line(UUID variantId, int quantity, String measurements, String comment) {}
 
     List<Line> lines(UUID cartId) {
-        return jdbc.sql("SELECT variant_id, quantity FROM cart_items WHERE cart_id = :c ORDER BY added_at, variant_id")
+        return jdbc.sql("""
+                SELECT variant_id, quantity, measurements::text AS measurements, measurement_comment
+                FROM cart_items WHERE cart_id = :c ORDER BY added_at, variant_id
+                """)
             .param("c", cartId)
-            .query((rs, n) -> new Line(rs.getObject("variant_id", UUID.class), rs.getInt("quantity")))
+            .query((rs, n) -> new Line(rs.getObject("variant_id", UUID.class), rs.getInt("quantity"),
+                rs.getString("measurements"), rs.getString("measurement_comment")))
             .list();
     }
 
@@ -72,6 +81,19 @@ class CartRepository {
                 ON CONFLICT (cart_id, variant_id) DO UPDATE SET quantity = EXCLUDED.quantity
                 """)
             .param("c", cartId).param("v", variantId).param("q", quantity).update();
+        touch(cartId);
+    }
+
+    /** A line «під мірки»: the quantity and the (new) measurements and comment. */
+    void upsertMeasured(UUID cartId, UUID variantId, int quantity, String measurementsJson, String comment) {
+        jdbc.sql("""
+                INSERT INTO cart_items (cart_id, variant_id, quantity, measurements, measurement_comment)
+                VALUES (:c, :v, :q, CAST(:m AS jsonb), :comment)
+                ON CONFLICT (cart_id, variant_id) DO UPDATE SET quantity = EXCLUDED.quantity,
+                    measurements = EXCLUDED.measurements, measurement_comment = EXCLUDED.measurement_comment
+                """)
+            .param("c", cartId).param("v", variantId).param("q", quantity)
+            .param("m", measurementsJson).param("comment", comment).update();
         touch(cartId);
     }
 
