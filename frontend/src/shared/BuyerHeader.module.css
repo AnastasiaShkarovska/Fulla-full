@@ -387,6 +387,13 @@
   margin-bottom: var(--space-2);
 }
 
+/* Laptop: only 4px, so the swipe card sits higher (FeedPage.module.css --feed-header-gap). */
+@media (min-width: 1024px) {
+  .header.header[data-feed] {
+    margin-bottom: var(--space-half);
+  }
+}
+
 /* /search (data-search): no margin under the header (24px, 32px from --bp-tablet elsewhere):
    the page's own top padding (--space-2) is the whole distance to the results heading. */
 .header[data-search] {

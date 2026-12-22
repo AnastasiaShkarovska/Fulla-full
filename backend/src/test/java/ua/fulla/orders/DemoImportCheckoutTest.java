@@ -95,10 +95,60 @@ class DemoImportCheckoutTest {
             .andExpect(jsonPath("$.paymentStatus").value("PAID"))
             .andExpect(jsonPath("$.brandOrders.length()").value(1))
             .andExpect(jsonPath("$.brandOrders[0].items[0].size").value("M"));
-        // the brand order belongs to the one demo account
+        // the brand order belongs to the demo account of its brand, named as on the card
         assertThat(jdbc.sql("""
-                SELECT ba.email FROM brand_orders bo JOIN brand_accounts ba ON ba.id = bo.brand_id
-                """).query(String.class).list()).containsExactly("demo-import-orders@fulla.example");
+                SELECT bp.name FROM brand_orders bo JOIN brand_profiles bp ON bp.brand_id = bo.brand_id
+                """).query(String.class).list()).containsExactly("One By One");
+    }
+
+    @Test
+    void anOrderOfTwoImportedBrandsIsOneBrandOrderPerBrand() throws Exception {
+        UUID shirt = importedProduct(jdbc, "One By One", "Сорочка", 1800,
+            "[{\"label\":\"M\",\"available\":true}]");
+        UUID sweater = importedProduct(jdbc, "Gunia Project", "Светр", 3200,
+            "[{\"label\":\"L\",\"available\":true}]");
+        UUID secondShirt = importedProduct(jdbc, "One By One", "Футболка", 900,
+            "[{\"label\":\"S\",\"available\":true}]");
+        UUID buyer = buyer(jdbc);
+        for (UUID product : new UUID[] {shirt, sweater, secondShirt}) {
+            String variants = mvc.perform(get("/api/products/{id}/variants", product))
+                .andReturn().getResponse().getContentAsString();
+            addToCart(buyer, JsonPath.read(variants, "$.variants[0].id")).andExpect(status().isOk());
+        }
+
+        String placed = mvc.perform(post("/api/checkout/orders").with(asBuyer(buyer)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"firstName":"Софія","lastName":"Шевченко","phone":"067 123 45 67","email":"sofia@example.com",
+                     "deliveryMethod":"NP_WAREHOUSE","cityRef":"mock-kyiv","cityName":"Київ",
+                     "warehouseRef":"mock-kyiv-w1","warehouseName":"Відділення №1",
+                     "paymentMethod":"CARD","expectedTotalUah":5900,"acceptTerms":true}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        String number = JsonPath.read(placed, "$.orderNumber");
+
+        mvc.perform(get("/api/me/orders/{n}", number).with(asBuyer(buyer)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.brandOrders.length()").value(2));
+        // each brand its own part (its own confirmation and delivery), with its own items
+        assertThat(jdbc.sql("""
+                SELECT bp.name || ':' || count(oi.id)
+                FROM brand_orders bo
+                JOIN brand_profiles bp ON bp.brand_id = bo.brand_id
+                JOIN order_items oi ON oi.brand_order_id = bo.id
+                JOIN orders o ON o.id = bo.order_id
+                WHERE o.number = :number
+                GROUP BY bp.name ORDER BY bp.name
+                """).param("number", number).query(String.class).list())
+            .containsExactly("Gunia Project:1", "One By One:2");
+        // two different accounts, none of them the old shared one
+        assertThat(jdbc.sql("""
+                SELECT count(DISTINCT bo.brand_id) FROM brand_orders bo
+                JOIN brand_accounts ba ON ba.id = bo.brand_id
+                JOIN orders o ON o.id = bo.order_id
+                WHERE o.number = :number AND ba.email <> 'demo-import-orders@fulla.example'
+                """).param("number", number).query(Integer.class).single()).isEqualTo(2);
     }
 
     @Test

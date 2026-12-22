@@ -281,17 +281,17 @@ public class OrderService {
         }
 
         Map<UUID, List<VariantOffer>> byBrand = new LinkedHashMap<>();
-        UUID demoOwner = null;
+        Map<String, UUID> demoOwners = new LinkedHashMap<>();
         for (UUID variantId : quantities.keySet()) {
             VariantOffer offer = offers.get(variantId);
             UUID brandId = offer.brandId();
             if (brandId == null) {
                 // Only a dev demo import card is purchasable without a brand (CheckoutProperties
-                // .demoImportPurchasable): its brand order goes to the demo account.
-                if (demoOwner == null) {
-                    demoOwner = brandAccounts.demoImportOrdersAccount();
-                }
-                brandId = demoOwner;
+                // .demoImportPurchasable): its brand order goes to the demo account of its brand
+                // (the name on its card), so each imported brand confirms and ships its own part.
+                String name = offer.brandName() == null ? "" : offer.brandName().strip();
+                brandId = demoOwners.computeIfAbsent(name.toLowerCase(java.util.Locale.ROOT),
+                    k -> brandAccounts.demoImportOrdersAccount(name));
             }
             byBrand.computeIfAbsent(brandId, k -> new ArrayList<>()).add(offer);
         }

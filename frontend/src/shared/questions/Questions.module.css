@@ -18,39 +18,42 @@
   );
 }
 
-/* ---------- The card: «Запитати бренд про цю річ» beside the sizes ----------
-   A secondary link of the site: plain text, underlined, a small speech bubble; no frame or fill
-   in any state (the global button look is reset). Questions are private: there is no public
-   list on the card. */
+/* ---------- The card: «Написати бренду» about this item ----------
+   A calm, neutral pill: the grey frame of «Фільтри», ordinary text colour and speech bubble; a
+   light grey fill on hover. Not green.
+   Questions are private: there is no public list on the card. */
 
-.askLink,
-.askLink:hover:not(:disabled) {
+.askLink {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-half);
+  gap: var(--space-1);
   align-self: flex-start;
   min-height: var(--touch-target-min);
   margin: var(--space-1) 0 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  color: var(--color-text-muted);
+  padding: 0 var(--space-2);
+  border: 1.5px solid var(--color-gray-frame);
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-text);
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: normal;
   text-align: left;
   text-decoration: none;
   text-transform: none;
-  text-underline-offset: 3px;
   cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
-/* No fill, no frame, no green: the text colour and an underline on hover. */
+/* Hover: a light grey fill (like «Фільтри»); the grey frame and the dark text stay (set here,
+   or the global green button hover would paint them). */
 .askLink:hover:not(:disabled) {
+  border-color: var(--color-gray-frame);
+  background-color: var(--filters-button-hover);
   color: var(--color-text);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
+  text-decoration: none;
 }
 
 .askLink:focus-visible {
@@ -117,6 +120,11 @@
   cursor: pointer;
 }
 
+.close svg {
+  width: 20px;
+  height: 20px;
+}
+
 /* The mini card of the product. */
 .mini {
   display: flex;
@@ -157,30 +165,8 @@
   color: var(--color-text-muted);
 }
 
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  border: none;
-  min-width: 0;
-}
-
-.label {
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-}
-
 .textarea {
   width: 100%;
-  min-height: 7rem;
   padding: var(--space-1) var(--space-2);
   border: var(--border-width) solid var(--color-border);
   border-radius: 10px;
@@ -189,20 +175,13 @@
   /* 16px: iPhone does not zoom in on focus. */
   font: inherit;
   font-size: max(16px, var(--font-size-md));
-  resize: vertical;
+  resize: none;
 }
 
 .textarea:focus-visible {
+  border-color: var(--q-green);
   outline: var(--focus-ring-width) solid var(--q-green);
   outline-offset: 1px;
-}
-
-.textFoot {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
 }
 
 .error {
@@ -234,7 +213,7 @@
   cursor: pointer;
 }
 
-.primary:hover {
+.primary:hover:not(:disabled) {
   background-color: var(--q-green-hover);
 }
 
@@ -265,6 +244,43 @@
   line-height: var(--line-height-base);
 }
 
+/* The chat with the brand: a steady height, so nothing jumps when the messages come; only the
+   messages scroll, the head and the input stay. */
+.chatDialog {
+  height: min(90dvh, 40rem);
+}
+
+.chatDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.chatDialog .dialogContent {
+  flex: 1 1 auto;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.chatDialog .dialogHead {
+  align-items: center;
+}
+
+.chatDialog .miniPhoto {
+  width: 40px;
+  height: 50px;
+}
+
+.chatDialog .chat {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.chatDialog .scroll {
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 0;
+}
+
 /* Phones: a bottom sheet over the whole width, clear of the home indicator. */
 @media (max-width: 767px) {
   .dialog {
@@ -281,6 +297,10 @@
       calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
     padding-left: calc(var(--space-2) + env(safe-area-inset-left, 0px));
     padding-right: calc(var(--space-2) + env(safe-area-inset-right, 0px));
+  }
+
+  .chatDialog {
+    height: 88dvh;
   }
 
   /* The grab handle of a sheet. */
@@ -307,11 +327,37 @@
   min-width: 0;
 }
 
+/* The messages: they scroll here, the input under them stays in place. */
+.scroll {
+  display: flex;
+  flex-direction: column;
+  /* Leaves room for the page above, so the input stays on the screen. */
+  max-height: max(18rem, min(34rem, 100dvh - 30rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.scroll:focus-visible {
+  outline: var(--focus-ring-width) solid var(--q-green);
+  outline-offset: -2px;
+}
+
+.emptyChat {
+  margin: auto;
+  padding: var(--space-2);
+  max-width: 22rem;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+/* A short chat sits at the bottom, by the input. */
 .messages {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin: 0;
+  margin: auto 0 0;
   padding: 0;
   list-style: none;
 }
@@ -329,6 +375,7 @@
 }
 
 .bubble {
+  margin: 0;
   max-width: min(85%, 36rem);
   padding: var(--space-1) var(--space-2);
   border-radius: 16px 16px 16px 4px;
@@ -387,7 +434,26 @@
 .composer .textarea {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 3rem;
+  min-height: var(--touch-target-min);
+  max-height: 8rem;
+  padding: 8px var(--space-2);
+  border-radius: 22px;
+  line-height: 1.4;
+  /* The field grows with the text, like in a messenger. */
+  field-sizing: content;
+}
+
+@supports not (field-sizing: content) {
+  .composer .textarea {
+    min-height: 4rem;
+  }
+}
+
+.composer .primary {
+  flex: none;
+  padding: 0 var(--space-2);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .note {
@@ -427,36 +493,4 @@
     transform: translateY(12px);
     opacity: 0;
   }
-}
-
-/* «Надіслати» of the question: the site's cherry action. */
-.send,
-.send:hover:not(:disabled) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--touch-target-min);
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-cherry);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-cherry);
-  color: var(--color-fixed-white);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-}
-
-.send:hover:not(:disabled) {
-  border-color: var(--color-cherry-hover);
-  background-color: var(--color-cherry-hover);
-}
-
-.send:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.send:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-olive-dark);
-  outline-offset: 2px;
 }

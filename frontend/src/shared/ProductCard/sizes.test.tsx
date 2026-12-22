@@ -795,8 +795,8 @@ describe("the front side: a badge on each size with 1–2 items left", () => {
   });
 });
 
-describe("the back side: the same badges and «Залишилось мало: …»", () => {
-  it("the front's circles and badges for 1–2, the sold-out size struck through; one line with the low ones", () => {
+describe("the back side: the same badges, no «Залишилось мало: …» line", () => {
+  it("the front's circles and badges for 1–2, the sold-out size struck through; no summary line", () => {
     const html = back(card(stockCard));
     expect(dots(html).map((dot) => [dot.label, dot.badge])).toEqual([
       ["XS", null],
@@ -807,10 +807,10 @@ describe("the back side: the same badges and «Залишилось мало: �
     ]);
     expect(dots(html).at(-1)?.available).toBe(false);
     expect(html).not.toContain(">Немає в наявності<");
-    expect(html).toContain("Залишилось мало: L — 1 шт.; M — 2 шт.");
+    expect(html).not.toContain("Залишилось мало");
   });
 
-  it("several sizes with the same count: «Залишилось мало: XS, S — по 1 шт.»", () => {
+  it("several sizes with the same count: only their badges, no «Залишилось мало» line", () => {
     const html = back(
       card({
         ...base,
@@ -823,7 +823,16 @@ describe("the back side: the same badges and «Залишилось мало: �
         ],
       }),
     );
-    expect(html).toContain("Залишилось мало: XS, S, M — по 1 шт.");
+    expect(html).not.toContain("Залишилось мало");
+    expect(
+      dots(html)
+        .filter((dot) => dot.badge !== null)
+        .map((dot) => [dot.label, dot.badge]),
+    ).toEqual([
+      ["XS", "1"],
+      ["S", "1"],
+      ["M", "1"],
+    ]);
   });
 
   it("no counts, or only 3 and more: no «Залишилось мало» line", () => {

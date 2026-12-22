@@ -207,7 +207,7 @@ describe("the row over a page (shared/FiltersBar): only «Фільтри · N»"
     expect(css).toMatch(
       /\.chip\.chip \{[^}]*border: 2px solid var\(--filters-button-border\);[^}]*background-color: transparent;[^}]*color: var\(--filters-button-text\);/,
     );
-    // Hover and the open panel: the same light gold fill.
+    // Hover and the open panel: the same light grey fill.
     expect(css).toMatch(
       /\.chip\.chip:hover:not\(:disabled\),\s*\.chip\.chip\[aria-expanded="true"\] \{[^}]*background-color: var\(--filters-button-hover\);/,
     );
@@ -219,10 +219,12 @@ describe("the row over a page (shared/FiltersBar): only «Фільтри · N»"
     );
     expect(css).not.toMatch(/#[0-9a-f]{3,6}\b/i);
     const tokens = readFileSync("src/shared/tokens.css", "utf8");
-    expect(tokens).toContain("--filters-button-border: var(--color-gold);");
+    expect(tokens).toContain(
+      "--filters-button-border: var(--color-gray-frame);",
+    );
     expect(tokens).toContain("--filters-button-text: var(--color-text);");
     expect(tokens).toMatch(
-      /--filters-button-hover: color-mix\(\s*in srgb,\s*var\(--color-gold\) 15%,\s*transparent\s*\);/,
+      /--filters-button-hover: color-mix\(\s*in srgb,\s*var\(--color-gray-frame\) 15%,\s*transparent\s*\);/,
     );
     expect(tokens).toContain("--filters-badge-background: var(--color-gold);");
     expect(tokens).toContain("--color-gold: #c9a44c;");

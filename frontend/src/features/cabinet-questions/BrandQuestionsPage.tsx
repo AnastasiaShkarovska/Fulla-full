@@ -309,9 +309,6 @@ function BrandThread({ id, onBack }: { id: string; onBack: () => void }) {
         {data.status === "ANSWERED" && (
           <span className={styles.answered}>✓ {b.answered}</span>
         )}
-      </div>
-      <MiniCard product={data.product} />
-      <div className={styles.controls}>
         {data.status !== "CLOSED" && (
           <button
             type="button"
@@ -324,6 +321,7 @@ function BrandThread({ id, onBack }: { id: string; onBack: () => void }) {
           </button>
         )}
       </div>
+      <MiniCard product={data.product} />
       <ChatThreadView
         thread={data}
         reader="BRAND"

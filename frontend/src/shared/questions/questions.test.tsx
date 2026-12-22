@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import type {
   FeedCard,
   QuestionMessage,
+  QuestionSummary,
   QuestionThread,
 } from "../../api/types";
 import { questionTexts as t } from "../messages";
@@ -16,19 +17,18 @@ import {
   ASK_PARAM,
   AskBrandButton,
   AskBrandButtonView,
+  ChatDialogView,
   LoginToAskView,
-  QuestionFormView,
   askReturnPath,
-  type QuestionFormViewProps,
 } from "./AskBrand";
 import { ChatThreadView, type ChatThreadViewProps } from "./ChatThread";
 import {
-  EMPTY_QUESTION,
   askedByLabel,
   badgeLabel,
   canSend,
+  isSendKey,
+  openThreadFor,
   questionServerErrors,
-  validateQuestion,
 } from "./questionLogic";
 
 const CARD: FeedCard = {
@@ -88,54 +88,33 @@ function thread(over: Partial<QuestionThread> = {}): QuestionThread {
   };
 }
 
-function chat(over: Partial<ChatThreadViewProps> = {}) {
-  return renderToString(
-    <ChatThreadView
-      thread={thread()}
-      reader="BUYER"
-      draft=""
-      sending={false}
-      error={null}
-      reported={new Set()}
-      confirmReport={null}
-      placeholder={t.write}
-      closedNote={t.closedNote}
-      onDraft={() => {}}
-      onSend={() => {}}
-      onReport={() => {}}
-      {...over}
-    />,
-  ).replaceAll("<!-- -->", "");
-}
+const CHAT: ChatThreadViewProps = {
+  thread: thread(),
+  reader: "BUYER",
+  draft: "",
+  sending: false,
+  error: null,
+  reported: new Set(),
+  confirmReport: null,
+  placeholder: t.write,
+  closedNote: t.closedNote,
+  onDraft: () => {},
+  onSend: () => {},
+  onReport: () => {},
+};
 
-function form(over: Partial<QuestionFormViewProps> = {}) {
-  return renderToString(
-    <MemoryRouter>
-      <QuestionFormView
-        titleId="q"
-        product={CARD}
-        values={EMPTY_QUESTION}
-        errors={{}}
-        formError={null}
-        busy={false}
-        sent={false}
-        onChange={() => {}}
-        onSubmit={() => {}}
-        onClose={() => {}}
-        {...over}
-      />
-    </MemoryRouter>,
+function chat(over: Partial<ChatThreadViewProps> = {}) {
+  return renderToString(<ChatThreadView {...CHAT} {...over} />).replaceAll(
+    "<!-- -->",
+    "",
   );
 }
 
 describe("the rules of a question", () => {
   it("needs only 1–1000 characters (no topic)", () => {
-    expect(validateQuestion(EMPTY_QUESTION)).toEqual({ text: t.textRequired });
-    expect(validateQuestion({ text: "   " }).text).toBe(t.textRequired);
-    expect(validateQuestion({ text: "a".repeat(1001) }).text).toBe(
-      t.textRequired,
-    );
-    expect(validateQuestion({ text: "a".repeat(1000) })).toEqual({});
+    expect(canSend("")).toBe(false);
+    expect(canSend("a".repeat(1001))).toBe(false);
+    expect(canSend("a".repeat(1000))).toBe(true);
     expect(canSend(" ")).toBe(false);
     expect(canSend("Так")).toBe(true);
   });
@@ -160,10 +139,10 @@ describe("the rules of a question", () => {
   });
 });
 
-describe("«Запитати бренд» on the open card", () => {
-  it("is a secondary link with the speech bubble that never flips the card", () => {
+describe("«Написати бренду» on the open card", () => {
+  it("is a neutral grey pill with the speech bubble that never flips the card", () => {
     const html = renderToString(<AskBrandButtonView onClick={() => {}} />);
-    expect(html).toContain(">Запитати бренд</button>");
+    expect(html).toContain(">Написати бренду</button>");
     expect(html).toMatch(/class="[^"]*askLink/);
     expect(html).toContain("<svg");
     expect(html).toContain('data-no-flip=""');
@@ -171,41 +150,40 @@ describe("«Запитати бренд» on the open card", () => {
       new URL("./Questions.module.css", import.meta.url),
       "utf8",
     );
-    const rule =
-      /\.askLink,\s*\.askLink:hover:not\(:disabled\) \{([^}]*)\}/.exec(
-        css,
-      )?.[1] ?? "";
-    expect(rule).toContain("background: none;");
-    expect(rule).toContain("border: none;");
-    // muted text, underlined only on hover, never green
-    expect(rule).toContain("color: var(--color-text-muted);");
-    expect(rule).toContain("text-decoration: none;");
-    expect(css).not.toMatch(/\.askLink[^{]*\{[^}]*olive/);
+    const rule = /\n\.askLink \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    // a pill in the grey frame of «Фільтри», ordinary text, not green
+    expect(rule).toContain("border: 1.5px solid var(--color-gray-frame);");
+    expect(rule).toContain("border-radius: var(--radius-pill);");
+    expect(rule).toContain("color: var(--color-text);");
+    expect(rule).not.toContain("olive");
     const hover =
-      /no green[^\n]*\n\.askLink:hover:not\(:disabled\) \{([^}]*)\}/.exec(
-        css,
-      )?.[1] ?? "";
-    expect(hover).toContain("text-decoration: underline;");
+      /\n\.askLink:hover:not\(:disabled\) \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    // a light grey fill on hover
+    expect(hover).toContain("background-color: var(--filters-button-hover);");
+    // the frame and the text stay readable (not the global green hover, white text)
+    expect(hover).toContain("border-color: var(--color-gray-frame);");
+    expect(hover).toContain("color: var(--color-text);");
+    expect(hover).not.toContain("olive");
   });
 
-  it("sits beside the sizes; the card has no public «Питання і відповіді» any more", () => {
+  it("sits under the reviews; the card has no public «Питання і відповіді» any more", () => {
     expect(renderToString(<AskBrandButton card={CARD} />)).toBe("");
     const html = inApp(
       <OpenProductCard
         card={{ ...CARD, sizes: [{ label: "M", available: true }] }}
       />,
     );
-    expect(html).toContain("Запитати бренд");
+    expect(html).toContain("Написати бренду");
     expect(html).not.toContain("Питання і відповіді");
     expect(html).not.toContain("Питань ще немає");
     expect(html).not.toContain("Запитайте першими");
     // Beside the sizes: before the price and «Додати в кошик» / «Перейти на сайт бренду».
-    expect(html.indexOf("Запитати бренд")).toBeGreaterThan(
+    expect(html.indexOf("Написати бренду")).toBeGreaterThan(
       html.indexOf("РОЗМІР") > -1
         ? html.indexOf("РОЗМІР")
         : html.indexOf("Розмір"),
     );
-    expect(html.indexOf("Запитати бренд")).toBeLessThan(
+    expect(html.indexOf("Написати бренду")).toBeLessThan(
       html.lastIndexOf("2400"),
     );
   });
@@ -248,43 +226,118 @@ describe("«Запитати бренд» on the open card", () => {
   });
 });
 
-describe("the question dialog", () => {
-  it("has the mini card, the text with its counter, the private hint and the cherry «Надіслати»", () => {
-    const html = form({ values: { text: "Склад?" } });
-    expect(html).toContain("Светр оверсайз");
-    expect(html).toContain("Lileya");
-    expect(html).toContain("<textarea");
-    expect(html).toContain(
-      "Бренд відповість вам особисто — відповідь з&#x27;явиться в розділі «Мої питання»",
-    );
-    expect(html).toContain("6/1000");
-    expect(html).toMatch(/class="[^"]*send[^"]*"[^>]*>Надіслати</);
-    // No topic chips.
-    expect(html).not.toContain(t.topicLabel);
-    expect(html).not.toContain("aria-pressed");
+describe("the chat dialog on the card", () => {
+  const dialog = (over: Partial<ChatThreadViewProps> = {}) =>
+    renderToString(
+      <ChatDialogView titleId="q" product={CARD} onClose={() => {}}>
+        <ChatThreadView {...CHAT} {...over} />
+      </ChatDialogView>,
+    ).replaceAll("<!-- -->", "");
+
+  it("has the title, «×», the mini card and the conversation in bubbles", () => {
+    const html = dialog();
+    expect(html).toContain("Чат з брендом");
+    expect(html).toContain('aria-label="Закрити"');
+    expect(html).toContain("Lileya · 2400 грн");
+    expect(html).toMatch(/data-mine="true"[^>]*>.*Який заміт грудей\?/s);
+    expect(html).toMatch(/data-mine="false"[^>]*>.*104 см/s);
+    // The input is under the messages.
+    expect(html.indexOf("<textarea")).toBeGreaterThan(html.indexOf("104 см"));
+    expect(html).not.toContain("Напишіть бренду");
   });
 
-  it("shows the errors and, once sent, «Питання надіслано бренду» with «Мої питання»", () => {
-    const errors = form({ errors: { text: t.textRequired } });
-    expect(errors).toContain(t.textRequired);
-    const sent = form({ sent: true });
-    expect(sent).toContain("Питання надіслано бренду");
-    expect(sent).toContain('href="/questions"');
-    expect(sent).not.toContain("<textarea");
+  it("without a thread shows the hint and the input", () => {
+    const html = dialog({ thread: null, emptyText: t.chatEmpty });
+    expect(html).toContain(
+      "Напишіть бренду — відповідь з&#x27;явиться тут і в «Мої питання»",
+    );
+    expect(html).toContain("<textarea");
+    expect(html).not.toContain("data-mine");
   });
 
   it("never flips or swipes the card behind it", () => {
-    expect(form()).toContain('data-no-swipe=""');
+    expect(dialog()).toMatch(
+      /<dialog[^>]*data-no-flip=""[^>]*data-no-swipe=""/,
+    );
   });
 
-  it("sends only the product and the text (the server takes OTHER)", () => {
+  it("keeps Esc to itself: the product's window behind it stays open", () => {
     const source = readFileSync(
       new URL("./AskBrand.tsx", import.meta.url),
       "utf8",
     );
-    expect(source).toContain(
-      "askQuestion({ productId: product.id, text: values.text.trim() })",
+    const handlers = source.match(/onCancel=\{\(event\) => \{[^}]*\}/g) ?? [];
+    expect(handlers).toHaveLength(2);
+    for (const handler of handlers) expect(handler).toContain("stop(event);");
+  });
+
+  it("continues the newest thread about this product that is not closed", () => {
+    const base: QuestionSummary = {
+      id: "t",
+      product: thread().product,
+      topic: "OTHER",
+      status: "ANSWERED",
+      lastAuthor: "BUYER",
+      unread: false,
+      overdue: false,
+      messagesCount: 2,
+      createdAt: "2026-12-10T10:00:00Z",
+      updatedAt: "2026-12-10T12:00:00Z",
+    };
+    const list: QuestionSummary[] = [
+      { ...base, id: "old" },
+      { ...base, id: "new", updatedAt: "2026-12-12T12:00:00Z" },
+      {
+        ...base,
+        id: "closed",
+        status: "CLOSED",
+        updatedAt: "2026-12-14T12:00:00Z",
+      },
+      {
+        ...base,
+        id: "other",
+        product: { ...base.product, id: "p2" },
+        updatedAt: "2026-12-15T12:00:00Z",
+      },
+    ];
+    expect(openThreadFor(list, "p1")?.id).toBe("new");
+    expect(openThreadFor(list.slice(2), "p1")).toBeUndefined();
+    expect(openThreadFor([], "p1")).toBeUndefined();
+  });
+
+  it("starts a thread with the first message and then writes in it, refreshing while open", () => {
+    const source = readFileSync(
+      new URL("./AskBrand.tsx", import.meta.url),
+      "utf8",
     );
+    // Only the product and the text (the server takes OTHER).
+    expect(source).toMatch(
+      /threadId === null\s*\? askQuestion\(\{ productId: product\.id, text \}\)\s*: writeMyQuestion\(threadId, text\)/,
+    );
+    expect(source).toContain("refetchInterval: CHAT_REFRESH_MS");
+  });
+});
+
+describe("the chat's input", () => {
+  const key = (over: object = {}) => ({
+    key: "Enter",
+    shiftKey: false,
+    nativeEvent: { isComposing: false },
+    ...over,
+  });
+
+  it("sends on Enter, not on Shift+Enter or while composing", () => {
+    expect(isSendKey(key())).toBe(true);
+    expect(isSendKey(key({ shiftKey: true }))).toBe(false);
+    expect(isSendKey(key({ nativeEvent: { isComposing: true } }))).toBe(false);
+    expect(isSendKey(key({ key: "a" }))).toBe(false);
+  });
+
+  it("disables the button for an empty text and while sending", () => {
+    const disabled = /<button type="submit"[^>]*disabled/;
+    expect(chat({ draft: " " })).toMatch(disabled);
+    expect(chat({ draft: "Так" })).not.toMatch(disabled);
+    expect(chat({ draft: "Так", sending: true })).toMatch(disabled);
   });
 });
 

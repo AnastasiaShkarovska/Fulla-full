@@ -224,17 +224,17 @@ describe("the back of the open card: «Додати в кошик»", () => {
     ["the swipe feed", swipe],
     ["the modal", modal],
   ] as const) {
-    it(`${where}: «‹ Назад» on the left, «Додати в кошик» in the rest of the row, no «Перейти на сайт бренду»`, () => {
+    it(`${where}: «Додати в кошик» on the left, «‹ Назад» on the right, no «Перейти на сайт бренду»`, () => {
       const back = backOf(inApp(page(), true));
       expect(back).not.toContain("Перейти на сайт бренду");
       expect(back).not.toMatch(/_brandSite_/);
-      // «‹ Назад» first in the bottom row, the cart (with a bag) right of it; the price just
+      // The cart (with a bag) first in the bottom row, «‹ Назад» right of it; the price just
       // above the row. One cart button only.
       expect(back).toMatch(
-        /_backPrice_[^"]*">[^<]*<\/p><div class="[^"]*_backBar_[^"]*"><button[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/span><\/button><div class="[^"]*_backMain_[^"]*"><button[^>]*_cardAdd_[^>]*><svg[\s\S]*?<\/svg>Додати в кошик<\/button><\/div><\/div>/,
+        /_backPrice_[^"]*">[^<]*<\/p><div class="[^"]*_backBar_[^"]*"><div class="[^"]*_backMain_[^"]*"><button[^>]*_cardAdd_[^>]*><svg[\s\S]*?<\/svg>Додати в кошик<\/button><\/div><button[^>]*data-side="back"[^>]*>[\s\S]*?Назад<\/span><\/button><\/div>/,
       );
       expect(back.split("data-cart-add").length - 1).toBe(1);
-      // «Запитати бренд» is a small link beside the sizes, not a big button under the cart.
+      // «Написати бренду» is a small link beside the sizes, not a big button under the cart.
       expect(back.indexOf("data-ask-brand")).toBeLessThan(
         back.indexOf("_backBar_"),
       );
@@ -359,7 +359,7 @@ describe("the back of the open card: «Додати в кошик»", () => {
     // The size buttons: compact squares, only the size; the chosen one black.
     const cart = readFileSync("src/shared/cart/AddToCart.module.css", "utf8");
     expect(cart).toMatch(
-      /\.chip\.compactChip \{[^}]*min-width: 52px;[^}]*height: 40px;[^}]*font-size: 14px;/,
+      /\.chip\.compactChip \{[^}]*min-width: 60px;[^}]*height: 48px;[^}]*font-size: 16px;/,
     );
     expect(cart).toMatch(
       /\.chip\.compactChip\.chipSelected \{[^}]*background-color: var\(--color-black\);[^}]*color: var\(--color-white\);/,

@@ -2747,7 +2747,11 @@ export const questionTexts: Widen<typeof uk.questionTexts> = {
   registerCta: "Sign up",
   cancel: "Cancel",
   close: "Close",
-  modalTitle: "Ask the brand",
+  chatTitle: "Chat with the brand",
+  chatEmpty:
+    "Write to the brand — the answer will appear here and in “My questions”",
+  chatClosedNote:
+    "The brand closed this question. To ask a new one, open the chat again.",
   topicLabel: "Topic",
   topics: {
     SIZE: "Size and measurements",
@@ -2756,18 +2760,8 @@ export const questionTexts: Widen<typeof uk.questionTexts> = {
     DELIVERY: "Delivery",
     OTHER: "Other",
   },
-  textLabel: "Your question",
-  placeholder: "For example: what is the chest measurement in size M?",
-  hint: "The brand will answer you personally — the answer will appear in “My questions”",
-  counter: (length: number, max: number) => `${length}/${max}`,
-  send: "Send",
-  sending: "Sending…",
   textRequired: "Write your question — up to 1000 characters.",
   tooMany: "Too many questions this hour. Please try again a bit later.",
-  sentTitle: "Question sent to the brand",
-  sentText:
-    "The brand will answer in “My questions”. We will mark the new answer there.",
-  openMine: "My questions",
   buyer: "Buyer",
   brandAnswer: "The brand's answer",
   myTitle: "My questions",

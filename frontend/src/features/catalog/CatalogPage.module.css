@@ -671,6 +671,18 @@
   }
 }
 
+/* From the left (/feed, where «Фільтри» stands at the left edge). */
+.panel[data-layout="drawer"][data-side="left"] {
+  inset: 0 auto 0 0;
+  animation-name: slideInLeft;
+}
+
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
 /* «ФІЛЬТРИ · 3» and ✕: stuck to the top of the panel while the cards scroll. */
 .panelHeader {
   position: sticky;

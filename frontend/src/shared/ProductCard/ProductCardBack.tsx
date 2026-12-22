@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { FeedCard } from "../../api/types";
 import { productCardTexts as t } from "../messages";
 import { SalePrice } from "../SalePrice/SalePrice";
-import { lowStockGroups } from "../sizes";
 import {
   AvailabilityLine,
   BrandName,
@@ -54,7 +53,6 @@ export function ProductCardBack({
   heart,
   onFlipBack,
 }: ProductCardBackProps) {
-  const lowStock = lowStockGroups(card.sizes ?? []);
   const hasSizes = (card.sizes ?? []).length > 0;
   const hasText = Boolean(card.material) || Boolean(card.description);
   const hasDetails = hasText || hasSizes || (card.colors ?? []).length > 0;
@@ -97,14 +95,8 @@ export function ProductCardBack({
                   </section>
                 )}
                 fallback={plainSizes}
+                sizes={card.sizes}
               />
-              {/* «Залишилось мало: XS, S — по 1 шт.» (lowStockGroups). */}
-              {lowStock.length > 0 && (
-                <p className={styles.lowStock}>{t.lowStockSummary(lowStock)}</p>
-              )}
-              {/* «Запитати бренд про цю річ» (ADR-0035, private): beside the sizes, on the
-                  open card only. */}
-              {layout === "full" && <AskBrandButton card={card} />}
             </div>
           </div>
           <div className={styles.backSideCol}>
@@ -135,22 +127,29 @@ export function ProductCardBack({
         </div>
         {!hasDetails && <p className={styles.noDetails}>{t.noDetails}</p>}
         {/* «Відгуки · N» after the description, on the open card only (tiles stay small). */}
-        {layout === "full" && <CardReviews card={card} />}
+        {/* «Написати бренду» (ADR-0035, private): on the open card only, after the
+            reviews; on a laptop it stands at the right end of the «Відгуки · N» row. */}
+        {layout === "full" && (
+          <div className={styles.reviewsAsk}>
+            <CardReviews card={card} />
+            <AskBrandButton card={card} />
+          </div>
+        )}
       </div>
 
       <SalePrice
         card={card}
         className={`${styles.price} ${styles.backPrice}`}
       />
-      {/* The open card: «‹ Назад» (shows the front again) on the left, then «Додати в кошик» /
-          «Перейти на сайт бренду» in the rest of the row (~2/3). Tiles: the button, then ♥. */}
+      {/* The open card: «Додати в кошик» / «Перейти на сайт бренду» on the left (~2/3 of the
+          row), then «‹ Назад» (shows the front again) on the right. Tiles: the button, then ♥. */}
       <div className={styles.backBar}>
-        {onFlipBack !== undefined && (
-          <FlipButton side="back" onFlip={onFlipBack} />
-        )}
         <div className={styles.backMain}>
           <CartAddButton fallback={<BrandSiteLink card={card} />} />
         </div>
+        {onFlipBack !== undefined && (
+          <FlipButton side="back" onFlip={onFlipBack} />
+        )}
         {heart !== undefined && <HeartButton heart={heart} placement="row" />}
       </div>
       <CartStatus className={styles.backStatus} />

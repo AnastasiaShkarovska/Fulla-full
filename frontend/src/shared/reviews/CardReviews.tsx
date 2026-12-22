@@ -78,7 +78,12 @@ export function CardReviewsView({
         )}
         {/* In the same row as «Відгуки · N»: always seen, even at the very bottom of the back. */}
         {action !== null && (
-          <button type="button" className={styles.outlined} onClick={onWrite}>
+          <button
+            type="button"
+            className={styles.outlined}
+            data-review-action=""
+            onClick={onWrite}
+          >
             {action === "edit" ? t.editMine : t.write}
           </button>
         )}
@@ -106,7 +111,8 @@ export function CardReviewsView({
           ))}
         </ul>
       )}
-      {count > 0 && (
+      {/* Always, even with no reviews: the window then says there are none yet. */}
+      {page !== null && (
         <button type="button" className={styles.linkButton} onClick={onAll}>
           {t.all}
         </button>

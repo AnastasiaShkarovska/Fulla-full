@@ -61,13 +61,13 @@ function swipeCard(flipped = false) {
 }
 
 describe("the open card has it: the swipe feed and the product modal", () => {
-  it("«ПЕРЕВЕРНУТИ» last in the info column, «‹ Назад» first in the back's bottom row; no ♥", () => {
+  it("«ПЕРЕВЕРНУТИ» last in the info column, «‹ Назад» last in the back's bottom row; no ♥", () => {
     const html = swipeCard();
     expect(html).toMatch(
       /_info_[^"]*">[\s\S]*<button[^>]*_flip_[^>]*data-side="front"[^>]*aria-label="Перевернути картку"><svg[\s\S]*?<\/svg>Перевернути<\/button><\/div>/,
     );
     expect(html).toMatch(
-      /_back_[^"]*" data-flip-button=""[\s\S]*_backBar_[^"]*"><button[^>]*_flip_[^>]*data-side="back"[^>]*aria-label="Перевернути картку назад до фото"><svg[\s\S]*?<\/svg><span[^>]*_backText_[^>]*>Назад<\/span><\/button><div class="[^"]*_backMain_[^"]*">/,
+      /_back_[^"]*" data-flip-button=""[\s\S]*_backBar_[^"]*"><div class="[^"]*_backMain_[^"]*">[\s\S]*?<\/div><button[^>]*_flip_[^>]*data-side="back"[^>]*aria-label="Перевернути картку назад до фото"><svg[\s\S]*?<\/svg><span[^>]*_backText_[^>]*>Назад<\/span><\/button><\/div>/,
     );
     expect(html).not.toMatch(/_heart_/);
     expect(html).not.toContain("Натисни, щоб перевернути");

@@ -62,7 +62,7 @@
   text-decoration: none;
 }
 
-/* The card's back: compact squares ~52×40, only the size (14px, bold), a light 1px frame; the
+/* The card's back: compact squares ~60×48, only the size (16px, bold), a light 1px frame; the
    chosen one black with white text, sold-out ones grey and struck through (.chip:disabled). */
 .compactSizes {
   gap: var(--space-1);
@@ -70,20 +70,48 @@
 
 .chip.compactChip {
   justify-content: center;
-  min-width: 52px;
-  min-height: 40px;
-  height: 40px;
+  min-width: 60px;
+  min-height: 48px;
+  height: 48px;
   padding: 0 var(--space-1);
   border-color: var(--color-gray-border);
   border-radius: var(--radius-sm);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: var(--font-weight-bold);
   letter-spacing: normal;
   text-transform: none;
 }
 
+/* 1–2 items left in this size: the front's olive count badge over the top right corner. */
+.chip.compactChip {
+  position: relative;
+}
+
+.chipBadge {
+  position: absolute;
+  top: calc(var(--size-count-badge) / -2);
+  right: calc(var(--size-count-badge) / -2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--size-count-badge);
+  height: var(--size-count-badge);
+  padding: 0 calc(var(--size-count-badge) / 6);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-low-stock);
+  color: var(--color-on-low-stock);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  text-decoration: none;
+}
+
+/* Hover: black like the chosen size (not the global green button hover). */
 .chip.compactChip:hover:not(:disabled) {
   border-color: var(--color-black);
+  background-color: var(--color-black);
+  color: var(--color-white);
 }
 
 .chip.compactChip.chipSelected {

@@ -554,13 +554,16 @@ describe("«Повернути попередню» (ADR-0021)", () => {
     expect(onUndo).not.toHaveBeenCalled();
   });
 
-  it("centred under the card on a laptop, between ✕ and ♡ on a phone; smaller than they are", () => {
+  it("left of the card under ✕ on a laptop and as large as ✕; between ✕ and ♡ and smaller on a phone", () => {
     expect(css).toContain('"skip undo like"');
-    expect(desktop).toMatch(/"skip deck like"\s*"\. undo \."/);
-    expect(desktop).toContain("row-gap: var(--space-2);");
+    expect(desktop).toContain('grid-template-areas: "skip deck like";');
+    expect(desktop).toMatch(
+      /\.undoButton \{\s*grid-area: skip;\s*align-self: end;\s*margin-bottom: 0;/,
+    );
     expect(css).toContain(
       "--feed-undo-size: calc(var(--feed-action-size) - 8px);",
     );
+    expect(desktop).toContain("--feed-undo-size: var(--feed-action-size);");
   });
 });
 
@@ -664,9 +667,10 @@ describe("«?» never covers the card, and nothing stands between the header and
     expect(css).toContain("--feed-header-gap: var(--space-2);");
     expect(css).not.toContain("--feed-top");
     expect(css).not.toMatch(/margin-top:\s*calc\([^)]*-\s*var/);
-    // Under the card on a laptop: the row of «Повернути» (circle, caption, the row gap).
+    // Nothing under the card on a laptop: «Повернути» is in the column of «Не сьогодні».
+    expect(desktop).toContain("--feed-actions: 0px;");
     expect(desktop).toMatch(
-      /--feed-actions: calc\(\s*var\(--feed-undo-size\) \+ 1\.2 \* var\(--font-size-sm\) \+ 3 \*\s*var\(--space-half\) \+ var\(--space-2\)\s*\);/,
+      /\.undoButton \{\s*grid-area: skip;\s*align-self: end;/,
     );
     // «Що показати?» above the card is counted too while it is there.
     expect(rule(css, ".page[data-offer]")).toContain("--feed-offer:");
@@ -684,9 +688,13 @@ describe("«?» never covers the card, and nothing stands between the header and
     expect(rule(css, ".filtersBar")).toContain(
       "height: var(--feed-filters-height);",
     );
-    // On a laptop «Персональна стрічка» sits beside the card, under the row.
+    // On a laptop the hints («Для холодної погоди») sit in the row of «Фільтри», centred over
+    // the card (beside it the card covered them): no row of their own.
     expect(css).toMatch(
-      /\.personalRow \{\s*position: absolute;\s*\/\*[^*]*\*\/\s*top: var\(--feed-filters\);/,
+      /\.personalRow \{\s*position: absolute;\s*top: 0;\s*left: 50%;/,
+    );
+    expect(css).toMatch(
+      /\.personalRow \{[^}]*height: var\(--feed-filters-height\);/,
     );
   });
 });
