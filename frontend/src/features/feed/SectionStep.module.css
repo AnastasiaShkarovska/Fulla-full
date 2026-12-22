@@ -145,12 +145,13 @@
   outline-offset: 2px;
 }
 
-/* «Що показати?» above the card (SectionOffer): one row, the card stays under it. */
+/* «Що показати?» above the card (SectionOffer): one row at the left edge, the card stays
+   under it. */
 .offer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: var(--space-1);
   width: 100%;
   padding: var(--space-1) 0;

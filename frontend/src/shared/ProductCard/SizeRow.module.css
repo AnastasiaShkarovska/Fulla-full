@@ -12,6 +12,12 @@
   padding-right: calc(var(--size-count-badge) / 3);
 }
 
+/* Card: larger circles (44px) with 14px type. */
+.row[data-variant="card"] .dot,
+.row[data-variant="card"] .more {
+  font-size: var(--font-size-sm);
+}
+
 /* Tile: under the brand, on the left; circles ~34px with 13px type (a narrow tile on a phone:
    ~30px, 12px). */
 .row[data-variant="tile"] {
@@ -173,12 +179,12 @@
 }
 
 .row[data-variant="back"] .dot {
-  min-width: 52px;
-  height: 40px;
+  min-width: 60px;
+  height: 48px;
   padding: 0 var(--space-1);
   border-color: var(--color-gray-border);
   border-radius: var(--radius-sm);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: var(--font-weight-bold);
 }
 

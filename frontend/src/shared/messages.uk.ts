@@ -3151,7 +3151,7 @@ export const filtersBarTexts = {
 
 export const questionTexts = {
   /** The link on the open card's back, beside the sizes (questions are private: buyer ↔ brand). */
-  ask: "Запитати бренд",
+  ask: "Написати бренду",
   /** The guest's dialog: asking needs an account, browsing doesn't (BR-03). */
   loginTitle: "Увійдіть, щоб запитати",
   loginText:
@@ -3160,7 +3160,11 @@ export const questionTexts = {
   registerCta: "Зареєструватися",
   cancel: "Скасувати",
   close: "Закрити",
-  modalTitle: "Запитати бренд",
+  chatTitle: "Чат з брендом",
+  /** The card's chat before the first message. */
+  chatEmpty: "Напишіть бренду — відповідь з'явиться тут і в «Мої питання»",
+  chatClosedNote:
+    "Бренд закрив це питання. Щоб поставити нове, відкрийте чат ще раз.",
   topicLabel: "Тема питання",
   topics: {
     SIZE: "Розмір і заміри",
@@ -3169,18 +3173,8 @@ export const questionTexts = {
     DELIVERY: "Доставка",
     OTHER: "Інше",
   },
-  textLabel: "Ваше питання",
-  placeholder: "Наприклад: які заміри грудей у розмірі M?",
-  hint: "Бренд відповість вам особисто — відповідь з'явиться в розділі «Мої питання»",
-  counter: (length: number, max: number) => `${length}/${max}`,
-  send: "Надіслати",
-  sending: "Надсилаємо…",
   textRequired: "Напишіть питання — до 1000 символів.",
   tooMany: "Забагато питань за годину. Спробуйте трохи пізніше.",
-  sentTitle: "Питання надіслано бренду",
-  sentText:
-    "Бренд відповість у «Мої питання». Ми покажемо там позначку нової відповіді.",
-  openMine: "Мої питання",
   buyer: "Покупець",
   brandAnswer: "Відповідь бренду",
   /** «Мої питання». */

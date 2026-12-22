@@ -1,5 +1,7 @@
 package ua.fulla.brandauth;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -84,10 +86,30 @@ public class BrandAuthService {
      */
     @Transactional
     public UUID demoImportOrdersAccount() {
-        return repository.findByEmail(DEMO_IMPORT_ORDERS_EMAIL)
+        return demoAccount(DEMO_IMPORT_ORDERS_EMAIL, DEMO_IMPORT_ORDERS_NAME);
+    }
+
+    /**
+     * Dev demo only: the demo account of one imported brand (the brand name its cards show), so an
+     * order of several imported brands splits into one brand order per brand, each confirmed and
+     * shipped on its own and shown with the brand's name. The same name always gets the same
+     * account (the email is derived from it). Without a name: the shared demo account.
+     */
+    @Transactional
+    public UUID demoImportOrdersAccount(String brandName) {
+        if (brandName == null || brandName.isBlank()) {
+            return demoImportOrdersAccount();
+        }
+        String name = brandName.strip();
+        String key = UUID.nameUUIDFromBytes(name.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8))
+            .toString().replace("-", "");
+        return demoAccount("demo-import-" + key + "@fulla.example", name);
+    }
+
+    private UUID demoAccount(String email, String name) {
+        return repository.findByEmail(email)
             .map(BrandAccount::id)
-            .orElseGet(() -> register(DEMO_IMPORT_ORDERS_EMAIL, UUID.randomUUID().toString(), "FULLA",
-                DEMO_IMPORT_ORDERS_NAME, null).brandId());
+            .orElseGet(() -> register(email, UUID.randomUUID().toString(), "FULLA", name, null).brandId());
     }
 
     /**

@@ -195,7 +195,8 @@ describe("the card's reviews block", () => {
       "Поки що немає відгуків. Відгук можуть залишити ті, хто купив цю річ.",
     );
     expect(empty).not.toContain("Будьте першими");
-    expect(empty).not.toContain("Усі відгуки");
+    // «Усі відгуки →» even with none: its window says there are none yet.
+    expect(empty).toContain("Усі відгуки →");
     expect(empty).not.toContain("Залишити відгук");
   });
 

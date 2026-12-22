@@ -1184,6 +1184,7 @@ export function FeedPage() {
           on={stylePrefs.personalFeed}
           onToggle={personalToggle}
           onGuide={openGuide}
+          onHint={() => setHintOpen(true)}
         />
       )}
 
@@ -1194,6 +1195,7 @@ export function FeedPage() {
           id={PANEL_ID}
           // No side column on /feed: a drawer over the page on every size.
           isDrawer
+          side="left"
           onClose={closeFilters}
           appliedPrice={priceRangeOf(filters)}
           onApplyPrice={applyPrice}
@@ -1366,6 +1368,7 @@ function PersonalRow({
   on,
   onToggle,
   onGuide,
+  onHint,
 }: {
   matched: boolean;
   /** Why the card is there (ADR-0031 п. 9), from the deck. */
@@ -1374,6 +1377,8 @@ function PersonalRow({
   on: boolean;
   onToggle: () => void;
   onGuide: (button: HTMLButtonElement) => void;
+  /** «?» (the instruction): on a phone and tablet it stands here, between ✦ and 👆. */
+  onHint: () => void;
 }) {
   const hints = reasonHints(reasons, matched);
   return (
@@ -1394,6 +1399,20 @@ function PersonalRow({
       </span>
       <span className={styles.personalInRow}>
         <PersonalButton empty={empty} on={on} onToggle={onToggle} />
+        <span className={styles.hintItem}>
+          <button
+            type="button"
+            className={styles.hintButton}
+            aria-label={t.hintOpen}
+            aria-haspopup="dialog"
+            onClick={onHint}
+          >
+            <QuestionIcon />
+          </button>
+          <span className={styles.hintTooltip} aria-hidden="true">
+            {t.hintOpen}
+          </span>
+        </span>
         <SwipeGuideButton onOpen={onGuide} />
       </span>
     </div>

@@ -50,6 +50,8 @@ interface FilterPanelProps {
    * beside the grid (catalogue on a laptop).
    */
   isDrawer: boolean;
+  /** The side the drawer comes from: the side of the page's «Фільтри» (/feed: left). */
+  side?: "left" | "right";
   onClose: () => void;
   /** The price range applied in the URL (?minPrice=&maxPrice=). */
   appliedPrice: PriceRange;
@@ -146,6 +148,7 @@ const SECTION_ICONS = {
 export function FilterPanel({
   id,
   isDrawer,
+  side = "right",
   onClose,
   appliedPrice,
   onApplyPrice,
@@ -236,6 +239,7 @@ export function FilterPanel({
         data-expanded={brandsExpanded}
         // CSS lays the panel out by this, not by the window: /feed keeps the drawer on a laptop.
         data-layout={isDrawer ? "drawer" : "column"}
+        data-side={side}
         onKeyDown={onKeyDown}
       >
         <div className={styles.panelHeader}>

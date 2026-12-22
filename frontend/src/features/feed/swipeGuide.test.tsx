@@ -53,7 +53,7 @@ describe("the button", () => {
     expect(onOpen).toHaveBeenCalledWith(target);
   });
 
-  it("stands third beside ✦ and «?» on /feed, and next to ✦ above the card", () => {
+  it("stands third beside ✦ and «?» on /feed, also in the row above the card (✦ ? 👆)", () => {
     const page = readFileSync(
       new URL("./FeedPage.tsx", import.meta.url),
       "utf8",
@@ -62,8 +62,9 @@ describe("the button", () => {
     const guide = page.indexOf("<SwipeGuideButton", hint);
     expect(hint).toBeGreaterThan(0);
     expect(guide).toBeGreaterThan(hint);
+    // Above the card (phone and tablet): ✦, then «?», then 👆.
     expect(page).toMatch(
-      /<PersonalButton empty=\{empty\} on=\{on\} onToggle=\{onToggle\} \/>\s*<SwipeGuideButton/,
+      /<PersonalButton empty=\{empty\} on=\{on\} onToggle=\{onToggle\} \/>\s*<span className=\{styles\.hintItem\}>[\s\S]*?onClick=\{onHint\}[\s\S]*?<\/span>\s*<\/span>\s*<SwipeGuideButton/,
     );
   });
 });

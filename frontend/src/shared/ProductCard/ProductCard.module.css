@@ -271,13 +271,40 @@
   cursor: default;
 }
 
-.colorButton[data-active="true"] {
-  border-color: var(--color-black);
+/* Doubled selectors: they win over the global <button> of index.css, whose min-height made
+   the circle an oval, whose hover painted an olive frame and whose focus ring a thick one. */
+.colorButton.colorButton {
+  --color-chosen-fill: color-mix(
+    in srgb,
+    var(--color-gray-border) 75%,
+    var(--color-white)
+  );
+  min-height: 0;
+  border-color: transparent;
+  background: none;
+  color: inherit;
 }
 
-.colorButton:focus-visible {
-  outline: 2px solid var(--color-black);
-  outline-offset: 2px;
+.colorButton.colorButton:hover:not(:disabled) {
+  border-color: transparent;
+  background-color: var(--color-option-active);
+}
+
+/* The chosen colour: only a soft grey round background behind its circle, no frame. */
+.colorButton.colorButton[data-active="true"],
+.colorButton.colorButton[data-active="true"]:hover:not(:disabled) {
+  border-color: transparent;
+  background-color: var(--color-chosen-fill);
+}
+
+/* A click leaves no ring; the keyboard still gets a thin one. */
+.colorButton.colorButton:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.colorButton.colorButton:focus-visible {
+  outline: 2px solid var(--color-gray-text);
+  outline-offset: 1px;
 }
 
 .colorButton .colorSwatch {
@@ -491,8 +518,9 @@
   }
 }
 
+/* A clear gap between the name and the colours. */
 .card[data-layout="full"] .front .colors {
-  margin-top: var(--space-1);
+  margin-top: var(--space-3);
 }
 
 .card[data-layout="full"] .front .color {
@@ -509,7 +537,7 @@
 .divider {
   flex: 0 0 auto;
   height: 1px;
-  margin: var(--space-2) 0 var(--space-1);
+  margin: var(--space-4) 0 var(--space-3);
   background-color: var(--color-gray-border);
 }
 
@@ -533,7 +561,9 @@
   margin-top: auto;
   padding-top: var(--space-2);
   margin-bottom: 20px;
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-2xl);
+  /* Flush with the left edge of «ПРИМІРЯТИ» and «ПЕРЕВЕРНУТИ». */
+  text-align: left;
   font-weight: var(--font-weight-bold);
 }
 
@@ -587,18 +617,20 @@
   }
 
   .card[data-layout="full"] .front .colors {
-    margin-top: var(--space-3);
+    margin-top: var(--space-4);
   }
 
   .divider {
-    margin: 28px 0 18px;
+    margin: 40px 0 34px;
   }
 
   .card[data-layout="full"] .front .price {
-    /* The 51px offset, smaller in a narrow panel (the product modal at 1280px), so a 5–6 digit
-       price («138775 грн» ≈ 7em) never runs past the panel's edge. */
-    margin-left: min(calc(75px - var(--space-3)), max(0px, calc(100% - 7em)));
-    font-size: 33px;
+    font-size: 40px;
+  }
+
+  /* The back's price: a little in from the left edge (half of the front's offset). */
+  .card[data-layout="full"] .back .backPrice {
+    margin-left: min(var(--space-4), max(0px, calc(100% - 7em)));
   }
 }
 
@@ -623,17 +655,17 @@
   }
 
   .card[data-layout="full"] .front .colors {
-    margin-top: var(--space-1);
+    margin-top: var(--space-3);
   }
 
   .divider {
-    margin: var(--space-2) 0 var(--space-1);
+    margin: var(--space-4) 0 var(--space-3);
   }
 
   .card[data-layout="full"] .front .price {
     padding-top: var(--space-1);
     margin-bottom: var(--space-1);
-    font-size: clamp(26px, 3.6vh, 33px);
+    font-size: clamp(30px, 5vh, 40px);
   }
 }
 
@@ -792,6 +824,17 @@
   line-height: 1.1;
 }
 
+/* The open card: a thin line right above the price (the end of the details), the price close
+   under it. */
+.card[data-layout="full"] .back .backScroll {
+  border-bottom: var(--border-width) solid var(--color-gray-border);
+}
+
+.card[data-layout="full"] .back .backPrice {
+  /* Pulled up into the font's own air above the digits: the line sits ~14px over them. */
+  margin-top: calc(-1 * var(--space-1));
+}
+
 /* The one line under the sizes. «Залишився лише розмір M» / «Лише 2 розміри в наявності»: small,
    in the accent (olive, 6.4:1 on white), never red; only the text is coloured, no fill.
    «Немає в наявності» (every size sold out): the same size, grey. */
@@ -808,10 +851,16 @@
   font-weight: var(--font-weight-regular);
 }
 
-/* «Залишилось мало: XS, S — по 1 шт.» under the sizes on the back: dark olive (10:1 on white). */
+/* The open card: «Лише 2 розміри в наявності» under the circles, on the left, a little smaller. */
+.card[data-layout="full"] .front .sizesBlock > .availability {
+  font-size: 11px;
+}
+
+/* «Залишилось мало: XS, S — по 1 шт.» under the sizes on the back: the muted grey text (not the
+   emerald accent of the buttons; 4.9:1 and more on white). */
 .lowStock {
   margin: var(--space-1) 0 0;
-  color: var(--color-olive-dark);
+  color: var(--color-text-muted);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
 }
@@ -886,11 +935,46 @@
     padding-left: var(--space-4);
     border-left: var(--border-width) solid var(--color-gray-border);
   }
+
+  /* «Матеріал» from the very top of the column (level with the name), and «Опис» closer
+     under it: a long description fits without scrolling. */
+  .back .backRight {
+    margin-top: 0;
+  }
+
+  .back .backRight .section + .section {
+    margin-top: var(--space-2);
+  }
 }
 
 .noDetails {
   margin: var(--space-2) 0 0;
   color: var(--color-olive-dark);
+}
+
+/* The reviews and «Написати бренду» under them (the open card's back). */
+.reviewsAsk {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Laptop: «Написати бренду» higher and on the right, at the end of the «Відгуки · N» row (the
+   row keeps room for it). Stays under the reviews when that row has «Залишити відгук». */
+@media (min-width: 1024px) {
+  .reviewsAsk:not(:has([data-review-action])) > [data-ask-brand] {
+    position: absolute;
+    /* A little under the middle of the «Відгуки · N» line (the section's top gap and padding +
+       half a line + 16px). */
+    top: calc(var(--space-3) + var(--space-2) + 7px + var(--space-2));
+    right: 0;
+    margin: 0;
+    translate: 0 -50%;
+  }
+
+  .reviewsAsk:not(:has([data-review-action])) > section > :first-child {
+    padding-right: 12rem;
+  }
 }
 
 /* ---------- Controls shared by both sides ---------- */
@@ -1231,9 +1315,13 @@
     background-clip: padding-box;
   }
 
-  .colorButton[data-active="true"] {
-    border-color: transparent;
-    box-shadow: inset 0 0 0 var(--border-width) var(--color-black);
+  /* The grey fill stays on the 25px circle, not on the 40px target around it. */
+  .colorButton.colorButton,
+  .colorButton.colorButton:hover:not(:disabled),
+  .colorButton.colorButton[data-active="true"],
+  .colorButton.colorButton[data-active="true"]:hover:not(:disabled) {
+    border: var(--color-target-extra) solid transparent;
+    background-clip: padding-box;
   }
 }
 

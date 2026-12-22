@@ -1,31 +1,37 @@
 /**
- * Hook-free rules of «Запитати бренд» (ADR-0035), tested in node: the form's checks, the server's
- * errors as the form shows them, names and time labels. Questions are private (buyer ↔ brand):
+ * Hook-free rules of «Запитати бренд» (ADR-0035), tested in node: the chat's checks, the server's
+ * errors as the chat shows them, names and time labels. Questions are private (buyer ↔ brand):
  * there is no public list on the product.
  */
 import { ApiError } from "../../api/client";
+import type { QuestionSummary } from "../../api/types";
 import { errorCodeOf, errorMessage } from "../errors";
 import { questionTexts as t } from "../messages";
 import { QUESTION_TEXT_MAX } from "./questionsApi";
-
-/** «Запитати бренд про цю річ»: only the text (the server files it under OTHER). */
-export interface QuestionFormValues {
-  text: string;
-}
 
 export interface QuestionFormErrors {
   text?: string;
 }
 
-export const EMPTY_QUESTION: QuestionFormValues = { text: "" };
+/** The product's thread the buyer can still write in: the newest one that is not closed. */
+export function openThreadFor(
+  questions: readonly QuestionSummary[],
+  productId: string,
+): QuestionSummary | undefined {
+  return questions
+    .filter((q) => q.product.id === productId && q.status !== "CLOSED")
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
+}
 
-export function validateQuestion(
-  values: QuestionFormValues,
-): QuestionFormErrors {
-  const errors: QuestionFormErrors = {};
-  const length = values.text.trim().length;
-  if (length === 0 || length > QUESTION_TEXT_MAX) errors.text = t.textRequired;
-  return errors;
+/** Enter sends; Shift+Enter is a new line, and Enter that ends an IME composition only ends it. */
+export function isSendKey(event: {
+  key: string;
+  shiftKey: boolean;
+  nativeEvent: { isComposing: boolean };
+}): boolean {
+  return (
+    event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing
+  );
 }
 
 /** A chat message: 1–1000 characters after trimming. */

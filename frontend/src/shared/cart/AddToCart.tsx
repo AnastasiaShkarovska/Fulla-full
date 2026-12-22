@@ -11,13 +11,18 @@ import {
 } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { Link } from "react-router";
-import type { ProductVariant, PublicTailoring } from "../../api/types";
+import type {
+  ProductSize,
+  ProductVariant,
+  PublicTailoring,
+} from "../../api/types";
 import { ApiError } from "../../api/client";
 import { useCheckoutEnabled } from "../appConfig";
 import { BagIcon, CheckIcon, CloseIcon } from "../icons";
-import { cartTexts as t, errorText } from "../messages";
+import { cartTexts as t, errorText, productCardTexts } from "../messages";
 import { handleCancelEvent, isBackdropClick, openModal } from "../modalControl";
 import { useNoDragStart } from "../ProductCard/parts";
+import { lowStockQuantity } from "../sizes";
 import { TailorTile, TailoringPanel } from "../tailoring/TailoringPanel";
 import { useAddToCart, useProductVariants } from "./cartApi";
 import { chosenVariant, sizeName, stockNote } from "./cartView";
@@ -285,7 +290,10 @@ function CartChoiceProviderInner({
 export function CartSizeChoice({
   wrap = (chips) => chips,
   fallback = null,
+  sizes,
 }: {
+  /** The card's sizes: a size with 1–2 items left gets the same badge as on the front. */
+  sizes?: readonly ProductSize[];
   /** Puts the chips into their place (e.g. a «РОЗМІРИ» section of their own). */
   wrap?: (chips: ReactNode) => ReactNode;
   /** Shown instead while there are no chips (e.g. the sizes only to look at). */
@@ -301,7 +309,7 @@ export function CartSizeChoice({
   }
   return wrap(
     <>
-      <SizeChips choice={choice} />
+      <SizeChips choice={choice} sizes={sizes} />
       {choice.tailoring !== null && choice.tailorSelected && (
         <TailoringPanel
           tailoring={choice.tailoring}
@@ -314,7 +322,13 @@ export function CartSizeChoice({
   );
 }
 
-function SizeChips({ choice }: { choice: CartChoice }) {
+function SizeChips({
+  choice,
+  sizes,
+}: {
+  choice: CartChoice;
+  sizes?: readonly ProductSize[];
+}) {
   const ref = useRef<HTMLDivElement>(null);
   // Pressing a chip never starts a swipe of the feed's card.
   useNoDragStart(ref, choice.variants.length);
@@ -336,6 +350,7 @@ function SizeChips({ choice }: { choice: CartChoice }) {
           selected={variant.id === choice.selected?.id}
           onChoose={() => choice.choose(variant.id)}
           compact
+          lowStock={chipLowStock(variant, sizes)}
         />
       ))}
       {choice.tailoring !== null && (
@@ -675,16 +690,36 @@ function AddToCartInner({ productId, tone = "light" }: AddToCartProps) {
  * One size button. `compact` (the card's back): a small square with only the size; otherwise
  * the note under it («залишилось 2»…).
  */
+/**
+ * The badge of a chip on the card's back: 1–2 items left, from the card's own size (the front's
+ * badge), else from the variant's stock; null for none or a sold-out size.
+ */
+export function chipLowStock(
+  variant: ProductVariant,
+  sizes: readonly ProductSize[] | undefined,
+): number | null {
+  if (!variant.available) return null;
+  const label = sizeName(variant.size);
+  const own = sizes?.find(
+    (size) => size.label === variant.size || size.label === label,
+  );
+  if (own !== undefined) return lowStockQuantity(own);
+  const { stock } = variant;
+  return stock !== undefined && stock >= 1 && stock <= 2 ? stock : null;
+}
+
 function SizeChip({
   variant,
   selected,
   onChoose,
   compact = false,
+  lowStock = null,
 }: {
   variant: ProductVariant;
   selected: boolean;
   onChoose: () => void;
   compact?: boolean;
+  lowStock?: number | null;
 }) {
   const note = compact ? null : stockNote(variant);
   return (
@@ -692,6 +727,11 @@ function SizeChip({
       type="button"
       className={`${styles.chip} ${compact ? styles.compactChip : ""} ${selected ? styles.chipSelected : ""}`}
       aria-pressed={selected}
+      aria-label={
+        lowStock === null
+          ? undefined
+          : productCardTexts.lowStockSizeLabel(sizeName(variant.size), lowStock)
+      }
       disabled={!variant.available}
       title={
         !compact && variant.stock === undefined ? t.onOrderHint : undefined
@@ -703,6 +743,11 @@ function SizeChip({
     >
       <span>{sizeName(variant.size)}</span>
       {note !== null && <span className={styles.chipNote}>{note}</span>}
+      {lowStock !== null && (
+        <span className={styles.chipBadge} aria-hidden="true">
+          {lowStock}
+        </span>
+      )}
     </button>
   );
 }
