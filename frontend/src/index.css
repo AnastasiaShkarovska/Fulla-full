@@ -301,9 +301,11 @@ button:disabled {
   --color-bg: var(--color-page-buyer);
   min-height: 100dvh;
   background-color: var(--color-page-buyer);
+  /* The returns' cards (Returns.module.css, shared with the brand cabinet) without its gold. */
+  --returns-line: var(--color-catalog-line);
 }
 
-/* The two cabinets (Layout.tsx layout--cabinet: /account…, /brand…): the warm milky
+/* The brand cabinet and the administrator (Layout.tsx layout--cabinet): the warm milky
    background on the layout itself — at least a screen tall, so it fills the window — never on
    body or :root: the class changes with the route, so another page never keeps it. */
 .layout--cabinet {

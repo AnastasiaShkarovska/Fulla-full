@@ -183,7 +183,7 @@
      theme. */
   --catalog-menu-gap: 12px;
   --catalog-menu-card-padding: var(--space-2) 20px;
-  --catalog-menu-card-radius: var(--account-card-radius);
+  --catalog-menu-card-radius: 10px;
   /* The laptop's panel: inner padding, and at most this tall (then it scrolls inside). */
   --catalog-menu-panel-padding: 20px;
   --catalog-menu-panel-max-height: 70vh;
@@ -338,34 +338,29 @@
      (560 → 672px), so it never stretches on a big screen (set in the media queries at the end). */
   --account-card-width: var(--auth-card-width);
   --account-card-max-width: calc(var(--container-narrow) * 1.2);
-  /* «Гардероб їжачка» on /account: the hanger on the avatar and its transparent hit area. */
-  /* «Редагувати» in «Особисті дані»: 47px tall, 17px text (~9% larger than 43px / 16px). */
-  --account-edit-height: 47px;
-  --account-edit-font-size: 1.0625rem;
-  /* /account dashboard (AccountPage): the profile card on the left (≥ 1024px), the cards on
-     the right. Aliases of the palette, so the dark and «Для очей» themes follow (themes.css). */
-  --account-profile-width: 280px;
-  --account-gap: var(--space-3);
-  --account-card-radius: 10px;
+  /* /account (AccountPage): white cards with a thin line, muted captions, green actions; gold
+     only for FULLA+. Aliases of the palette, so the dark and «Для очей» themes follow. */
+  --account-width: 1080px;
+  --account-tabs-height: 48px;
+  --account-card-radius: var(--radius-lg);
   --account-card-padding: var(--space-3);
   --account-card-background: var(--color-surface);
-  --account-card-border: var(--color-cream-border);
-  --account-heading-color: var(--color-gold-text);
-  --account-icon-color: var(--color-gold-text);
+  --account-card-border: var(--color-catalog-line);
+  --account-heading-color: var(--catalog-muted);
   --account-muted: var(--color-text-muted);
-  --account-link-color: var(--color-gold-text-deep);
+  --account-link-color: var(--color-olive-dark);
   /* «Твій стиль» on /account: the chosen colours as small circles, the sizes as chips. */
   --account-style-swatch-size: 20px;
   --account-style-swatch-border: var(--color-border);
   --account-style-chip-height: 28px;
   --account-hello-font-size: 1.375rem; /* 22px */
-  --account-big-number-size: 2.5rem; /* 40px */
-  --account-thumb-radius: 6px;
-  --account-plus-background: var(--color-gold-tint);
+  --account-order-photo: 54px;
   --account-plus-border: var(--color-gold);
-  --account-plus-text: var(--color-gold-text-deep);
-  --wardrobe-icon-size: 32px; /* +25% (was 26px) */
-  --wardrobe-hit-size: 44px; /* WCAG 2.5.5 */
+  --account-plus-text: var(--color-gold-text);
+  /* The active FULLA+ card is dark green in every theme. */
+  --account-plus-active-background: #1f4d3a;
+  --account-plus-active-text: #ffffff;
+  --account-plus-active-title: #e3c67b;
   --auth-control-height: 52px;
   --auth-font-size: 1.125rem; /* 18px */
   /* Space between the header and the card: comfortable, never a big empty band. */
@@ -825,6 +820,11 @@
   --color-like: var(--color-black);
   --color-on-like: var(--color-offwhite);
   /* A barely visible hover fill on a light surface (feed «×» of a brand filter). */
+  /* /sell («Продавати на FULLA»): the deep green of its banner and picture, and its main button
+     (the same green as --header-menu-hover). The same in every theme; white on them 14.8:1
+     and 10:1. */
+  --color-sell-dark: #1e2b22;
+  --color-sell-button: #2f4636;
   --color-hover-tint: rgb(0 0 0 / 0.06);
   /* Lighter dimming: behind the search box (35 %) and the «Каталог» panel (40 %). */
   --color-backdrop-search: rgb(0 0 0 / 0.35);

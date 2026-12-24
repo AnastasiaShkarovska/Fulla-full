@@ -17,7 +17,7 @@ describe("/account pages are tall enough for the header to fold (like the home p
     ]) {
       expect(isAccountPath(path)).toBe(true);
       expect(layoutClassName(path, true)).toBe(
-        "layout layout--wide layout--account layout--cabinet layout--buyer",
+        "layout layout--wide layout--account layout--buyer",
       );
     }
     expect(isAccountPath("/accounting")).toBe(false);
@@ -27,7 +27,7 @@ describe("/account pages are tall enough for the header to fold (like the home p
     expect(layoutClassName("/about", false)).toBe("layout layout--buyer");
   });
 
-  it("the brand cabinet (/brand…) gets layout--cabinet too, the rest of the site doesn't", () => {
+  it("the brand cabinet (/brand…) gets layout--cabinet, the rest of the site doesn't (/account included)", () => {
     for (const path of [
       "/brand",
       "/brand/profile",
@@ -48,6 +48,7 @@ describe("/account pages are tall enough for the header to fold (like the home p
       "/login",
       "/search",
       "/brands",
+      "/account",
     ]) {
       expect(layoutClassName(path, true)).not.toContain("layout--cabinet");
       expect(layoutClassName(path, true)).not.toContain("layout--brand");

@@ -5,7 +5,8 @@ import { MemoryRouter } from "react-router";
 import { ApiError } from "../../api/client";
 import type { BuyerMe } from "../../api/types";
 import { buyerProfileTexts as t } from "../../shared/messages";
-import { BuyerProfileView } from "./BuyerProfilePage";
+import { PersonalSection } from "./AccountDetails";
+import { PasswordForm, PersonalDataForm } from "./ProfileForms";
 import {
   PROFILE_SAVE_TIMEOUT_MS,
   RequestTimeoutError,
@@ -57,7 +58,12 @@ function page(me: BuyerMe = buyer) {
   return renderToString(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <BuyerProfileView buyer={me} />
+        <PersonalSection
+          buyer={me}
+          onEdit={() => {}}
+          editor={<PersonalDataForm buyer={me} onClose={() => {}} />}
+        />
+        <PasswordForm email={me.email} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -66,7 +72,7 @@ function page(me: BuyerMe = buyer) {
 /** The «Особисті дані» form only (the password form follows it). */
 const personalForm = (html: string) =>
   html.slice(
-    html.indexOf('aria-labelledby="profile-data-title"'),
+    html.indexOf('aria-labelledby="account-personal"'),
     html.indexOf('aria-labelledby="profile-password-title"'),
   );
 

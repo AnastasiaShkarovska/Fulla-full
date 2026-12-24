@@ -2026,3 +2026,36 @@ export interface RevokeRewardRequest {
   reward: RewardKind;
   reason: string;
 }
+
+/** The advertising formats of /advertise (api.md §2.10), in the page's order. */
+export const AD_FORMATS = [
+  "HOME_BANNER",
+  "FEED_BOOST",
+  "WEEKLY_LOOK",
+  "MENU_SELECTION",
+  "INSTAGRAM",
+] as const;
+export type AdFormat = (typeof AD_FORMATS)[number];
+
+/** POST /api/advertise-requests. */
+export interface AdvertiseRequest {
+  brandName: string;
+  contactName: string;
+  email: string;
+  phone?: string;
+  formats: AdFormat[];
+  message: string;
+  privacyAccepted: boolean;
+}
+
+/** GET /api/admin/advertise-requests: one request, the newest first. */
+export interface AdminAdvertiseRequest {
+  id: string;
+  brandName: string;
+  contactName: string;
+  email: string;
+  phone?: string | null;
+  formats: AdFormat[];
+  message: string;
+  createdAt: string;
+}

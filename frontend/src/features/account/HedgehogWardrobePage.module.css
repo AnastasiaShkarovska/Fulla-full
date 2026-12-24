@@ -411,10 +411,9 @@
   composes: error from "./AccountPage.module.css";
 }
 
-/* «Назад до кабінету»: the cabinet's gold button (shared/goldButton.module.css), the same as
-   «Перейти у вподобане» on /account: colour, hover, radius, font and size. */
+/* «Назад до кабінету»: the cabinet's outlined green button. */
 .back {
-  composes: goldLink from "./AccountPage.module.css";
+  composes: backLink from "./AccountPage.module.css";
 }
 
 @media (min-width: 768px) {

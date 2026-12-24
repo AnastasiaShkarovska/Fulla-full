@@ -1,14 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import type {
   EligibleReturnOrder,
   ReturnStatus,
   ReturnSummary,
 } from "../../api/types";
+import { accountPath } from "../../shared/accountTabs";
 import { useAppConfig } from "../../shared/appConfig";
 import { useBuyerSession } from "../../shared/buyerSession";
 import { formatOrderDate } from "../../shared/cart/OrderDetailsView";
+import { errorMessage } from "../../shared/errors";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { ReturnIcon } from "../../shared/icons";
 import { loginPathWithNext } from "../../shared/loginNext";
@@ -34,7 +36,8 @@ export const RETURNS_PICK_PATH = "/returns?step=pick";
 /**
  * /returns «Повернення і обмін» (ADR-0034), open to everyone. A guest reads the rules and logs
  * in; a buyer starts a request (?step=pick → the orders that fit the 14 days, ?order=<id> → the
- * form) and sees «Мої заявки» below. Without checkout on the platform: the rules only.
+ * form) and sees «Мої заявки» below the orders. Without a step a buyer's page is the tab
+ * «Повернення» of /account (ReturnsPanel). Without checkout on the platform: the rules only.
  */
 export function ReturnsPage() {
   useDocumentTitle(`${t.title} — FULLA`);
@@ -60,6 +63,8 @@ export function ReturnsPage() {
 
   if (config.isPending || session.isPending)
     return <p role="status">{t.loading}</p>;
+  if (active && order === null && step !== "pick")
+    return <Navigate to={accountPath("returns")} replace />;
 
   return (
     <section
@@ -77,18 +82,11 @@ export function ReturnsPage() {
             <ReturnForm brandOrderId={order} />
           ) : (
             <>
-              {step === "pick" ? (
-                <OrderPicker
-                  orders={eligible.data}
-                  pending={eligible.isPending}
-                  failed={eligible.isError}
-                />
-              ) : (
-                <Link to={RETURNS_PICK_PATH} className={styles.primary}>
-                  <ReturnIcon className={styles.icon} />
-                  {t.start}
-                </Link>
-              )}
+              <OrderPicker
+                orders={eligible.data}
+                pending={eligible.isPending}
+                failed={eligible.isError}
+              />
               <MyRequests
                 requests={requests.data}
                 pending={requests.isPending}
@@ -101,8 +99,31 @@ export function ReturnsPage() {
   );
 }
 
+/** «Повернення» of the cabinet (/account?tab=returns): start a request, «Мої заявки», the rules. */
+export function ReturnsPanel() {
+  const config = useAppConfig();
+  const enabled = config.data?.checkoutEnabled === true;
+  const requests = useQuery({
+    queryKey: returnsKey,
+    queryFn: getMyReturns,
+    enabled,
+  });
+  if (config.isPending) return <p role="status">{t.loading}</p>;
+  if (!enabled) return <ReturnsGuestView loggedIn enabled={false} />;
+  return (
+    <ReturnsLayout>
+      <Link to={RETURNS_PICK_PATH} className={styles.primary}>
+        <ReturnIcon className={styles.icon} />
+        {t.start}
+      </Link>
+      <MyRequests requests={requests.data} pending={requests.isPending} />
+      {requests.isError && <p role="alert">{errorMessage(requests.error)}</p>}
+    </ReturnsLayout>
+  );
+}
+
 /**
- * The buyer's /returns: under 1024px one column — the order (or the form), «Мої заявки», and
+ * The buyer's returns: under 1024px one column — the order (or the form), «Мої заявки», and
  * the rules folded at the bottom (<details>); from 1024px two columns over the content's width —
  * the same left column (~60%) and «Правила» open on the right (~40%), sticky while scrolling.
  * The two rule blocks are the same text; CSS shows one of them (the other is display: none, so
@@ -206,7 +227,7 @@ export function OrderPicker({
           ))}
         </ul>
       )}
-      <Link to="/returns" className={styles.link}>
+      <Link to={accountPath("returns")} className={styles.link}>
         {t.cancelPick}
       </Link>
     </div>

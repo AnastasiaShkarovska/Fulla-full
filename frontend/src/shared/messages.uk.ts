@@ -1048,33 +1048,53 @@ export const buyerProfileTexts = {
   myAccount: "Мій кабінет",
   signIn: "Увійти",
   pageTitle: "Мій кабінет — FULLA",
-  /** The h1 of /account, above the card. */
-  accountHeading: "Мій кабінет",
   hello: (name: string) => `Привіт, ${name}!`,
-  favoritesTitle: "Вподобане",
-  favoritesCount: (count: number, limit: number) => `${count} з ${limit}`,
-  /** The big «10» of the «Вподобане» card, then «з 100» in grey. */
-  favoritesOf: (limit: number) => `з ${limit}`,
-  toFavorites: "Перейти у вподобане",
-  /** The profile card's menu of the cabinet's sections (≥ 1024px). */
-  sectionsNav: "Розділи кабінету",
-  navProfile: "Профіль",
-  navOrders: "Мої замовлення",
-  navFavorites: "Вподобане",
-  navDelivery: "Доставка",
-  /** The gold label under the email while FULLA+ is on. */
-  plusBadgeActive: "FULLA+ · активна",
-  plusGet: "Отримати FULLA+",
-  /** «Мої замовлення» card (GET /api/me/orders). */
-  ordersTitle: "Мої замовлення",
-  /** The word after the big number: «3 замовлення», «5 замовлень». */
-  ordersWord: (count: number) =>
+  /** The h1 of /account: «Привіт, Софіє». */
+  greeting: (name: string) => `Привіт, ${name}`,
+  /** The three numbers of the cabinet's header: the number is bold, then the word. */
+  statFavorites: (count: number) =>
+    pluralUk(count, ["вподобання", "вподобання", "вподобань"]),
+  statOrders: (count: number) =>
     pluralUk(count, ["замовлення", "замовлення", "замовлень"]),
-  ordersLast: (status: string) => `Останнє: ${status}`,
-  ordersEmpty: "Ще немає замовлень",
-  allOrders: "Усі замовлення",
-  toCatalog: "До каталогу",
-  plusManage: "Керувати",
+  statBonuses: "бонусів",
+  bonusesValue: (uah: number) => `${uah} ₴`,
+  /** FULLA's bonuses are switched off (ADR-0033): «скоро» instead of the sum. */
+  bonusesSoon: "скоро",
+  statsLabel: "Коротко про кабінет",
+  tabsLabel: "Розділи кабінету",
+  tabs: {
+    overview: "Огляд",
+    orders: "Замовлення",
+    returns: "Повернення",
+    questions: "Питання",
+    details: "Дані",
+  },
+  /** «Огляд». */
+  lastOrderTitle: "Останнє замовлення",
+  orderNumber: (number: string) => `№ ${number}`,
+  orderStepsLabel: "Етапи замовлення",
+  orderSteps: ["Оформлено", "Відправлено", "Отримано"],
+  trackOrder: "Відстежити",
+  noOrders: "Ще жодного замовлення",
+  ordersFailed: "Не вдалося завантажити замовлення. Онови сторінку",
+  toFeed: "До стрічки",
+  favoritesTitle: "Вподобане",
+  favoritesCount: (count: number, limit: number) =>
+    `Вподобане · ${count} з ${limit}`,
+  favoritesEmpty: "Тут зʼявляться речі, які тобі сподобались",
+  allFavorites: "Усі вподобані",
+  myDataTitle: "Мої дані",
+  deliveryLabel: "Доставка",
+  /** An empty field: opens the editing. */
+  add: "+ Додати",
+  addLabel: (field: string) => `Додати: ${field}`,
+  phoneBanner: "Додай телефон — щоб курʼєр міг звʼязатися з тобою",
+  phoneBannerAdd: "Додати",
+  plusBadge: "FULLA+",
+  plusActiveTitle: "FULLA+ · активна",
+  plusText: "Приміряй речі на собі перед покупкою",
+  plusTryOn: "Приміряти зараз",
+  plusTry: "Спробувати FULLA+",
   logout: "Вийти",
   loggingOut: "Виходимо…",
   logoutConfirmTitle: "Ви точно хочете вийти з профілю?",
@@ -1086,10 +1106,9 @@ export const buyerProfileTexts = {
   nameLabel: "Імʼя",
   emailLabel: "Email",
   phoneLabel: "Номер телефону",
-  /** /account «Особисті дані»: the short labels and the text of an empty field. */
+  /** The short labels of the rows. */
   phoneShortLabel: "Телефон",
   ageLabel: "Вік",
-  notSet: "Не вказано",
   /** «24 роки» (ADR-0024: the age from the birth year). */
   age: (years: number) =>
     `${years} ${pluralUk(years, ["рік", "роки", "років"])}`,
@@ -1098,8 +1117,6 @@ export const buyerProfileTexts = {
   birthDateHint: "Необовʼязково",
   birthDateInvalid: "Вкажіть дату від 01.01.1900 до сьогодні",
   edit: "Редагувати",
-  editPageTitle: "Профіль — FULLA",
-  editTitle: "Редагування профілю",
   /** The collapsed block of /account/profile (POST /api/me/password). */
   passwordTitle: "Змінити пароль",
   currentPassword: "Поточний пароль",
@@ -1122,8 +1139,6 @@ export const buyerProfileTexts = {
   phoneTaken: "Цей номер телефону вже використовує інший акаунт",
   currentPasswordRequired: "Введіть поточний пароль",
   wrongCurrentPassword: "Неправильний поточний пароль",
-  /** The hanger badge on the /account avatar (tooltip and aria-label). */
-  wardrobe: "Гардероб їжачка",
   /** The aria-label of the avatar on /account: a click anywhere on it opens the wardrobe. */
   openWardrobe: "Відкрити гардероб їжачка",
   /** /account/hedgehog (ADR-0023); the rest of its texts are in wardrobeTexts. */
@@ -1981,6 +1996,9 @@ export const plusTexts = {
   completeLookTryOn: "Приміряти",
   completeLookTryOnLabel: (name: string) =>
     `Приміряти «${name}» на своєму фото`,
+  /** The photo in the row: opens the thing's card. The price is read with the name. */
+  completeLookOpenLabel: (name: string, price: string) =>
+    `Відкрити картку «${name}», ${price}`,
   completeLookLike: (name: string) => `Сподобалось: «${name}»`,
   /** A thing picked in «Доповни образ» is tried on in the same window. */
   completeLookPicked: "Приміряється",
@@ -2067,8 +2085,8 @@ export const orderStatusTexts = {
 } as const;
 
 export const myOrdersTexts = {
-  title: "Мої замовлення",
-  empty: "Замовлень ще немає.",
+  empty: "Ще жодного замовлення",
+  toFeed: "До стрічки",
   order: (number: string) => `Замовлення ${number}`,
   from: (date: string) => `від ${date}`,
   items: (count: number) =>
@@ -2602,6 +2620,7 @@ export const sideMenuTexts = {
   city: "Місто",
   changeCity: "Змінити місто",
   sell: "Продавати на FULLA",
+  advertise: "Реклама на FULLA",
   infoTitle: "Інформація",
   appTitle: "Завантажуйте наш застосунок",
   appStore: "App Store",
@@ -2645,7 +2664,8 @@ export const infoTexts = {
     guarantees: {
       title: "Гарантії",
       body: [
-        "FULLA показує речі українських брендів такими, якими їх описали самі бренди. Покупка й оплата відбуваються на сайті бренду або через оформлення замовлення на FULLA.",
+        "На FULLA ми показуємо лише ті речі, які зараз є в наявності в магазинах брендів. Якщо річ або розмір закінчилися, вони зникають з каталогу й стрічки, тож ти не закохаєшся в те, чого вже не купиш.",
+        "Речі українських брендів ми показуємо такими, якими їх описали самі бренди. Замовлення й оплата відбуваються на FULLA, а гроші надходять одразу бренду.",
         "Тут згодом буде докладно про те, як ми працюємо з брендами і що робити, якщо щось пішло не так.",
       ],
     },
@@ -3647,4 +3667,196 @@ export const tailoringTexts = {
   orderComment: "Коментар покупця",
   orderLeadTime: (min: number, max: number) =>
     `Термін пошиття: ${min}–${max} днів`,
+} as const;
+
+/** /sell: «Продавати на FULLA», the page for brands. No invented numbers of buyers or orders. */
+export const sellTexts = {
+  pageTitle: "Продавати на FULLA — для українських брендів",
+  metaDescription:
+    "Стань брендом FULLA: покупці знаходять твої речі у свайп-стрічці, а оплата надходить одразу на твій рахунок LiqPay. Перші місяці — без комісії.",
+  pill: "FULLA · українські бренди",
+  /** The title is `titleStart titleGold`; the second part is gold. */
+  titleStart: "Твої речі — в одному свайпі",
+  titleGold: "від покупця",
+  lead: "Ти завантажуєш колекцію — ми показуємо її тим, кому вона справді сподобається.",
+  points: [
+    "Перші місяці — без комісії",
+    "Оплата одразу на твій рахунок LiqPay",
+  ],
+  cta: "Стати брендом FULLA",
+  howLink: "Як це працює",
+  /** The decorative picture of the hero (aria-hidden); its numbers are marked «приклад». */
+  demo: {
+    productName: "Твоя річ",
+    cabinet: "Кабінет бренду",
+    likes: "+38 вподобань сьогодні",
+    orders: "3 нові замовлення",
+    week: "ще 2 продажі до «Бренду тижня»",
+    example: "приклад",
+  },
+  whyTitle: "Чому FULLA",
+  why: {
+    swipe: {
+      title: "Покупці свайпають, а не гортають",
+      text: "Твої речі бачать ті, кому пасують стиль, сезон і розмір.",
+    },
+    tryOn: {
+      title: "Примірка FULLA+",
+      text: "Покупець бачить річ на собі ще до замовлення — менше повернень.",
+    },
+    visible: {
+      title: "Твій бренд — на видноті",
+      text: "«Бренд тижня» на головній, бейджі на картках і образи з твоїми речами.",
+    },
+    cabinet: {
+      title: "Усе в одному кабінеті",
+      text: "Товари, замовлення, повернення, питання покупців і статистика.",
+    },
+  },
+  howTitle: "Як це працює",
+  steps: [
+    {
+      title: "Зареєструй бренд",
+      text: "Створи кабінет, заповни профіль і пройди перевірку.",
+    },
+    {
+      title: "Додай товари",
+      text: "Імпортуй їх зі свого сайту або додай вручну.",
+    },
+    {
+      title: "Отримуй замовлення",
+      text: "Замовлення приходять у кабінет, а оплата — на твій LiqPay.",
+    },
+  ],
+  termsTitle: "Умови",
+  terms: [
+    {
+      title: "Перші місяці — без комісії",
+      text: "Розміщення й продажі на старті безкоштовні.",
+    },
+    {
+      title: "Далі — лише з виконаних замовлень",
+      text: "Немає продажів — немає комісії. Розмір комісії оголосимо заздалегідь.",
+    },
+    {
+      title: "Потрібен ФОП або ТОВ",
+      text: "Продавцем для покупця є твій бренд.",
+    },
+    {
+      title: "Доставка й повернення — за твоїми правилами",
+      text: "Обмін і повернення вже налаштовані в кабінеті.",
+    },
+  ],
+  brandsTitle: "Вже з нами",
+  faqTitle: "Часті питання",
+  faq: [
+    {
+      question: "Скільки це коштує?",
+      answer:
+        "Реєстрація безкоштовна, а перші місяці ми не беремо комісії. Далі комісія буде лише з виконаних замовлень; її розмір оголосимо заздалегідь.",
+    },
+    {
+      question: "Як мої речі потрапляють у стрічку?",
+      answer:
+        "Опублікуй картку товару в кабінеті — і вона з'явиться у свайп-стрічці, каталозі та пошуку. Стрічка враховує стиль покупця й сезон і дає місце кожному бренду.",
+    },
+    {
+      question: "Хто відповідає за доставку?",
+      answer:
+        "Твій бренд: ти відправляєш замовлення покупцеві й додаєш номер відстеження в кабінеті.",
+    },
+    {
+      question: "Що з поверненнями?",
+      answer:
+        "Покупець подає заявку на FULLA, а ти відповідаєш на неї в кабінеті. Там же обираєш, хто платить за зворотну доставку. Якщо домовитися не вдалося, спір розгляне FULLA.",
+    },
+    {
+      question: "Як швидко я отримаю гроші?",
+      answer:
+        "Оплата карткою надходить одразу на твій рахунок LiqPay: FULLA не тримає твоїх коштів. Коли гроші будуть на картці чи рахунку в банку, залежить від умов LiqPay.",
+    },
+  ],
+  finalTitle: "Готовий показати свій бренд?",
+} as const;
+
+/** /advertise: «Реклама на FULLA», its request form and the administrator's «Заявки на рекламу». */
+export const advertiseTexts = {
+  pageTitle: "Реклама на FULLA",
+  metaDescription:
+    "Реклама на FULLA: банер на головній, підняття в стрічці свайпів, образи тижня, меню каталогу, Instagram і розсилка. Залиш заявку — ми напишемо.",
+  title: "Розкажи про свій бренд тим, хто шукає саме тебе",
+  lead: "Реклама на FULLA — серед людей, які вже свайпають український одяг",
+  cta: "Залишити заявку",
+  formatsTitle: "Формати",
+  price: "Ціна — за запитом",
+  formats: {
+    HOME_BANNER: {
+      title: "Банер на головній",
+      text: "Перший слайд каруселі, який видно одразу після входу на сайт.",
+    },
+    FEED_BOOST: {
+      title: "Підняття в стрічці свайпів",
+      text: "Твої товари частіше на перших місцях для потрібної статі й сезону.",
+    },
+    WEEKLY_LOOK: {
+      title: "Місце в образах тижня",
+      text: "Твоя річ у готовому образі поруч з іншими українськими брендами.",
+    },
+    MENU_SELECTION: {
+      title: "Добірка в меню каталогу",
+      text: "Окрема добірка твоїх речей у меню, з якого покупці починають пошук.",
+    },
+    INSTAGRAM: {
+      title: "Згадка в Instagram і розсилці FULLA",
+      text: "Розповідь про твій бренд або подію в наших каналах.",
+    },
+  },
+  audienceTitle: "Для кого",
+  audience: [
+    {
+      title: "Бренди на FULLA",
+      text: "Для брендів із бейджами FULLA — знижка на рекламу.",
+    },
+    {
+      title: "І не лише",
+      text: "Українські магазини, події та колаборації.",
+    },
+  ],
+  termsTitle: "Умови",
+  terms: [
+    {
+      title: "Позначка «Реклама» обов'язкова",
+      text: "Кожне рекламне місце на FULLA має позначку «Реклама», щоб покупець бачив, що це реклама.",
+    },
+    {
+      title: "Ціна — за запитом",
+      text: "Вартість і дати погоджуємо з тобою до запуску.",
+    },
+  ],
+  formTitle: "Залишити заявку",
+  form: {
+    brandName: "Назва бренду",
+    contactName: "Контактна особа",
+    email: "Email",
+    phone: "Телефон (необов'язково)",
+    formats: "Що тебе цікавить",
+    message: "Повідомлення",
+    /** The checkbox: `privacyStart` + the link `privacyLink`. */
+    privacyStart: "Погоджуюся з",
+    privacyLink: "політикою приватності",
+    submit: "Надіслати заявку",
+    submitting: "Надсилаємо…",
+    thanks: "Дякуємо! Ми напишемо протягом 2 робочих днів",
+    phoneInvalid: "Перевір номер телефону: наприклад, +380 67 123 45 67",
+    formatsRequired: "Обери хоча б один формат",
+    messageRequired: "Напиши кілька слів про рекламу",
+    messageTooLong: "Повідомлення має бути до 1000 символів",
+    privacyRequired: "Щоб надіслати заявку, потрібна твоя згода",
+  },
+  admin: {
+    nav: "Заявки на рекламу",
+    title: "Заявки на рекламу",
+    empty: "Заявок немає.",
+    loading: "Завантаження…",
+  },
 } as const;

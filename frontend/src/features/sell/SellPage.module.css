@@ -1,0 +1,493 @@
+/* /sell: «Продавати на FULLA». Mobile-first; the colours only from tokens.css. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-4) * 2);
+  padding-block: var(--space-3) var(--space-4);
+}
+
+/* ---------- Hero ---------- */
+
+.hero {
+  display: grid;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.heroText {
+  min-width: 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding: var(--space-half) var(--space-2) var(--space-half) var(--space-1);
+  border: var(--border-width) solid var(--color-catalog-line);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.pillIcon {
+  width: 28px;
+  height: 28px;
+}
+
+.title {
+  line-height: var(--line-height-tight);
+  hyphens: manual;
+}
+
+.gold {
+  color: var(--color-gold-text);
+}
+
+.lead {
+  max-width: 34em;
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-lg);
+}
+
+.points {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.points li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--font-weight-medium);
+}
+
+.points svg,
+.terms svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--color-gold-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.cta,
+.finalCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 52px;
+  padding: var(--space-1) var(--space-3);
+  text-align: center;
+}
+
+.cta,
+.cta:hover {
+  border: var(--border-width) solid var(--color-sell-button);
+  border-radius: var(--radius-md);
+  background-color: var(--color-sell-button);
+  color: var(--color-fixed-white);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  transition: background-color var(--transition-fast);
+}
+
+.cta:hover {
+  background-color: var(--color-sell-dark);
+}
+
+.finalCta {
+  composes: gold from "../../shared/goldButton.module.css";
+}
+
+/* On the dark banner the gold button's own dark ring would not show. */
+.final .finalCta:focus-visible {
+  outline-color: var(--color-fixed-white);
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* ---------- The hero's picture ---------- */
+
+.picture {
+  position: relative;
+  justify-self: center;
+  width: 100%;
+  max-width: 340px;
+  /* The note hangs below the phone, over its frame only: «✕» and «♥» stay in view. */
+  padding-bottom: 150px;
+}
+
+.phone {
+  width: 230px;
+  max-width: 82%;
+  padding: 12px;
+  border: 6px solid var(--color-sell-dark);
+  border-radius: 32px;
+  background-color: var(--color-catalog-bg);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Cuts the card that is swiped away. */
+.deck {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  aspect-ratio: 3 / 4.6;
+}
+
+.nextCard,
+.swipeCard {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-catalog-line);
+  border-radius: 14px;
+  background-color: var(--color-surface);
+}
+
+.nextCard {
+  display: grid;
+  place-items: center;
+}
+
+.nextCard img,
+.photo img[width] {
+  width: 72px;
+  height: 72px;
+  opacity: 0.5;
+}
+
+.swipeCard {
+  display: flex;
+  flex-direction: column;
+  animation: sell-swipe 7s ease-in-out infinite;
+}
+
+.photo {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  background-color: var(--color-catalog-bg);
+}
+
+.photo img:not([width]) {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.caption {
+  display: flex;
+  gap: var(--space-half);
+  margin: 0;
+  padding: 10px 12px;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.captionName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.swipeButtons {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+  padding-top: 12px;
+}
+
+.swipeButtons span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: var(--border-width) solid var(--color-catalog-line);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+}
+
+.swipeButtons svg {
+  width: 20px;
+  height: 20px;
+}
+
+.swipeButtons .like {
+  border-color: var(--color-sell-button);
+  background-color: var(--color-sell-button);
+  color: var(--color-fixed-white);
+}
+
+.note {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 210px;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-sell-button);
+  border-radius: 12px;
+  background-color: var(--color-sell-dark);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-fixed-white);
+  font-size: var(--font-size-sm);
+}
+
+.note p {
+  margin: 0 0 var(--space-half);
+}
+
+.note .noteTitle {
+  color: var(--color-gold);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.note .noteExample {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  text-align: right;
+  opacity: 0.75;
+}
+
+/* Rests, goes right, comes back unseen under the next card's place. */
+@keyframes sell-swipe {
+  0%,
+  55% {
+    opacity: 1;
+    transform: none;
+  }
+
+  75% {
+    opacity: 1;
+    transform: translateX(115%) rotate(12deg);
+  }
+
+  76%,
+  88% {
+    opacity: 0;
+    transform: none;
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipeCard {
+    animation: none;
+  }
+}
+
+/* ---------- Sections ---------- */
+
+.section {
+  min-width: 0;
+  scroll-margin-top: calc(var(--header-compact-height) + var(--space-3));
+}
+
+.section > h2 {
+  margin-bottom: var(--space-3);
+}
+
+.why,
+.steps,
+.terms {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.why > li,
+.terms > li {
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-catalog-line);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.whyIcon {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--color-gold-text);
+}
+
+.whyIcon svg {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
+.cardTitle {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  letter-spacing: normal;
+  text-transform: none;
+  hyphens: manual;
+}
+
+.cardText {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.steps {
+  gap: var(--space-3);
+}
+
+.steps > li {
+  min-width: 0;
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-catalog-line);
+}
+
+.number {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--color-gold-text);
+  font-family: var(--font-heading);
+  font-size: 3rem;
+  font-weight: var(--font-weight-heading);
+  line-height: 1;
+}
+
+.terms > li {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* One row that scrolls sideways on a phone; the padding keeps the focus rings whole. */
+.brands {
+  display: flex;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-half));
+  padding: var(--space-half) var(--space-half) var(--space-1);
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+}
+
+.brands > li {
+  flex: 0 0 132px;
+  scroll-snap-align: start;
+}
+
+.faq {
+  max-width: var(--container-form);
+  border-top: var(--border-width) solid var(--color-catalog-line);
+}
+
+.faq details {
+  border-bottom: var(--border-width) solid var(--color-catalog-line);
+}
+
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding-block: var(--space-1);
+  font-weight: var(--font-weight-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq summary svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--color-gold-text);
+}
+
+.faq details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.faq details p {
+  max-width: 44em;
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.final {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: calc(var(--space-4) * 1.5) var(--space-2);
+  border-radius: var(--radius-md);
+  background-color: var(--color-sell-dark);
+  text-align: center;
+}
+
+.finalTitle {
+  margin: 0;
+  color: var(--color-fixed-white);
+  line-height: var(--line-height-tight);
+  hyphens: manual;
+}
+
+/* ---------- --bp-tablet, --bp-desktop ---------- */
+
+@media (min-width: 768px) {
+  .hero {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  .why,
+  .terms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .page {
+    gap: calc(var(--space-4) * 2.5);
+  }
+
+  .why {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .brands > li {
+    flex-basis: 148px;
+  }
+}

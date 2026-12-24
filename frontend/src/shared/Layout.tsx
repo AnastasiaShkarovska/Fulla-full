@@ -1,5 +1,7 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { CERTIFICATE_PATH } from "../features/certificate/certificatePath";
+import { ADVERTISE_PATH } from "../features/advertise/advertisePath";
+import { SELL_PATH } from "../features/sell/sellPath";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLogoutBrand } from "../features/cabinet-auth/api";
@@ -17,6 +19,7 @@ import { HedgehogIcon } from "./HedgehogIcon";
 import { ScrollTopButton } from "./ScrollTopButton";
 import {
   adminQuestionTexts,
+  advertiseTexts,
   rewardsTexts,
   adminTexts,
   cabinetHeaderTexts as h,
@@ -57,6 +60,8 @@ export function Layout() {
     pathname === "/categories" ||
     pathname === "/feed" ||
     pathname === "/favorites" ||
+    // «Для тебе» on its own page: the same rows as the tab of «Вподобане».
+    pathname === "/for-you" ||
     // Search results: the catalogue's grid, so the catalogue's width.
     pathname === "/search" ||
     // The cart: the list and the «Разом» column side by side, in the catalogue's width.
@@ -69,6 +74,9 @@ export function Layout() {
     pathname === "/plus" ||
     // «Сертифікат FULLA»: two columns over the content width.
     pathname === CERTIFICATE_PATH ||
+    // «Продавати на FULLA»: the text beside the picture, the cards in rows.
+    pathname === SELL_PATH ||
+    pathname === ADVERTISE_PATH ||
     // «Повернення і обмін»: the order and «Мої заявки» beside «Правила», over the content
     // width (/returns/:id keeps its own narrow column, Returns.module.css .page).
     pathname === "/returns" ||
@@ -176,11 +184,11 @@ export function isAdminPath(pathname: string): boolean {
  * - `layout--account` gives the buyer's cabinet at least a screen of height (index.css), so
  *   they can always scroll past the full header and it folds into the bar and back like on the
  *   home page; their own content is often shorter than a laptop screen;
- * - `layout--cabinet` (both cabinets, the buyer's and the brand's): the warm milky background,
+ * - `layout--cabinet` (the brand cabinet and the administrator): the warm milky background,
  *   on this element only — never on body or :root, so it can't stay behind on another page
  *   after a client-side navigation (the class goes with the route);
- * - `layout--brand` (the brand cabinet only): the buyer cabinet's gold accent on the cabinet's
- *   own bar, links and focus rings (index.css), so both cabinets look alike;
+ * - `layout--brand` (the brand cabinet only): the gold accent on the cabinet's own bar, links
+ *   and focus rings (index.css);
  * - `layout--buyer` (every page but the brand cabinet): the warm milky page background
  *   (index.css, --color-page-buyer; dark in the dark themes).
  */
@@ -189,9 +197,7 @@ export function layoutClassName(pathname: string, isWide: boolean): string {
     "layout",
     isWide && "layout--wide",
     isAccountPath(pathname) && "layout--account",
-    (isAccountPath(pathname) ||
-      isBrandCabinetPath(pathname) ||
-      isAdminPath(pathname)) &&
+    (isBrandCabinetPath(pathname) || isAdminPath(pathname)) &&
       "layout--cabinet",
     (isBrandCabinetPath(pathname) || isAdminPath(pathname)) && "layout--brand",
     !isBrandCabinetPath(pathname) && !isAdminPath(pathname) && "layout--buyer",
@@ -216,6 +222,7 @@ function AdminNav() {
       <NavLink to="/admin/returns">{adminTexts.returnsTitle}</NavLink>
       <NavLink to="/admin/questions">{adminQuestionTexts.nav}</NavLink>
       <NavLink to="/admin/rewards">{rewardsTexts.adminNav}</NavLink>
+      <NavLink to="/admin/advertise">{advertiseTexts.admin.nav}</NavLink>
       <button
         type="button"
         className={`layout-logout ${styles.logout}`}

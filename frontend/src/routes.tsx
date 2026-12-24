@@ -1,6 +1,5 @@
 import { BrandReviewsPage } from "./features/cabinet-reviews/BrandReviewsPage";
 import { AccountPage } from "./features/account/AccountPage";
-import { BuyerProfilePage } from "./features/account/BuyerProfilePage";
 import { HedgehogWardrobePage } from "./features/account/HedgehogWardrobePage";
 import { RequireBuyer } from "./shared/RequireBuyer";
 import type { RouteObject } from "react-router";
@@ -14,6 +13,7 @@ import { CategoriesRoute } from "./features/new-arrivals/NewArrivalsPage";
 import { FeedPage } from "./features/feed/FeedPage";
 import { LooksPage } from "./features/looks/LooksPage";
 import { FavoritesPage } from "./features/favorites/FavoritesPage";
+import { ForYouPage } from "./features/favorites/ForYouPage";
 import { SearchPage } from "./features/search/SearchPage";
 import { BuyerRegisterPage } from "./features/buyer-auth/BuyerRegisterPage";
 import { LoginPage } from "./features/buyer-auth/LoginPage";
@@ -37,9 +37,11 @@ import { TermsPage } from "./features/checkout/TermsPage";
 import { BrandOrdersPage } from "./features/orders/BrandOrdersPage";
 import { BrandPaymentsPage } from "./features/cabinet-payments/BrandPaymentsPage";
 import { BrandStatsPage } from "./features/cabinet-payments/BrandStatsPage";
-import { MyOrderPage, MyOrdersPage } from "./features/orders/MyOrdersPage";
+import { MyOrderPage } from "./features/orders/MyOrdersPage";
 import { PlusPage } from "./features/plus/PlusPage";
 import { CERTIFICATE_PATH } from "./features/certificate/certificatePath";
+import { ADVERTISE_PATH } from "./features/advertise/advertisePath";
+import { SELL_PATH } from "./features/sell/sellPath";
 import { StylePage } from "./features/account/StylePage";
 import { InfoPage } from "./features/info/InfoPage";
 import { ReturnsPage } from "./features/returns/ReturnsPage";
@@ -51,16 +53,14 @@ import {
   RequireAdmin,
 } from "./features/admin/AdminPages";
 import { ReturnDetailsPage } from "./features/returns/ReturnDetailsPage";
-import {
-  MyQuestionPage,
-  MyQuestionsPage,
-} from "./features/questions/MyQuestionsPage";
+import { MyQuestionPage } from "./features/questions/MyQuestionsPage";
 import { BrandQuestionsPage } from "./features/cabinet-questions/BrandQuestionsPage";
 import { AdminQuestionReportsPage } from "./features/admin/QuestionReportsPage";
 import {
   BrandRewardsHowPage,
   BrandRewardsPage,
 } from "./features/cabinet-rewards/BrandRewardsPage";
+import { AdminAdvertisePage } from "./features/admin/AdvertiseRequestsPage";
 import { AdminRewardsPage } from "./features/admin/RewardsAdminPage";
 
 /**
@@ -86,6 +86,8 @@ export const routes: RouteObject[] = [
           // Old addresses that moved (legacyRoutes.ts).
           ...legacyRoutes,
           { path: "/favorites", element: <FavoritesPage /> },
+          // «Для тебе» on its own page (also a tab of /favorites).
+          { path: "/for-you", element: <ForYouPage /> },
           { path: "/search", element: <SearchPage /> },
           // «Акції»: the results of /search?sale=1&sort=discount under their own heading.
           { path: "/sales", element: <SearchPage sales /> },
@@ -112,6 +114,21 @@ export const routes: RouteObject[] = [
               ).CertificatePage,
             }),
           },
+          // «Продавати на FULLA»: the page for brands, loaded only when opened.
+          {
+            path: SELL_PATH,
+            lazy: async () => ({
+              Component: (await import("./features/sell/SellPage")).SellPage,
+            }),
+          },
+          // «Реклама на FULLA»: the formats and the request form.
+          {
+            path: ADVERTISE_PATH,
+            lazy: async () => ({
+              Component: (await import("./features/advertise/AdvertisePage"))
+                .AdvertisePage,
+            }),
+          },
           // «Твій стиль»: open to guests too (kept in this browser, moved to the account at login).
           { path: "/account/style", element: <StylePage /> },
           // «Повернення і обмін» (ADR-0034): the rules for everyone, the request for a buyer.
@@ -123,12 +140,9 @@ export const routes: RouteObject[] = [
             children: [
               { path: "/account", element: <AccountPage /> },
               { path: "/account/hedgehog", element: <HedgehogWardrobePage /> },
-              { path: "/account/profile", element: <BuyerProfilePage /> },
-              { path: "/account/orders", element: <MyOrdersPage /> },
               { path: "/account/orders/:number", element: <MyOrderPage /> },
               { path: "/returns/:id", element: <ReturnDetailsPage /> },
-              // «Мої питання» (ADR-0035): the buyer's questions to brands.
-              { path: "/questions", element: <MyQuestionsPage /> },
+              // One question of «Питання» (ADR-0035); the list is a tab of /account.
               { path: "/questions/:id", element: <MyQuestionPage /> },
             ],
           },
@@ -167,6 +181,7 @@ export const routes: RouteObject[] = [
                 element: <AdminQuestionReportsPage />,
               },
               { path: "/admin/rewards", element: <AdminRewardsPage /> },
+              { path: "/admin/advertise", element: <AdminAdvertisePage /> },
             ],
           },
           { path: "*", element: <NotFoundPage /> },

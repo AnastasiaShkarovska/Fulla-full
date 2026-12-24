@@ -18,15 +18,13 @@ function cssFiles(dir: string): string[] {
 /** Where the cabinet tokens may be used (relative to src). */
 const ALLOWED = new Set([
   "shared/tokens.css",
-  // `.layout--cabinet` only (Layout.tsx: /account…, /brand…).
+  // `.layout--cabinet` only (Layout.tsx: /brand…, /admin…).
   "index.css",
   "shared/goldButton.module.css",
-  // `.submitGold`: SubmitButton tone="gold", used only on /account/profile.
+  // `.submitGold`: SubmitButton tone="gold", used on /forgot-password.
   "shared/auth/AuthForm.module.css",
   // «Каталог» in the header: the same gold button as the search field.
   "shared/CatalogMenu/CatalogMenu.module.css",
-  // `.cancelGold`: «Залишитися» of the buyer's logout dialog (cancelTone="gold", /account only).
-  "shared/ConfirmDialog.module.css",
   // The search field in the header: the same gold underline and magnifier as «Категорії».
   "features/search/HeaderSearch.module.css",
   // «Повернути» of the «Повернути фільтри» toast (/ and /feed): the gold button on the dark plate.
@@ -45,7 +43,9 @@ const ALLOWED = new Set([
   "features/plus/PlusPage.module.css",
   // /certificate: «FULLA» in gold on the cherry certificate, the gold frames of the amounts.
   "features/certificate/CertificatePage.module.css",
-  // /returns: the cards look like the cabinets' (the warm gold frame, gold headings).
+  // /sell: the gold words, numbers and icons, the gold button of the dark banner.
+  "features/sell/SellPage.module.css",
+  // /brand/returns: the brand cabinet's warm frame and gold headings (the buyer's are neutral).
   "features/returns/Returns.module.css",
 ]);
 const CABINET_TOKEN = /--color-cream|--color-gold|goldButton\.module\.css/;
@@ -56,10 +56,7 @@ describe("cabinet styles stay in the cabinets", () => {
       .filter((file) => CABINET_TOKEN.test(readFileSync(file, "utf8")))
       .map((file) => relative(src, file).split("\\").join("/"));
     const outside = users.filter(
-      (file) =>
-        !ALLOWED.has(file) &&
-        !file.startsWith("features/account/") &&
-        !file.startsWith("features/cabinet-"),
+      (file) => !ALLOWED.has(file) && !file.startsWith("features/cabinet-"),
     );
     expect(outside).toEqual([]);
   });

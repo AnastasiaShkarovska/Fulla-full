@@ -25,38 +25,46 @@ import {
 import { PencilIcon } from "../../shared/icons";
 import { deliveryProfileTexts as t } from "../../shared/messages";
 import styles from "./AccountPage.module.css";
-import profileStyles from "./BuyerProfilePage.module.css";
+import profileStyles from "./ProfileForms.module.css";
 
 /**
- * «Дані для доставки» on /account (GET / PUT /api/me/delivery-profile): filled once, put into
- * /checkout. Edited right in the block, with the fields of /checkout.
+ * «Дані для доставки» on /account?tab=details (GET / PUT /api/me/delivery-profile): filled
+ * once, put into /checkout. Edited right in the card, with the fields of /checkout; whether it
+ * is edited is the page's (?edit=delivery), so «+ Додати» of «Огляд» opens the form.
  */
 export function DeliveryProfileBlock({
   initialBuyerName = "",
+  editing,
+  onEditing,
 }: {
   /** The account's name: «Імʼя Прізвище» to start an empty form with. */
   initialBuyerName?: string;
+  editing: boolean;
+  onEditing: (editing: boolean) => void;
 }) {
   const profile = useDeliveryProfile();
   const save = useSaveDeliveryProfile();
-  const [values, setValues] = useState<DeliveryValues | null>(null);
+  // What was typed; null = nothing yet, the form shows the saved data.
+  const [typed, setTyped] = useState<DeliveryValues | null>(null);
   const [errors, setErrors] = useState<DeliveryFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  const startEditing = () => {
+  const start = profile.data
+    ? deliveryValuesOf(profile.data)
+    : startValues(initialBuyerName);
+  // The form waits for the saved data (or a failed load), never opens blank over it.
+  const ready = profile.data !== undefined || profile.isError;
+  const values = editing && ready ? (typed ?? start) : null;
+
+  const edit = (open: boolean) => {
+    setTyped(null);
     setErrors({});
     setFormError(null);
-    setValues(
-      profile.data
-        ? deliveryValuesOf(profile.data)
-        : startValues(initialBuyerName),
-    );
+    onEditing(open);
   };
 
   const update = (patch: Partial<DeliveryValues>) => {
-    setValues((current) =>
-      current === null ? current : { ...current, ...patch },
-    );
+    setTyped((current) => ({ ...(current ?? start), ...patch }));
     setErrors((current) => {
       const next = { ...current };
       for (const key of Object.keys(patch)) {
@@ -74,7 +82,7 @@ export function DeliveryProfileBlock({
     if (Object.keys(found).length > 0) return;
     try {
       await save.mutateAsync(deliveryProfileBody(values));
-      setValues(null);
+      edit(false);
     } catch (error) {
       // The typed data stays in the form.
       const fields =
@@ -91,7 +99,7 @@ export function DeliveryProfileBlock({
       loadFailed={profile.isError && profile.data === undefined}
       retrying={profile.isFetching}
       onRetry={() => void profile.refetch()}
-      onEdit={startEditing}
+      onEdit={() => edit(true)}
       editor={
         values === null ? null : (
           <DeliveryProfileEditor
@@ -101,7 +109,7 @@ export function DeliveryProfileBlock({
             saving={save.isPending}
             update={update}
             onSave={() => void submit()}
-            onCancel={() => setValues(null)}
+            onCancel={() => edit(false)}
           />
         )
       }
@@ -241,12 +249,7 @@ export function DeliveryProfileEditor({
         </p>
       )}
       <div className={profileStyles.buttons}>
-        <SubmitButton
-          busy={saving}
-          label={t.save}
-          busyLabel={t.saving}
-          tone="gold"
-        />
+        <SubmitButton busy={saving} label={t.save} busyLabel={t.saving} />
         <button
           type="button"
           className={profileStyles.cancel}

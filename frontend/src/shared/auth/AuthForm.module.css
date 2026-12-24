@@ -152,7 +152,7 @@
   outline-offset: var(--focus-ring-width);
 }
 
-/* The buyer's cabinet (/account/profile): the same size, the cabinet's gold look. */
+/* tone="gold" (/forgot-password): the same size, the gold look. */
 .submitGold {
   composes: gold from "../goldButton.module.css";
   width: 100%;

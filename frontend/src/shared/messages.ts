@@ -259,3 +259,9 @@ export const swipeGuideTexts: Widen<typeof uk.swipeGuideTexts> = EN
 export const tailoringTexts: Widen<typeof uk.tailoringTexts> = EN
   ? en.tailoringTexts
   : uk.tailoringTexts;
+export const sellTexts: Widen<typeof uk.sellTexts> = EN
+  ? en.sellTexts
+  : uk.sellTexts;
+export const advertiseTexts: Widen<typeof uk.advertiseTexts> = EN
+  ? en.advertiseTexts
+  : uk.advertiseTexts;

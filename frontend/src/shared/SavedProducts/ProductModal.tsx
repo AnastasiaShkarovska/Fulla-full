@@ -142,7 +142,8 @@ export function ProductModal(props: ProductModalProps) {
     if (dialog?.open) dialog.close();
     unlockRef.current?.();
     unlockRef.current = null;
-    openerRef.current?.focus();
+    // The opener is where it was: giving the focus back never scrolls what is behind.
+    openerRef.current?.focus({ preventScroll: true });
     openerRef.current = null;
   };
 

@@ -1,7 +1,7 @@
-import { useEffect, useState, type BaseSyntheticEvent } from "react";
+import { useEffect, useRef, useState, type BaseSyntheticEvent } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type Path, type UseFormSetError } from "react-hook-form";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import type { BuyerMe } from "../../api/types";
 import {
   FieldError,
@@ -10,8 +10,6 @@ import {
   describedBy,
 } from "../../shared/auth/FormMessage";
 import { PasswordInput } from "../../shared/auth/PasswordInput";
-import { useBuyerSession } from "../../shared/buyerSession";
-import { useDocumentTitle } from "../../shared/documentTitle";
 import { buyerAuthTexts, buyerProfileTexts as t } from "../../shared/messages";
 import {
   BIRTH_DATE_MIN,
@@ -35,32 +33,8 @@ import {
   type FormErrorTexts,
 } from "./profileApi";
 import auth from "../../shared/auth/AuthForm.module.css";
-import styles from "./BuyerProfilePage.module.css";
-
-/**
- * /account/profile: «Особисті дані» and the collapsed «Змінити пароль» (api.md §2.3). Reached
- * only through RequireBuyer, like /account. Sizes and other preferences live in «Мої
- * вподобання», not here.
- */
-export function BuyerProfilePage() {
-  useDocumentTitle(t.editPageTitle);
-  const { buyer } = useBuyerSession();
-  if (buyer === null) return null;
-  return <BuyerProfileView buyer={buyer} />;
-}
-
-/** The two forms for this buyer (rendered by the tests on the server, no DOM). */
-export function BuyerProfileView({ buyer }: { buyer: BuyerMe }) {
-  return (
-    <div className={auth.page}>
-      <h1 className={`${auth.title} ${auth.titleCentered}`}>{t.editTitle}</h1>
-      <div className={styles.cards}>
-        <PersonalDataForm buyer={buyer} />
-        <PasswordForm email={buyer.email} />
-      </div>
-    </div>
-  );
-}
+import account from "./AccountPage.module.css";
+import styles from "./ProfileForms.module.css";
 
 /** Puts the server's texts under the fields; focus goes to the first of `order` that has one. */
 function showErrors<
@@ -90,12 +64,21 @@ const PROFILE_FIELDS = [
   "currentPassword",
 ] as const;
 
-/** How long «Збережено» stays before the cabinet opens with the new data. */
+/** How long «Збережено» stays before the card shows the new data. */
 const SAVED_PAUSE_MS = 1200;
 
-function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
+/**
+ * «Особисті дані» while edited, inside its card on /account?tab=details (api.md §2.3): name,
+ * email, phone, the optional date of birth. `onClose`: «Скасувати», and after «Збережено».
+ */
+export function PersonalDataForm({
+  buyer,
+  onClose,
+}: {
+  buyer: BuyerMe;
+  onClose: () => void;
+}) {
   const update = useUpdateProfile();
-  const navigate = useNavigate();
   // Our own flag, cleared in `finally` (whileSaving): «Зберігаємо…» never outlives the request.
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -105,6 +88,7 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
     register,
     handleSubmit,
     setError,
+    setFocus,
     watch,
     formState: { errors },
   } = useForm<BuyerProfileForm>({
@@ -116,13 +100,21 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
   // Nothing changed: «Зберегти» is disabled and no request is sent.
   const changed = hasProfileChanges(buyer, watch());
 
-  // After «Збережено»: back to the cabinet, which already shows the saved data (the cache was
+  // «Редагувати» / «+ Додати» is gone: the focus goes to the form, to the missing phone first.
+  const firstField = buyer.phone === null ? "phone" : "name";
+  useEffect(() => setFocus(firstField), [setFocus, firstField]);
+
+  // After «Збережено»: back to the rows, which already show the saved data (the cache was
   // replaced by the answer).
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     if (!saved) return;
-    const timer = setTimeout(() => navigate("/account"), SAVED_PAUSE_MS);
+    const timer = setTimeout(() => close.current(), SAVED_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [saved, navigate]);
+  }, [saved]);
 
   async function onSubmit(form: BuyerProfileForm, event?: BaseSyntheticEvent) {
     setSaved(false);
@@ -156,123 +148,117 @@ function PersonalDataForm({ buyer }: { buyer: BuyerMe }) {
   const passwordError = errors.currentPassword?.message;
 
   return (
-    <section className={auth.card} aria-labelledby="profile-data-title">
-      <h2 id="profile-data-title" className={styles.sectionTitle}>
-        {t.personalTitle}
-      </h2>
-      <form
-        className={auth.form}
-        onSubmit={handleSubmit(onSubmit)}
-        onChange={() => setServerError(null)}
-        noValidate
-      >
-        <div className={auth.field}>
-          <label htmlFor="profile-name">{t.nameLabel}</label>
-          <input
-            id="profile-name"
-            type="text"
-            autoComplete="given-name"
-            aria-invalid={nameError ? true : undefined}
-            aria-describedby={describedBy(nameError && "profile-name-error")}
-            {...register("name")}
-          />
-          <FieldError id="profile-name-error" message={nameError} />
-        </div>
-        <div className={auth.field}>
-          <label htmlFor="profile-email">{t.emailLabel}</label>
-          <input
-            id="profile-email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            spellCheck={false}
-            aria-invalid={emailError ? true : undefined}
-            aria-describedby={describedBy(emailError && "profile-email-error")}
-            {...register("email")}
-          />
-          <FieldError id="profile-email-error" message={emailError} />
-        </div>
-        <div className={auth.field}>
-          <label htmlFor="profile-phone">{t.phoneLabel}</label>
-          <input
-            id="profile-phone"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            aria-invalid={phoneError ? true : undefined}
-            aria-describedby={describedBy(phoneError && "profile-phone-error")}
-            {...register("phone")}
-          />
-          <FieldError id="profile-phone-error" message={phoneError} />
-        </div>
-        <div className={auth.field}>
-          <label htmlFor="profile-birth-date">{t.birthDateLabel}</label>
-          {/* The native date field (ADR-0027): typed on a keyboard or picked in the calendar;
+    <form
+      className={auth.form}
+      onSubmit={handleSubmit(onSubmit)}
+      onChange={() => setServerError(null)}
+      noValidate
+    >
+      <div className={auth.field}>
+        <label htmlFor="profile-name">{t.nameLabel}</label>
+        <input
+          id="profile-name"
+          type="text"
+          autoComplete="given-name"
+          aria-invalid={nameError ? true : undefined}
+          aria-describedby={describedBy(nameError && "profile-name-error")}
+          {...register("name")}
+        />
+        <FieldError id="profile-name-error" message={nameError} />
+      </div>
+      <div className={auth.field}>
+        <label htmlFor="profile-email">{t.emailLabel}</label>
+        <input
+          id="profile-email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-invalid={emailError ? true : undefined}
+          aria-describedby={describedBy(emailError && "profile-email-error")}
+          {...register("email")}
+        />
+        <FieldError id="profile-email-error" message={emailError} />
+      </div>
+      <div className={auth.field}>
+        <label htmlFor="profile-phone">{t.phoneLabel}</label>
+        <input
+          id="profile-phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          aria-invalid={phoneError ? true : undefined}
+          aria-describedby={describedBy(phoneError && "profile-phone-error")}
+          {...register("phone")}
+        />
+        <FieldError id="profile-phone-error" message={phoneError} />
+      </div>
+      <div className={auth.field}>
+        <label htmlFor="profile-birth-date">{t.birthDateLabel}</label>
+        {/* The native date field (ADR-0027): typed on a keyboard or picked in the calendar;
               a phone opens its own date picker. Its value is always "YYYY-MM-DD" or "". */}
-          <input
-            id="profile-birth-date"
-            type="date"
-            className={styles.dateInput}
-            autoComplete="bday"
-            min={BIRTH_DATE_MIN}
-            max={todayIso()}
-            aria-invalid={birthDateError ? true : undefined}
-            aria-describedby={describedBy(
-              "profile-birth-date-hint",
-              birthDateError && "profile-birth-date-error",
-            )}
-            {...register("birthDate")}
+        <input
+          id="profile-birth-date"
+          type="date"
+          className={styles.dateInput}
+          autoComplete="bday"
+          min={BIRTH_DATE_MIN}
+          max={todayIso()}
+          aria-invalid={birthDateError ? true : undefined}
+          aria-describedby={describedBy(
+            "profile-birth-date-hint",
+            birthDateError && "profile-birth-date-error",
+          )}
+          {...register("birthDate")}
+        />
+        <p id="profile-birth-date-hint" className={auth.hint}>
+          {t.birthDateHint}
+        </p>
+        <FieldError id="profile-birth-date-error" message={birthDateError} />
+      </div>
+      <div className={auth.field}>
+        <label htmlFor="profile-current-password">{t.currentPassword}</label>
+        <PasswordInput
+          id="profile-current-password"
+          autoComplete="current-password"
+          aria-invalid={passwordError ? true : undefined}
+          aria-describedby={describedBy(
+            "profile-current-password-hint",
+            passwordError && "profile-current-password-error",
+          )}
+          {...register("currentPassword")}
+        />
+        <p id="profile-current-password-hint" className={auth.hint}>
+          {t.currentPasswordHint}
+        </p>
+        <FieldError
+          id="profile-current-password-error"
+          message={passwordError}
+        />
+        <ForgotCurrentPassword email={buyer.email} />
+      </div>
+      <div className={auth.actions}>
+        {/* The server's error over the buttons, never silent. */}
+        <LiveMessage role="alert" className={auth.error}>
+          {serverError ?? errors.root?.message ?? null}
+        </LiveMessage>
+        <div className={styles.buttons}>
+          <SubmitButton
+            busy={saving}
+            disabled={!changed || saved}
+            label={t.save}
+            busyLabel={t.saving}
           />
-          <p id="profile-birth-date-hint" className={auth.hint}>
-            {t.birthDateHint}
-          </p>
-          <FieldError id="profile-birth-date-error" message={birthDateError} />
+          <button type="button" className={styles.cancel} onClick={onClose}>
+            {t.cancel}
+          </button>
         </div>
-        <div className={auth.field}>
-          <label htmlFor="profile-current-password">{t.currentPassword}</label>
-          <PasswordInput
-            id="profile-current-password"
-            autoComplete="current-password"
-            aria-invalid={passwordError ? true : undefined}
-            aria-describedby={describedBy(
-              "profile-current-password-hint",
-              passwordError && "profile-current-password-error",
-            )}
-            {...register("currentPassword")}
-          />
-          <p id="profile-current-password-hint" className={auth.hint}>
-            {t.currentPasswordHint}
-          </p>
-          <FieldError
-            id="profile-current-password-error"
-            message={passwordError}
-          />
-          <ForgotCurrentPassword email={buyer.email} />
-        </div>
-        <div className={auth.actions}>
-          {/* The server's error over the buttons, never silent. */}
-          <LiveMessage role="alert" className={auth.error}>
-            {serverError ?? errors.root?.message ?? null}
-          </LiveMessage>
-          <div className={styles.buttons}>
-            <SubmitButton
-              busy={saving}
-              disabled={!changed || saved}
-              label={t.save}
-              busyLabel={t.saving}
-              tone="gold"
-            />
-            <Link to="/account" className={styles.cancel}>
-              {t.cancel}
-            </Link>
-          </div>
-          <LiveMessage role="status" className={auth.success}>
-            {saved ? t.saved : null}
-          </LiveMessage>
-        </div>
-      </form>
-    </section>
+        <LiveMessage role="status" className={auth.success}>
+          {saved ? t.saved : null}
+        </LiveMessage>
+      </div>
+    </form>
   );
 }
 
@@ -297,8 +283,9 @@ function ForgotCurrentPassword({ email }: { email: string | null }) {
  * «Змінити пароль»: a block collapsed by default (<details>: the browser opens and closes it
  * with the mouse, Enter or Space and tells screen readers whether it is open).
  */
-function PasswordForm({ email }: { email: string | null }) {
+export function PasswordForm({ email }: { email: string | null }) {
   const change = useChangePassword();
+  const blockRef = useRef<HTMLDetailsElement>(null);
   const [saved, setSaved] = useState(false);
   const {
     register,
@@ -335,10 +322,13 @@ function PasswordForm({ email }: { email: string | null }) {
   const confirmError = errors.confirmPassword?.message;
 
   return (
-    <section className={auth.card} aria-labelledby="profile-password-title">
-      <details className={styles.passwordBlock}>
+    <section
+      className={account.favorites}
+      aria-labelledby="profile-password-title"
+    >
+      <details ref={blockRef} className={styles.passwordBlock}>
         <summary className={styles.passwordSummary}>
-          <h2 id="profile-password-title" className={styles.sectionTitle}>
+          <h2 id="profile-password-title" className={account.favoritesTitle}>
             {t.passwordTitle}
           </h2>
         </summary>
@@ -398,11 +388,18 @@ function PasswordForm({ email }: { email: string | null }) {
                 busy={isSubmitting}
                 label={t.save}
                 busyLabel={t.saving}
-                tone="gold"
               />
-              <Link to="/account" className={styles.cancel}>
+              <button
+                type="button"
+                className={styles.cancel}
+                onClick={() => {
+                  reset();
+                  setSaved(false);
+                  if (blockRef.current) blockRef.current.open = false;
+                }}
+              >
                 {t.cancel}
-              </Link>
+              </button>
             </div>
             <LiveMessage role="alert" className={auth.error}>
               {errors.root?.message ?? null}

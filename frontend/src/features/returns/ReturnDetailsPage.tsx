@@ -5,6 +5,7 @@ import type { ReturnDetails } from "../../api/types";
 import { useAppConfig } from "../../shared/appConfig";
 import { formatOrderDate } from "../../shared/cart/OrderDetailsView";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
+import { accountPath } from "../../shared/accountTabs";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { errorMessage } from "../../shared/errors";
 import { returnsTexts as t } from "../../shared/messages";
@@ -95,7 +96,7 @@ export function ReturnDetailsView({
 
   return (
     <section className={styles.page} aria-labelledby={`${id}-title`}>
-      <Link to="/returns" className={styles.link}>
+      <Link to={accountPath("returns")} className={styles.link}>
         ← {t.backToList}
       </Link>
       <div className={styles.row}>

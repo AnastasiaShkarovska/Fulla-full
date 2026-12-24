@@ -44,34 +44,37 @@ describe("/account: no horizontal overflow", () => {
     // No viewport units or negative offsets on /account: the card follows its container.
     expect(accountCss).not.toMatch(/\d(vw|vi)\b/);
     expect(accountCss).not.toMatch(/margin[^;]*:\s*-/);
-    // The dashboard's grids never overflow: every column may shrink (minmax(0, …)), and the
-    // profile column is a fixed token.
+    // The dashboard's grids never overflow: every column may shrink (minmax(0, …)); the
+    // three short numbers beside the greeting (from 768px) are as wide as their text.
     const columns = [
       ...accountCss.matchAll(/grid-template-columns:\s*([^;]+);/g),
     ].map((match) => match[1] ?? "");
     expect(columns.length).toBeGreaterThan(0);
     for (const value of columns) {
       expect(value).toMatch(
-        /^(repeat\(\d, )?minmax\(0, 1fr\)\)?$|^var\(--account-profile-width\) minmax\(0, 1fr\)$/,
+        /^(repeat\(\d, )?minmax\(0, 1fr\)\)?$|^minmax\(0, 1fr\) minmax\(0, 2fr\)$|^repeat\(3, auto\)$/,
       );
     }
   });
 
-  it("/account: the profile card on the left (sticky) only from the laptop; one column before", () => {
-    expect(ruleBody(accountCss, ".dashboard")).toMatch(
-      /flex-direction:\s*column;/,
+  it("«Огляд»: one column on a phone, two from the tablet; the numbers in a row of three", () => {
+    expect(ruleBody(accountCss, ".grid,\n.details")).toMatch(
+      /grid-template-columns:\s*minmax\(0, 1fr\);/,
     );
     expect(accountCss).toMatch(
-      /@media \(min-width: 1024px\) \{\s*\.dashboard \{\s*display: grid;\s*grid-template-columns: var\(--account-profile-width\) minmax\(0, 1fr\);/,
+      /@media \(min-width: 768px\) \{[\s\S]*?\n {2}\.grid \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/,
     );
-    expect(accountCss).toMatch(
-      /@media \(min-width: 1024px\) \{[\s\S]*?\.profileCard \{\s*position: sticky;/,
+    expect(ruleBody(accountCss, ".stats")).toMatch(
+      /grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\);/,
     );
-    expect(ruleBody(accountCss, ".profileCard")).not.toMatch(/position/);
-    // The menu of sections only on a laptop.
-    expect(ruleBody(accountCss, ".sections")).toMatch(/display:\s*none;/);
-    expect(tokensCss).toMatch(/--account-profile-width:\s*280px;/);
-    expect(tokensCss).toMatch(/--account-gap:\s*var\(--space-3\);/);
+  });
+
+  it("the tabs scroll sideways inside a row of a fixed height", () => {
+    const row = ruleBody(accountCss, ".tabRow");
+    expect(row).toMatch(/height:\s*var\(--account-tabs-height\);/);
+    expect(row).toMatch(/overflow-x:\s*auto;/);
+    expect(row).toMatch(/overflow-y:\s*hidden;/);
+    expect(tokensCss).toMatch(/--account-tabs-height:\s*48px;/);
   });
 
   it("the account card is capped ~20% above the old narrow column", () => {
@@ -105,28 +108,8 @@ describe("/account: the card starts right under the header", () => {
   });
 });
 
-describe("/account: «Гардероб їжачка» on the avatar", () => {
-  it("is a bare icon over the avatar: no circle, border or shadow", () => {
-    const link = ruleBody(accountCss, ".wardrobe");
-    expect(link).toMatch(/position:\s*absolute;/);
-    expect(link).not.toMatch(/background|border:|box-shadow/);
-    expect(ruleBody(accountCss, ".avatarBox")).toMatch(/position:\s*relative;/);
-    // The card no longer positions anything in its corner.
-    expect(ruleBody(accountCss, ".card")).not.toMatch(/position/);
-  });
-
-  it("the icon is ~25% larger than 26px (31–34px), the transparent hit area at least 44×44px", () => {
-    const icon = Number(/--wardrobe-icon-size:\s*(\d+)px/.exec(tokensCss)?.[1]);
-    const hit = Number(/--wardrobe-hit-size:\s*(\d+)px/.exec(tokensCss)?.[1]);
-    expect(icon).toBeGreaterThanOrEqual(31);
-    expect(icon).toBeLessThanOrEqual(34);
-    expect(hit).toBeGreaterThanOrEqual(44);
-    const link = ruleBody(accountCss, ".wardrobe");
-    expect(link).toMatch(/width:\s*var\(--wardrobe-hit-size\);/);
-    expect(link).toMatch(/height:\s*var\(--wardrobe-hit-size\);/);
-  });
-
-  it("the avatar is one clickable circle: pointer, light hover, gold focus ring, layers pass clicks through", () => {
+describe("/account: the avatar", () => {
+  it("the avatar is one clickable circle: pointer, light hover, green focus ring, layers pass clicks through", () => {
     const link = ruleBody(accountCss, ".avatarLink");
     expect(link).toMatch(/cursor:\s*pointer;/);
     expect(link).toMatch(/border-radius:\s*50%;/);
@@ -135,21 +118,11 @@ describe("/account: «Гардероб їжачка» on the avatar", () => {
       /transform:\s*scale\(1\.03\);/,
     );
     expect(ruleBody(accountCss, ".avatarLink:focus-visible")).toMatch(
-      /outline:[^;]*var\(--color-gold\);/,
+      /outline:[^;]*var\(--color-olive-dark\);/,
     );
     expect(ruleBody(accountCss, ".avatarLink img")).toMatch(
       /pointer-events:\s*none;/,
     );
-  });
-
-  it("hover and keyboard focus change the icon; focus shows a ring", () => {
-    expect(
-      ruleBody(
-        accountCss,
-        ".wardrobe:hover .wardrobeIcon,\n.wardrobe:focus-visible .wardrobeIcon",
-      ),
-    ).toMatch(/color:/);
-    expect(ruleBody(accountCss, ".wardrobe:focus-visible")).toMatch(/outline:/);
   });
 });
 

@@ -88,13 +88,12 @@ async function renderAsGuest(path: string): Promise<string> {
 }
 
 describe("«Гардероб їжачка»", () => {
-  it("/account has the hanger on the avatar, with its aria-label and tooltip, leading to /account/hedgehog", () => {
+  it("/account: the avatar, with its aria-label and tooltip, leads to /account/hedgehog", () => {
     const html = renderToString(
       <MemoryRouter>
         <AccountView
           buyer={buyer}
           favoritesCount={0}
-          skipped={0}
           busy={false}
           error={null}
           onLogout={() => undefined}
@@ -106,17 +105,12 @@ describe("«Гардероб їжачка»", () => {
         html,
       )?.[0];
     expect(link).toBeDefined();
-    expect(link).toContain('aria-label="Гардероб їжачка"');
-    expect(link).toContain('title="Гардероб їжачка"');
-    // Inside the avatar block: the avatar (itself a link to the wardrobe) and the hanger are
-    // the only children of one box, and no other wardrobe link is left in the card's corner.
-    expect(html).toMatch(
-      /<div[^>]*><a[^>]*href="\/account\/hedgehog"[^>]*><span[^>]*><img[^>]*alt="Аватар: їжачок"[^>]*\/><\/span><\/a><a[^>]*href="\/account\/hedgehog"[^>]*><svg[^>]*>.*?<\/svg><\/a><\/div>/,
-    );
-    expect(html.match(/href="\/account\/hedgehog"/g)).toHaveLength(2);
-    // In the hero, before the greeting.
+    expect(link).toContain('aria-label="Відкрити гардероб їжачка"');
+    expect(link).toContain('title="Відкрити гардероб їжачка"');
+    // One link, before the greeting.
+    expect(html.match(/href="\/account\/hedgehog"/g)).toHaveLength(1);
     expect(html.indexOf("/account/hedgehog")).toBeLessThan(
-      html.indexOf("Привіт, Софія!"),
+      html.indexOf("Привіт, Софія"),
     );
   });
 
@@ -373,7 +367,7 @@ describe("«Гардероб їжачка»", () => {
   });
 });
 
-describe("/account/hedgehog without the fit editor, with a gold way back", () => {
+describe("/account/hedgehog without the fit editor, with a green way back", () => {
   const css = readFileSync(
     new URL("./HedgehogWardrobePage.module.css", import.meta.url),
     "utf8",
@@ -393,11 +387,11 @@ describe("/account/hedgehog without the fit editor, with a gold way back", () =>
     );
   });
 
-  it("«Назад до кабінету» is the cabinet's gold button, like «Перейти у вподобане»", () => {
+  it("«Назад до кабінету» is the cabinet's outlined green button", () => {
     expect(css).toMatch(
-      /\.back\s*\{[^}]*composes:\s*goldLink from "\.\/AccountPage\.module\.css";/,
+      /\.back\s*\{[^}]*composes:\s*backLink from "\.\/AccountPage\.module\.css";/,
     );
-    // Its focus ring comes from the gold button, not from the cards' rule.
+    // Its focus ring comes from the shared button, not from the cards' rule.
     expect(css).not.toMatch(/\.back:focus-visible/);
   });
 });

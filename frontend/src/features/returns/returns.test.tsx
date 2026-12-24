@@ -343,7 +343,7 @@ describe("/returns", () => {
     );
     expect(css).toMatch(/\.rulesAside,\s*\.sticky \{\s*position: sticky;/);
     expect(css).toMatch(
-      /\.card \{[^}]*border: var\(--border-width\) solid var\(--color-cream-border\);\s*border-radius: var\(--radius-lg\);/,
+      /\.card \{[^}]*border: var\(--border-width\) solid\s*var\(--returns-line, var\(--color-cream-border\)\);\s*border-radius: var\(--radius-lg\);/,
     );
   });
 

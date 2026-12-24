@@ -41,6 +41,7 @@ import {
 import { tryOnCaption, tryOnErrorState, type TryOnState } from "./tryOnState";
 import hedgehogIcon from "../../assets/brand/fulla-hedgehog-icon.png";
 import styles from "./TryOn.module.css";
+import { TryOnPickContext } from "./tryOnPick";
 import { TryOnTips } from "./TryOnTips";
 import { CompleteTheLook } from "./CompleteTheLook";
 
@@ -59,6 +60,8 @@ export function TryOnButton({ card }: { card: FeedCard }) {
 
 function TryOnButtonInner({ card }: { card: FeedCard }) {
   const plus = usePlus();
+  // In the open card over «Примірка»: the window already open tries the thing on.
+  const pickInWindow = useContext(TryOnPickContext);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
@@ -73,6 +76,7 @@ function TryOnButtonInner({ card }: { card: FeedCard }) {
         buttonRef={ref}
         onPress={() => {
           if (action === "plus") void navigate("/plus");
+          else if (pickInWindow !== null) pickInWindow(card);
           else setOpen(true);
         }}
       />
@@ -194,7 +198,8 @@ export function TryOnButtonView({
  * other («1 · основна», «2 · доповнення» with «×»). Another pick replaces the addon; «×» goes
  * back to the first thing alone. Every picture is kept for the window's life (tryOnResults.ts,
  * key «base:addon»), so going back asks nothing again.
- * «Відкрити картку» opens the thing's open card OVER the window, without touching the URL; the
+ * «Відкрити картку» and a photo of «Доповни образ» open the thing's card OVER the window,
+ * without touching the URL; «Приміряти» in that card closes it and tries the thing on here. The
  * page under it (the swipe feed: its deck, card and counters) is never reloaded or reshuffled.
  */
 function TryOnDialog({
@@ -267,7 +272,7 @@ export function TryOnSession({
   );
   const isAddOn = card.id !== first.id;
   const baseId = wornBase(first, middle, card);
-  // Its open card over the window («Відкрити картку»); null = none.
+  // The open card over the window («Відкрити картку», a photo of «Доповни образ»); null = none.
   const [openCard, setOpenCard] = useState<FeedCard | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -383,14 +388,44 @@ export function TryOnSession({
           product={first}
           extra={outfit}
           selectedId={isAddOn ? card.id : null}
+          onOpen={setOpenCard}
           onPick={show}
         />
       }
       overlay={
-        <ProductModal product={openCard} onClose={() => setOpenCard(null)} />
+        <TryOnCardOverlay
+          product={openCard}
+          onClose={() => setOpenCard(null)}
+          onPick={show}
+        />
       }
     />,
     document.body,
+  );
+}
+
+/**
+ * The open card over the window (hook-free, the tests call it in node). Its own «Приміряти»
+ * closes it and picks the thing in the window under it.
+ */
+export function TryOnCardOverlay({
+  product,
+  onClose,
+  onPick,
+}: {
+  product: FeedCard | null;
+  onClose: () => void;
+  onPick: (card: FeedCard) => void;
+}) {
+  return (
+    <TryOnPickContext
+      value={(card) => {
+        onClose();
+        onPick(card);
+      }}
+    >
+      <ProductModal product={product} onClose={onClose} />
+    </TryOnPickContext>
   );
 }
 

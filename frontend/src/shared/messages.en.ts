@@ -865,26 +865,46 @@ export const buyerProfileTexts: Widen<typeof uk.buyerProfileTexts> = {
   myAccount: "My account",
   signIn: "Sign in",
   pageTitle: "My account — FULLA",
-  accountHeading: "My account",
   hello: (name: string) => `Hi, ${name}!`,
+  greeting: (name: string) => `Hi, ${name}`,
+  statFavorites: (count: number) => plural(count, "favourite", "favourites"),
+  statOrders: (count: number) => plural(count, "order", "orders"),
+  statBonuses: "in bonuses",
+  bonusesValue: (uah: number) => `${uah} ₴`,
+  bonusesSoon: "soon",
+  statsLabel: "Your account at a glance",
+  tabsLabel: "Account sections",
+  tabs: {
+    overview: "Overview",
+    orders: "Orders",
+    returns: "Returns",
+    questions: "Questions",
+    details: "Details",
+  },
+  lastOrderTitle: "Latest order",
+  orderNumber: (number: string) => `No. ${number}`,
+  orderStepsLabel: "Order progress",
+  orderSteps: ["Placed", "Shipped", "Received"],
+  trackOrder: "Track",
+  noOrders: "No orders yet",
+  ordersFailed: "Couldn't load your orders. Refresh the page",
+  toFeed: "To the feed",
   favoritesTitle: "Favourites",
-  favoritesCount: (count: number, limit: number) => `${count} of ${limit}`,
-  favoritesOf: (limit: number) => `of ${limit}`,
-  toFavorites: "Go to favourites",
-  sectionsNav: "Account sections",
-  navProfile: "Profile",
-  navOrders: "My orders",
-  navFavorites: "Favourites",
-  navDelivery: "Delivery",
-  plusBadgeActive: "FULLA+ · active",
-  plusGet: "Get FULLA+",
-  ordersTitle: "My orders",
-  ordersWord: (count: number) => plural(count, "order", "orders"),
-  ordersLast: (status: string) => `Latest: ${status}`,
-  ordersEmpty: "No orders yet",
-  allOrders: "All orders",
-  toCatalog: "To the catalogue",
-  plusManage: "Manage",
+  favoritesCount: (count: number, limit: number) =>
+    `Favourites · ${count} of ${limit}`,
+  favoritesEmpty: "The things you like will appear here",
+  allFavorites: "All favourites",
+  myDataTitle: "My details",
+  deliveryLabel: "Delivery",
+  add: "+ Add",
+  addLabel: (field: string) => `Add: ${field}`,
+  phoneBanner: "Add your phone number so the courier can reach you",
+  phoneBannerAdd: "Add",
+  plusBadge: "FULLA+",
+  plusActiveTitle: "FULLA+ · active",
+  plusText: "Try things on yourself before you buy",
+  plusTryOn: "Try on now",
+  plusTry: "Try FULLA+",
   logout: "Sign out",
   loggingOut: "Signing out…",
   logoutConfirmTitle: "Are you sure you want to sign out?",
@@ -897,14 +917,11 @@ export const buyerProfileTexts: Widen<typeof uk.buyerProfileTexts> = {
   phoneLabel: "Phone number",
   phoneShortLabel: "Phone",
   ageLabel: "Age",
-  notSet: "Not set",
   age: (years: number) => `${years} ${plural(years, "year", "years")}`,
   birthDateLabel: "Date of birth",
   birthDateHint: "Optional",
   birthDateInvalid: "Enter a date between 01.01.1900 and today",
   edit: "Edit",
-  editPageTitle: "Profile — FULLA",
-  editTitle: "Edit profile",
   passwordTitle: "Change password",
   currentPassword: "Current password",
   forgotCurrentPassword: "Forgot your current password?",
@@ -923,7 +940,6 @@ export const buyerProfileTexts: Widen<typeof uk.buyerProfileTexts> = {
   phoneTaken: "This phone number is already used by another account",
   currentPasswordRequired: "Enter your current password",
   wrongCurrentPassword: "Wrong current password",
-  wardrobe: "Hedgehog's wardrobe",
   openWardrobe: "Open the hedgehog's wardrobe",
   wardrobePageTitle: "Hedgehog's wardrobe — FULLA",
   backToAccount: "Back to my account",
@@ -1663,6 +1679,8 @@ export const plusTexts: Widen<typeof uk.plusTexts> = {
   completeLookListLabel: (name: string) => `What goes with “${name}”`,
   completeLookTryOn: "Try on",
   completeLookTryOnLabel: (name: string) => `Try “${name}” on your photo`,
+  completeLookOpenLabel: (name: string, price: string) =>
+    `Open the card “${name}”, ${price}`,
   completeLookLike: (name: string) => `Liked: “${name}”`,
   completeLookPicked: "Trying on",
   lookMainBadge: "1 · main",
@@ -1743,8 +1761,8 @@ export const orderStatusTexts: Widen<typeof uk.orderStatusTexts> = {
 };
 
 export const myOrdersTexts: Widen<typeof uk.myOrdersTexts> = {
-  title: "My orders",
-  empty: "No orders yet.",
+  empty: "No orders yet",
+  toFeed: "To the feed",
   order: (number: string) => `Order ${number}`,
   from: (date: string) => `on ${date}`,
   items: (count: number) => countOf(count, "item", "items"),
@@ -2248,6 +2266,7 @@ export const sideMenuTexts: Widen<typeof uk.sideMenuTexts> = {
   city: "City",
   changeCity: "Change city",
   sell: "Sell on FULLA",
+  advertise: "Advertise on FULLA",
   infoTitle: "Information",
   appTitle: "Download our app",
   appStore: "App Store",
@@ -2279,7 +2298,8 @@ export const infoTexts: Widen<typeof uk.infoTexts> = {
     guarantees: {
       title: "Guarantees",
       body: [
-        "FULLA shows items from Ukrainian brands just as the brands themselves describe them. Purchase and payment happen on the brand's website or through checkout on FULLA.",
+        "On FULLA we only show items that are in stock in the brands' shops right now. When an item or a size sells out, it disappears from the catalogue and the feed, so you won't fall for something you can no longer buy.",
+        "We show items from Ukrainian brands just as the brands themselves describe them. Orders and payment happen on FULLA, and the money goes straight to the brand.",
         "Soon you'll find details here on how we work with brands and what to do if something goes wrong.",
       ],
     },
@@ -3193,4 +3213,191 @@ export const tailoringTexts = {
   orderComment: "Buyer's comment",
   orderLeadTime: (min: number, max: number) =>
     `Tailoring time: ${min}–${max} days`,
+};
+
+export const sellTexts: Widen<typeof uk.sellTexts> = {
+  pageTitle: "Sell on FULLA — for Ukrainian brands",
+  metaDescription:
+    "Become a FULLA brand: buyers find your pieces in the swipe feed, and payments go straight to your LiqPay account. No commission for the first months.",
+  pill: "FULLA · Ukrainian brands",
+  titleStart: "Your pieces are one swipe away",
+  titleGold: "from the buyer",
+  lead: "You upload the collection — we show it to the people who will really like it.",
+  points: [
+    "No commission for the first months",
+    "Payments straight to your LiqPay account",
+  ],
+  cta: "Become a FULLA brand",
+  howLink: "How it works",
+  demo: {
+    productName: "Your piece",
+    cabinet: "Brand cabinet",
+    likes: "+38 likes today",
+    orders: "3 new orders",
+    week: "2 more sales to “Brand of the week”",
+    example: "example",
+  },
+  whyTitle: "Why FULLA",
+  why: {
+    swipe: {
+      title: "Buyers swipe instead of scrolling",
+      text: "Your pieces are seen by people whose style, season and size they suit.",
+    },
+    tryOn: {
+      title: "FULLA+ try-on",
+      text: "Buyers see the piece on themselves before ordering — fewer returns.",
+    },
+    visible: {
+      title: "Your brand in plain sight",
+      text: "“Brand of the week” on the home page, badges on cards and looks with your pieces.",
+    },
+    cabinet: {
+      title: "Everything in one cabinet",
+      text: "Products, orders, returns, buyers' questions and statistics.",
+    },
+  },
+  howTitle: "How it works",
+  steps: [
+    {
+      title: "Register your brand",
+      text: "Create a cabinet, fill in the profile and pass the check.",
+    },
+    {
+      title: "Add products",
+      text: "Import them from your website or add them by hand.",
+    },
+    {
+      title: "Get orders",
+      text: "Orders come to your cabinet, payments go to your LiqPay.",
+    },
+  ],
+  termsTitle: "Terms",
+  terms: [
+    {
+      title: "No commission for the first months",
+      text: "Listing and selling are free at the start.",
+    },
+    {
+      title: "Then only on completed orders",
+      text: "No sales, no commission. We will announce the rate in advance.",
+    },
+    {
+      title: "You need to be a registered business",
+      text: "A Ukrainian sole proprietor (FOP) or a company (TOV). Your brand is the seller for the buyer.",
+    },
+    {
+      title: "Delivery and returns by your rules",
+      text: "Exchanges and returns are already set up in the cabinet.",
+    },
+  ],
+  brandsTitle: "Already with us",
+  faqTitle: "Frequently asked questions",
+  faq: [
+    {
+      question: "How much does it cost?",
+      answer:
+        "Registration is free, and we take no commission for the first months. After that the commission will apply only to completed orders; we will announce the rate in advance.",
+    },
+    {
+      question: "How do my pieces get into the feed?",
+      answer:
+        "Publish a product card in the cabinet and it appears in the swipe feed, the catalogue and the search. The feed takes the buyer's style and the season into account and gives every brand a place.",
+    },
+    {
+      question: "Who is responsible for delivery?",
+      answer:
+        "Your brand: you ship the order to the buyer and add the tracking number in the cabinet.",
+    },
+    {
+      question: "What about returns?",
+      answer:
+        "The buyer sends a request on FULLA and you answer it in the cabinet. You also choose there who pays for the return shipping. If you can't agree, FULLA reviews the dispute.",
+    },
+    {
+      question: "How soon do I get the money?",
+      answer:
+        "Card payments go straight to your LiqPay account: FULLA does not hold your money. When it reaches your bank card or account depends on LiqPay's terms.",
+    },
+  ],
+  finalTitle: "Ready to show your brand?",
+};
+
+export const advertiseTexts: Widen<typeof uk.advertiseTexts> = {
+  pageTitle: "Advertise on FULLA",
+  metaDescription:
+    "Advertise on FULLA: a home page banner, a boost in the swipe feed, looks of the week, the catalogue menu, Instagram and the newsletter. Leave a request and we will write to you.",
+  title: "Tell people who are looking for you about your brand",
+  lead: "Advertising on FULLA — among people who already swipe Ukrainian clothes",
+  cta: "Leave a request",
+  formatsTitle: "Formats",
+  price: "Price on request",
+  formats: {
+    HOME_BANNER: {
+      title: "Home page banner",
+      text: "The first slide of the carousel, seen as soon as the site opens.",
+    },
+    FEED_BOOST: {
+      title: "Boost in the swipe feed",
+      text: "Your products are among the first more often, for the gender and season you need.",
+    },
+    WEEKLY_LOOK: {
+      title: "A place in the looks of the week",
+      text: "Your piece in a ready look next to other Ukrainian brands.",
+    },
+    MENU_SELECTION: {
+      title: "A selection in the catalogue menu",
+      text: "A separate selection of your pieces in the menu where buyers start their search.",
+    },
+    INSTAGRAM: {
+      title: "A mention on Instagram and in the FULLA newsletter",
+      text: "A story about your brand or event in our channels.",
+    },
+  },
+  audienceTitle: "Who it is for",
+  audience: [
+    {
+      title: "Brands on FULLA",
+      text: "Brands with FULLA badges get a discount on advertising.",
+    },
+    {
+      title: "And others too",
+      text: "Ukrainian shops, events and collaborations.",
+    },
+  ],
+  termsTitle: "Terms",
+  terms: [
+    {
+      title: "The “Advertisement” label is required",
+      text: "Every advertising place on FULLA is labelled “Advertisement”, so buyers can see that it is one.",
+    },
+    {
+      title: "Price on request",
+      text: "We agree the cost and the dates with you before the start.",
+    },
+  ],
+  formTitle: "Leave a request",
+  form: {
+    brandName: "Brand name",
+    contactName: "Contact person",
+    email: "Email",
+    phone: "Phone (optional)",
+    formats: "What are you interested in",
+    message: "Message",
+    privacyStart: "I agree to the",
+    privacyLink: "privacy policy",
+    submit: "Send the request",
+    submitting: "Sending…",
+    thanks: "Thank you! We will write to you within 2 working days",
+    phoneInvalid: "Check the phone number: for example, +380 67 123 45 67",
+    formatsRequired: "Choose at least one format",
+    messageRequired: "Write a few words about the advertising",
+    messageTooLong: "The message must be up to 1000 characters",
+    privacyRequired: "We need your consent to send the request",
+  },
+  admin: {
+    nav: "Advertising requests",
+    title: "Advertising requests",
+    empty: "No requests.",
+    loading: "Loading…",
+  },
 };

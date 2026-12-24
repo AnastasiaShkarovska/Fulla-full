@@ -88,7 +88,7 @@ export function SubmitButton({
   disabled?: boolean;
   label: string;
   busyLabel: string;
-  /** `gold`: the buyer's cabinet (/account/profile), like its gold buttons on /account. */
+  /** `gold`: the code step of /forgot-password. */
   tone?: "accent" | "gold";
 }) {
   return (

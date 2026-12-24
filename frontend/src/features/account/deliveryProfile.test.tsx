@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -8,15 +9,13 @@ import {
   getDeliveryProfile,
   putDeliveryProfile,
 } from "../../shared/delivery/deliveryProfileApi";
-import type { BuyerMe, DeliveryProfile } from "../../api/types";
+import type { DeliveryProfile } from "../../api/types";
 import { deliveryValuesOf } from "../../shared/delivery/deliveryForm";
 import {
-  buyerProfileTexts,
   checkoutTexts,
   deliveryProfileTexts as t,
   messages,
 } from "../../shared/messages";
-import { AccountView } from "./AccountPage";
 import {
   DeliveryProfileEditor,
   DeliveryProfileSection,
@@ -35,15 +34,6 @@ const profile: DeliveryProfile = {
   warehouseName: "Відділення №12",
   address: null,
   updatedAt: "2026-12-07T10:00:00Z",
-};
-
-const buyer: BuyerMe = {
-  id: "b1",
-  name: "Софія",
-  email: "sofia@mail.com",
-  phone: null,
-  birthDate: null,
-  createdAt: "2026-11-30T10:00:00Z",
 };
 
 function html(node: ReactNode): string {
@@ -236,24 +226,14 @@ describe("«Дані для доставки» on /account", () => {
     expect(onSave).toHaveBeenCalled();
   });
 
-  it("between «Особисті дані» and «Вподобане»", () => {
-    const out = html(
-      <AccountView
-        buyer={buyer}
-        favoritesCount={0}
-        skipped={0}
-        busy={false}
-        error={null}
-        onLogout={() => {}}
-        delivery={<DeliveryProfileSection profile={null} onEdit={() => {}} />}
-      />,
+  it("right after «Особисті дані» in the tab «Дані»", () => {
+    const source = readFileSync(
+      "src/features/account/AccountDetails.tsx",
+      "utf8",
     );
-    const personal = out.indexOf(`>${buyerProfileTexts.personalTitle}</h2>`);
-    const delivery = out.indexOf(`>${t.title}</h2>`);
-    const favorites = out.indexOf(`>${buyerProfileTexts.favoritesTitle}</h2>`);
-    expect(personal).toBeGreaterThan(-1);
-    expect(delivery).toBeGreaterThan(personal);
-    expect(favorites).toBeGreaterThan(delivery);
+    expect(source).toMatch(
+      /<PersonalSection[\s\S]*<DeliveryProfileBlock[\s\S]*<PasswordForm/,
+    );
   });
 });
 
