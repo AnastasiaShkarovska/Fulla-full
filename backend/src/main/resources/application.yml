@@ -93,6 +93,9 @@ fulla:
     max-messages-per-hour: 30
     # An OPEN question waiting longer than this is highlighted in the brand cabinet
     answer-hours: 24
+  advertising:
+    # «Реклама на FULLA»: requests per minute from one IP address; above it -> 429
+    max-requests-per-minute: 3
   auth:
     # Login + register attempts per minute from one IP address; above it -> 429 (ADR-0006)
     max-attempts-per-minute: 10

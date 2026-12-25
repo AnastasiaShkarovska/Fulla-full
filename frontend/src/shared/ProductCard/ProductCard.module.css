@@ -237,12 +237,15 @@
 }
 
 /* Colour switching on the open card: the model's colours as circle buttons, the shown one
-   outlined, its name after them. */
+   outlined, its name right under its own circle. */
 .colorSwitch {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-half) var(--space-2);
+  /* Room for the name under the circles. */
+  padding-bottom: calc(var(--font-size-sm) * 1.5);
 }
 
 .colorSwitch .colors {
@@ -342,6 +345,22 @@
   margin: 0;
   color: var(--color-gray-text);
   font-size: var(--font-size-sm);
+}
+
+/* The open card's switcher: the name centred under the chosen circle (25px circles, the row's
+   gap between them); under the first one it starts at the row's left edge. */
+.colorSwitch .colorName {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--color-index, 0) * (25px + var(--space-1)) + 12.5px);
+  transform: translateX(-50%);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.colorSwitch .colorName[data-first] {
+  left: 0;
+  transform: none;
 }
 
 /* Wide card: photo left, narrow info column right. */

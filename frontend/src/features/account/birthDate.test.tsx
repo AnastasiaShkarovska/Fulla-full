@@ -1,5 +1,4 @@
 import { renderToString } from "react-dom/server";
-import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api/client";
 import type { BuyerMe } from "../../api/types";
@@ -13,7 +12,7 @@ import {
   knownBirthDate,
   todayIso,
 } from "../../shared/validation";
-import { AccountView } from "./AccountPage";
+import { PersonalSection } from "./AccountDetails";
 import { profileBody, profileErrors } from "./profileApi";
 
 // ADR-0027: the optional date of birth (it replaced the birth year of ADR-0024), shown on
@@ -29,34 +28,20 @@ const buyer: BuyerMe = {
 };
 
 function account(me: BuyerMe): string {
-  const html = renderToString(
-    <MemoryRouter>
-      <AccountView
-        buyer={me}
-        favoritesCount={0}
-        skipped={0}
-        busy={false}
-        error={null}
-        onLogout={() => undefined}
-      />
-    </MemoryRouter>,
-  );
-  return (
-    /<section[^>]*aria-labelledby="account-personal"[^>]*>[\s\S]*?<\/section>/.exec(
-      html,
-    )?.[0] ?? ""
+  return renderToString(
+    <PersonalSection buyer={me} onEdit={() => undefined} />,
   );
 }
 
+/** «+ Додати» in place of an empty value. */
+const ADD = '<dd><button type="button"[^>]*>\\+ Додати</button></dd>';
+
 describe("«Особисті дані» on /account", () => {
-  it("the phone and the age are always shown; empty ones say a muted «Не вказано»", () => {
+  it("the phone and the age are always shown; empty ones offer «+ Додати»", () => {
     const block = account(buyer);
-    expect(block).toMatch(
-      /<dt>Телефон<\/dt><dd class="[^"]*notSet[^"]*">Не вказано<\/dd>/,
-    );
-    expect(block).toMatch(
-      /<dt>Вік<\/dt><dd class="[^"]*notSet[^"]*">Не вказано<\/dd>/,
-    );
+    expect(block).toMatch(new RegExp(`<dt>Телефон</dt>${ADD}`));
+    expect(block).toMatch(new RegExp(`<dt>Вік</dt>${ADD}`));
+    expect(block).not.toContain("Не вказано");
     // In order: name, email, phone, age.
     const order = ["Імʼя", "Email", "Телефон", "Вік"].map((label) =>
       block.indexOf(`<dt>${label}</dt>`),
@@ -64,13 +49,13 @@ describe("«Особисті дані» on /account", () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it("an empty email also says «Не вказано» (a phone account)", () => {
+  it("an empty email also offers «+ Додати» (a phone account)", () => {
     const block = account({ ...buyer, email: null, phone: "+380671234567" });
-    expect(block).toMatch(/<dt>Email<\/dt><dd class="[^"]*notSet/);
+    expect(block).toMatch(new RegExp(`<dt>Email</dt>${ADD}`));
     expect(block).toContain("<dd>+380671234567</dd>");
   });
 
-  it("a missing or broken date of birth is «Не вказано», never «NaN років»", () => {
+  it("a missing or broken date of birth is «+ Додати», never «NaN років»", () => {
     // An older server answers without the field (undefined) or with the old year (a number).
     for (const birthDate of [
       undefined,
@@ -87,7 +72,7 @@ describe("«Особисті дані» on /account", () => {
         birthDate: birthDate as unknown as string | null,
       });
       expect(block, String(birthDate)).toMatch(
-        /<dt>Вік<\/dt><dd class="[^"]*notSet[^"]*">Не вказано<\/dd>/,
+        new RegExp(`<dt>Вік</dt>${ADD}`),
       );
       expect(block).not.toContain("NaN");
     }

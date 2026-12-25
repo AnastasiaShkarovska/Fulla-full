@@ -1,5 +1,6 @@
 import { apiGet, apiPost } from "../../api/client";
 import type {
+  AdminAdvertiseRequest,
   AdminLoginRequest,
   AdminRewards,
   RevokeRewardRequest,
@@ -62,4 +63,9 @@ export function revokeReward(
     `/api/admin/rewards/${encodeURIComponent(brandId)}/revoke`,
     body,
   );
+}
+
+/** «Заявки на рекламу» (api.md §2.10). */
+export function getAdvertiseRequests(): Promise<AdminAdvertiseRequest[]> {
+  return apiGet<AdminAdvertiseRequest[]>("/api/admin/advertise-requests");
 }

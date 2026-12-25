@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -17,8 +17,9 @@ import {
   isOptionalPhone,
   todayIso,
 } from "../../shared/validation";
+import { PersonalSection } from "./AccountDetails";
 import { AccountView } from "./AccountPage";
-import { BuyerProfileView } from "./BuyerProfilePage";
+import { PasswordForm, PersonalDataForm } from "./ProfileForms";
 import {
   applySavedProfile,
   passwordErrors,
@@ -44,7 +45,6 @@ function account(me: BuyerMe) {
       <AccountView
         buyer={me}
         favoritesCount={0}
-        skipped={0}
         busy={false}
         error={null}
         onLogout={noop}
@@ -66,42 +66,40 @@ function issues(result: {
 }
 
 describe("/account: «Особисті дані»", () => {
-  it("shows the name and the email, and «Редагувати» leading to /account/profile", () => {
-    const html = account(buyer);
-    const block =
-      /<section[^>]*aria-labelledby="account-personal"[^>]*>[\s\S]*?<\/section>/.exec(
-        html,
-      )?.[0] ?? "";
-    expect(block).toMatch(/<h2[^>]*>Особисті дані<\/h2>/);
+  const personal = (me: BuyerMe, editor?: ReactNode) =>
+    renderToString(
+      <PersonalSection buyer={me} onEdit={noop} editor={editor} />,
+    );
+
+  it("rows with the name and the email; «✎ Редагувати» on the right of the title", () => {
+    const block = personal(buyer);
     expect(block).toContain("<dd>Софія</dd>");
     expect(block).toContain("<dd>sofia@mail.com</dd>");
-    // Every field is shown, an empty one as «Не вказано» (birthDate.test.tsx).
-    expect(block).toContain("<dt>Телефон</dt>");
-    // The title and «✎ Редагувати» (a pencil and the text) on one row, the fields under them.
     expect(block).toMatch(
-      /<h2 id="account-personal"[^>]*>Особисті дані<\/h2><a[^>]*href="\/account\/profile"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span[^>]*>Редагувати<\/span><\/a><\/div><dl/,
-    );
-    // Under the greeting, before «Вподобане».
-    expect(html.indexOf("Привіт, Софія!")).toBeLessThan(
-      html.indexOf("Особисті дані"),
-    );
-    expect(html.indexOf("Особисті дані")).toBeLessThan(
-      html.indexOf("account-favorites"),
+      /<h2 id="account-personal"[^>]*>Особисті дані<\/h2><button[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span[^>]*>Редагувати<\/span><\/button><\/div><dl/,
     );
   });
 
   it("shows the phone when there is one", () => {
-    const html = account({ ...buyer, email: null, phone: "+380671234567" });
-    expect(html).toContain("<dt>Телефон</dt><dd>+380671234567</dd>");
+    expect(
+      personal({ ...buyer, email: null, phone: "+380671234567" }),
+    ).toContain("<dt>Телефон</dt><dd>+380671234567</dd>");
   });
 
-  it("/account/profile is protected like /account (RequireBuyer)", () => {
+  it("edited in place: the form instead of the rows, no «Редагувати»", () => {
+    const block = personal(buyer, <form />);
+    expect(block).toContain("<form>");
+    expect(block).not.toContain("<dl");
+    expect(block).not.toContain("Редагувати");
+  });
+
+  it("/account is protected (RequireBuyer)", () => {
     const find = (
       list: RouteObject[],
       parents: RouteObject[] = [],
     ): RouteObject[] | null => {
       for (const route of list) {
-        if (route.path === "/account/profile") return [...parents, route];
+        if (route.path === "/account") return [...parents, route];
         const found = route.children
           ? find(route.children, [...parents, route])
           : null;
@@ -117,17 +115,26 @@ describe("/account: «Особисті дані»", () => {
   });
 });
 
-describe("/account/profile: the page", () => {
-  const html = renderToString(
+/** Both forms of «Дані», as the tab shows them while the personal data is edited. */
+function forms(me: BuyerMe) {
+  return renderToString(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <BuyerProfileView buyer={buyer} />
+        <PersonalSection
+          buyer={me}
+          onEdit={noop}
+          editor={<PersonalDataForm buyer={me} onClose={noop} />}
+        />
+        <PasswordForm email={me.email} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+describe("/account/profile: the page", () => {
+  const html = forms(buyer);
 
   it("two forms with labelled fields", () => {
-    expect(html).toMatch(/<h1[^>]*>Редагування профілю<\/h1>/);
     expect(html).toMatch(/<h2[^>]*>Особисті дані<\/h2>/);
     expect(html).toMatch(/<h2[^>]*>Змінити пароль<\/h2>/);
     for (const id of [
@@ -178,15 +185,7 @@ describe("/account/profile: the page", () => {
   });
 
   it("a phone-only buyer gets the link without an email", () => {
-    const phoneOnly = renderToString(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <BuyerProfileView
-            buyer={{ ...buyer, email: null, phone: "+380671234567" }}
-          />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    const phoneOnly = forms({ ...buyer, email: null, phone: "+380671234567" });
     expect(phoneOnly).toContain('href="/forgot-password?for=buyer"');
   });
 
@@ -205,12 +204,12 @@ describe("/account/profile: the page", () => {
     );
   });
 
-  it("«Зберегти» and «Скасувати» (back to /account) in both forms; no sizes here", () => {
+  it("«Зберегти» and «Скасувати» (closes the form) in both forms; no sizes here", () => {
     expect(
       html.match(/<button[^>]*type="submit"[^>]*>Зберегти<\/button>/g),
     ).toHaveLength(2);
     expect(
-      html.match(/<a[^>]*href="\/account"[^>]*>Скасувати<\/a>/g),
+      html.match(/<button[^>]*type="button"[^>]*>Скасувати<\/button>/g),
     ).toHaveLength(2);
     expect(html).not.toMatch(/Розмір/);
   });
@@ -406,7 +405,7 @@ describe("/account/profile: server errors and success", () => {
     await applySavedProfile(queryClient, saved);
     // The greeting on /account and the header read this cache (useBuyerSession).
     expect(queryClient.getQueryData(buyerMeQueryKey)).toEqual(saved);
-    expect(account(saved)).toContain("Привіт, Софія П.!");
+    expect(account(saved)).toContain("Привіт, Софія П.");
   });
 
   it("success of the password change; a failure keeps the texts for the form", async () => {
@@ -428,109 +427,5 @@ describe("/account/profile: server errors and success", () => {
       ok: false,
       errors: { fields: { currentPassword: t.wrongCurrentPassword } },
     });
-  });
-});
-
-describe("/account: «Редагувати» and «Перейти у вподобане» are gold buttons", () => {
-  const read = (path: string) =>
-    readFileSync(
-      decodeURIComponent(new URL(path, import.meta.url).pathname),
-      "utf8",
-    );
-  const css = read("./AccountPage.module.css");
-  const tokens = read("../../shared/tokens.css");
-  const rule = (selector: string) =>
-    new RegExp(
-      `\\n${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`,
-    ).exec(css)?.[1] ?? "";
-
-  /** WCAG relative luminance contrast of two #rrggbb colours. */
-  function contrast(a: string, b: string): number {
-    const lum = (hex: string) => {
-      const [r, g, bl] = [1, 3, 5].map((i) => {
-        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
-    };
-    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-    return (hi! + 0.05) / (lo! + 0.05);
-  }
-  const token = (name: string) =>
-    new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`).exec(tokens)?.[1] ?? "";
-
-  it("gold tokens with dark text pass WCAG AA (≥ 4.5:1), also on hover", () => {
-    expect(token("color-gold")).toBe("#c9a44c");
-    expect(token("color-gold-hover")).toBe("#b08d3c");
-    expect(tokens).toMatch(/--color-on-gold:\s*var\(--color-black\);/);
-    const black = token("color-black");
-    expect(contrast(black, token("color-gold"))).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(black, token("color-gold-hover"))).toBeGreaterThanOrEqual(
-      4.5,
-    );
-  });
-
-  it("gold (the shared class), 47px tall with 17px text, never shrinking", () => {
-    const edit = rule(".edit");
-    expect(edit).toMatch(
-      /composes:\s*gold from "\.\.\/\.\.\/shared\/goldButton\.module\.css";/,
-    );
-    expect(edit).toMatch(/min-height:\s*var\(--account-edit-height\);/);
-    expect(edit).toMatch(/font-size:\s*var\(--account-edit-font-size\);/);
-    expect(tokens).toMatch(/--account-edit-height:\s*47px;/);
-    expect(tokens).toMatch(/--account-edit-font-size:\s*1\.0625rem;/);
-    expect(edit).toMatch(/flex:\s*none;/);
-    expect(edit).not.toMatch(/width:\s*100%/);
-  });
-
-  it("the fields: a 2 × 2 grid (one column on a phone); «✎ Редагувати» a small text link", () => {
-    expect(rule(".personal")).toMatch(
-      /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/,
-    );
-    expect(rule(".personal")).toMatch(/margin:\s*0;/);
-    expect(rule(".favorites")).toMatch(
-      /container:\s*account-card \/ inline-size;/,
-    );
-    expect(css).toMatch(
-      /@container account-card \(width < 360px\) \{\s*\.personal \{\s*grid-template-columns: minmax\(0, 1fr\);/,
-    );
-    const link = rule(".editLink,\n.editLink:hover:not(:disabled)");
-    expect(link).toMatch(/background:\s*none;/);
-    expect(link).toMatch(/border:\s*none;/);
-    expect(link).toMatch(/color:\s*var\(--account-link-color\);/);
-    // The pencil and the text stay a link, the title on the other side of the row.
-    expect(rule(".cardHead")).toMatch(/justify-content:\s*space-between;/);
-  });
-
-  it("the card titles share one small, uppercase, semibold style, on the left", () => {
-    const title = rule(".favoritesTitle");
-    expect(title).toMatch(/text-align:\s*left;/);
-    expect(title).toMatch(/text-transform:\s*uppercase;/);
-    expect(title).toMatch(/font-weight:\s*var\(--font-weight-semibold\);/);
-  });
-
-  it("«Мій кабінет» is the deep gold (≥ 4.5:1 on the white card); the greeting stays black", () => {
-    expect(token("color-gold-text")).toBe("#8c6b00");
-    expect(
-      contrast(token("color-gold-text"), token("color-white")),
-    ).toBeGreaterThanOrEqual(4.5);
-    expect(rule(".pageHeading")).toMatch(
-      /color:\s*var\(--account-heading-color\);/,
-    );
-    expect(tokens).toMatch(
-      /--account-heading-color:\s*var\(--color-gold-text\);/,
-    );
-    expect(rule(".title")).not.toMatch(/color:/);
-    expect(rule(".hello")).not.toMatch(/color:/);
-  });
-
-  it("«Перейти у вподобане →» is the card's link, pressed to its bottom", () => {
-    expect(rule(".goldLink")).toMatch(
-      /composes:\s*gold from "\.\.\/\.\.\/shared\/goldButton\.module\.css";/,
-    );
-    expect(account(buyer)).toMatch(
-      /<a[^>]*class="[^"]*cardLink[^"]*"[^>]*href="\/favorites"/,
-    );
-    expect(rule(".cardLink")).toMatch(/margin-top:\s*auto;/);
   });
 });

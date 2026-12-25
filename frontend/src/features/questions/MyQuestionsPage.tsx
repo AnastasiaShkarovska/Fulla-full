@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import type { QuestionSummary, QuestionThread } from "../../api/types";
+import { accountPath } from "../../shared/accountTabs";
 import { useDocumentTitle } from "../../shared/documentTitle";
 import { errorMessage } from "../../shared/errors";
 import { questionTexts as t } from "../../shared/messages";
@@ -108,16 +109,14 @@ export function MyQuestionsView({
   );
 }
 
-/** /questions «Мої питання»: the buyer's threads, newest activity first. */
-export function MyQuestionsPage() {
-  useDocumentTitle(`${t.myTitle} — FULLA`);
+/** «Питання» of the cabinet (/account?tab=questions): the threads, newest activity first. */
+export function MyQuestionsPanel() {
   const questions = useQuery({
     queryKey: myQuestionsKey,
     queryFn: getMyQuestions,
   });
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>{t.myTitle}</h1>
+    <div className={styles.panel}>
       {questions.isPending && <p role="status">{t.loading}</p>}
       {questions.isError && <p role="alert">{errorMessage(questions.error)}</p>}
       {questions.data !== undefined && (
@@ -173,7 +172,7 @@ export function MyQuestionPage() {
 
   return (
     <div className={styles.page}>
-      <Link to="/questions" className={styles.back}>
+      <Link to={accountPath("questions")} className={styles.back}>
         ← {t.back}
       </Link>
       {thread.isPending && <p role="status">{t.loading}</p>}

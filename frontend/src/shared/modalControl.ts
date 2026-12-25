@@ -60,14 +60,32 @@ export interface ScrollLockTarget {
   style: { overflow: string };
 }
 
+/** Open locks of each page: how many windows hold it, and the value before the first one. */
+const pageLocks = new WeakMap<
+  ScrollLockTarget,
+  { count: number; previous: string }
+>();
+
 /**
  * Stops the page behind a modal from scrolling (a native modal <dialog> does not do it) and
- * returns the cleanup that puts the previous value back.
+ * returns the cleanup. With windows over each other (the open card over «Примірка») the page
+ * stays locked until the last one is closed, in whatever order they go.
  */
 export function lockPageScroll(body: ScrollLockTarget): () => void {
-  const previous = body.style.overflow;
+  const lock = pageLocks.get(body) ?? {
+    count: 0,
+    previous: body.style.overflow,
+  };
+  lock.count += 1;
+  pageLocks.set(body, lock);
   body.style.overflow = "hidden";
+  let released = false;
   return () => {
-    body.style.overflow = previous;
+    if (released) return;
+    released = true;
+    lock.count -= 1;
+    if (lock.count > 0) return;
+    pageLocks.delete(body);
+    body.style.overflow = lock.previous;
   };
 }

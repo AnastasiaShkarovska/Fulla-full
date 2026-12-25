@@ -1,0 +1,91 @@
+/* «Замовлення» of the buyer's cabinet (/account?tab=orders): one white card, an order a row. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.list,
+.empty {
+  margin: 0;
+  border: var(--border-width) solid var(--color-catalog-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.list {
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+  padding: var(--space-2);
+}
+
+.item + .item {
+  border-top: var(--border-width) solid var(--color-catalog-line);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+}
+
+.number {
+  composes: textLink from "../../shared/touchTarget.module.css";
+  color: var(--color-olive-dark);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.number:hover,
+.action:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+}
+
+.number:focus-visible,
+.action:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
+  outline-offset: 2px;
+}
+
+.total {
+  white-space: nowrap;
+}
+
+.meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.emptyText {
+  margin: 0;
+}
+
+.action {
+  composes: textLink from "../../shared/touchTarget.module.css";
+  color: var(--color-olive-dark);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}

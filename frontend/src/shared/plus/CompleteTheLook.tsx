@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { getCompleteTheLook } from "../../api/client";
 import type { FeedCard } from "../../api/types";
-import { showFavoritesLimit, useFavoritesLimit } from "../favoritesLimit";
 import { plusTexts as t } from "../messages";
-import { ProductTile } from "../ProductCard/ProductTile";
-import { favoriteList, toggleFavorite, useProductList } from "../productLists";
+import { formatPrice } from "../price";
+import { ProductPhoto } from "../ProductCard/parts";
+import { SalePrice } from "../SalePrice/SalePrice";
 import styles from "./TryOn.module.css";
 
 /** The query of «Доповни образ» for one product: kept for 5 minutes, the row never jumps. */
@@ -29,6 +29,7 @@ export function CompleteTheLook({
   product,
   extra = [],
   selectedId,
+  onOpen,
   onPick,
 }: {
   /** Things shown first, before the suggestions (the outfit of «Приміряти образ»). */
@@ -37,9 +38,11 @@ export function CompleteTheLook({
   product: FeedCard;
   /** The suggestion tried on now (framed); null while the first thing is shown. */
   selectedId: string | null;
+  /** A click on a suggestion's photo: its open card over the window, which stays as it is. */
+  onOpen: (card: FeedCard) => void;
   /**
-   * A click on a suggestion (its card or «Приміряти»): the window tries it on with the same
-   * photo. Never a navigation: the page under the window stays as it is.
+   * «Приміряти» under a suggestion: the window tries it on with the same photo. Never a
+   * navigation: the page under the window stays as it is.
    */
   onPick: (card: FeedCard) => void;
 }) {
@@ -55,48 +58,37 @@ export function CompleteTheLook({
     staleTime: 5 * 60_000,
     retry: false,
   });
-  const favorites = useProductList(favoriteList);
-  const { limit } = useFavoritesLimit();
-  const favoriteIds = new Set(favorites.map((item) => item.id));
   const titleId = useId();
   return (
     <CompleteTheLookView
       titleId={titleId}
       productName={product.name}
       items={withExtra(product.id, extra, query.data?.items ?? [])}
-      favoriteIds={favoriteIds}
-      onLike={(card) => {
-        // Like the catalogue's ♥: a second click unlikes; over the limit the dialog explains.
-        if (toggleFavorite(card, favoriteList, limit) === "limit") {
-          showFavoritesLimit();
-        }
-      }}
       selectedId={selectedId}
+      onOpen={onOpen}
       onPick={onPick}
     />
   );
 }
 
 /**
- * Hook-free markup of «Доповни образ» (the tests call it in node): the title and a row of the
- * ONE small card (ProductTile, ♥ «Сподобалось» on its photo), each with «Приміряти» under it.
- * The card and «Приміряти» both pick it; the picked one is framed. The row scrolls sideways on
- * a phone.
+ * Hook-free markup of «Доповни образ» (the tests call it in node): the title and a row of
+ * things, each only its photo and price — one button that opens the thing's card — and a small
+ * «Приміряти» under it. The name is in the photo's alt and the buttons' labels. The one tried
+ * on now has a frame around its photo. The row scrolls sideways.
  */
 export function CompleteTheLookView({
   productName,
   items,
-  favoriteIds,
-  onLike,
   selectedId = null,
+  onOpen,
   onPick,
   titleId,
 }: {
   productName: string;
   items: readonly FeedCard[];
-  favoriteIds: ReadonlySet<string>;
-  onLike: (card: FeedCard) => void;
   selectedId?: string | null;
+  onOpen: (card: FeedCard) => void;
   onPick: (card: FeedCard) => void;
   /** The id of the title (CompleteTheLook gives useId()): the view has no hooks. */
   titleId: string;
@@ -117,15 +109,34 @@ export function CompleteTheLookView({
             className={styles.lookItem}
             data-selected={card.id === selectedId || undefined}
           >
-            <ProductTile
-              card={card}
-              heart={{
-                pressed: favoriteIds.has(card.id),
-                label: t.completeLookLike(card.name),
-                onToggle: () => onLike(card),
+            <button
+              type="button"
+              className={styles.lookOpen}
+              aria-label={t.completeLookOpenLabel(
+                card.name,
+                formatPrice(card.priceUah),
+              )}
+              data-look-open={card.id}
+              onClick={(event) => {
+                // Safari does not focus a clicked button; the card gives the focus back to it.
+                event.currentTarget.focus({ preventScroll: true });
+                onOpen(card);
               }}
-              onOpen={() => onPick(card)}
-            />
+            >
+              <span className={styles.lookPhoto}>
+                <ProductPhoto
+                  key={card.photoUrl}
+                  url={card.photoUrl}
+                  alt={card.name}
+                />
+              </span>
+              <SalePrice
+                card={card}
+                className={styles.lookPrice}
+                tag="span"
+                showEnd={false}
+              />
+            </button>
             <button
               type="button"
               className={styles.lookTryOn}

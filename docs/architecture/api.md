@@ -315,6 +315,15 @@ A review is written only by a buyer who **bought and received** the product: an 
 
 New error code: `REVIEW_NOT_PURCHASED`.
 
+### 2.10. «Реклама на FULLA» — advertising requests (2026-12-24)
+
+The form of `/advertise`; the table is `advertise_requests` (`V20270114_1200__advertise_requests.sql`). It keeps only the fields below, the time of the consent and the time of the request: no IP address and no account. `AdFormat` = `HOME_BANNER | FEED_BOOST | WEEKLY_LOOK | MENU_SELECTION | INSTAGRAM`.
+
+| Endpoint | Access | Contract |
+|---|---|---|
+| `POST /api/advertise-requests` | public (CSRF) | `{ brandName (2–50), contactName (1–50), email, phone? (stored as E.164), formats: AdFormat[] (≥ 1), message (1–1000), privacyAccepted: true }` → `204`. Any wrong field: `400 VALIDATION_FAILED` with `fields`. More than 3 a minute from one IP address: `429 TOO_MANY_REQUESTS` |
+| `GET /api/admin/advertise-requests` | admin | the 200 newest, newest first: `[{ id, brandName, contactName, email, phone?, formats, message, createdAt }]` |
+
 ---
 
 ## 3. Errors

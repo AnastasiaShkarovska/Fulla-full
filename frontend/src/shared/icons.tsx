@@ -350,6 +350,16 @@ export function SparkleIcon(props: IconProps) {
   );
 }
 
+/** A megaphone: «Реклама на FULLA». */
+export function MegaphoneIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={2} {...props}>
+      <path d="M4 9.5v5h3.5L16 19V5L7.5 9.5H4Z" />
+      <path d="M7.5 14.5 9 20h2.5l-1.2-3.9M19 9.5a4 4 0 0 1 0 5" />
+    </Icon>
+  );
+}
+
 /** A shop front: «Продавати на FULLA». */
 export function StoreIcon(props: IconProps) {
   return (

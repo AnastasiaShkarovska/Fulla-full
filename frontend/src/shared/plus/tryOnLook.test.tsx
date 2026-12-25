@@ -4,9 +4,11 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { FeedCard } from "../../api/types";
 import { plusTexts as t } from "../messages";
-import { ProductTile } from "../ProductCard/ProductTile";
+import { lockPageScroll } from "../modalControl";
+import { ProductModal } from "../SavedProducts/ProductModal";
 import { CompleteTheLookView } from "./CompleteTheLook";
-import { TryOnActionsView, TryOnDialogView } from "./TryOn";
+import { TryOnActionsView, TryOnCardOverlay, TryOnDialogView } from "./TryOn";
+import { TryOnPickContext } from "./tryOnPick";
 import {
   createTryOnResults,
   showThing,
@@ -70,34 +72,43 @@ function results(request = fakeRequest()) {
 }
 
 describe("a click on a thing in «Доповни образ»", () => {
-  const look = (selectedId: string | null, onPick: (c: FeedCard) => void) =>
+  const look = (onOpen: (c: FeedCard) => void, onPick: (c: FeedCard) => void) =>
     tree(
       <CompleteTheLookView
         productName={skirt.name}
         items={[shirt, top]}
-        favoriteIds={new Set()}
-        onLike={noop}
-        selectedId={selectedId}
+        onOpen={onOpen}
         onPick={onPick}
         titleId="look"
       />,
     );
 
-  it("picks it (its card and «Приміряти» alike) — no navigation, no other callback", () => {
+  const press = (node: ReactNode, attribute: string, id: string) => {
+    const [button] = findAll(node, (el) => el.props[attribute] === id);
+    expect(button?.type).toBe("button");
+    const focus = vi.fn();
+    (button?.props.onClick as (event: unknown) => void)({
+      currentTarget: { focus },
+    });
+    return focus;
+  };
+
+  it("its photo opens the card and takes the focus; nothing is tried on", () => {
+    const onOpen = vi.fn();
     const onPick = vi.fn();
-    const node = look(null, onPick);
-    const tiles = findAll(node, (el) => el.type === ProductTile);
-    expect(tiles).toHaveLength(2);
-    (tiles[0]?.props.onOpen as () => void)();
-    const buttons = findAll(
-      node,
-      (el) => el.props["data-look-try-on"] === "top",
-    );
-    (buttons[0]?.props.onClick as () => void)();
-    expect(onPick.mock.calls.map(([c]) => (c as FeedCard).id)).toEqual([
-      "shirt",
-      "top",
-    ]);
+    const focus = press(look(onOpen, onPick), "data-look-open", "shirt");
+    expect(onOpen.mock.calls).toEqual([[shirt]]);
+    expect(onPick).not.toHaveBeenCalled();
+    // The card gives the focus back to what had it: the photo.
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it("«Приміряти» tries it on; no card is opened", () => {
+    const onOpen = vi.fn();
+    const onPick = vi.fn();
+    press(look(onOpen, onPick), "data-look-try-on", "top");
+    expect(onPick.mock.calls).toEqual([[top]]);
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it("frames the picked one and says «Приміряється» on it", () => {
@@ -105,8 +116,7 @@ describe("a click on a thing in «Доповни образ»", () => {
       <CompleteTheLookView
         productName={skirt.name}
         items={[shirt, top]}
-        favoriteIds={new Set()}
-        onLike={noop}
+        onOpen={noop}
         selectedId="top"
         onPick={noop}
         titleId="look"
@@ -333,8 +343,67 @@ describe("the window with a suggestion tried on", () => {
     const tryOn = readFileSync("src/shared/plus/TryOn.tsx", "utf8");
     expect(tryOn).toContain("onOpen={() => setOpenCard(card)}");
     expect(tryOn).toMatch(
-      /overlay=\{\s*<ProductModal\s+product=\{openCard\}\s+onClose=\{\(\) => setOpenCard\(null\)\}/,
+      /overlay=\{\s*<TryOnCardOverlay\s+product=\{openCard\}\s+onClose=\{\(\) => setOpenCard\(null\)\}\s+onPick=\{show\}/,
     );
+    expect(tryOn).toContain("onOpen={setOpenCard}");
+  });
+
+  it("closing the card only closes it: the window keeps the same picture", () => {
+    const onClose = vi.fn();
+    const onPick = vi.fn();
+    const overlay = (product: FeedCard | null) =>
+      tree(
+        <TryOnCardOverlay
+          product={product}
+          onClose={onClose}
+          onPick={onPick}
+        />,
+      );
+    const [modal] = findAll(overlay(shirt), (el) => el.type === ProductModal);
+    (modal?.props.onClose as () => void)();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onPick).not.toHaveBeenCalled();
+    // The card is only the window's last child: with or without it the rest is the same.
+    const marker = <i data-card="" />;
+    const withCard = view({ overlay: marker });
+    expect(withCard).toContain('src="blob:1"');
+    expect(withCard.replace('<i data-card=""></i>', "")).toBe(view());
+  });
+
+  it("«Приміряти» of the open card closes it and tries the thing on in this window", () => {
+    const calls: string[] = [];
+    const node = tree(
+      <TryOnCardOverlay
+        product={shirt}
+        onClose={() => calls.push("close")}
+        onPick={(card) => calls.push(`pick ${card.id}`)}
+      />,
+    );
+    const [provider] = findAll(
+      node,
+      (el) => (el.type as unknown) === TryOnPickContext,
+    );
+    (provider?.props.value as (card: FeedCard) => void)(shirt);
+    expect(calls).toEqual(["close", "pick shirt"]);
+    const tryOn = readFileSync("src/shared/plus/TryOn.tsx", "utf8");
+    expect(tryOn).toContain(
+      "else if (pickInWindow !== null) pickInWindow(card);",
+    );
+  });
+
+  it("the page stays locked until both windows are closed, in any order", () => {
+    for (const order of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      const body = { style: { overflow: "auto" } };
+      const unlocks = [lockPageScroll(body), lockPageScroll(body)];
+      unlocks[order[0]!]!();
+      unlocks[order[0]!]!();
+      expect(body.style.overflow).toBe("hidden");
+      unlocks[order[1]!]!();
+      expect(body.style.overflow).toBe("auto");
+    }
   });
 
   it("Esc in the open card is left to it: the window closes only on its own Esc", () => {

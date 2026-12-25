@@ -1,10 +1,22 @@
-/* «Мої питання» (/questions, ADR-0035): the list of threads and one thread as a chat. FULLA's
-   green #4fa34a, no black (the darkest ink is green mixed into the theme's text colour). */
+/* «Питання» (/account?tab=questions, ADR-0035): the list of threads; /questions/:id: one thread
+   as a chat. The cabinet's white rows with a thin line, FULLA's dark green. */
+
+.page,
+.panel {
+  --q-green: var(--color-olive-dark);
+  --q-green-faint: color-mix(
+    in srgb,
+    var(--color-olive-dark) 5%,
+    var(--color-surface)
+  );
+  --q-ink: var(--color-olive-dark);
+}
+
+.panel {
+  min-width: 0;
+}
 
 .page {
-  --q-green: #4fa34a;
-  --q-green-faint: color-mix(in srgb, #4fa34a 7%, var(--color-surface));
-  --q-ink: color-mix(in srgb, #4fa34a 30%, var(--color-text));
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -37,7 +49,7 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -48,8 +60,8 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: 14px;
+  border: var(--border-width) solid var(--color-catalog-line);
+  border-radius: var(--radius-lg);
   background-color: var(--color-surface);
   color: var(--color-text);
   text-decoration: none;
@@ -140,7 +152,7 @@
   flex: none;
   padding: 2px var(--space-1);
   border-radius: 999px;
-  background-color: #4fa34a;
+  background-color: var(--q-green);
   color: var(--color-white);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
@@ -162,7 +174,7 @@
   min-height: var(--touch-target-min);
   padding: 0 var(--space-3);
   border-radius: 999px;
-  background-color: #4fa34a;
+  background-color: var(--q-green);
   color: var(--color-white);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;

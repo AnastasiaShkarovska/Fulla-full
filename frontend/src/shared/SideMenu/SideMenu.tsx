@@ -13,7 +13,6 @@ import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router";
 import logoPng from "../../assets/brand/fulla-logo.png";
 import { infoPath } from "../../features/info/InfoPage";
-import { loginPath } from "../../features/buyer-auth/loginTabs";
 import { useCheckoutEnabled, usePlatformDiscounts } from "../appConfig";
 import { useAvatarItems } from "../avatar/useAvatarItems";
 import { BuyerAvatar } from "../BuyerAvatar/BuyerAvatar";
@@ -39,6 +38,7 @@ import {
   PinIcon,
   PercentIcon,
   PlayStoreIcon,
+  MegaphoneIcon,
   MessageIcon,
   ReturnIcon,
   SparkleIcon,
@@ -56,6 +56,8 @@ import {
   sideMenuTexts as t,
   type InfoSlug,
 } from "../messages";
+import { ADVERTISE_PATH } from "../../features/advertise/advertisePath";
+import { SELL_PATH } from "../../features/sell/sellPath";
 import { CERTIFICATE_PATH } from "../../features/certificate/certificatePath";
 import { useBonuses } from "../bonuses";
 import { useMyQuestionsUnread } from "../questions/useQuestionsBadge";
@@ -73,12 +75,12 @@ export const ORDERS_PATH = "/account/orders";
 export const RETURNS_PATH = "/returns";
 /** «Мої питання» (ADR-0035): a logged-in buyer only. */
 export const QUESTIONS_PATH = "/questions";
-export const FOR_YOU_PATH = "/favorites?tab=for-you";
+export const FOR_YOU_PATH = "/for-you";
 
 /**
  * ☰ left of the FULLA logo and the side menu it opens (a native modal <dialog> sliding in from
  * the left): «Каталог», FULLA+, the buyer (or «Увійти»), «Вподобане», «Кошик», orders,
- * tracking, bonuses, «Для тебе», the city, «Продавати на FULLA», «Інформація» and the apps.
+ * tracking, bonuses, «Для тебе», the city, «Продавати на FULLA», «Реклама на FULLA», «Інформація» and the apps.
  * Closed by ✕, Esc, a click on the dimmed page and any link; the focus goes back to ☰.
  */
 export function SideMenu({ className }: { className?: string }) {
@@ -520,10 +522,11 @@ export function SideMenuView({
               <span className={styles.cityLabel}>{t.changeCity}</span>
               {city}
             </li>
+            <MenuRow to={SELL_PATH} icon={<StoreIcon />} label={t.sell} />
             <MenuRow
-              to={loginPath("brand")}
-              icon={<StoreIcon />}
-              label={t.sell}
+              to={ADVERTISE_PATH}
+              icon={<MegaphoneIcon />}
+              label={t.advertise}
             />
           </ul>
 

@@ -388,7 +388,7 @@ describe("where the name is shown", () => {
     expect(wardrobe(null)).toContain("Придумай ім&#x27;я своєму їжачку");
   });
 
-  it("/account: the name under the avatar", () => {
+  it("/account: the name is the small avatar's tooltip", () => {
     const buyer: BuyerMe = {
       id: "b1",
       name: "Софія",
@@ -403,7 +403,6 @@ describe("where the name is shown", () => {
           <AccountView
             buyer={buyer}
             favoritesCount={0}
-            skipped={0}
             busy={false}
             error={null}
             onLogout={noop}
@@ -411,7 +410,9 @@ describe("where the name is shown", () => {
           />
         </MemoryRouter>,
       );
-    expect(account("Фунтик")).toMatch(/<p class="[^"]*">Фунтик<\/p>/);
+    expect(account("Фунтик")).toMatch(
+      /<a(?=[^>]*href="\/account\/hedgehog")[^>]*title="Фунтик"/,
+    );
     expect(account(null)).not.toContain("Фунтик");
   });
 

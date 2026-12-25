@@ -3,8 +3,8 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { SubmitButton } from "./auth/FormMessage";
 
-// One gold button style for the buyer's cabinet: /account («Редагувати», «Перейти у
-// вподобане») and /account/profile («Зберегти»), from shared/goldButton.module.css.
+// One gold button style (the brand cabinet, /forgot-password), from
+// shared/goldButton.module.css. The buyer's cabinet has none: its buttons are green.
 const read = (path: string) =>
   readFileSync(
     decodeURIComponent(new URL(path, import.meta.url).pathname),
@@ -12,7 +12,7 @@ const read = (path: string) =>
   );
 const gold = read("./goldButton.module.css");
 const auth = read("./auth/AuthForm.module.css");
-const profilePage = read("../features/account/BuyerProfilePage.tsx");
+const profileForms = read("../features/account/ProfileForms.tsx");
 
 function rule(css: string, selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -39,7 +39,7 @@ describe("the cabinet's gold button", () => {
     );
   });
 
-  it("«Зберегти» on /account/profile is gold, the auth pages keep their green button", () => {
+  it('tone="gold" is gold; the auth pages and the forms of /account keep the green button', () => {
     expect(rule(auth, ".submitGold")).toMatch(
       /composes:\s*gold from "\.\.\/goldButton\.module\.css";/,
     );
@@ -51,7 +51,6 @@ describe("the cabinet's gold button", () => {
       <SubmitButton busy={false} label="Увійти" busyLabel="…" />,
     );
     expect(greenHtml).not.toMatch(/submitGold/);
-    // Both forms of the page (data and password).
-    expect(profilePage.match(/tone="gold"/g)).toHaveLength(2);
+    expect(profileForms).not.toContain('tone="gold"');
   });
 });

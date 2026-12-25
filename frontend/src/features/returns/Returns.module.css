@@ -79,12 +79,20 @@
   overflow-wrap: anywhere;
 }
 
-/* Card headings in the cabinets' gold. */
+/* Card headings: the brand cabinet's gold; on the buyer's pages the captions of /account. */
 .subtitle {
   margin: 0;
   color: var(--color-gold-text-deep);
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
+}
+
+:global(.layout--buyer) .subtitle {
+  color: var(--catalog-muted);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .text,
@@ -105,8 +113,9 @@
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-3);
-  /* The cabinets' cards: white, a thin warm gold frame. */
-  border: var(--border-width) solid var(--color-cream-border);
+  /* White cards: the brand cabinet's warm frame, the buyer's neutral one (--returns-line). */
+  border: var(--border-width) solid
+    var(--returns-line, var(--color-cream-border));
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
 }
@@ -147,6 +156,12 @@
 
 .primary:hover {
   background-color: var(--search-find-background-hover);
+}
+
+/* The buyer's main action: the dark green of /account. */
+:global(.layout--buyer) .primary {
+  background-color: var(--color-olive-dark);
+  color: var(--color-white);
 }
 
 .primary:disabled {

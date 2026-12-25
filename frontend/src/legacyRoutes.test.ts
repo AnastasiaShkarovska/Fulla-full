@@ -8,6 +8,7 @@ async function landing(from: string) {
       ...legacyRoutes,
       { path: "/favorites", element: null },
       { path: "/login", element: null },
+      { path: "/account", element: null },
     ],
     { initialEntries: [from] },
   );
@@ -31,5 +32,11 @@ describe("old addresses", () => {
 
   it("/brand/login redirects to the brand tab of /login", async () => {
     expect(await landing("/brand/login")).toBe("/login?tab=brand");
+  });
+
+  it("the former pages of the buyer's cabinet are tabs of /account", async () => {
+    expect(await landing("/account/orders")).toBe("/account?tab=orders");
+    expect(await landing("/account/profile")).toBe("/account?tab=details");
+    expect(await landing("/questions")).toBe("/account?tab=questions");
   });
 });

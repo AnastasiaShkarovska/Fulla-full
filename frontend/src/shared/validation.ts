@@ -1,9 +1,10 @@
 import { z } from "zod";
-import type { ErrorCode } from "../api/types";
+import { AD_FORMATS, type ErrorCode } from "../api/types";
 import { CATEGORY_KEYS } from "./categories";
 import { GENDER_KEYS } from "./genders";
 import { parseLoginId } from "./loginId";
 import {
+  advertiseTexts,
   brandNameInvalidMessage,
   buyerAuthTexts,
   buyerProfileTexts,
@@ -758,3 +759,32 @@ export function isValidHedgehogName(raw: string): boolean {
   const value = hedgehogNameValue(raw);
   return value === null || HEDGEHOG_NAME.test(value);
 }
+
+export const ADVERTISE_MESSAGE_MAX = 1000;
+
+/** «Залишити заявку» of /advertise (AdvertiseRequestBody on the backend); fields in form order. */
+export const advertiseRequestSchema = z.object({
+  brandName,
+  contactName: personName,
+  email: loginEmail,
+  phone: z
+    .string()
+    .trim()
+    .refine(
+      (phone) => phone === "" || parseLoginId(phone)?.kind === "phone",
+      advertiseTexts.form.phoneInvalid,
+    ),
+  formats: z
+    .array(z.enum(AD_FORMATS))
+    .min(1, advertiseTexts.form.formatsRequired),
+  message: z
+    .string()
+    .trim()
+    .min(1, { message: advertiseTexts.form.messageRequired, abort: true })
+    .max(ADVERTISE_MESSAGE_MAX, advertiseTexts.form.messageTooLong),
+  privacyAccepted: z
+    .boolean()
+    .refine((accepted) => accepted, advertiseTexts.form.privacyRequired),
+});
+
+export type AdvertiseRequestForm = z.infer<typeof advertiseRequestSchema>;

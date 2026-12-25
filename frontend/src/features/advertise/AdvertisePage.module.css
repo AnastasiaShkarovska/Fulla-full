@@ -1,0 +1,51 @@
+/* /advertise: what differs from /sell (features/sell/SellPage.module.css). */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: calc(var(--space-4) * 1.5) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-sell-dark);
+  color: var(--color-fixed-white);
+}
+
+.hero a:focus-visible {
+  outline-color: var(--color-fixed-white);
+}
+
+.title {
+  max-width: 20em;
+  margin: 0;
+  color: var(--color-fixed-white);
+  line-height: var(--line-height-tight);
+  hyphens: manual;
+}
+
+.lead {
+  max-width: 34em;
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.formats > li {
+  display: flex;
+  flex-direction: column;
+}
+
+/* At the bottom of every card, whatever the length of its text. */
+.price {
+  margin: auto 0 0;
+  padding-top: var(--space-2);
+  font-weight: var(--font-weight-semibold);
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    padding: calc(var(--space-4) * 2);
+  }
+
+  ul.formats {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

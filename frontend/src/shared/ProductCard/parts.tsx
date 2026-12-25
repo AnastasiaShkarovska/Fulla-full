@@ -83,7 +83,7 @@ export function useNoDragStart(
  * Photo with a placeholder on error; the text and the buttons keep working (US-08.2 S2, NFR-10).
  * With `onError` (the catalogue and the swipe feed) the page is told, and it hides the card.
  */
-function ProductPhoto({
+export function ProductPhoto({
   url,
   alt,
   onError,
@@ -411,6 +411,7 @@ function ColorSwatch({ color }: { color: ProductColor }) {
  */
 function ColorButtons({ colors, activeId, onSelect }: ColorSwitch) {
   const active = colors.find((color) => color.productId === activeId);
+  const activeIndex = colors.findIndex((color) => color.productId === activeId);
   return (
     <div className={styles.colorSwitch}>
       <ul className={styles.colors} aria-label={t.colors}>
@@ -461,7 +462,13 @@ function ColorButtons({ colors, activeId, onSelect }: ColorSwitch) {
         })}
       </ul>
       {active !== undefined && (
-        <p className={styles.colorName} aria-live="polite">
+        <p
+          className={styles.colorName}
+          aria-live="polite"
+          // Under its own circle: the CSS places it by the circle's position in the row.
+          data-first={activeIndex === 0 || undefined}
+          style={{ "--color-index": activeIndex } as CSSProperties}
+        >
           {active.label}
         </p>
       )}

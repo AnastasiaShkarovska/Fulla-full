@@ -540,19 +540,16 @@
     outline-offset: var(--focus-ring-width);
   }
 
-  /* A panel under the header, as wide as the page's content, up to 70vh (then it scrolls
-     inside); the darkened page shows below it. No shadow, no frame. */
+  /* A panel under the header, the full width of the page (its content stays as wide as the
+     page's content, .inner), up to 70vh (then it scrolls inside); the darkened page shows
+     below it. No shadow, no frame. */
   .panel {
     position: absolute;
     top: 100%;
     right: 0;
     left: 0;
-    width: min(
-      100%,
-      var(--container-wide) + 2 * var(--catalog-menu-panel-padding)
-    );
+    width: 100%;
     max-height: var(--catalog-menu-panel-max-height);
-    margin-inline: auto;
     overflow-y: auto;
     overscroll-behavior: contain;
     background-color: var(--color-catalog-bg);
@@ -572,6 +569,11 @@
     display: grid;
     grid-template-columns: 180px minmax(0, 1fr);
     align-items: stretch;
+    width: min(
+      100%,
+      var(--container-wide) + 2 * var(--catalog-menu-panel-padding)
+    );
+    margin-inline: auto;
     padding: var(--space-3) var(--catalog-menu-panel-padding);
   }
 
@@ -683,7 +685,7 @@
 
 /* As wide as the wide pages' container from 1440px (index.css .layout--wide). */
 @media (min-width: 1440px) {
-  .panel {
+  .inner {
     width: min(
       100%,
       var(--container-xwide) + 2 * var(--catalog-menu-panel-padding)

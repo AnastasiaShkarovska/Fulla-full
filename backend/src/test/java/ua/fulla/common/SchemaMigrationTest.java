@@ -61,6 +61,8 @@ class SchemaMigrationTest {
             // brand rewards: daily snapshots, «Бренд тижня», the administrator's removals (ADR-0037)
             "brand_rewards", "brand_of_week", "brand_reward_revocations",
             // «Пошиття під мірки»: the buyer's saved measurements (api.md §2.8)
-            "buyer_measurements");
+            "buyer_measurements",
+            // «Реклама на FULLA»: the requests of /advertise (api.md §2.10)
+            "advertise_requests");
     }
 }

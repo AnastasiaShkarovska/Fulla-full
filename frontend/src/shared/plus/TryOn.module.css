@@ -280,8 +280,8 @@
   font-size: var(--font-size-sm);
 }
 
-/* «Доповни образ» under the picture: a row of small cards, each with «Приміряти»; it scrolls
-   sideways on a phone. */
+/* «Доповни образ» under the picture: a row of photos with their prices, each with a small
+   «Приміряти»; the row scrolls sideways. */
 .look {
   display: flex;
   flex-direction: column;
@@ -309,20 +309,90 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* Phone: two things a screen and the edge of the third; the rest scroll sideways. */
 .lookItem {
   display: flex;
-  flex: 0 0 152px;
+  flex: 0 0 calc((100% - 2 * var(--space-2)) / 2.15);
+  container-type: inline-size;
+  min-width: 0;
   flex-direction: column;
   gap: var(--space-1);
   scroll-snap-align: start;
 }
 
+/* The photo and the price: one button (none of the site's button look), it opens the card. */
+.lookOpen,
+.lookOpen:hover:not(:disabled) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--color-black);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.lookPhoto {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-offwhite);
+}
+
+.lookPhoto img {
+  object-fit: cover;
+  object-position: top;
+}
+
+/* The frames lie inside the photo's box: the scrolling row would cut an outer one off. */
+.lookItem[data-selected] .lookPhoto::after,
+.lookOpen:focus-visible .lookPhoto::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--color-olive-dark);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+}
+
+.lookOpen:focus-visible {
+  outline: none;
+}
+
+.lookOpen:focus-visible .lookPhoto::after {
+  border-width: 4px;
+}
+
+/* The price of the grid's tile (ProductCard.module.css, a narrow tile); smaller on a phone, so
+   «12879 грн» fits under its photo. */
+.lookPrice {
+  font-family: var(--font-heading);
+  font-size: clamp(14px, 15cqi, 22px);
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* Compact, pressed to the bottom: on one level across the row. */
 .lookTryOn {
   composes: tryOn;
-  height: 36px;
-  min-height: 36px;
+  height: 32px;
+  min-height: 32px;
+  margin-top: auto;
   margin-bottom: 0;
-  font-size: 12px;
+  font-size: 11px;
 }
 
 @media (min-width: 1024px) {
@@ -337,11 +407,9 @@
     grid-area: look;
   }
 
-  /* Six cards fit the window's width: no sideways scroll on a laptop. */
+  /* Four things a row; the rest scroll sideways (snapping to a thing). */
   .lookItem {
-    flex: 1 1 0;
-    min-width: 120px;
-    max-width: 160px;
+    flex: 0 0 calc((100% - 3 * var(--space-2)) / 4);
   }
 }
 
@@ -488,13 +556,6 @@
 
 .resultLike[aria-pressed="true"] .resultLikeIcon {
   fill: currentColor;
-}
-
-/* The suggestion tried on now: framed in olive. */
-.lookItem[data-selected] {
-  padding: var(--space-half);
-  border: 2px solid var(--color-olive-dark);
-  border-radius: var(--radius-md);
 }
 
 .lookTryOn[aria-pressed="true"] {

@@ -245,11 +245,19 @@ describe("links", () => {
       "/info/tracking",
       "/info/bonuses",
       FOR_YOU_PATH,
-      "/login?tab=brand",
+      "/sell",
+      "/advertise",
       "/plus",
     ]) {
       expect(out).toContain(`href="${href}"`);
     }
+  });
+
+  it("«Реклама на FULLA» comes right after «Продавати на FULLA»", () => {
+    const out = html();
+    const hrefs = [...out.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    expect(hrefs[hrefs.indexOf("/sell") + 1]).toBe("/advertise");
+    expect(out).toContain(t.advertise);
   });
 
   it("«Інформація»: all 8 placeholders lead to /info/*", () => {

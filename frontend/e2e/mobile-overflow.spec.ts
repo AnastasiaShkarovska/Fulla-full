@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { AUTH_DIR } from "./paths";
+import { mockAdvertise } from "./advertiseMocks";
 import { mockNewArrivals } from "./newArrivalsMocks";
 import { mockReturns, type ReturnsMock } from "./returnsMocks";
 import { mockRewards, type RewardsMock } from "./rewardsMocks";
@@ -43,7 +44,7 @@ type Route = {
    * Returns and exchanges (ADR-0034): their API answered by e2e/returnsMocks.ts; «Новинки»
    * (ADR-0036): GET /api/search?new=true by e2e/newArrivalsMocks.ts.
    */
-  mock?: ReturnsMock | RewardsMock | "new-arrivals";
+  mock?: ReturnsMock | RewardsMock | "new-arrivals" | "advertise-admin";
 };
 
 const INFO_SLUGS = [
@@ -84,6 +85,8 @@ const ROUTES: Route[] = [
   { name: "sales", path: "/sales", overlays: ["filters"] },
   { name: "favorites", path: "/favorites" },
   { name: "plus", path: "/plus" },
+  { name: "sell", path: "/sell", overlays: ["menu"] },
+  { name: "advertise", path: "/advertise" },
   { name: "style", path: "/account/style" },
   { name: "terms", path: "/terms" },
   ...INFO_SLUGS.map((slug) => ({
@@ -101,6 +104,14 @@ const ROUTES: Route[] = [
   { name: "checkout", path: "/checkout", who: "buyer" },
   { name: "account", path: "/account", who: "buyer", overlays: ["menu"] },
   { name: "account-hedgehog", path: "/account/hedgehog", who: "buyer" },
+  // The tabs of the cabinet; the old addresses below lead to them.
+  { name: "account-details", path: "/account?tab=details", who: "buyer" },
+  {
+    name: "account-details-edit",
+    path: "/account?tab=details&edit=personal",
+    who: "buyer",
+  },
+  { name: "account-returns", path: "/account?tab=returns", who: "buyer" },
   { name: "account-profile", path: "/account/profile", who: "buyer" },
   { name: "account-orders", path: "/account/orders", who: "buyer" },
   // «Запитати бренд» (ADR-0035): «Мої питання», and the question dialog (a bottom sheet on a
@@ -182,6 +193,11 @@ const ROUTES: Route[] = [
     mock: "rewards-brand",
   },
   { name: "admin-rewards", path: "/admin/rewards", mock: "rewards-admin" },
+  {
+    name: "admin-advertise",
+    path: "/admin/advertise",
+    mock: "advertise-admin",
+  },
 ];
 
 const OPENERS: Record<Exclude<Overlay, "card" | "ask">, RegExp> = {
@@ -455,6 +471,7 @@ for (const screen of SCREENS) {
 
           const states: Record<string, Audit> = {};
           if (route.mock === "new-arrivals") await mockNewArrivals(page);
+          else if (route.mock === "advertise-admin") await mockAdvertise(page);
           else if (route.mock?.startsWith("rewards-"))
             await mockRewards(page, route.mock as RewardsMock);
           else if (route.mock !== undefined)

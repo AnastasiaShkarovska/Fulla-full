@@ -32,7 +32,12 @@ import styles from "./ForYou.module.css";
  * A buyer's rows come from the account; a guest sends the likes and skips of this browser. A
  * like anywhere asks again (the liked IDs are in the query key); a purchase invalidates it.
  */
-export function ForYou() {
+export function ForYou({
+  hiddenTitle = true,
+}: {
+  /** false on /for-you, whose own visible title says the same. */
+  hiddenTitle?: boolean;
+} = {}) {
   const session = useBuyerSession();
   const saved = useProductList(favoriteList);
   const likedIds = useMemo(() => saved.map((item) => item.id), [saved]);
@@ -58,7 +63,7 @@ export function ForYou() {
   return (
     <>
       {/* The page's title for screen readers; the tab above says the same. */}
-      <h1 className={styles.hiddenTitle}>{t.forYouTab}</h1>
+      {hiddenTitle && <h1 className={styles.hiddenTitle}>{t.forYouTab}</h1>}
       <ForYouView
         rows={query.data?.rows ?? null}
         failed={query.isError}

@@ -90,10 +90,9 @@
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-3);
-  border: var(--border-width) solid var(--color-cream-border);
+  border: var(--border-width) solid var(--account-card-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
-  box-shadow: var(--shadow-md);
 }
 
 @media (max-width: 359px) {
@@ -102,14 +101,14 @@
   }
 }
 
-/* Gold capitals (the deep gold reads on white: 5.0:1). */
+/* Small muted capitals, as the section captions of /account. */
 .groupTitle {
   margin: 0;
-  color: var(--color-gold-text);
+  color: var(--account-heading-color);
   font-family: var(--font-body);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -172,7 +171,7 @@
 .save:focus-visible,
 .reset:focus-visible,
 .chipsToggle:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-gold);
+  outline: var(--focus-ring-width) solid var(--color-olive-dark);
   outline-offset: 2px;
 }
 
@@ -414,10 +413,9 @@
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-3);
-  border: var(--border-width) solid var(--color-gold);
+  border: var(--border-width) solid var(--color-olive-dark);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
-  box-shadow: var(--shadow-md);
 }
 
 @media (min-width: 768px) {
@@ -431,11 +429,11 @@
 
 .summaryTitle {
   margin: 0;
-  color: var(--color-gold-text);
+  color: var(--account-heading-color);
   font-family: var(--font-body);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -479,9 +477,9 @@
   gap: var(--space-half);
   min-height: 36px;
   padding: 0 var(--space-1) 0 var(--space-2);
-  border: var(--border-width) solid var(--color-cream-border);
+  border: var(--border-width) solid var(--account-card-border);
   border-radius: var(--radius-pill);
-  background-color: var(--color-gold-tint);
+  background-color: var(--color-surface-2);
   color: var(--color-text);
   font: inherit;
   font-size: var(--font-size-sm);
