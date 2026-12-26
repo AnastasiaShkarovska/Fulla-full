@@ -1,9 +1,43 @@
-/* /sell: «Продавати на FULLA». Mobile-first; the colours only from tokens.css. */
+/* /sell: «Продавати на FULLA». Mobile-first; the colours only from tokens.css. /advertise uses
+   this file too: .page, .section, .finalCta, .why, .whyIcon, .terms, .cardTitle, .cardText. */
 .page {
   display: flex;
   flex-direction: column;
   gap: calc(var(--space-4) * 2);
   padding-block: var(--space-3) var(--space-4);
+}
+
+/* The dark hero touches the header and the dark banner ends the page. */
+.sell {
+  padding-block: 0;
+}
+
+.sell .section > h2 {
+  max-width: 22em;
+  font-size: clamp(1.375rem, 3vw, 2.625rem);
+  hyphens: manual;
+}
+
+/* ---------- Full-width bands ---------- */
+
+/* The colour goes on to the window's edges as a border image: unlike a 100vw box it never makes
+   the page wider than the window. --band-out: how far it goes beyond the block on each side. */
+.hero,
+.facts,
+.final {
+  --band: var(--color-header-background);
+  --band-out: 0px 100vmax;
+  border-image: conic-gradient(var(--band) 0 0) fill 0 / 0 / var(--band-out);
+}
+
+/* Also over the header's bottom margin (24–32px), under the header itself. */
+.hero {
+  --band-out: var(--space-4) 100vmax 0px;
+}
+
+/* Also over the bottom padding of .layout-main. */
+.final {
+  --band-out: 0px 100vmax var(--space-4);
 }
 
 /* ---------- Hero ---------- */
@@ -12,294 +46,192 @@
   display: grid;
   gap: var(--space-4);
   align-items: center;
+  padding-block: var(--space-3) calc(var(--space-4) * 1.5);
+  color: var(--color-fixed-white);
 }
 
 .heroText {
   min-width: 0;
 }
 
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0 0 var(--space-2);
-  padding: var(--space-half) var(--space-2) var(--space-half) var(--space-1);
-  border: var(--border-width) solid var(--color-catalog-line);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-surface);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-}
-
-.pillIcon {
-  width: 28px;
-  height: 28px;
-}
-
 .title {
-  line-height: var(--line-height-tight);
+  margin: 0;
+  color: var(--color-fixed-white);
+  font-size: clamp(1.625rem, 3.5vw, 3.125rem);
+  line-height: 1.1;
   hyphens: manual;
-}
-
-.gold {
-  color: var(--color-gold-text);
+  text-wrap: balance;
 }
 
 .lead {
-  max-width: 34em;
-  margin: 0 0 var(--space-2);
+  max-width: 30em;
+  margin: var(--space-3) 0 0;
   font-size: var(--font-size-lg);
-}
-
-.points {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0 0 var(--space-3);
-  padding: 0;
-  list-style: none;
-}
-
-.points li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-weight: var(--font-weight-medium);
-}
-
-.points svg,
-.terms svg {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  color: var(--color-gold-text);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-4);
 }
 
 .cta,
 .finalCta {
+  composes: gold from "../../shared/goldButton.module.css";
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
   min-height: 52px;
   padding: var(--space-1) var(--space-3);
   text-align: center;
 }
 
-.cta,
-.cta:hover {
-  border: var(--border-width) solid var(--color-sell-button);
-  border-radius: var(--radius-md);
-  background-color: var(--color-sell-button);
-  color: var(--color-fixed-white);
-  font-weight: var(--font-weight-semibold);
-  text-decoration: none;
-  transition: background-color var(--transition-fast);
-}
-
-.cta:hover {
-  background-color: var(--color-sell-dark);
-}
-
-.finalCta {
-  composes: gold from "../../shared/goldButton.module.css";
-}
-
-/* On the dark banner the gold button's own dark ring would not show. */
-.final .finalCta:focus-visible {
-  outline-color: var(--color-fixed-white);
-}
-
-.textLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-target-min);
-  font-weight: var(--font-weight-semibold);
-}
-
-/* ---------- The hero's picture ---------- */
-
-.picture {
-  position: relative;
-  justify-self: center;
-  width: 100%;
-  max-width: 340px;
-  /* The note hangs below the phone, over its frame only: «✕» and «♥» stay in view. */
-  padding-bottom: 150px;
-}
-
-.phone {
-  width: 230px;
-  max-width: 82%;
-  padding: 12px;
-  border: 6px solid var(--color-sell-dark);
-  border-radius: 32px;
-  background-color: var(--color-catalog-bg);
-  box-shadow: var(--shadow-lg);
-}
-
-/* Cuts the card that is swiped away. */
-.deck {
-  position: relative;
-  overflow: hidden;
-  border-radius: 14px;
-  aspect-ratio: 3 / 4.6;
-}
-
-.nextCard,
-.swipeCard {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border: var(--border-width) solid var(--color-catalog-line);
-  border-radius: 14px;
-  background-color: var(--color-surface);
-}
-
-.nextCard {
-  display: grid;
-  place-items: center;
-}
-
-.nextCard img,
-.photo img[width] {
-  width: 72px;
-  height: 72px;
-  opacity: 0.5;
-}
-
-.swipeCard {
-  display: flex;
-  flex-direction: column;
-  animation: sell-swipe 7s ease-in-out infinite;
-}
-
-.photo {
-  display: grid;
-  flex: 1;
-  place-items: center;
-  min-height: 0;
-  background-color: var(--color-catalog-bg);
-}
-
-.photo img:not([width]) {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  object-fit: cover;
-}
-
-.caption {
-  display: flex;
-  gap: var(--space-half);
-  margin: 0;
-  padding: 10px 12px;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  white-space: nowrap;
-}
-
-.captionName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.swipeButtons {
-  display: flex;
-  justify-content: center;
-  gap: var(--space-3);
-  padding-top: 12px;
-}
-
-.swipeButtons span {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: var(--border-width) solid var(--color-catalog-line);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-surface);
-}
-
-.swipeButtons svg {
-  width: 20px;
-  height: 20px;
-}
-
-.swipeButtons .like {
-  border-color: var(--color-sell-button);
-  background-color: var(--color-sell-button);
-  color: var(--color-fixed-white);
-}
-
-.note {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 210px;
-  padding: var(--space-2);
-  border: var(--border-width) solid var(--color-sell-button);
-  border-radius: 12px;
-  background-color: var(--color-sell-dark);
-  box-shadow: var(--shadow-lg);
-  color: var(--color-fixed-white);
-  font-size: var(--font-size-sm);
-}
-
-.note p {
-  margin: 0 0 var(--space-half);
-}
-
-.note .noteTitle {
-  color: var(--color-gold);
-  font-size: var(--font-size-xs);
+.cta.cta,
+.cta.cta:hover:not(:disabled) {
+  min-height: 60px;
+  padding-inline: var(--space-4);
   font-weight: var(--font-weight-bold);
   letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
 }
 
-.note .noteExample {
+/* On the dark bands the gold button's own dark ring would not show. */
+.hero a:focus-visible,
+.final a:focus-visible {
+  outline-color: var(--color-fixed-white);
+}
+
+.textLink,
+.textLink:hover {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-fixed-white);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+/* ---------- The hero's picture: three products ---------- */
+
+.fan {
+  display: grid;
+  grid-template-columns: 26% 48% 26%;
+  align-items: center;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+/* Wider than their columns: they go behind the middle card. */
+.fanLeft,
+.fanRight {
+  width: 124%;
+  aspect-ratio: 3 / 4;
+}
+
+.fanLeft {
+  transform: translateX(6%) rotate(-8deg);
+}
+
+.fanRight {
+  justify-self: end;
+  transform: translateX(-6%) rotate(8deg);
+}
+
+.fanMain {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-surface);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  color: var(--color-text);
+}
+
+.fanMain .photo {
+  aspect-ratio: 4 / 5;
+  height: auto;
+}
+
+.caption {
+  display: grid;
+  gap: var(--space-half);
   margin: 0;
-  font-size: var(--font-size-xs);
-  text-align: right;
-  opacity: 0.75;
+  padding: 12px 14px 16px;
+  font-size: var(--font-size-sm);
 }
 
-/* Rests, goes right, comes back unseen under the next card's place. */
-@keyframes sell-swipe {
-  0%,
-  55% {
-    opacity: 1;
-    transform: none;
-  }
-
-  75% {
-    opacity: 1;
-    transform: translateX(115%) rotate(12deg);
-  }
-
-  76%,
-  88% {
-    opacity: 0;
-    transform: none;
-  }
-
-  100% {
-    opacity: 1;
-    transform: none;
-  }
+.captionName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .swipeCard {
-    animation: none;
-  }
+.captionPrice {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-heading);
+}
+
+.like {
+  position: absolute;
+  top: 40%;
+  right: -22px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-sell-like);
+  color: var(--color-fixed-white);
+}
+
+.like svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+
+.photo {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--color-avatar-bg);
+}
+
+.photoImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: top;
+}
+
+.noPhoto {
+  width: 60%;
+  max-width: 96px;
+  height: auto;
+}
+
+/* ---------- The three facts under the hero ---------- */
+
+.facts {
+  --band: var(--color-gold);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: var(--space-3) 0;
+  color: var(--color-on-gold);
+  font-weight: var(--font-weight-semibold);
+  list-style: none;
 }
 
 /* ---------- Sections ---------- */
@@ -313,6 +245,7 @@
   margin-bottom: var(--space-3);
 }
 
+/* The cards of /advertise. */
 .why,
 .steps,
 .terms {
@@ -330,6 +263,18 @@
   border: var(--border-width) solid var(--color-catalog-line);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
+}
+
+.terms > li {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.terms svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--color-gold-text);
 }
 
 .whyIcon {
@@ -360,49 +305,145 @@
   color: var(--color-text-muted);
 }
 
+/* ---------- «Від реєстрації до продажу» ---------- */
+
 .steps {
-  gap: var(--space-3);
+  gap: var(--space-4) var(--space-3);
 }
 
 .steps > li {
   min-width: 0;
-  padding-top: var(--space-2);
-  border-top: var(--border-width) solid var(--color-catalog-line);
 }
 
-.number {
-  display: block;
-  margin-bottom: var(--space-1);
-  color: var(--color-gold-text);
-  font-family: var(--font-heading);
-  font-size: 3rem;
-  font-weight: var(--font-weight-heading);
-  line-height: 1;
+.stepPicture {
+  display: grid;
+  align-items: center;
+  height: 260px;
+  margin-bottom: var(--space-2);
+  padding: var(--space-3);
+  background-color: var(--color-catalog-line);
+  font-size: var(--font-size-sm);
 }
 
-.terms > li {
+.stepTitle {
+  margin: 0 0 var(--space-half);
+  font-family: var(--font-body);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  letter-spacing: normal;
+  text-transform: none;
+  hyphens: manual;
+}
+
+.profile {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+
+.profile > div {
   display: flex;
-  gap: var(--space-2);
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: 12px 14px;
+  background-color: var(--color-surface);
 }
 
-/* One row that scrolls sideways on a phone; the padding keeps the focus rings whole. */
-.brands {
+.profile dd {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+}
+
+.products {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  justify-self: center;
+  width: 100%;
+  max-width: 340px;
+}
+
+.products > * {
+  aspect-ratio: 3 / 5;
+}
+
+.add {
+  display: grid;
+  place-items: center;
+  border: var(--border-width-thick) dashed var(--color-text-muted);
+  color: var(--color-text-muted);
+  font-size: 2.25rem;
+}
+
+.order {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
-  margin: calc(-1 * var(--space-half));
-  padding: var(--space-half) var(--space-half) var(--space-1);
-  overflow-x: auto;
+  min-width: 0;
+  padding: var(--space-2);
+  background-color: var(--color-surface);
+}
+
+.orderPhoto {
+  flex: none;
+  width: 76px;
+  height: 100px;
+}
+
+.orderText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.orderText b {
+  font-size: var(--font-size-md);
+}
+
+/* ---------- «Хто за що відповідає» ---------- */
+
+.duties {
+  display: grid;
+}
+
+.duties > div {
+  min-width: 0;
+  padding: var(--space-4) var(--space-3);
+}
+
+/* FULLA's side is the same dark green in every theme. */
+.duties > div:first-child {
+  background-color: var(--color-sell-dark);
+  color: var(--color-fixed-white);
+}
+
+.duties > div:last-child {
+  background-color: var(--color-catalog-line);
+}
+
+.dutiesTitle {
+  margin: 0 0 var(--space-2);
+  color: inherit;
+  font-family: var(--font-body);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.duties ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
   list-style: none;
-  scroll-snap-type: x proximity;
 }
 
-.brands > li {
-  flex: 0 0 132px;
-  scroll-snap-align: start;
-}
+/* ---------- Questions ---------- */
 
 .faq {
-  max-width: var(--container-form);
   border-top: var(--border-width) solid var(--color-catalog-line);
 }
 
@@ -443,38 +484,81 @@
   color: var(--color-text-muted);
 }
 
+/* ---------- The last banner ---------- */
+
 .final {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  padding: calc(var(--space-4) * 1.5) var(--space-2);
-  border-radius: var(--radius-md);
-  background-color: var(--color-sell-dark);
-  text-align: center;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  color: var(--color-fixed-white);
+}
+
+.final > div {
+  flex: 1 1 280px;
+  min-width: 0;
+  padding-block: calc(var(--space-4) * 1.5);
 }
 
 .finalTitle {
-  margin: 0;
+  margin: 0 0 var(--space-3);
   color: var(--color-fixed-white);
+  font-size: clamp(1.375rem, 3vw, 2.625rem);
   line-height: var(--line-height-tight);
   hyphens: manual;
+}
+
+.finalHedgehog {
+  width: min(300px, 70%);
+  height: auto;
+  /* The picture has empty space under the paws: cut, so they stand on the page's edge. */
+  aspect-ratio: 256 / 215;
+  object-fit: cover;
+  object-position: top;
+  margin: 0 auto calc(-1 * var(--space-4));
 }
 
 /* ---------- --bp-tablet, --bp-desktop ---------- */
 
 @media (min-width: 768px) {
   .hero {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-block: calc(var(--space-4) * 1.5) calc(var(--space-4) * 2.5);
   }
 
   .why,
-  .terms {
+  .terms,
+  .duties {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* Three narrow columns on a tablet: the order's card keeps its text inside. */
+  .stepPicture {
+    padding: var(--space-2);
+  }
+
+  .order {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .orderPhoto {
+    width: 56px;
+    height: 76px;
+  }
+
+  .orderText b {
+    font-size: var(--font-size-sm);
+  }
+
+  .finalHedgehog {
+    margin-inline: 0;
   }
 }
 
@@ -483,11 +567,37 @@
     gap: calc(var(--space-4) * 2.5);
   }
 
+  .sell {
+    gap: calc(var(--space-4) * 3.25);
+  }
+
   .why {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .brands > li {
-    flex-basis: 148px;
+  .stepPicture {
+    height: 300px;
+    padding: var(--space-4);
+  }
+
+  .orderPhoto {
+    width: 76px;
+    height: 100px;
+  }
+
+  .orderText b {
+    font-size: var(--font-size-md);
+  }
+
+  .duties > div {
+    padding: 44px 48px;
+    font-size: 1.125rem;
+  }
+
+  /* The title beside the questions. */
+  .questions > .section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: var(--space-4) calc(var(--space-4) * 2);
   }
 }

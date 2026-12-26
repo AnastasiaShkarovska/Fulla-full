@@ -1,32 +1,35 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import type { BrandSummary } from "../../api/types";
 import { routes } from "../../routes";
 import { sellTexts as t } from "../../shared/messages";
-import { SellPage, SellPageView, type SellPageViewProps } from "./SellPage";
+import {
+  demoCards,
+  SellPage,
+  SellPageView,
+  type DemoCard,
+  type SellPageViewProps,
+} from "./SellPage";
 
 // /sell: «Продавати на FULLA», the page for brands.
 
-const BRANDS: BrandSummary[] = [
-  { key: "no-logo", name: "Без лого", logoUrl: null, productCount: 3 },
-  {
-    key: "gunia",
-    name: "Gunia",
-    logoUrl: "https://example.com/logo.png",
-    productCount: 5,
-  },
-  { key: "empty", name: "Порожній", logoUrl: null, productCount: 0 },
-];
+function card(id: string, brandName: string): DemoCard {
+  return {
+    id,
+    name: `Річ ${id}`,
+    brandName,
+    priceUah: 2400,
+    photoUrl: `https://example.com/${id}.jpg`,
+  };
+}
+
+const CARDS = ["p1", "p2", "p3", "p4", "p5", "p6"].map((id) => card(id, id));
 
 function html(props: Partial<SellPageViewProps> = {}): string {
   return renderToString(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
-        <SellPageView brands={BRANDS} card={null} {...props} />
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <SellPageView cards={CARDS} {...props} />
+    </MemoryRouter>,
   )
     .replace(/&#x27;/g, "'")
     .replace(/<!-- -->/g, "");
@@ -45,20 +48,19 @@ describe("/sell", () => {
   it("shows every section: one h1, then the h2 in order", () => {
     const out = html();
     expect(out.match(/<h1/g)).toHaveLength(1);
-    expect(out).toContain(t.titleStart);
-    expect(out).toContain(t.titleGold);
+    expect(out).toContain(t.title);
     const h2 = [...out.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((m) => m[1]);
-    expect(h2).toEqual([
-      t.whyTitle,
-      t.howTitle,
-      t.termsTitle,
-      t.brandsTitle,
-      t.faqTitle,
-      t.finalTitle,
-    ]);
-    for (const text of [...Object.values(t.why), ...t.steps, ...t.terms]) {
-      expect(out).toContain(text.title);
-      expect(out).toContain(text.text);
+    expect(h2).toEqual([t.howTitle, t.dutiesTitle, t.faqTitle, t.finalTitle]);
+    for (const step of t.steps) {
+      expect(out).toContain(step.title);
+      expect(out).toContain(step.text);
+    }
+    for (const text of [
+      ...t.facts,
+      ...t.duties.fulla.items,
+      ...t.duties.brand.items,
+    ]) {
+      expect(out).toContain(text);
     }
     expect(out).toMatch(/<meta name="description" content="[^"]+"/);
   });
@@ -76,32 +78,30 @@ describe("/sell", () => {
 
   it("the questions are closed at first", () => {
     const details = html().match(/<details[^>]*>/g);
-    expect(details).toHaveLength(5);
+    expect(details).toHaveLength(t.faq.length);
     for (const tag of details!) expect(tag).not.toContain("open");
   });
 
-  it("«Вже з нами»: brands with products, logos first; hidden without brands", () => {
+  it("the pictures show the products, or the hedgehog without them", () => {
     const out = html();
-    expect(out).not.toContain("Порожній");
-    expect(out.indexOf("brand=gunia")).toBeGreaterThan(-1);
-    expect(out.indexOf("brand=gunia")).toBeLessThan(
-      out.indexOf("brand=no-logo"),
-    );
-    expect(html({ brands: [] })).not.toContain(t.brandsTitle);
+    for (const { photoUrl } of CARDS)
+      expect(out).toContain(`src="${photoUrl}"`);
+    expect(out).toMatch(/class="[^"]*fan[^"]*" aria-hidden="true"/);
+    const empty = html({ cards: [] });
+    expect(empty).not.toContain("example.com");
+    expect(empty).toContain(t.demo.productName);
   });
 
-  it("the picture is hidden from screen readers and shows the product, or a placeholder", () => {
-    const card = {
-      id: "p1",
-      name: "Сукня міді",
-      priceUah: 2400,
-      photoUrl: "https://example.com/p1.jpg",
-    };
-    const out = html({ card });
-    expect(out).toMatch(/aria-hidden="true"[^>]*><div class="[^"]*phone/);
-    expect(out).toContain('src="https://example.com/p1.jpg"');
-    expect(out).toContain("Сукня міді");
-    expect(out).toContain(t.demo.example);
-    expect(html()).toContain(t.demo.productName);
+  it("demoCards: every brand once first, no broken or unsafe photos", () => {
+    const unsafe = { ...card("x", "X"), photoUrl: "http://example.com/x.jpg" };
+    const items = [
+      card("a1", "A"),
+      card("a2", "A"),
+      unsafe,
+      card("b1", "B"),
+      card("c1", "C"),
+    ];
+    const ids = demoCards(items, new Set(["c1"])).map((item) => item.id);
+    expect(ids).toEqual(["a1", "b1", "a2"]);
   });
 });

@@ -96,7 +96,10 @@ function monthDay(date: Date): string {
 }
 
 /** A holiday look only in its dates (UTC); any other look always. */
-export function inDates(theme: CollectionTheme, date: Date): boolean {
+export function inDates(
+  theme: Pick<CollectionTheme, "dates">,
+  date: Date,
+): boolean {
   if (theme.dates === undefined) return true;
   const today = monthDay(date);
   const { from, to } = theme.dates;

@@ -31,6 +31,7 @@ import {
   CloseIcon,
   CoinIcon,
   FiltersIcon,
+  DressIcon,
   GiftIcon,
   HeartIcon,
   OrdersIcon,
@@ -48,6 +49,7 @@ import {
   buyerProfileTexts,
   certificateTexts,
   discountTexts,
+  eventsTexts,
   filtersBarTexts,
   INFO_MENU_SLUGS,
   infoTexts,
@@ -57,6 +59,7 @@ import {
   type InfoSlug,
 } from "../messages";
 import { ADVERTISE_PATH } from "../../features/advertise/advertisePath";
+import { EVENTS_PATH } from "../../features/events/eventsPath";
 import { SELL_PATH } from "../../features/sell/sellPath";
 import { CERTIFICATE_PATH } from "../../features/certificate/certificatePath";
 import { useBonuses } from "../bonuses";
@@ -509,6 +512,11 @@ export function SideMenuView({
               to={FOR_YOU_PATH}
               icon={<SparkleIcon />}
               label={t.forYou}
+            />
+            <MenuRow
+              to={EVENTS_PATH}
+              icon={<DressIcon />}
+              label={eventsTexts.menu}
             />
             <MenuRow
               to={CERTIFICATE_PATH}

@@ -6,6 +6,7 @@ import { styleTexts as t } from "../../shared/messages";
 import { EMPTY_STYLE } from "../../shared/style/stylePreferences";
 import type { RankableCard } from "../../shared/style/styleRanking";
 import { brandKey } from "../catalog/catalog";
+import { outfitOf } from "./styleArt";
 import { StylePageView, type StylePageViewProps } from "./StylePage";
 import {
   chosenChips,
@@ -300,5 +301,40 @@ describe("saving stays by «Зберегти»", () => {
     const html = page();
     expect(html).toContain(t.pageTitle);
     expect(html).toContain(escaped(t.pageIntroShort));
+  });
+});
+
+describe("the stage, the doors and the tags", () => {
+  it("one hedgehog on the page, dressed by the chosen style", () => {
+    const html = page({ draft: prefs({ styles: ["romantic"] }) });
+    expect(html).toContain('data-item="bow"');
+    expect(html).toContain('data-item="heart-glasses"');
+    expect(page()).not.toContain("data-item=");
+  });
+
+  it("a later style takes the place of an earlier one's item; sneakers go with any hat", () => {
+    expect(outfitOf(["sport", "evening"])).toEqual({
+      sneakers: true,
+      items: ["headphones", "crown", "sunglasses"],
+    });
+    const html = page({ draft: prefs({ styles: ["sport", "evening"] }) });
+    expect(html).toContain('data-item="crown"');
+    expect(html).not.toContain('data-item="headphones"');
+  });
+
+  it("a chosen occasion is a pressed door", () => {
+    const html = page({ draft: prefs({ occasions: ["date"] }) });
+    const door = (name: string) =>
+      new RegExp(
+        `<button[^>]*aria-pressed="(true|false)"[^>]*>(?:(?!</button>)[\\s\\S])*${name}</button>`,
+      ).exec(html.slice(html.indexOf('id="style-occasions"')))?.[1];
+    expect(door(t.occasions.everyday)).toBe("false");
+    expect(html).toMatch(/aria-pressed="true"[^>]*><span[^>]*doorway/);
+  });
+
+  it("the bottom sizes: letters and numbers, each once", () => {
+    const html = page();
+    expect(html.match(/>27<\/button>/g)).toHaveLength(1);
+    expect(html.match(/>XS<\/button>/g)).toHaveLength(2);
   });
 });

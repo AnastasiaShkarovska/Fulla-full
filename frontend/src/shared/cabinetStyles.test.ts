@@ -43,7 +43,7 @@ const ALLOWED = new Set([
   "features/plus/PlusPage.module.css",
   // /certificate: «FULLA» in gold on the cherry certificate, the gold frames of the amounts.
   "features/certificate/CertificatePage.module.css",
-  // /sell: the gold words, numbers and icons, the gold button of the dark banner.
+  // /sell: the gold buttons and the gold band under the hero; /advertise's gold icons.
   "features/sell/SellPage.module.css",
   // /brand/returns: the brand cabinet's warm frame and gold headings (the buyer's are neutral).
   "features/returns/Returns.module.css",

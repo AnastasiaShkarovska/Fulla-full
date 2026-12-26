@@ -38,7 +38,7 @@ export function LogoField({
 
   return (
     <div className={styles.logoField}>
-      <label htmlFor="logo-file">{brandCabinetTexts.logo}</label>
+      <span className={styles.logoLabel}>{brandCabinetTexts.logo}</span>
       <div className={styles.logoRow}>
         <span className={styles.logoPreview}>
           {preview !== null ? (
@@ -50,20 +50,28 @@ export function LogoField({
           )}
         </span>
         <div className={styles.logoControls}>
+          {/* The file input is the label's: one tab stop, the system file dialog. */}
+          <label htmlFor="logo-file" className={styles.logoButton}>
+            {preview !== null
+              ? brandCabinetTexts.logoReplace
+              : brandCabinetTexts.logoUpload}
+          </label>
           <input
             id="logo-file"
             className={styles.logoInput}
             type="file"
             accept={IMAGE_MIME_TYPES.join(",")}
+            aria-label={brandCabinetTexts.logo}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "logo-hint logo-error" : "logo-hint"}
             onChange={(event) => {
               const file = event.target.files?.[0];
+              // The same file may be chosen again after «Прибрати логотип».
+              event.target.value = "";
               if (!file) return;
               const problem = logoFileProblem(file);
               setError(problem);
               if (problem === null) onChange({ kind: "file", file });
-              else event.target.value = "";
             }}
           />
           {preview !== null && (
@@ -78,11 +86,11 @@ export function LogoField({
               {brandCabinetTexts.removeLogo}
             </button>
           )}
+          <p id="logo-hint" className={styles.logoHint}>
+            {brandCabinetTexts.logoHint}
+          </p>
         </div>
       </div>
-      <p id="logo-hint" className={styles.logoHint}>
-        {brandCabinetTexts.logoHint}
-      </p>
       {error && (
         <p id="logo-error" role="alert">
           {error}

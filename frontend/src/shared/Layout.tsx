@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { CERTIFICATE_PATH } from "../features/certificate/certificatePath";
 import { ADVERTISE_PATH } from "../features/advertise/advertisePath";
+import { EVENTS_PATH } from "../features/events/eventsPath";
 import { SELL_PATH } from "../features/sell/sellPath";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -62,6 +63,9 @@ export function Layout() {
     pathname === "/favorites" ||
     // «Для тебе» on its own page: the same rows as the tab of «Вподобане».
     pathname === "/for-you" ||
+    // «Одяг на подію» and its events: the catalogue's grid.
+    pathname === EVENTS_PATH ||
+    pathname.startsWith(`${EVENTS_PATH}/`) ||
     // Search results: the catalogue's grid, so the catalogue's width.
     pathname === "/search" ||
     // The cart: the list and the «Разом» column side by side, in the catalogue's width.

@@ -4,7 +4,11 @@
   position: fixed;
   /* Clear of the iPhone's home indicator and, in landscape, of the notch (0 elsewhere). */
   right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  /* --scroll-top-lift: a page with its own bar at the bottom lifts the arrow over it. */
+  bottom: calc(
+    var(--space-3) + env(safe-area-inset-bottom, 0px) +
+      var(--scroll-top-lift, 0px)
+  );
   z-index: var(--z-dropdown);
   display: inline-flex;
   align-items: center;
@@ -50,7 +54,7 @@
 @media (min-width: 1024px) {
   .button {
     right: var(--space-4);
-    bottom: var(--space-4);
+    bottom: calc(var(--space-4) + var(--scroll-top-lift, 0px));
   }
 }
 

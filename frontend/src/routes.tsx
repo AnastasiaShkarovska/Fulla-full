@@ -41,6 +41,9 @@ import { MyOrderPage } from "./features/orders/MyOrdersPage";
 import { PlusPage } from "./features/plus/PlusPage";
 import { CERTIFICATE_PATH } from "./features/certificate/certificatePath";
 import { ADVERTISE_PATH } from "./features/advertise/advertisePath";
+import { EventPage } from "./features/events/EventPage";
+import { EventsPage } from "./features/events/EventsPage";
+import { EVENTS_PATH } from "./features/events/eventsPath";
 import { SELL_PATH } from "./features/sell/sellPath";
 import { StylePage } from "./features/account/StylePage";
 import { InfoPage } from "./features/info/InfoPage";
@@ -83,6 +86,9 @@ export const routes: RouteObject[] = [
           { path: "/feed", element: <FeedPage /> },
           // «Образи»: every look of these 3 days (ADR-0031 п. 8, features/looks).
           { path: "/looks", element: <LooksPage /> },
+          // «Одяг на подію»: every event, and one of them (features/events).
+          { path: EVENTS_PATH, element: <EventsPage /> },
+          { path: `${EVENTS_PATH}/:event`, element: <EventPage /> },
           // Old addresses that moved (legacyRoutes.ts).
           ...legacyRoutes,
           { path: "/favorites", element: <FavoritesPage /> },

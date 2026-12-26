@@ -1,14 +1,12 @@
 /* «БАНЕР НА ГОЛОВНІЙ» of /brand/profile (HeroBannerField.tsx, ADR-0032). A cabinet card: white,
-   a thin gold frame, the gold title in spaced capitals. Desktop-first (ADR-0002): wider than the
-   profile card (--cabinet-hero-banner-width), so the preview shows the desktop slide; one
-   column down to 320 px. Colours only from tokens.css. */
+   a thin gold frame, the gold title in spaced capitals. Desktop-first (ADR-0002): as wide as the
+   other blocks of the page, so the preview shows the desktop slide; one column down to 320 px. Colours only from tokens.css. */
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   width: 100%;
-  max-width: var(--cabinet-hero-banner-width);
-  margin: var(--space-4) auto 0;
+  margin: var(--space-4) 0 0;
   padding: var(--space-4) var(--space-3);
   box-sizing: border-box;
   border: var(--border-width) solid var(--color-gold);
@@ -257,6 +255,21 @@
 .slotButton:has(+ .fileInput:focus-visible) {
   outline: var(--focus-ring-width) solid var(--color-gold-text);
   outline-offset: 2px;
+}
+
+/* --bp-desktop: the photos keep a photo's size, not half of the wide card. */
+@media (min-width: 1024px) {
+  .card {
+    padding: calc(var(--space-4) * 1.5);
+  }
+
+  .slots {
+    grid-template-columns: repeat(2, minmax(0, 300px));
+  }
+
+  .slots[data-mode="WIDE"] {
+    grid-template-columns: minmax(0, 480px);
+  }
 }
 
 /* ---------- The preview: the real slide, static ---------- */

@@ -1,217 +1,423 @@
-/* /account/style «Налаштуй стрічку під себе» as a panel with a summary: the whole content width
-   (the catalogue's container and gutters) on the warm milky page of the cabinets
-   (.layout--cabinet). Desktop: «Твоя стрічка» (~300px, sticky) on the left, the groups as cards
-   on the right — the brands across, colours and styles side by side, then the rest. Phones
-   (< 768px): one column, the summary a bar fixed at the bottom. Only tokens: cherry, olive /
-   sage, gold, milky (dark and «Для очей» follow themes.css). */
+/* /account/style «Вдягни свою стрічку»: a dark rounded stage (the hedgehog and nine cloths),
+   then the groups, each control in its own shape: paint blobs, brand tiles, clothing tags,
+   doors, a zip. «Твоя стрічка» is a bar kept at the bottom of the screen. One dark colour, one
+   cream, one gold: the --style-* tokens (dark and «Для очей» in themes.css). Round shapes are
+   this page's own look; the site's tokens stay sharp. */
 .page {
-  /* The cherry of the count and of the chosen tiles; the dark theme lightens it to read on the
-     dark cards (as /plus). */
-  --style-accent: var(--color-cherry);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(40px, 5vw, 64px);
   width: 100%;
   min-width: 0;
   padding-block: var(--space-3) var(--space-4);
 }
 
-:global([data-theme="dark"]) .page {
-  --style-accent: color-mix(
-    in srgb,
-    var(--color-cherry) 40%,
-    var(--color-fixed-white)
-  );
+/* «Вгору» (shared/ScrollTopButton) stands over the bar, not on «Зберегти». */
+:global(body):has(.page) {
+  --scroll-top-lift: 92px;
+}
+
+.page ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A button without the site's look (index.css button and its dark hover); each kind below adds
+   its shape and fills. */
+.plain,
+.plain:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--fill, none);
+  color: var(--ink, inherit);
+}
+
+.plain {
+  min-height: 44px;
+  padding: 0;
+  border-width: 0;
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.plain:focus-visible {
+  outline: 3px solid var(--style-knob);
+  outline-offset: 3px;
+}
+
+/* ---------- The stage ---------- */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  padding: clamp(24px, 3.6vw, 52px) clamp(16px, 3.6vw, 52px);
+  border-radius: clamp(32px, 4vw, 48px);
+  background: var(--style-hero-background);
+  color: var(--style-hero-text);
 }
 
 .head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  max-width: 720px;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .title {
   margin: 0;
-  color: var(--color-text);
-  font-family: var(--font-heading);
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-heading);
-  letter-spacing: var(--letter-spacing-logo);
-  text-transform: uppercase;
-}
-
-.intro,
-.muted {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  color: inherit;
+  font-size: clamp(1.75rem, 3.3vw, 3rem);
+  line-height: 1.08;
 }
 
 .intro {
-  font-size: var(--font-size-md);
+  max-width: 24em;
+  margin: 0;
+  font-size: 1.0625rem;
 }
 
-.layout {
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half) var(--space-3);
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--style-gold);
+  text-underline-offset: 5px;
+}
+
+.links a:hover {
+  color: var(--style-hero-text);
+}
+
+.links a:focus-visible {
+  outline: 3px solid var(--style-gold);
+  outline-offset: 3px;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+  aspect-ratio: 1;
+}
+
+.blob {
+  position: absolute;
+  inset: 3%;
+  border-radius: 58% 42% 38% 62% / 52% 60% 40% 48%;
+  background: var(--style-gold);
+}
+
+.hedgehog {
+  position: absolute;
+  inset: 9%;
+}
+
+.hedgehog img {
+  position: absolute;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.worn {
+  position: absolute;
+  inset: 0;
+}
+
+.cloths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px clamp(8px, 1vw, 14px);
+}
+
+.clothButton {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: start;
+  gap: 10px;
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  font-size: clamp(0.75rem, 3.4vw, 0.9375rem);
+  line-height: var(--line-height-tight);
+  text-align: center;
+}
+
+.clothButton:focus-visible {
+  outline-color: var(--style-hero-text);
+}
+
+.clothButton[aria-pressed="true"] {
+  --ink: var(--style-gold);
+}
+
+.cloth {
+  display: block;
+  height: clamp(68px, 6.4vw, 92px);
+  border-radius: 22px;
+}
+
+.clothButton[aria-pressed="true"] .cloth {
+  border-radius: 46px;
+  box-shadow:
+    0 0 0 4px var(--style-hero-background),
+    0 0 0 7px var(--style-gold);
+}
+
+/* The nine cloths: rib, pinstripe, denim, mesh, chess, polka dots, plain, cross-stitch, satin. */
+.cloth[data-cloth="basic"] {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--style-cloth-cream) 0 6px,
+    var(--style-cloth-rib) 6px 8px
+  );
+}
+
+.cloth[data-cloth="classic"] {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--style-cloth-suit) 0 14px,
+    var(--style-cloth-chalk) 14px 15.5px
+  );
+}
+
+.cloth[data-cloth="casual"] {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--style-cloth-denim) 0 3px,
+    var(--style-cloth-denim-light) 3px 6px
+  );
+}
+
+.cloth[data-cloth="sport"] {
+  background:
+    radial-gradient(circle, var(--style-cloth-ink) 2.8px, transparent 3.4px) 0
+      0 / 12px 12px,
+    var(--style-cloth-cream);
+}
+
+.cloth[data-cloth="street"] {
+  background: conic-gradient(
+      var(--style-cloth-ink) 25%,
+      var(--style-cloth-cream) 0 50%,
+      var(--style-cloth-ink) 0 75%,
+      var(--style-cloth-cream) 0
+    )
+    0 0 / 38px 38px;
+}
+
+.cloth[data-cloth="romantic"] {
+  background:
+    radial-gradient(circle, var(--style-cloth-cream) 5px, transparent 5.6px) 0
+      0 / 28px 28px,
+    radial-gradient(circle, var(--style-cloth-cream) 5px, transparent 5.6px)
+      14px 14px / 28px 28px,
+    var(--style-knob);
+}
+
+.cloth[data-cloth="minimal"] {
+  background: var(--style-cloth-plain);
+}
+
+.cloth[data-cloth="ethno"] {
+  background: url("../../assets/cross-stitch.svg") center / 60px 54px
+    var(--style-cloth-cream);
+}
+
+.cloth[data-cloth="evening"] {
+  background: linear-gradient(
+    112deg,
+    var(--style-cloth-satin-dark) 0%,
+    var(--style-cloth-satin-light) 14%,
+    var(--style-knob) 27%,
+    var(--style-cloth-satin-light) 41%,
+    var(--style-cloth-satin-dark) 56%,
+    var(--style-gold) 70%,
+    var(--style-cloth-satin-dark) 84%,
+    var(--style-gold) 100%
+  );
 }
 
 @media (min-width: 768px) {
-  .layout {
-    grid-template-columns: 300px minmax(0, 1fr);
-  }
-}
-
-/* ---------- The groups: cards in the style of the cabinet ---------- */
-.groups {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-/* Wide enough: two cards side by side (colours | styles, then the rest in pairs). */
-@media (min-width: 1100px) {
-  .groups {
+  .hero {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 40px;
   }
 
-  .groupWide {
+  .cloths {
     grid-column: 1 / -1;
   }
 }
 
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-3);
-  border: var(--border-width) solid var(--account-card-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface);
-}
+@media (min-width: 1100px) {
+  .hero {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
 
-@media (max-width: 359px) {
-  .group {
-    padding: var(--space-2);
+  .cloths {
+    grid-column: auto;
   }
 }
 
-/* Small muted capitals, as the section captions of /account. */
+/* ---------- The groups ---------- */
+.group,
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-content: start;
+  min-width: 0;
+}
+
+.panel {
+  padding: clamp(20px, 2.8vw, 40px);
+  border-radius: clamp(28px, 3vw, 40px);
+  background: var(--style-panel);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+@media (min-width: 1000px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half) var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
 .groupTitle {
   margin: 0;
-  color: var(--account-heading-color);
-  font-family: var(--font-body);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--color-text);
+  font-size: clamp(1.25rem, 1.9vw, 1.6875rem);
+  line-height: 1.2;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.value {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-bold);
 }
 
 .row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-half);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
 .rowLabel {
   margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-}
-
-.chips,
-.colors,
-.styleCards,
-.chosen {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Chips (sizes, categories, fit, occasion): a light frame; chosen — the cherry frame. The global
-   button hover (a dark fill) is replaced by their own. */
-.chip,
-.chip:hover:not(:disabled) {
-  min-height: 44px;
-  padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.chip:hover:not(:disabled) {
-  border-color: var(--style-accent);
-}
-
-.chip[aria-pressed="true"],
-.chip[aria-pressed="true"]:hover:not(:disabled) {
-  border-color: var(--style-accent);
-  box-shadow: inset 0 0 0 1px var(--style-accent);
   font-weight: var(--font-weight-semibold);
 }
 
-.chip:focus-visible,
-.brandTile:focus-visible,
-.styleCard:focus-visible,
-.color:focus-visible,
-.chosenChip:focus-visible,
-.save:focus-visible,
-.reset:focus-visible,
-.chipsToggle:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-olive-dark);
-  outline-offset: 2px;
+/* ---------- Colours: drops of paint, three states ---------- */
+.colors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
 }
 
-/* ---------- Brands: only the logo, a grid across the column ---------- */
+@media (min-width: 768px) {
+  .colors {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+}
+
+.color {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  justify-items: center;
+  width: 100%;
+  font-size: var(--font-size-sm);
+}
+
+.swatch {
+  display: grid;
+  place-items: center;
+  width: min(100%, 104px);
+  aspect-ratio: 1;
+  border-radius: 58% 42% 38% 62% / 52% 60% 40% 48%;
+  box-shadow: inset 0 0 0 1px rgb(128 116 96 / 0.4);
+  color: var(--color-fixed-white);
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.colors li:nth-child(3n + 2) .swatch {
+  border-radius: 44% 56% 60% 40% / 58% 42% 58% 42%;
+}
+
+.colors li:nth-child(3n) .swatch {
+  border-radius: 60% 40% 46% 54% / 44% 56% 44% 56%;
+}
+
+.swatch[data-light] {
+  color: var(--color-fixed-black);
+}
+
+.color[data-color-state="liked"] .swatch {
+  box-shadow:
+    0 0 0 4px var(--color-background),
+    0 0 0 7px var(--style-chosen);
+}
+
+.color[data-color-state="disliked"] .swatch {
+  opacity: 0.4;
+}
+
+/* ---------- Brands: only the logo ---------- */
 .brands {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 12px;
 }
 
-/* The tile: the brand's own background (--tile-bg, as the catalogue's tiles: white behind most
-   logos, the logo's colour, the dark one behind a white logo), the logo contained, never cut. */
-.brandTile,
-.brandTile:hover:not(:disabled) {
+@media (min-width: 768px) {
+  .brands {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The tile: the brand's own background (--tile-bg, as the catalogue's tiles), the logo whole. */
+.brandTile {
+  --fill: var(--tile-bg);
+  --ink: var(--tile-fg);
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   width: 100%;
-  aspect-ratio: 3 / 2;
-  padding: 14%;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--tile-bg);
-  color: var(--tile-fg);
-  font: inherit;
-  cursor: pointer;
+  aspect-ratio: 1;
+  padding: 16%;
+  border-radius: 28px;
 }
 
-.brandTile:hover:not(:disabled) {
-  border-color: var(--style-accent);
-}
-
-.brandTile[aria-pressed="true"],
-.brandTile[aria-pressed="true"]:hover:not(:disabled) {
-  border-color: var(--style-accent);
-  box-shadow: 0 0 0 1px var(--style-accent);
+.brandTile[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 3px var(--style-panel),
+    0 0 0 6px var(--style-chosen);
 }
 
 .brandLogo {
@@ -222,330 +428,477 @@
   pointer-events: none;
 }
 
-/* A logo that is a coloured square with its own fill (Gepur's pink, Mamakazala's black): the
-   picture covers the tile, so the name stays as big as on the brand's own site. */
+/* A logo that is a coloured square with its own fill (Gepur's pink): the tile has the same
+   colour, so the logo may be bigger. */
 .brandTile[data-logo-fill] {
-  padding: 0;
-  overflow: hidden;
+  padding: 7%;
 }
 
-.brandTile[data-logo-fill] .brandLogo {
-  object-fit: cover;
-}
-
-/* No logo: the name, on one or two lines, whole words (never «BEVZA(DEM…»). */
+/* No logo: the name, whole words. */
 .brandTile:has(.brandText) {
   padding: var(--space-1);
 }
 
 .brandText {
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
   text-align: center;
   text-transform: uppercase;
   overflow-wrap: break-word;
 }
 
-/* The small ♥ in the corner of a chosen tile. */
 .tileHeart {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--color-cherry);
-  color: var(--color-fixed-white);
-  font-size: 11px;
-  line-height: 1;
-}
-
-/* ---------- Colours: one row, three states ---------- */
-.color,
-.color:hover:not(:disabled) {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-}
-
-.color:hover:not(:disabled) {
-  border-color: var(--color-border);
-}
-
-.swatch {
-  width: 30px;
-  height: 30px;
-  border: var(--border-width) solid var(--color-gray-border);
-  border-radius: 50%;
-}
-
-/* «Люблю»: the olive (sage) ring and a ♥. */
-.color[data-color-state="liked"],
-.color[data-color-state="liked"]:hover:not(:disabled) {
-  border-color: var(--color-sage);
-}
-
-.colorHeart {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--color-sage);
-  color: var(--color-on-sage);
-  font-size: 10px;
-  line-height: 1;
-}
-
-/* «Не люблю»: muted, a cherry ✕ over it. */
-.color[data-color-state="disliked"] .swatch {
-  opacity: 0.35;
-}
-
-.colorCross {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--style-accent);
-  font-size: 20px;
-  font-weight: var(--font-weight-bold);
-  line-height: 1;
-}
-
-/* ---------- Styles: the icon and the name ---------- */
-.styleCards {
+  top: -6px;
+  right: -6px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--style-gold);
+  color: var(--style-on-gold);
+  font-size: 13px;
+  line-height: 1;
 }
 
-.styleCard,
-.styleCard:hover:not(:disabled) {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-half);
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  min-height: 88px;
-  padding: var(--space-1) var(--space-half);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  text-align: center;
-  cursor: pointer;
+/* ---------- Sizes: clothing tags on a rail ---------- */
+.tags {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
 }
 
-.styleCard:hover:not(:disabled) {
-  border-color: var(--style-accent);
-}
-
-.styleCard[aria-pressed="true"],
-.styleCard[aria-pressed="true"]:hover:not(:disabled) {
-  border-color: var(--style-accent);
-  box-shadow: inset 0 0 0 1px var(--style-accent);
-}
-
-.styleIcon {
-  width: 32px;
-  height: 32px;
-  color: var(--color-olive-dark);
-}
-
-.styleName {
-  letter-spacing: 0.02em;
-  line-height: var(--line-height-tight);
-  overflow-wrap: break-word;
-  hyphens: auto;
-}
-
-/* ---------- Budget ---------- */
-.budget {
-  display: flex;
-  flex-direction: column;
+.tags[data-big],
+.tags:has(li:last-child:nth-child(5)) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-1);
 }
 
-.budgetValue {
-  margin: 0;
-  color: var(--color-olive-dark);
-  font-weight: var(--font-weight-semibold);
-}
-
-.slider {
-  display: grid;
-  grid-template-columns: 2.5em 1fr;
-  gap: var(--space-1);
-  align-items: center;
-  font-size: var(--font-size-sm);
-}
-
-.slider input {
-  width: 100%;
-  accent-color: var(--color-olive);
-}
-
-/* ---------- «Твоя стрічка» ---------- */
-.summary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-3);
-  border: var(--border-width) solid var(--color-olive-dark);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface);
-}
-
-@media (min-width: 768px) {
-  .summary {
-    position: sticky;
-    top: calc(var(--header-compact-offset) + var(--space-2));
-    max-height: calc(100dvh - var(--header-compact-offset) - var(--space-4));
-    overflow-y: auto;
+@media (min-width: 600px) {
+  .tags:not([data-big], :has(li:last-child:nth-child(5))) {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
   }
 }
 
-.summaryTitle {
+.tag {
+  --fill: var(--style-tile);
+  --ink: var(--color-text);
+  position: relative;
+  width: 100%;
+  height: 56px;
+  padding-top: 6px;
+  border-top: 3px solid var(--style-chosen);
+  border-radius: 0 0 18px 18px;
+  transform-origin: 50% 0;
+}
+
+.tag:hover:not(:disabled) {
+  border-top-color: var(--style-chosen);
+}
+
+.tag::before {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 50%;
+  background: var(--style-panel);
+  content: "";
+}
+
+.tags[data-big] .tag {
+  height: 92px;
+  border-radius: 0 0 26px 26px;
+  font-family: var(--font-heading);
+  font-size: 1.125rem;
+}
+
+.tags[data-big] .tag::before {
+  top: 10px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+}
+
+.tag[aria-pressed="true"],
+.choice[aria-pressed="true"] {
+  --fill: var(--style-chosen);
+  --ink: var(--style-on-chosen);
+}
+
+/* ---------- «Куди вдягаєшся?»: the doors ---------- */
+.doors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px var(--space-2);
+  justify-content: center;
+}
+
+.doors li {
+  width: calc((100% - 2 * var(--space-2)) / 3);
+}
+
+@media (min-width: 768px) {
+  .doors li {
+    width: calc((100% - 4 * var(--space-2)) / 5);
+  }
+}
+
+.door {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  justify-items: center;
+  width: 100%;
+  font-size: clamp(0.8125rem, 1.3vw, 1.125rem);
+  line-height: var(--line-height-tight);
+}
+
+.doorway {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 210px;
+  aspect-ratio: 4 / 5;
+  border-radius: 50% 50% 14px 14px / 40% 40% 14px 14px;
+  background: radial-gradient(
+    circle at 60% 62%,
+    var(--style-gold-light) 0%,
+    var(--style-gold) 72%
+  );
+  color: var(--style-on-gold);
+  perspective: 900px;
+}
+
+.behind {
+  width: 46%;
+  margin-left: 27%;
+}
+
+.leaf {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--style-door);
+  color: var(--style-door-line);
+  transform-origin: 0 50%;
+}
+
+.leaf svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.knob {
+  fill: var(--style-knob);
+}
+
+.door[aria-pressed="true"] .leaf {
+  background: var(--style-cloth-ink);
+  color: var(--style-gold);
+  transform: rotateY(74deg);
+}
+
+@media (hover: hover) {
+  .door[aria-pressed="false"]:hover .leaf {
+    transform: rotateY(24deg);
+  }
+
+  .clothButton:hover .cloth,
+  .color:hover .swatch,
+  .brandTile:hover,
+  .choice:hover {
+    transform: translateY(-3px);
+  }
+
+  .tag:hover {
+    transform: rotate(4deg);
+  }
+}
+
+/* ---------- Budget: a zip ---------- */
+.zip {
+  --thumb: 36px;
+  position: relative;
+  height: 58px;
+}
+
+.zip::before,
+.zip::after {
+  position: absolute;
+  top: 20px;
+  height: 18px;
+  content: "";
+}
+
+.zip::before {
+  right: 0;
+  left: 0;
+  border-radius: 9px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--style-gold) 0 5px,
+    transparent 5px 10px
+  );
+}
+
+/* Done up between the two sliders. */
+.zip::after {
+  right: calc((1 - var(--zip-to)) * (100% - var(--thumb)) + var(--thumb) / 2);
+  left: calc(var(--zip-from) * (100% - var(--thumb)) + var(--thumb) / 2);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-text) 0 5px,
+    var(--style-gold) 5px 10px
+  );
+}
+
+.zip input {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
-  color: var(--account-heading-color);
-  font-family: var(--font-body);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: none;
+  pointer-events: none;
+}
+
+.zip input[data-top] {
+  z-index: 2;
+}
+
+.zip input::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: 58px;
+  border: 3px solid var(--style-panel);
+  border-radius: 12px 12px 18px 18px;
+  appearance: none;
+  background: var(--style-chosen);
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.zip input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: 58px;
+  border: 3px solid var(--style-panel);
+  border-radius: 12px 12px 18px 18px;
+  background: var(--style-chosen);
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.zip input:focus-visible {
+  outline: none;
+}
+
+.zip input:focus-visible::-webkit-slider-thumb {
+  outline: 3px solid var(--style-knob);
+}
+
+.zip input:focus-visible::-moz-range-thumb {
+  outline: 3px solid var(--style-knob);
+}
+
+/* ---------- Fits: as narrow or as wide as they sit; categories ---------- */
+.choice {
+  --fill: var(--style-panel);
+  --ink: var(--color-text);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-half) 12px;
+  border-radius: 28px;
+  line-height: var(--line-height-tight);
+}
+
+.fits {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.fits li {
+  flex: 1 1 auto;
+}
+
+.fits .choice {
+  --fill: var(--style-tile);
+}
+
+.fits .choice[aria-pressed="true"] {
+  --fill: var(--style-chosen);
+}
+
+.fits li[data-fit="straight"] .choice {
+  min-height: 70px;
+  border-radius: 18px;
+}
+
+.fits li[data-fit="oversized"] {
+  flex-grow: 4;
+}
+
+.fits li[data-fit="oversized"] .choice {
+  min-height: 92px;
+  border-radius: 46px;
+}
+
+@media (max-width: 479px) {
+  .fits .choice {
+    padding-inline: var(--space-1);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.categories {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .categories {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .categories {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* ---------- «Твоя стрічка»: the bar at the bottom ---------- */
+.summary {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half) var(--space-3);
+  align-items: center;
+  min-width: 0;
+  max-height: 70dvh;
+  padding: 14px 14px 14px 32px;
+  overflow-y: auto;
+  border-radius: 40px;
+  background: var(--style-hero-background);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.22);
+  color: var(--style-hero-text);
+}
+
+.summary .plain:focus-visible {
+  outline-color: var(--style-hero-text);
+}
+
+.summaryTitle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .count {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-half);
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: baseline;
+}
+
+.count p {
+  margin: 0;
+}
+
+.count .muted {
+  color: inherit;
 }
 
 .number {
-  margin: 0;
-  color: var(--style-accent);
+  color: var(--style-gold);
   font-family: var(--font-heading);
-  font-size: clamp(2.5rem, 4vw, 3.25rem);
+  font-size: 1.5rem;
   font-weight: var(--font-weight-heading);
-  line-height: 1;
+  line-height: 1.2;
 }
 
-.numberLabel {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-size-md);
-}
-
-.nothing {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-size-md);
-}
-
-/* The phone bar's short count and the chips' toggle: phones only. */
-.barCount,
-.chipsToggle {
+.barCount {
   display: none;
 }
 
-.chosenChip,
-.chosenChip:hover:not(:disabled) {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-half);
-  min-height: 36px;
-  padding: 0 var(--space-1) 0 var(--space-2);
-  border: var(--border-width) solid var(--account-card-border);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-surface-2);
-  color: var(--color-text);
-  font: inherit;
+/* One line up to a laptop: the number alone. */
+@media (max-width: 1279px) {
+  .numberLabel {
+    display: none;
+  }
+}
+
+.chipsToggle,
+.reset {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.chosen {
+  display: none;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  order: -1;
+}
+
+.summary[data-open] .chosen {
+  display: flex;
+  padding-block: var(--space-1);
+}
+
+.chosenChip {
+  --fill: var(--style-cloth-cream);
+  --ink: var(--style-cloth-ink);
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: 22px;
   font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.chosenChip:hover:not(:disabled) {
-  border-color: var(--style-accent);
-}
-
-.chosenChip[data-chip-kind="brand"] {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .chipX {
-  color: var(--color-text-muted);
   font-size: 0.85em;
 }
 
 .actions {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  flex-direction: row-reverse;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  margin-left: auto;
 }
 
-/* «ЗБЕРЕГТИ»: the cherry button as wide as the card. */
-.save,
-.save:hover:not(:disabled) {
-  width: 100%;
-  min-height: 48px;
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-cherry);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-cherry);
-  color: var(--color-fixed-white);
-  font: inherit;
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
+.save {
+  --fill: var(--style-gold);
+  --ink: var(--style-on-gold);
+  min-height: 56px;
+  padding: 0 34px;
+  border-radius: 28px;
+  font-family: var(--font-heading);
+  font-size: 0.9375rem;
 }
 
 .save:hover:not(:disabled) {
-  border-color: var(--color-cherry-hover);
-  background-color: var(--color-cherry-hover);
-}
-
-/* «Скинути все»: a quiet link under it. */
-.reset,
-.reset:hover:not(:disabled) {
-  align-self: center;
-  min-height: 36px;
-  padding: 0 var(--space-1);
-  border: none;
-  background: none;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.reset:hover:not(:disabled) {
-  color: var(--color-text);
+  background: var(--style-gold-light);
 }
 
 .save:disabled,
@@ -555,29 +908,25 @@
 }
 
 .status {
-  min-height: 1.5em;
   margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  text-align: center;
-}
-
-.links {
-  display: flex;
-  gap: var(--space-3);
-  justify-content: center;
   font-size: var(--font-size-sm);
 }
 
-.links a {
-  color: var(--color-olive-dark);
+.status:empty {
+  display: none;
 }
 
-/* ---------- Phones: the summary as a bar at the bottom ---------- */
+/* The bar in one line: the status stands before the buttons. */
+@media (min-width: 768px) {
+  .actions {
+    order: 1;
+  }
+}
+
 @media (max-width: 767px) {
-  /* Room under the last card for the bar. */
+  /* Room under the last group for the bar. */
   .page {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
   }
 
   .summary {
@@ -588,35 +937,20 @@
     z-index: var(--z-header);
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-    max-height: 70dvh;
-    padding: var(--space-1) var(--space-2)
-      calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
-    overflow-y: auto;
-    border-width: var(--border-width) 0 0;
-    border-radius: 0;
-    box-shadow: var(--shadow-lg);
+    gap: 0 var(--space-2);
+    padding: 12px var(--space-2) calc(12px + env(safe-area-inset-bottom, 0px));
+    border-radius: 28px 28px 0 0;
   }
 
-  .summaryTitle,
   .number,
-  .numberLabel,
-  .links {
+  .numberLabel {
     display: none;
-  }
-
-  .count {
-    grid-column: 1;
-    grid-row: 1;
   }
 
   .barCount {
     display: block;
-    margin: 0;
-    color: var(--style-accent);
+    color: var(--style-gold);
     font-family: var(--font-heading);
-    font-size: var(--font-size-lg);
     font-weight: var(--font-weight-heading);
   }
 
@@ -624,56 +958,100 @@
     font-size: var(--font-size-sm);
   }
 
+  .chosen,
+  .status {
+    grid-column: 1 / -1;
+  }
+
+  .chipsToggle {
+    grid-column: 1;
+    justify-self: start;
+    font-size: var(--font-size-sm);
+    text-align: left;
+  }
+
   .actions {
+    display: grid;
+    grid-row: span 2;
     grid-column: 2;
-    grid-row: 1;
+    justify-items: center;
   }
 
   .save {
-    width: auto;
-    min-height: 44px;
+    min-height: 48px;
+    padding: 0 24px;
   }
 
-  /* «Скинути все» and the status: only in the opened bar. */
-  .reset,
-  .status:empty {
+  /* «Скинути все»: only in the opened bar. */
+  .reset {
     display: none;
-  }
-
-  .status {
-    grid-column: 1 / -1;
-    min-height: 0;
-  }
-
-  .chipsToggle,
-  .chipsToggle:hover:not(:disabled) {
-    display: inline-flex;
-    grid-column: 1 / -1;
-    justify-self: start;
-    min-height: 36px;
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--color-text);
-    font: inherit;
-    font-size: var(--font-size-sm);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    cursor: pointer;
-  }
-
-  .chosen {
-    display: none;
-    grid-column: 1 / -1;
-  }
-
-  .summary[data-open] .chosen {
-    display: flex;
   }
 
   .summary[data-open] .reset {
     display: inline-flex;
-    grid-column: 1 / -1;
-    justify-self: start;
+    font-size: var(--font-size-sm);
+  }
+}
+
+/* ---------- Motion ---------- */
+@keyframes style-blob {
+  0%,
+  100% {
+    border-radius: 58% 42% 38% 62% / 52% 60% 40% 48%;
+  }
+
+  33% {
+    border-radius: 44% 56% 58% 42% / 58% 42% 58% 42%;
+  }
+
+  66% {
+    border-radius: 60% 40% 46% 54% / 44% 56% 44% 56%;
+  }
+}
+
+@keyframes style-bob {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+/* A thing falls onto the hedgehog from above. */
+@keyframes style-wear {
+  from {
+    opacity: 0;
+    transform: translateY(-14%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .blob {
+    animation: style-blob 14s ease-in-out infinite;
+  }
+
+  .hedgehog {
+    animation: style-bob 5s ease-in-out infinite;
+  }
+
+  .worn {
+    animation: style-wear 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+
+  .cloth,
+  .swatch,
+  .tag,
+  .brandTile,
+  .choice {
+    transition:
+      transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1),
+      border-radius 0.4s cubic-bezier(0.3, 1.4, 0.5, 1),
+      box-shadow 0.25s,
+      background-color 0.25s,
+      color 0.25s;
+  }
+
+  .leaf {
+    transition:
+      transform 0.7s cubic-bezier(0.3, 1.2, 0.4, 1),
+      background-color 0.3s;
   }
 }
