@@ -17,6 +17,14 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
+  /* /account/style: warm dark panels, the chosen thing is gold. */
+  --style-hero-background: #221e18;
+  --style-panel: #211e19;
+  --style-tile: #322d25;
+  --style-chosen: var(--style-gold);
+  --style-on-chosen: var(--style-on-gold);
+  --style-door: #322d25;
+  --style-door-line: #8d7f64;
   /* The checkout's QR / scanner dialogs: the cherry amount reads on the dark card as the
      sale red (≥ 4.5:1). */
   --code-dialog-amount: var(--color-sale);
@@ -114,6 +122,13 @@
 
 [data-theme="eye"] {
   color-scheme: light;
+  /* /account/style: warm brown instead of near black. */
+  --style-hero-background: #3a3428;
+  --style-panel: #e6dabf;
+  --style-tile: #f7f0e1;
+  --style-chosen: #3a3428;
+  --style-on-chosen: #f7f0e1;
+  --style-door: #e2d5b8;
 
   /* Spec values: warm paper, low contrast (still ≥ 4.5:1) */
   --color-offwhite: #efe6d2; /* background */

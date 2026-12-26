@@ -70,6 +70,9 @@ const ROUTES: Route[] = [
   { name: "feed", path: "/feed", overlays: ["menu", "filters"] },
   // «Образи» (ADR-0031 п. 8): every look of these 3 days.
   { name: "looks", path: "/looks", overlays: ["menu"] },
+  // «Одяг на подію»: the events and one of them.
+  { name: "events", path: "/events" },
+  { name: "event", path: "/events/wedding" },
   // «Новинки» (ADR-0036): the menus' link, its own page.
   {
     name: "new-arrivals",

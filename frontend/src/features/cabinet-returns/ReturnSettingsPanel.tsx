@@ -99,7 +99,7 @@ export function ReturnSettingsView({
 
   return (
     <section
-      className={`${styles.page} ${styles.panel}`}
+      className={`${styles.page} ${styles.panel} ${css.settingsPanel}`}
       aria-labelledby={`${id}-title`}
     >
       <h2 id={`${id}-title`} className={styles.subtitle}>
@@ -145,7 +145,7 @@ export function ReturnSettingsView({
           </p>
         )}
         <div className={styles.actions}>
-          <button type="submit" className={styles.primary} disabled={saving}>
+          <button type="submit" className={css.save} disabled={saving}>
             {saving ? t.saving : t.save}
           </button>
           {saved && !saving && (

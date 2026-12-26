@@ -12,6 +12,7 @@ import {
   type Ref,
 } from "react";
 import { Link } from "react-router";
+import { EVENTS_PATH } from "../../features/events/eventsPath";
 import { OPEN_CATALOG_EVENT } from "../catalogMenu";
 import type { CatalogCounts, SectionCategories } from "../../api/types";
 import { getCatalogCounts, getFeedCategories } from "../../api/client";
@@ -480,7 +481,7 @@ function LeftList({
   );
 }
 
-/** Бренди, Образи, Новинки: plain links to their pages (on a phone with «→»). */
+/** Бренди, Образи, Події, Новинки: plain links to their pages (on a phone with «→»). */
 function MoreLinks({
   onChoose,
   left = false,
@@ -491,6 +492,7 @@ function MoreLinks({
   const links: [string, string, string][] = [
     ["brands", BRANDS_HREF, t.sections.brands],
     ["looks", LOOKS_HREF, t.sections.looks],
+    ["events", EVENTS_PATH, t.sections.events],
     ["new", NEW_HREF, t.sections.new],
   ];
   return (

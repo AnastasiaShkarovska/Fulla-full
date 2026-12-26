@@ -244,6 +244,9 @@ export const adminQuestionTexts: Widen<typeof uk.adminQuestionTexts> = EN
 export const newArrivalsTexts: Widen<typeof uk.newArrivalsTexts> = EN
   ? en.newArrivalsTexts
   : uk.newArrivalsTexts;
+export const eventsTexts: Widen<typeof uk.eventsTexts> = EN
+  ? en.eventsTexts
+  : uk.eventsTexts;
 export const looksTexts: Widen<typeof uk.looksTexts> = EN
   ? en.looksTexts
   : uk.looksTexts;

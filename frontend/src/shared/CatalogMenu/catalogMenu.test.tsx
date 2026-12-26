@@ -103,7 +103,7 @@ describe("closing: Esc, a click outside, the focus back on the button", () => {
 });
 
 describe("laptop (≥ 1024px): the left column", () => {
-  it("Жіноче, Чоловіче, Бренди, Образи, Новинки in this order, no icons; the active one marked", () => {
+  it("Жіноче, Чоловіче, Бренди, Образи, Події, Новинки in this order, no icons; the active one marked", () => {
     const html = render({ section: "men" });
     const left = html.slice(
       html.indexOf(`aria-label="${t.sectionsLabel}"`),
@@ -111,7 +111,7 @@ describe("laptop (≥ 1024px): the left column", () => {
     );
     expect(
       [...left.matchAll(/data-left-item=""[^>]*>([^<]+)</g)].map((m) => m[1]),
-    ).toEqual(["Жіноче", "Чоловіче", "Бренди", "Образи", "Новинки"]);
+    ).toEqual(["Жіноче", "Чоловіче", "Бренди", "Образи", "Події", "Новинки"]);
     expect(left).not.toContain("<svg");
     expect(html).toMatch(/data-gender="men"[^>]*aria-current="true"/);
     expect(html).not.toMatch(/data-gender="women"[^>]*aria-current/);
@@ -368,8 +368,13 @@ describe("phone and tablet (< 1024px): a full-screen sheet", () => {
     );
   });
 
-  it("then Бренди, Образи, Новинки with «→», the mini look, «Свайпати жіноче →» at the bottom", () => {
-    expect(dataValues(html, "data-more")).toEqual(["brands", "looks", "new"]);
+  it("then Бренди, Образи, Події, Новинки with «→», the mini look, «Свайпати жіноче →» at the bottom", () => {
+    expect(dataValues(html, "data-more")).toEqual([
+      "brands",
+      "looks",
+      "events",
+      "new",
+    ]);
     expect(html).toMatch(/data-more="brands"[^>]*>Бренди<span[^>]*>→<\/span>/);
     expect(html).toContain('data-layout="mobile"');
     expect(html).toMatch(/Все в бежевому<span aria-hidden="true"> →<\/span>/);

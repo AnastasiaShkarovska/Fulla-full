@@ -23,7 +23,8 @@ import {
 } from "../../shared/messages";
 import { useSession } from "../../shared/session";
 import {
-  BOTTOM_SIZES,
+  BOTTOM_LETTER_SIZES,
+  BOTTOM_NUMBER_SIZES,
   BUDGET_MAX,
   BUDGET_MIN,
   BUDGET_STEP,
@@ -37,7 +38,6 @@ import {
   toggled,
   useStylePreferences,
 } from "../../shared/style/stylePreferences";
-import { StyleIcon } from "../../shared/style/StyleIcon";
 import { saveStyle } from "../../shared/style/styleSync";
 import { dismissStyleOffer } from "../../shared/style/offerDismissal";
 import { slideColors } from "../catalog/brandBanner";
@@ -52,10 +52,19 @@ import {
   useDebouncedValue,
   type ChosenChip,
 } from "./stylePageModel";
+import { Door, StyleHedgehog } from "./styleArt";
 import styles from "./StylePage.module.css";
 
 /** The colours offered: the base colours of the «Колір» filter. */
 const COLORS: readonly ColorKey[] = BASE_COLORS;
+
+/** The mark on these swatches is dark; on the others white. */
+const LIGHT_COLORS: ReadonlySet<ColorKey> = new Set([
+  "white",
+  "gray",
+  "beige",
+  "pink",
+]);
 
 /** The count of the summary follows the choices this long after the last change. */
 export const COUNT_DELAY_MS = 300;
@@ -63,9 +72,11 @@ export const COUNT_DELAY_MS = 300;
 type SaveStatus = "idle" | "saving" | "saved" | "failed";
 
 /**
- * /account/style «Налаштуй стрічку під себе» as a panel with a summary: «Твоя стрічка» on the
- * left (how many published cards the choices really lift, the chips of every choice,
- * «Зберегти»), the groups as cards on the right; on a phone the summary is a bar at the bottom.
+ * /account/style «Вдягни свою стрічку»: a dark stage with the hedgehog, who tries on the chosen
+ * styles (nine cloths beside him), then every group in its own shape — paint blobs, brand
+ * tiles, clothing tags, doors, a zip — and «Твоя стрічка», a bar kept at the bottom of the
+ * screen: how many published cards the choices really lift, the chips of every choice,
+ * «Зберегти».
  * Everything optional, changeable at any time. A guest's choices stay in this browser and move
  * to the account after login; a buyer's are saved on the server — by «Зберегти», as before.
  * The feed and «Усі товари» reorder by them (a soft boost, not a filter).
@@ -160,178 +171,212 @@ export function StylePageView({
     brands?.find((brand) => brand.key === key)?.name ?? key;
   return (
     <section className={styles.page} aria-labelledby="style-title">
-      <header className={styles.head}>
-        <h1 id="style-title" className={styles.title}>
-          {t.pageTitle}
-        </h1>
-        <p className={styles.intro}>{t.pageIntroShort}</p>
+      <header className={styles.hero}>
+        <div className={styles.head}>
+          <h1 id="style-title" className={styles.title}>
+            {t.pageTitle}
+          </h1>
+          <p className={styles.intro}>{t.pageIntroShort}</p>
+          <nav className={styles.links}>
+            <Link to="/feed">{t.toFeed}</Link>
+            {loggedIn && <Link to="/account">{t.back}</Link>}
+          </nav>
+        </div>
+        <StyleHedgehog chosen={draft.styles} />
+        <ul className={styles.cloths} aria-label={t.stylesTitle}>
+          {STYLE_KEYS.map((key) => (
+            <li key={key}>
+              <button
+                type="button"
+                className={`${styles.plain} ${styles.clothButton}`}
+                aria-pressed={draft.styles.includes(key)}
+                onClick={() =>
+                  onChange({ ...draft, styles: toggled(draft.styles, key) })
+                }
+              >
+                <span
+                  className={styles.cloth}
+                  data-cloth={key}
+                  aria-hidden="true"
+                />
+                {t.styles[key]}
+              </button>
+            </li>
+          ))}
+        </ul>
       </header>
 
-      <div className={styles.layout}>
-        <Summary
-          chips={chosenChips(draft, brandName)}
-          count={count}
-          dirty={dirty}
-          status={status}
-          loggedIn={loggedIn}
-          onRemove={(chip) => onChange(chip.remove(draft))}
-          onSave={onSave}
-          onReset={onReset}
-        />
-
-        <div className={styles.groups}>
-          <Group title={t.brandsTitle} id="style-brands" wide>
-            {brands === undefined ? (
-              <p className={styles.muted}>{t.brandsLoading}</p>
-            ) : (
-              <ul className={styles.brands}>
-                {brands.map((brand) => (
-                  <li key={brand.key}>
-                    <BrandTile
-                      brand={brand}
-                      on={draft.brands.includes(brand.key)}
-                      onToggle={() =>
-                        onChange({
-                          ...draft,
-                          brands: toggled(draft.brands, brand.key),
-                        })
-                      }
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Group>
-
-          <Group title={t.colorsTitle} id="style-colors">
-            <p className={styles.muted}>{t.colorsHint}</p>
-            <ul className={styles.colors} aria-labelledby="style-colors">
-              {COLORS.map((key) => {
-                const state = colorState(draft, key);
-                return (
-                  <li key={key}>
-                    <button
-                      type="button"
-                      className={styles.color}
-                      data-color-state={state}
-                      aria-label={t.colorAria(colorLabels[key], state)}
-                      title={colorLabels[key]}
-                      onClick={() => onChange(nextColorChoice(draft, key))}
-                    >
-                      <span
-                        className={styles.swatch}
-                        style={{ backgroundColor: COLOR_SWATCHES[key] }}
-                      />
-                      {state === "liked" && (
-                        <span className={styles.colorHeart} aria-hidden="true">
-                          ♥
-                        </span>
-                      )}
-                      {state === "disliked" && (
-                        <span className={styles.colorCross} aria-hidden="true">
-                          ✕
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </Group>
-
-          <Group title={t.stylesTitle} id="style-styles">
-            <ul className={styles.styleCards}>
-              {STYLE_KEYS.map((key) => (
-                <li key={key}>
-                  <button
-                    type="button"
-                    className={styles.styleCard}
-                    aria-pressed={draft.styles.includes(key)}
-                    onClick={() =>
-                      onChange({ ...draft, styles: toggled(draft.styles, key) })
-                    }
+      <Group title={t.colorsTitle} id="style-colors" hint={t.colorsHint}>
+        <ul className={styles.colors} aria-labelledby="style-colors">
+          {COLORS.map((key) => {
+            const state = colorState(draft, key);
+            return (
+              <li key={key}>
+                <button
+                  type="button"
+                  className={`${styles.plain} ${styles.color}`}
+                  data-color-state={state}
+                  aria-label={t.colorAria(colorLabels[key], state)}
+                  onClick={() => onChange(nextColorChoice(draft, key))}
+                >
+                  <span
+                    className={styles.swatch}
+                    style={{ backgroundColor: COLOR_SWATCHES[key] }}
+                    data-light={LIGHT_COLORS.has(key) ? "" : undefined}
+                    aria-hidden="true"
                   >
-                    <StyleIcon style={key} className={styles.styleIcon} />
-                    <span className={styles.styleName}>{t.styles[key]}</span>
-                  </button>
+                    {state === "liked" ? "♥" : state === "disliked" ? "✕" : ""}
+                  </span>
+                  <span aria-hidden="true">{colorLabels[key]}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Group>
+
+      <div className={styles.pair}>
+        <Group title={t.brandsTitle} id="style-brands" panel>
+          {brands === undefined ? (
+            <p className={styles.muted}>{t.brandsLoading}</p>
+          ) : (
+            <ul className={styles.brands}>
+              {brands.map((brand) => (
+                <li key={brand.key}>
+                  <BrandTile
+                    brand={brand}
+                    on={draft.brands.includes(brand.key)}
+                    onToggle={() =>
+                      onChange({
+                        ...draft,
+                        brands: toggled(draft.brands, brand.key),
+                      })
+                    }
+                  />
                 </li>
               ))}
             </ul>
-          </Group>
+          )}
+        </Group>
 
-          <Group title={t.sizesTitle} id="style-sizes">
-            <Chips
+        <Group title={t.sizesTitle} id="style-sizes" panel>
+          <div className={styles.row}>
+            <p className={styles.rowLabel}>{t.topSizes}</p>
+            <Tags
               label={t.topSizes}
               values={TOP_SIZES}
               chosen={draft.topSizes}
+              big
               onToggle={(size) =>
                 onChange({ ...draft, topSizes: toggled(draft.topSizes, size) })
               }
             />
-            <Chips
-              label={t.bottomSizes}
-              values={BOTTOM_SIZES}
-              chosen={draft.bottomSizes}
-              onToggle={(size) =>
-                onChange({
-                  ...draft,
-                  bottomSizes: toggled(draft.bottomSizes, size),
-                })
-              }
-            />
-          </Group>
-
-          <Group title={t.budgetTitle} id="style-budget">
-            <Budget draft={draft} onChange={onChange} />
-          </Group>
-
-          <Group title={t.categoriesTitle} id="style-categories">
-            <Chips
-              values={STYLE_CATEGORY_KEYS}
-              chosen={draft.categories}
-              text={(key) => categoryLabels[key]}
-              onToggle={(key) =>
-                onChange({
-                  ...draft,
-                  categories: toggled(draft.categories, key),
-                })
-              }
-            />
-          </Group>
-
-          <Group title={t.fitsTitle} id="style-fits">
-            <Chips
-              values={FIT_KEYS}
-              chosen={draft.fits}
-              text={(key) => t.fits[key]}
-              onToggle={(key) =>
-                onChange({ ...draft, fits: toggled(draft.fits, key) })
-              }
-            />
-          </Group>
-
-          <Group title={t.occasionsTitle} id="style-occasions">
-            <Chips
-              values={OCCASION_KEYS}
-              chosen={draft.occasions}
-              text={(key) => t.occasions[key]}
-              onToggle={(key) =>
-                onChange({
-                  ...draft,
-                  occasions: toggled(draft.occasions, key),
-                })
-              }
-            />
-          </Group>
-        </div>
+          </div>
+          <div className={styles.row}>
+            <p className={styles.rowLabel}>{t.bottomSizes}</p>
+            {[BOTTOM_LETTER_SIZES, BOTTOM_NUMBER_SIZES].map((values) => (
+              <Tags
+                key={values[0]}
+                label={t.bottomSizes}
+                values={values}
+                chosen={draft.bottomSizes}
+                onToggle={(size) =>
+                  onChange({
+                    ...draft,
+                    bottomSizes: toggled(draft.bottomSizes, size),
+                  })
+                }
+              />
+            ))}
+          </div>
+        </Group>
       </div>
+
+      <Group title={t.occasionsTitle} id="style-occasions">
+        <ul className={styles.doors} aria-labelledby="style-occasions">
+          {OCCASION_KEYS.map((key) => (
+            <li key={key}>
+              <button
+                type="button"
+                className={`${styles.plain} ${styles.door}`}
+                aria-pressed={draft.occasions.includes(key)}
+                onClick={() =>
+                  onChange({
+                    ...draft,
+                    occasions: toggled(draft.occasions, key),
+                  })
+                }
+              >
+                <Door occasion={key} />
+                {t.occasions[key]}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Group>
+
+      <div className={styles.pair}>
+        <Budget draft={draft} onChange={onChange} />
+
+        <Group title={t.fitsTitle} id="style-fits" panel>
+          <ul className={styles.fits} aria-labelledby="style-fits">
+            {FIT_KEYS.map((key) => (
+              <li key={key} data-fit={key}>
+                <button
+                  type="button"
+                  className={`${styles.plain} ${styles.choice}`}
+                  aria-pressed={draft.fits.includes(key)}
+                  onClick={() =>
+                    onChange({ ...draft, fits: toggled(draft.fits, key) })
+                  }
+                >
+                  {t.fits[key]}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Group>
+      </div>
+
+      <Group title={t.categoriesTitle} id="style-categories">
+        <ul className={styles.categories} aria-labelledby="style-categories">
+          {STYLE_CATEGORY_KEYS.map((key) => (
+            <li key={key}>
+              <button
+                type="button"
+                className={`${styles.plain} ${styles.choice}`}
+                aria-pressed={draft.categories.includes(key)}
+                onClick={() =>
+                  onChange({
+                    ...draft,
+                    categories: toggled(draft.categories, key),
+                  })
+                }
+              >
+                {categoryLabels[key]}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Group>
+
+      <Summary
+        chips={chosenChips(draft, brandName)}
+        count={count}
+        dirty={dirty}
+        status={status}
+        loggedIn={loggedIn}
+        onRemove={(chip) => onChange(chip.remove(draft))}
+        onSave={onSave}
+        onReset={onReset}
+      />
     </section>
   );
 }
 
 /**
  * «Твоя стрічка»: the honest count, the chips of every choice (✕ takes one out), «Зберегти» and
- * «Скинути все». Sticky beside the groups; on a phone a bar at the bottom whose chips open by tap.
+ * «Скинути все»: a bar kept at the bottom of the screen; its chips open by a tap.
  */
 function Summary({
   chips,
@@ -388,7 +433,7 @@ function Summary({
       {chips.length > 0 && (
         <button
           type="button"
-          className={styles.chipsToggle}
+          className={`${styles.plain} ${styles.chipsToggle}`}
           aria-expanded={open}
           aria-controls={`${id}-chips`}
           onClick={() => setOpen((value) => !value)}
@@ -406,7 +451,7 @@ function Summary({
             <li key={chip.id}>
               <button
                 type="button"
-                className={styles.chosenChip}
+                className={`${styles.plain} ${styles.chosenChip}`}
                 data-chip-kind={chip.kind}
                 aria-label={t.removeChip(chipText(chip))}
                 onClick={() => onRemove(chip)}
@@ -424,7 +469,7 @@ function Summary({
       <div className={styles.actions}>
         <button
           type="button"
-          className={styles.save}
+          className={`${styles.plain} ${styles.save}`}
           disabled={saving}
           onClick={onSave}
         >
@@ -432,7 +477,7 @@ function Summary({
         </button>
         <button
           type="button"
-          className={styles.reset}
+          className={`${styles.plain} ${styles.reset}`}
           disabled={saving}
           onClick={onReset}
         >
@@ -448,10 +493,6 @@ function Summary({
               ? `${t.savedMark} ${loggedIn ? t.saved : t.savedGuest}`
               : ""}
       </p>
-      <nav className={styles.links}>
-        <Link to="/feed">{t.toFeed}</Link>
-        {loggedIn && <Link to="/account">{t.back}</Link>}
-      </nav>
     </aside>
   );
 }
@@ -485,7 +526,7 @@ function BrandTile({
   onToggle: () => void;
 }) {
   const [broken, setBroken] = useState(false);
-  // A square logo with its own coloured fill (Gepur): it covers the tile; a wide one stays whole.
+  // A square logo with its own coloured fill (Gepur): bigger in the tile, which has the same fill.
   const [square, setSquare] = useState(false);
   const logo = brand.logoUrl !== null && !broken ? brand.logoUrl : null;
   const fill =
@@ -498,7 +539,7 @@ function BrandTile({
   return (
     <button
       type="button"
-      className={styles.brandTile}
+      className={`${styles.plain} ${styles.brandTile}`}
       aria-pressed={on}
       aria-label={brand.name}
       title={brand.name}
@@ -548,62 +589,79 @@ function BrandTile({
 function Group({
   title,
   id,
-  wide = false,
+  hint,
+  aside,
+  panel = false,
   children,
 }: {
   title: string;
   id: string;
-  /** Across the whole right column (the brands). */
-  wide?: boolean;
+  /** A short note beside the title. */
+  hint?: string;
+  /** The current value beside the title (the budget). */
+  aside?: string;
+  /** On a rounded cream panel. */
+  panel?: boolean;
   children: ReactNode;
 }) {
   return (
     <section
-      className={`${styles.group} ${wide ? styles.groupWide : ""}`}
+      className={panel ? styles.panel : styles.group}
       aria-labelledby={id}
     >
-      <h2 id={id} className={styles.groupTitle}>
-        {title}
-      </h2>
+      <div className={styles.groupHead}>
+        <h2 id={id} className={styles.groupTitle}>
+          {title}
+        </h2>
+        {hint !== undefined && <p className={styles.muted}>{hint}</p>}
+        {aside !== undefined && (
+          <p className={styles.value} aria-live="polite">
+            {aside}
+          </p>
+        )}
+      </div>
       {children}
     </section>
   );
 }
 
-function Chips<T extends string>({
+/** Sizes as clothing tags hanging on a rail. */
+function Tags<T extends string>({
   label,
   values,
   chosen,
-  text = (value) => value,
+  big = false,
   onToggle,
 }: {
-  label?: string;
+  label: string;
   values: readonly T[];
   chosen: readonly string[];
-  text?: (value: T) => string;
+  big?: boolean;
   onToggle: (value: T) => void;
 }) {
   return (
-    <div className={styles.row}>
-      {label !== undefined && <p className={styles.rowLabel}>{label}</p>}
-      <ul className={styles.chips} aria-label={label}>
-        {values.map((value) => (
-          <li key={value}>
-            <button
-              type="button"
-              className={styles.chip}
-              aria-pressed={chosen.includes(value)}
-              onClick={() => onToggle(value)}
-            >
-              {text(value)}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul
+      className={styles.tags}
+      aria-label={label}
+      data-big={big ? "" : undefined}
+    >
+      {values.map((value) => (
+        <li key={value}>
+          <button
+            type="button"
+            className={`${styles.plain} ${styles.tag}`}
+            aria-pressed={chosen.includes(value)}
+            onClick={() => onToggle(value)}
+          >
+            {value}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
+/** «Бюджет на річ»: a zip with two sliders; between them it is done up. */
 function Budget({
   draft,
   onChange,
@@ -623,27 +681,39 @@ function Budget({
     });
   const any = draft.budgetMinUah === null && draft.budgetMaxUah === null;
   return (
-    <div className={styles.budget}>
-      <p className={styles.budgetValue} aria-live="polite">
-        {any ? t.budgetAny : t.budgetRange(min, max)}
-      </p>
-      <label className={styles.slider}>
-        <span>{t.budgetFrom}</span>
+    <Group
+      title={t.budgetTitle}
+      id="style-budget"
+      aside={any ? t.budgetAny : t.budgetRange(min, max)}
+      panel
+    >
+      <div
+        className={styles.zip}
+        role="group"
+        aria-labelledby="style-budget"
+        style={
+          {
+            "--zip-from": min / BUDGET_MAX,
+            "--zip-to": max / BUDGET_MAX,
+          } as CSSProperties
+        }
+      >
         <input
           type="range"
+          aria-label={t.budgetFrom}
           min={BUDGET_MIN}
           max={BUDGET_MAX}
           step={BUDGET_STEP}
           value={min}
+          // Both sliders at the right end: the lower one stays on top, so it can be moved back.
+          data-top={min > BUDGET_MAX / 2 ? "" : undefined}
           onChange={(event) =>
             set(Math.min(Number(event.target.value), max), max)
           }
         />
-      </label>
-      <label className={styles.slider}>
-        <span>{t.budgetTo}</span>
         <input
           type="range"
+          aria-label={t.budgetTo}
           min={BUDGET_MIN}
           max={BUDGET_MAX}
           step={BUDGET_STEP}
@@ -652,7 +722,7 @@ function Budget({
             set(min, Math.max(Number(event.target.value), min))
           }
         />
-      </label>
-    </div>
+      </div>
+    </Group>
   );
 }

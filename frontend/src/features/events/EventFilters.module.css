@@ -1,0 +1,173 @@
+/* «Що шукаєш» and «Кольорова гама» of an event's page. Mobile-first. */
+.filters {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.filters > * {
+  min-width: 0;
+}
+
+.title {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-body);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.hint {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.chips,
+.families {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.chip,
+.chip:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--color-text);
+}
+
+.chip[aria-pressed="true"],
+.chip[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--color-text);
+  background-color: var(--color-text);
+  color: var(--color-page-buyer);
+}
+
+/* A shade that is on: a dark frame and «×»; taken away: pale, dashed, with «+» (the same icon
+   turned), a click puts it back. */
+.shade[aria-pressed="true"],
+.shade[aria-pressed="true"]:hover:not(:disabled) {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
+.shade[aria-pressed="false"] {
+  border-style: dashed;
+  background-color: transparent;
+  color: var(--color-text-muted);
+}
+
+.shade[aria-pressed="false"] .dot {
+  opacity: 0.45;
+}
+
+.mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.shade[aria-pressed="false"] .mark {
+  transform: rotate(45deg);
+}
+
+/* A thin ring in the text's own colour: a light shade is seen on white, a dark one on black. */
+.dot {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: var(--border-width) solid
+    color-mix(in srgb, currentcolor 35%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+.count {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  opacity: 0.8;
+}
+
+.families {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.family,
+.family:hover:not(:disabled) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 0;
+  padding: 0 0 var(--space-half);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.family:hover:not(:disabled) {
+  border-bottom-color: var(--color-border);
+}
+
+.family[aria-pressed="true"],
+.family[aria-pressed="true"]:hover:not(:disabled) {
+  border-bottom-color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+}
+
+.bands {
+  display: flex;
+  height: 64px;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+}
+
+.bands > span {
+  flex: 1;
+}
+
+@media (min-width: 768px) {
+  .families {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .families {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+
+  .bands {
+    height: 88px;
+  }
+}

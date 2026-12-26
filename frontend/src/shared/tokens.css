@@ -340,7 +340,7 @@
   --account-card-max-width: calc(var(--container-narrow) * 1.2);
   /* /account (AccountPage): white cards with a thin line, muted captions, green actions; gold
      only for FULLA+. Aliases of the palette, so the dark and «Для очей» themes follow. */
-  --account-width: 1080px;
+  --account-width: var(--container-xwide);
   --account-tabs-height: 48px;
   --account-card-radius: var(--radius-lg);
   --account-card-padding: var(--space-3);
@@ -353,6 +353,30 @@
   --account-style-swatch-size: 20px;
   --account-style-swatch-border: var(--color-border);
   --account-style-chip-height: 28px;
+  /* /account/style: ink and gold, as the header, on the site's soft white. The cloths of the
+     styles are pictures: the same in every theme. */
+  --style-hero-background: #191613;
+  --style-hero-text: #fbf6ea;
+  --style-gold: #d6ba78;
+  --style-gold-light: #f8e9bf;
+  --style-on-gold: #171411;
+  --style-knob: #c9a44c;
+  --style-panel: #f1ece1;
+  --style-tile: #fafaf8;
+  --style-chosen: #191613;
+  --style-on-chosen: #fbf6ea;
+  --style-door: #efe8d9;
+  --style-door-line: #a8997c;
+  --style-cloth-cream: #f1ece1;
+  --style-cloth-rib: #ddd4c1;
+  --style-cloth-ink: #191613;
+  --style-cloth-suit: #453d33;
+  --style-cloth-chalk: #d9cfbb;
+  --style-cloth-denim: #84745a;
+  --style-cloth-denim-light: #9d8c6e;
+  --style-cloth-plain: #cdc4b3;
+  --style-cloth-satin-dark: #8a6a25;
+  --style-cloth-satin-light: #f3e3b8;
   --account-hello-font-size: 1.375rem; /* 22px */
   --account-order-photo: 54px;
   --account-plus-border: var(--color-gold);
@@ -378,13 +402,7 @@
   --color-auth-tab-line: var(--color-warm-gray);
   --color-auth-tab-text: var(--color-gray-text);
   --color-auth-tab-text-hover: var(--color-olive-dark);
-  /* Square brand profile card (/brand/profile, the profile card on /brand): 1.4× the login
-     card. Below --bp-tablet it is full width and not forced square. */
-  --cabinet-profile-card-size: 560px;
-  /* «Банер на головній» under the profile card (ADR-0032): wide enough for the desktop slide
-     in its preview. */
-  --cabinet-hero-banner-width: 960px;
-  /* Its chosen mode card: the site's cherry frame. */
+  /* «Банер на головній» of /brand/profile (ADR-0032), the chosen mode card: the site's cherry frame. */
   --cabinet-choice-border: var(--color-cherry);
   /* ConfirmDialog (shared/): never wider than this, nor than the screen. */
   --dialog-max-width: 440px;
@@ -820,11 +838,10 @@
   --color-like: var(--color-black);
   --color-on-like: var(--color-offwhite);
   /* A barely visible hover fill on a light surface (feed «×» of a brand filter). */
-  /* /sell («Продавати на FULLA»): the deep green of its banner and picture, and its main button
-     (the same green as --header-menu-hover). The same in every theme; white on them 14.8:1
-     and 10:1. */
+  /* /sell («Продавати на FULLA»), /advertise: the deep green of the dark block, and the cherry
+     circle of the hero's heart. The same in every theme; white on them 14.8:1 and 10.6:1. */
   --color-sell-dark: #1e2b22;
-  --color-sell-button: #2f4636;
+  --color-sell-like: #6b2a33;
   --color-hover-tint: rgb(0 0 0 / 0.06);
   /* Lighter dimming: behind the search box (35 %) and the «Каталог» panel (40 %). */
   --color-backdrop-search: rgb(0 0 0 / 0.35);
